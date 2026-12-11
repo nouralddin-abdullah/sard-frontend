@@ -1,4 +1,6 @@
 import { lazy } from "react";
+import CanonicalRedirect from "../components/common/CanonicalRedirect";
+import { ABOUT_PATH, HOME_PATH } from "./site-routes";
 
 // Every page is its own chunk, so a reader downloads the code of the page they open (not the editor, the
 // dashboard or the contests). AppRouter shows a placeholder while a chunk loads; main.jsx reloads the page
@@ -73,12 +75,24 @@ const routes = [
 
   // pages
   {
-    url: "/",
-    component: <LandingPage />,
+    url: HOME_PATH,
+    component: <HomePage />,
+  },
+  {
+    url: ABOUT_PATH,
+    component: <CanonicalRedirect to={ABOUT_PATH}><LandingPage /></CanonicalRedirect>,
   },
   {
     url: "/home",
-    component: <HomePage />,
+    component: <CanonicalRedirect to={HOME_PATH} />,
+  },
+  {
+    url: "/home/",
+    component: <CanonicalRedirect to={HOME_PATH} />,
+  },
+  {
+    url: "/about/",
+    component: <CanonicalRedirect to={ABOUT_PATH}><LandingPage /></CanonicalRedirect>,
   },
   {
     url: "/authorsbenefits",
