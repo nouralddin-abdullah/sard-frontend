@@ -32,6 +32,7 @@
 |---|---|
 | `src/utils/android-beta.js` | رابط Play والمسار ونصوص البانر واسم رابط الفوتر |
 | `src/components/common/AndroidBetaBanner.jsx` | البانر الخارجي والإخفاء المستقل |
+| `src/components/common/AndroidBetaBanner.css` | خط Tajawal المحلي للبانر مع `font-display: optional` لمنع الحركة عند تبديل الخط |
 | `src/content/android-beta-page.js` | محتوى Production المشترك بين React والزواحف |
 | `src/pages/android/page.jsx` | عرض صفحة التحميل والمزايا والمعرض |
 | `src/components/common/SiteFooter.jsx` | رابط صفحة تفاصيل التطبيق |
@@ -378,6 +379,7 @@ git -c user.name="Claude" -c user.email="noreply@anthropic.com" commit -m "fix: 
 - Modify: `src/content/android-beta-page.js`
 - Modify: `src/pages/android/page.jsx`
 - Modify: `src/components/common/SiteFooter.jsx`
+- Create during review fix: `src/components/common/AndroidBetaBanner.css`
 - Modify: `tests/android-beta.spec.js`
 - Modify: `tests/android-beta.build.spec.js`
 
@@ -586,6 +588,8 @@ const { hero, features, download, faq } = PAGE;
 ```
 
 احذف قسم `testers` كاملًا، واترك Gallery والمزايا والصور والهيدر والفوتر. في `SiteFooter.jsx` غيّر التعليق فقط ليصف صفحة تفاصيل التطبيق؛ الاسم يأتي من `ANDROID_BETA_NAME` ويبقى `to={ANDROID_BETA_PATH}`.
+
+أثناء مراجعة القبول ثبت أن Tajawal 400 العامل عبر `font-display: swap` يسبب حركة subpixel في نص البانر. عولج السبب بملف `AndroidBetaBanner.css` مخصص للبانر يستخدم ملفات Tajawal المحلية نفسها مع `font-display: optional`، دون تغيير `index.css` أو إضافة Tolerance أو إضعاف assertion. نجح الاختبار المركز 30/30 ثم build spec كامل 8/8.
 
 - [ ] **Step 4: إثبات النجاح**
 
@@ -806,24 +810,24 @@ git -c user.name="Claude" -c user.email="noreply@anthropic.com" commit -m "feat:
 ## Visual Verification
 
 ```bash
-mkdir -p test-results/android-production
-ANDROID_PRODUCTION_SCREENS_DIR=test-results/android-production npx playwright test tests/android-beta.spec.js --project=chromium --reporter=line
+mkdir -p .superpowers/sdd/final-screens
+ANDROID_PRODUCTION_SCREENS_DIR=.superpowers/sdd/final-screens npx playwright test tests/android-beta.spec.js --project=chromium --reporter=line --workers=2
 ```
 
 اللقطات المطلوبة:
 
 ```text
-test-results/android-production/home-banner-320.png
-test-results/android-production/home-banner-390.png
-test-results/android-production/home-banner-1440.png
-test-results/android-production/home-banner-200-percent.png
-test-results/android-production/android-page-320.png
-test-results/android-production/android-page-390.png
-test-results/android-production/android-page-1440.png
-test-results/android-production/android-page-200-percent.png
+.superpowers/sdd/final-screens/home-banner-320.png
+.superpowers/sdd/final-screens/home-banner-390.png
+.superpowers/sdd/final-screens/home-banner-1440.png
+.superpowers/sdd/final-screens/home-banner-200-percent.png
+.superpowers/sdd/final-screens/android-page-320.png
+.superpowers/sdd/final-screens/android-page-390.png
+.superpowers/sdd/final-screens/android-page-1440.png
+.superpowers/sdd/final-screens/android-page-200-percent.png
 ```
 
-يفحص المراجع: العربية وRTL، وعدم تداخل النص والأزرار، وعدم التمرير الأفقي خارج المعرض، ووضوح رابطَي Play، وثبات الهيدر والصور، والفوتر. اختبار CDP يتحقق من إعادة التدفق والكثافة؛ يضاف فحص Chrome يدوي فعلي عند Zoom 200% إن توفر، ولا يُدّعى أنهما متطابقان.
+يفحص المراجع: العربية وRTL، وعدم تداخل النص والأزرار، وعدم التمرير الأفقي خارج المعرض، ووضوح رابطَي Play، وثبات الهيدر والصور، والفوتر. اختبار CDP يتحقق من إعادة التدفق والكثافة ولا يُدّعى أنه Zoom يدوي. عند استخدام CDP يجب أن يتم الالتقاط عبر جلسة CDP نفسها التي تلقت `Emulation.setDeviceMetricsOverride`؛ الالتقاط عبر جلسة Playwright الأصلية أنتج قصًا مصطنعًا. كما أن ظهور شريط التنقل الثابت فوق محتوى وسط `fullPage` artifact لموضع أول Viewport؛ تحقق المراجع من صور Viewport بعد التمرير ونهاية الصفحة في `.superpowers/sdd/visual-investigation` واعتمدها دون تعديل إنتاج.
 
 ## Final Verification Gate
 
