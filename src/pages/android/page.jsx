@@ -1,33 +1,23 @@
 import { useEffect, useRef, useState } from "react";
 import {
-  ArrowDown,
   Bell,
   BookOpen,
-  BookOpenCheck,
-  CalendarCheck,
   ChevronLeft,
   ChevronRight,
+  Download,
   Library,
-  Mail,
-  MessageSquareHeart,
   Quote,
   Smartphone,
   WifiOff,
 } from "lucide-react";
-import { FaWhatsapp } from "react-icons/fa";
 import Header from "../../components/common/Header";
 import PageMeta from "../../components/common/PageMeta";
 import SiteFooter from "../../components/common/SiteFooter";
-import {
-  ANDROID_BETA_PAGE as PAGE,
-  EMAIL_URL,
-  SUPPORT_EMAIL,
-  WHATSAPP_NUMBER,
-  WHATSAPP_URL,
-} from "../../content/android-beta-page";
+import { ANDROID_BETA_PAGE as PAGE } from "../../content/android-beta-page";
+import { ANDROID_PLAY_LINK_LABEL, ANDROID_PLAY_URL } from "../../utils/android-beta";
 
-// The join page of the Android beta. Its texts and pictures come from content/android-beta-page, which the SEO worker
-// renders for crawlers too.
+// The Android app's production download page. Its texts and pictures come from content/android-beta-page, which the
+// SEO worker renders for crawlers too.
 
 const FEATURE_ICONS = {
   reading: BookOpen,
@@ -37,8 +27,6 @@ const FEATURE_ICONS = {
   notifications: Bell,
   library: Library,
 };
-
-const TESTER_ICONS = { stay: CalendarCheck, use: BookOpenCheck, feedback: MessageSquareHeart };
 
 const sectionClass = "mx-auto max-w-5xl px-4 sm:px-6 pt-16 md:pt-24";
 const headingClass = "text-2xl md:text-3xl leading-snug text-white noto-sans-arabic-extrabold";
@@ -154,7 +142,7 @@ const Gallery = () => {
 };
 
 const AndroidBetaPage = () => {
-  const { hero, features, join, testers, faq } = PAGE;
+  const { hero, features, download, faq } = PAGE;
 
   return (
     <>
@@ -172,9 +160,15 @@ const AndroidBetaPage = () => {
               <p className="mx-auto mt-4 max-w-3xl text-lg md:text-2xl leading-relaxed text-balance text-gray-300 noto-sans-arabic-medium">
                 {hero.text}
               </p>
-              <a href={`#${join.id}`} className={`${buttonClass} mt-8 bg-[#4A9EFF] text-white hover:bg-[#3A8EEF]`}>
+              <a
+                href={ANDROID_PLAY_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={ANDROID_PLAY_LINK_LABEL}
+                className={`${buttonClass} mt-8 bg-[#4A9EFF] text-white hover:bg-[#3A8EEF]`}
+              >
                 {hero.cta}
-                <ArrowDown className="h-5 w-5" aria-hidden="true" />
+                <Download className="h-5 w-5" aria-hidden="true" />
               </a>
               <img
                 src={hero.image.src}
@@ -210,68 +204,21 @@ const AndroidBetaPage = () => {
 
           <Gallery />
 
-          <section id={join.id} aria-labelledby="android-join" className={`${sectionClass} scroll-mt-4`}>
+          <section id={download.id} aria-labelledby="android-download" className={`${sectionClass} scroll-mt-4`}>
             <div className="rounded-3xl border border-[#4A9EFF]/40 bg-gradient-to-b from-[#4A9EFF]/10 to-[#2C2C2C]/60 p-6 md:p-10">
-              <h2 id="android-join" className={headingClass}>
-                {join.heading}
-              </h2>
-              <p className="mt-4 max-w-3xl text-lg leading-8 text-gray-200">{join.text}</p>
-              <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-                <a
-                  href={WHATSAPP_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={`${buttonClass} bg-[#4A9EFF] text-white hover:bg-[#3A8EEF]`}
-                >
-                  <FaWhatsapp className="h-5 w-5" aria-hidden="true" />
-                  {join.whatsapp}
-                </a>
-                <a
-                  href={EMAIL_URL}
-                  className={`${buttonClass} border border-gray-700 bg-[#2C2C2C] text-white hover:bg-[#3C3C3C]`}
-                >
-                  <Mail className="h-5 w-5" aria-hidden="true" />
-                  {join.email}
-                </a>
-              </div>
-              <dl className="mt-8 grid gap-3 sm:grid-cols-2">
-                <div className="flex items-center gap-3 rounded-xl bg-black/20 px-4 py-3">
-                  <dt className="text-gray-400">{join.whatsappLabel}:</dt>
-                  <dd>
-                    <bdi dir="ltr" className="select-all text-lg text-white">
-                      {WHATSAPP_NUMBER}
-                    </bdi>
-                  </dd>
-                </div>
-                <div className="flex items-center gap-3 rounded-xl bg-black/20 px-4 py-3">
-                  <dt className="text-gray-400">{join.emailLabel}:</dt>
-                  <dd className="min-w-0">
-                    <bdi dir="ltr" className="select-all break-all text-lg text-white">
-                      {SUPPORT_EMAIL}
-                    </bdi>
-                  </dd>
-                </div>
-              </dl>
+              <h2 id="android-download" className={headingClass}>{download.heading}</h2>
+              <p className="mt-4 max-w-3xl text-lg leading-8 text-gray-200">{download.text}</p>
+              <a
+                href={ANDROID_PLAY_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={ANDROID_PLAY_LINK_LABEL}
+                className={`${buttonClass} mt-8 bg-[#4A9EFF] text-white hover:bg-[#3A8EEF]`}
+              >
+                <Download className="h-5 w-5" aria-hidden="true" />
+                {download.cta}
+              </a>
             </div>
-          </section>
-
-          <section aria-labelledby="android-testers" className={sectionClass}>
-            <h2 id="android-testers" className={headingClass}>
-              {testers.heading}
-            </h2>
-            <ul className="mt-6 grid gap-4 lg:grid-cols-3">
-              {testers.items.map((item) => {
-                const Icon = TESTER_ICONS[item.key];
-                return (
-                  <li key={item.key} className="flex items-start gap-4 rounded-2xl border border-gray-700/60 bg-[#2C2C2C] p-5">
-                    <span className={iconCircleClass}>
-                      <Icon className="h-5 w-5 text-[#4A9EFF]" aria-hidden="true" />
-                    </span>
-                    <p className="text-base leading-7 text-gray-200">{item.text}</p>
-                  </li>
-                );
-              })}
-            </ul>
           </section>
 
           <section aria-labelledby="android-faq" className={`${sectionClass} pb-12 md:pb-20`}>

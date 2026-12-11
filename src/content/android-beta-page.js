@@ -1,9 +1,9 @@
-// The Android beta's join page (/android): its texts, pictures and contact links. The web app's page (pages/android) and
-// the SEO worker's crawler page (cloudflare-worker/seo-worker.js) both render them, so the two can't drift apart. The
-// page's address and name are in utils/android-beta.js. Keep this module free of browser APIs.
+// The Android app's production page (/android): its texts and pictures. The web app's page (pages/android) and the SEO
+// worker's crawler page (cloudflare-worker/seo-worker.js) both use this module. The page's address and name are in
+// utils/android-beta.js. Keep this module free of browser APIs. The legacy join, testers and contact exports remain
+// temporarily for the worker, but React no longer renders them.
 //
-// Texts marked "owner" are the owner's, as written in the issue «جرّب تطبيق سرد لأندرويد»; don't reword them. The section
-// headings, the description, the button to the join section and the picture texts were written for the page.
+// Texts marked "owner" are the owner's, as written in the issue «جرّب تطبيق سرد لأندرويد»; don't reword them.
 
 import { SITE_URL } from "../utils/seo.js";
 import { ANDROID_BETA_NAME, ANDROID_BETA_PATH } from "../utils/android-beta.js";
@@ -43,9 +43,9 @@ const HERO_ALT = "شاشات من تطبيق سرد لأندرويد: الرئي
 export const ANDROID_BETA_PAGE = {
   path: ANDROID_BETA_PATH,
   name: ANDROID_BETA_NAME,
-  title: "تطبيق سرد لأندرويد — انضم إلى التجربة", // owner
+  title: "تطبيق سرد لأندرويد — متاح الآن على Google Play",
   description:
-    "جرّب تطبيق سرد لأندرويد قبل إطلاقه للجميع: قراءة مريحة وبلا إنترنت، ومشاركة الاقتباسات كصور، وإشعارات الفصول الجديدة. أرسل لنا بريد Google لتنضم إلى التجربة.",
+    "حمّل تطبيق سرد لأندرويد من Google Play: قراءة مريحة وبلا إنترنت، ومشاركة الاقتباسات كصور، وإشعارات الفصول الجديدة، مع مكتبتك وحسابك نفسهما على الموقع.",
   shareImage: {
     url: `${SITE_URL}/og-android.jpg`,
     type: "image/jpeg",
@@ -55,9 +55,9 @@ export const ANDROID_BETA_PAGE = {
   },
 
   hero: {
-    title: "سرد على هاتفك", // owner
-    text: "اقرأ رواياتك المفضلة في تطبيق سرد لأندرويد — وكن من أوائل من يجرّبه.", // owner
-    cta: "انضم إلى التجربة",
+    title: "سرد على هاتفك",
+    text: "اقرأ رواياتك المفضلة في تطبيق سرد لأندرويد — متاح الآن للجميع على Google Play.",
+    cta: "حمّل التطبيق من Google Play",
     image: {
       ...image("hero", 1600, 900, [800, 1200, 1600]),
       alt: HERO_ALT,
@@ -91,6 +91,13 @@ export const ANDROID_BETA_PAGE = {
     alt: (shot) => `تطبيق سرد لأندرويد: ${shot.caption}`,
   },
 
+  download: {
+    id: "download",
+    heading: "حمّل سرد لأندرويد",
+    text: "التطبيق متاح الآن للجميع على Google Play. حمّله على هاتفك وسجّل الدخول بالحساب نفسه لتصل إلى مكتبتك وقوائم قراءتك.",
+    cta: "حمّل التطبيق من Google Play",
+  },
+
   join: {
     id: "join",
     heading: "كيف تنضم إلى التجربة؟",
@@ -118,7 +125,6 @@ export const ANDROID_BETA_PAGE = {
       { question: "هل التطبيق مجاني؟", answer: "نعم." },
       { question: "هل يوجد لآيفون؟", answer: "ليس بعد، قريبًا." },
       { question: "هل حسابي هو نفسه؟", answer: "نعم، نفس حسابك على الموقع." },
-      { question: "متى يصبح متاحًا للجميع؟", answer: "بعد انتهاء فترة التجربة ومراجعة Google." },
     ],
   },
 };

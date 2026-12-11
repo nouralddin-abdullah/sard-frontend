@@ -1,12 +1,14 @@
 import { test, expect } from "@playwright/test";
 
-// The Android beta against a production build (playwright.config.js: the dev server drops react-helmet-async's tags):
-// the join page's title, description, canonical and share tags; its pictures, WebP at the sizes the page asks for and a
-// JPEG share image for link previews; and no layout shift from the banner. The API is mocked.
+// The production Android page against a production build (playwright.config.js: the dev server drops
+// react-helmet-async's tags): its title, description, canonical and share tags; its pictures, WebP at the sizes the page
+// asks for and a JPEG share image for link previews; and no layout shift from the banner. The API is mocked.
 
 const API = "https://api-sareed.runasp.net";
 const SITE = "https://www.sardnovels.com";
-const TITLE = "تطبيق سرد لأندرويد — انضم إلى التجربة";
+const TITLE = "تطبيق سرد لأندرويد — متاح الآن على Google Play";
+const DESCRIPTION =
+  "حمّل تطبيق سرد لأندرويد من Google Play: قراءة مريحة وبلا إنترنت، ومشاركة الاقتباسات كصور، وإشعارات الفصول الجديدة، مع مكتبتك وحسابك نفسهما على الموقع.";
 
 test.beforeEach(async ({ page }) => {
   await page.route(`${API}/**`, (route) => {
@@ -52,15 +54,16 @@ test("/android: its own title, description, canonical and share tags", async ({ 
   ]) {
     await expect(meta(attribute, name), `${name} once`).toHaveCount(1);
   }
-  const description = await meta("name", "description").getAttribute("content");
-  expect(description.length).toBeGreaterThan(100);
-  expect(description.length).toBeLessThanOrEqual(160);
+  expect(DESCRIPTION.length).toBeGreaterThan(100);
+  expect(DESCRIPTION.length).toBeLessThanOrEqual(160);
+  await expect(meta("name", "description")).toHaveAttribute("content", DESCRIPTION);
   await expect(meta("property", "og:title")).toHaveAttribute("content", TITLE);
-  await expect(meta("property", "og:description")).toHaveAttribute("content", description);
+  await expect(meta("property", "og:description")).toHaveAttribute("content", DESCRIPTION);
   await expect(meta("property", "og:url")).toHaveAttribute("content", `${SITE}/android`);
   await expect(meta("property", "og:image")).toHaveAttribute("content", `${SITE}/og-android.jpg`);
   await expect(meta("name", "twitter:card")).toHaveAttribute("content", "summary_large_image");
   await expect(meta("name", "twitter:title")).toHaveAttribute("content", TITLE);
+  await expect(meta("name", "twitter:description")).toHaveAttribute("content", DESCRIPTION);
   await expect(meta("name", "twitter:image")).toHaveAttribute("content", `${SITE}/og-android.jpg`);
 });
 
@@ -122,8 +125,16 @@ for (const width of [390, 1440]) {
           for (const entry of list.getEntries()) {
             window.__shifts.push({
               value: entry.value,
+              startTime: entry.startTime,
               afterInput: entry.hadRecentInput,
               inBanner: entry.sources.some((source) => source.node && banner?.contains(source.node)),
+              sources: entry.sources.map((source) => ({
+                node: source.node?.nodeName,
+                text: source.node?.textContent,
+                parent: source.node?.parentElement?.outerHTML.slice(0, 500),
+                previous: source.previousRect.toJSON(),
+                current: source.currentRect.toJSON(),
+              })),
             });
           }
         }).observe({ type: "layout-shift", buffered: true });

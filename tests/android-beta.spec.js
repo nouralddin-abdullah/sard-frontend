@@ -1,10 +1,9 @@
 /* global Buffer, process */
 import { test, expect } from "@playwright/test";
 
-// The Android beta: the banner above every page but the join page, and the join page at /android. The texts below are
-// the owner's (the issue «جرّب تطبيق سرد لأندرويد»), typed here rather than imported, so a changed text or link fails.
-// The API is mocked, so this runs without a backend. The page's meta tags and layout shifts are checked against a
-// production build (android-beta.build.spec.js).
+// The production Android app: the banner above every page but /android, and the app's download page. The texts below
+// are typed here rather than imported, so a changed text or link fails. The API is mocked, so this runs without a
+// backend. The page's meta tags and layout shifts are checked against a production build (android-beta.build.spec.js).
 
 const API = "https://api-sareed.runasp.net";
 
@@ -12,6 +11,12 @@ const PLAY_URL =
   "https://play.google.com/store/apps/details?id=com.sardnovels.app&pcampaignid=web_share";
 const PLAY_LINK_LABEL =
   "حمّل تطبيق سرد لأندرويد من Google Play (يفتح في تبويب جديد)";
+const ANDROID_NAME = "حمّل تطبيق سرد لأندرويد";
+const PAGE_TITLE = "تطبيق سرد لأندرويد — متاح الآن على Google Play";
+const HERO_TEXT =
+  "اقرأ رواياتك المفضلة في تطبيق سرد لأندرويد — متاح الآن للجميع على Google Play.";
+const DOWNLOAD_TEXT =
+  "التطبيق متاح الآن للجميع على Google Play. حمّله على هاتفك وسجّل الدخول بالحساب نفسه لتصل إلى مكتبتك وقوائم قراءتك.";
 const BANNER_TEXT =
   "تطبيق سرد لأندرويد متاح الآن على Google Play";
 const SCREENS_DIR = process.env.ANDROID_PRODUCTION_SCREENS_DIR;
@@ -32,10 +37,6 @@ const CLOSED_KEY = "sard-android-production-banner-closed-at";
 const LEGACY_CLOSED_KEY = "sard-android-beta-banner-closed-at";
 const DAY = 24 * 60 * 60 * 1000;
 
-const WHATSAPP_MESSAGE = "مرحبًا، أريد الانضمام لتجربة تطبيق سرد لأندرويد. بريدي على Google Play هو: ";
-const WHATSAPP_HREF = `https://wa.me/201044216091?text=${encodeURIComponent(WHATSAPP_MESSAGE)}`;
-const EMAIL_HREF = `mailto:support@sardnovels.com?subject=${encodeURIComponent("الانضمام لتجربة تطبيق سرد")}`;
-
 const FEATURES = [
   "قراءة مريحة: خط عربي واضح، وحجم وتباعد تختاره، وخلفية فاتحة أو ورقية أو داكنة، وتكمل من حيث توقفت.",
   "القراءة بلا إنترنت: نزّل الفصول واقرأها في أي مكان.",
@@ -44,16 +45,10 @@ const FEATURES = [
   "إشعارات الفصول الجديدة والردود والهدايا، وتذكير يومي بالقراءة إن أردت.",
   "مكتبتك وقوائم قراءتك، والتعليقات والمراجعات، والهدايا مع رسالة للكاتب.",
 ];
-const TESTERS = [
-  "ابقَ مشتركًا في التجربة واحتفظ بالتطبيق مثبّتًا لمدة 14 يومًا على الأقل.",
-  "استخدمه كعادتك: اقرأ، وجرّب المكتبة والتعليقات ومشاركة الاقتباسات.",
-  "أخبرنا بما أعجبك وما لم يعجبك من داخل Google Play أو عبر البريد.",
-];
 const FAQ = [
   ["هل التطبيق مجاني؟", "نعم."],
   ["هل يوجد لآيفون؟", "ليس بعد، قريبًا."],
   ["هل حسابي هو نفسه؟", "نعم، نفس حسابك على الموقع."],
-  ["متى يصبح متاحًا للجميع؟", "بعد انتهاء فترة التجربة ومراجعة Google."],
 ];
 const SCREENSHOTS = ["01-home", "02-novel", "03-reader", "04-quote", "05-library", "06-gifts"];
 
@@ -306,13 +301,23 @@ for (const width of [320, 390, 1440]) {
       await page.goto("/android");
       await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
       await expect(page.locator("html")).toHaveAttribute("lang", "ar");
-      await expect(page).toHaveTitle("تطبيق سرد لأندرويد — انضم إلى التجربة");
+      await expect(page).toHaveTitle(PAGE_TITLE);
 
-      // Hero: the title, the line, a button to the join section, and the one picture that loads at once.
+      // Hero: the title, the line, a Google Play link, and the one picture that loads at once.
       const main = page.locator("main");
       await expect(main.locator("h1")).toHaveCount(1);
       await expect(main.locator("h1")).toHaveText("سرد على هاتفك");
-      await expect(main.getByText("اقرأ رواياتك المفضلة في تطبيق سرد لأندرويد — وكن من أوائل من يجرّبه.", { exact: true })).toBeVisible();
+      await expect(main.getByText(HERO_TEXT, { exact: true })).toBeVisible();
+
+      const storeLinks = main.getByRole("link", { name: PLAY_LINK_LABEL });
+      await expect(storeLinks).toHaveCount(2);
+      for (const link of await storeLinks.all()) {
+        await expect(link).toHaveAttribute("href", PLAY_URL);
+        await expect(link).toHaveAttribute("target", "_blank");
+        await expect(link).toHaveAttribute("rel", "noopener noreferrer");
+        await expect(link).toContainText("حمّل التطبيق من Google Play");
+      }
+
       const hero = main.locator("img").first();
       await expect(hero).toHaveAttribute("src", "/app-screens/hero-1600.webp");
       await expect(hero).toHaveAttribute("srcset", /hero-800\.webp 800w, .*hero-1200\.webp 1200w, .*hero-1600\.webp 1600w/);
@@ -351,46 +356,39 @@ for (const width of [320, 390, 1440]) {
         "الداعمون ورسائل الهدايا",
       ]);
 
-      // How to join: the text, the two buttons with the message and subject filled in, and the number and address as
-      // text, left to right inside the right-to-left page.
-      const join = page.locator("#join");
-      await expect(join.getByRole("heading", { level: 2 })).toHaveText("كيف تنضم إلى التجربة؟");
-      await expect(
-        join.getByText("التجربة مفتوحة لمستخدمي أندرويد. لتنضم أرسل لنا بريد Google الذي تستخدمه على هاتفك، وسنضيفك ونرسل لك رابط التحميل من Google Play.", { exact: true })
-      ).toBeVisible();
-      const whatsapp = join.getByRole("link", { name: "راسلنا على واتساب" });
-      expect(await whatsapp.getAttribute("href")).toBe(WHATSAPP_HREF);
-      expect(WHATSAPP_HREF.startsWith("https://wa.me/201044216091?text=%D9%85%D8%B1%D8%AD%D8%A8%D9%8B%D8%A7%D8%8C%20")).toBe(true);
-      expect(WHATSAPP_HREF.endsWith("Google%20Play%20%D9%87%D9%88%3A%20")).toBe(true);
-      await expect(whatsapp).toHaveAttribute("target", "_blank");
-      await expect(whatsapp).toHaveAttribute("rel", "noopener noreferrer");
-      const email = join.getByRole("link", { name: "راسلنا بالبريد" });
-      expect(await email.getAttribute("href")).toBe(EMAIL_HREF);
-      expect(EMAIL_HREF).toBe(
-        "mailto:support@sardnovels.com?subject=%D8%A7%D9%84%D8%A7%D9%86%D8%B6%D9%85%D8%A7%D9%85%20%D9%84%D8%AA%D8%AC%D8%B1%D8%A8%D8%A9%20%D8%AA%D8%B7%D8%A8%D9%8A%D9%82%20%D8%B3%D8%B1%D8%AF"
-      );
-      const number = join.getByText("+20 104 421 6091", { exact: true });
-      await expect(number).toHaveAttribute("dir", "ltr");
-      await expect(number).toHaveCSS("direction", "ltr");
-      const address = join.getByText("support@sardnovels.com", { exact: true });
-      await expect(address).toHaveAttribute("dir", "ltr");
-      await expect(address).toHaveCSS("direction", "ltr");
+      // Production download: the store is open to everyone, with no tester or contact content left in React.
+      const download = page.locator("#download");
+      await expect(download.getByRole("heading", { level: 2 })).toHaveText("حمّل سرد لأندرويد");
+      await expect(download.getByText(DOWNLOAD_TEXT, { exact: true })).toBeVisible();
+      await expect(page.locator("#join")).toHaveCount(0);
+      await expect(page.locator('a[href^="mailto:"], a[href^="https://wa.me/"]')).toHaveCount(0);
+      await expect(main).not.toContainText("ما نطلبه من المختبِرين");
+      await expect(main).not.toContainText("14 يومًا");
+      await expect(main).not.toContainText("بريد Google");
+      await expect(main).not.toContainText("متى يصبح متاحًا للجميع؟");
 
-      // What we ask of testers, and the questions.
-      const testers = main.locator("section").filter({ has: page.getByRole("heading", { level: 2, name: "ما نطلبه من المختبِرين" }) });
-      await expect(testers.locator("li")).toHaveText(TESTERS);
-      const faq = main.locator("section").filter({ has: page.getByRole("heading", { level: 2, name: "أسئلة شائعة" }) });
+      const faq = main.locator("section").filter({
+        has: page.getByRole("heading", { level: 2, name: "أسئلة شائعة" }),
+      });
       await expect(faq.locator("h3")).toHaveText(FAQ.map(([question]) => question));
       await expect(faq.locator("h3 + p")).toHaveText(FAQ.map(([, answer]) => answer));
 
-      // The button in the hero brings the join section into view.
-      await main.getByRole("link", { name: "انضم إلى التجربة" }).click();
-      await expect(join.getByRole("link", { name: "راسلنا على واتساب" })).toBeInViewport();
+      // The hero opens Google Play in a new tab and leaves this page in place.
+      await page.context().route(PLAY_URL, (route) =>
+        route.fulfill({ status: 200, contentType: "text/html", body: "<!doctype html><title>Google Play test</title>" })
+      );
+      const popupPromise = page.waitForEvent("popup");
+      await storeLinks.first().click();
+      const popup = await popupPromise;
+      await expect(popup).toHaveURL(PLAY_URL);
+      await expect(page).toHaveURL("/android");
+      await popup.close();
 
       // The footer links here.
-      const footerLink = page.getByRole("contentinfo").getByRole("link", { name: "جرّب تطبيق سرد لأندرويد" });
+      const footerLink = page.getByRole("contentinfo").getByRole("link", { name: ANDROID_NAME });
       await expect(footerLink).toHaveAttribute("href", "/android");
       await expect(footerLink).toHaveAttribute("aria-current", "page");
+      await screenshot(page, "android-page");
       expect(errors).toEqual([]);
     });
 
@@ -483,4 +481,23 @@ test("production banner stays usable at 200 percent zoom", async ({ page }) => {
   );
   expect(overlaps).toBe(false);
   await screenshot(page, "home-banner", { label: "200-percent" });
+});
+
+test("android production page stays usable at 200 percent zoom", async ({ page }) => {
+  const client = await page.context().newCDPSession(page);
+  await client.send("Emulation.setDeviceMetricsOverride", {
+    width: 720,
+    height: 450,
+    deviceScaleFactor: 2,
+    mobile: false,
+    screenWidth: 1440,
+    screenHeight: 900,
+  });
+  await mockApi(page);
+  await page.goto("/android");
+  await expect(page.locator("main h1")).toHaveText("سرد على هاتفك");
+  await expect(page.locator("main").getByRole("link", { name: PLAY_LINK_LABEL })).toHaveCount(2);
+  expect(await sidewaysOverflow(page)).toBe(0);
+  await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+  await screenshot(page, "android-page", { label: "200-percent" });
 });

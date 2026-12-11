@@ -1,6 +1,6 @@
 // The Sard app for Android is available on Google Play. The banner on every page except /android links directly to it.
 //
-// This module is what every page needs: the banner's texts and the production link. The legacy join page's own texts and
+// This module is what every page needs: the banner's texts and the production link. The app page's own texts and
 // pictures are in content/android-beta-page.js, so they load with that page only. The SEO worker
 // (cloudflare-worker/seo-worker.js) uses those. Keep them free of browser APIs.
 //
@@ -19,8 +19,8 @@ export const isAndroidBetaPath = (path) => {
   return normalized === ANDROID_BETA_PATH || normalized === `${ANDROID_BETA_PATH}/`;
 };
 
-/** The join page's name in links to it (the site footer) and in the crawler page's breadcrumbs. */
-export const ANDROID_BETA_NAME = "جرّب تطبيق سرد لأندرويد"; // owner
+/** The app details page's name in links to it (the site footer) and in the crawler page's breadcrumbs. */
+export const ANDROID_BETA_NAME = "حمّل تطبيق سرد لأندرويد";
 
 export const ANDROID_BETA_BANNER = {
   label: "تطبيق سرد لأندرويد",

@@ -25,7 +25,7 @@ export const LegalLinks = () => (
   </nav>
 );
 
-/** The site footer: the Android app's join page, the legal pages and the copyright line. */
+/** The site footer: the Android app's details page, the legal pages and the copyright line. */
 const SiteFooter = () => (
   <footer className="py-8 px-4 sm:px-6 border-t border-gray-800">
     <div className="max-w-7xl mx-auto flex flex-col items-center gap-4 text-center">
