@@ -28,7 +28,8 @@ const screenshot = async (
     : page.screenshot({ path, fullPage: true }));
 };
 
-const CLOSED_KEY = "sard-android-beta-banner-closed-at";
+const CLOSED_KEY = "sard-android-production-banner-closed-at";
+const LEGACY_CLOSED_KEY = "sard-android-beta-banner-closed-at";
 const DAY = 24 * 60 * 60 * 1000;
 
 const WHATSAPP_MESSAGE = "مرحبًا، أريد الانضمام لتجربة تطبيق سرد لأندرويد. بريدي على Google Play هو: ";
@@ -203,6 +204,33 @@ for (const width of [320, 390, 1440]) {
       await expect(page.locator("main article h1")).toBeVisible();
       expect(await page.evaluate(() => window.__bannerSeen)).toBe(false);
       expect(errors).toEqual([]);
+    });
+
+    test("production banner ignores the beta dismissal", async ({ page }) => {
+      await page.goto("/home");
+      await page.evaluate(
+        ([legacyKey, productionKey]) => {
+          localStorage.setItem(legacyKey, String(Date.now()));
+          localStorage.removeItem(productionKey);
+        },
+        [LEGACY_CLOSED_KEY, CLOSED_KEY]
+      );
+
+      await page.reload();
+      await expect(banner(page)).toBeVisible();
+      await banner(page).getByRole("button", { name: "إخفاء الإعلان" }).click();
+      await expect(page.locator("#site-banner")).toHaveCount(0);
+
+      const productionClosedAt = Number(
+        await page.evaluate((key) => localStorage.getItem(key), CLOSED_KEY)
+      );
+      expect(productionClosedAt).toBeGreaterThan(0);
+
+      const legacyValue = await page.evaluate(
+        (key) => localStorage.getItem(key),
+        LEGACY_CLOSED_KEY
+      );
+      expect(Number(legacyValue)).toBeGreaterThan(0);
     });
 
     test("closing lasts about 30 days, and a page without storage still shows and closes the banner", async ({ page, context }) => {

@@ -9,7 +9,7 @@ import {
 } from "../../utils/android-beta";
 
 // Closing the banner hides it for about 30 days: the time it was closed is kept in localStorage.
-const DISMISSED_KEY = "sard-android-beta-banner-closed-at";
+const DISMISSED_KEY = "sard-android-production-banner-closed-at";
 const DISMISS_FOR_MS = 30 * 24 * 60 * 60 * 1000;
 
 /** Whether the reader closed the banner in the last 30 days. Storage can be unavailable (blocked, private mode). */
