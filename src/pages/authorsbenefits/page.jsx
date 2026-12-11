@@ -37,7 +37,7 @@ const MetsardPage = () => {
       <div className="sticky top-0 z-50 border-b border-gray-800/50 backdrop-blur-sm">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex items-center justify-between">
           {/* Logo */}
-          <Link to="/home" className="flex-shrink-0">
+          <Link to="/" className="flex-shrink-0">
             <h1 className="noto-sans-arabic-extrabold text-white text-[32px] md:text-[40px] leading-none cursor-pointer hover:opacity-80 transition-opacity">
               سَرْد
             </h1>

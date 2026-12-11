@@ -435,7 +435,7 @@ const ChapterReaderPage = () => {
         <div className="sticky top-0 z-40 flex items-center px-6 py-4 min-h-[72px]" style={{ backgroundColor: currentTheme.bg, borderBottom: `1px solid ${theme === 'dark' ? '#3C3C3C' : theme === 'light' ? '#E5E5E5' : '#D4C4A8'}` }}>
           {/* Left: SARD Logo + User + Library */}
           <div className="flex items-center gap-6 flex-1">
-            <Link to="/home" className="noto-sans-arabic-extrabold text-[24px] leading-none hover:opacity-80 transition-opacity" style={{ color: currentTheme.text }}>
+            <Link to="/" className="noto-sans-arabic-extrabold text-[24px] leading-none hover:opacity-80 transition-opacity" style={{ color: currentTheme.text }}>
               سَرْد
             </Link>
             

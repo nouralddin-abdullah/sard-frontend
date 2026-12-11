@@ -90,3 +90,18 @@ test("legacy client routes replace history, render Home, and preserve queries", 
     await expect(page.getByRole("heading", { name: "رواية الأسبوع المميزة" })).toBeVisible();
   }
 });
+
+
+test("desktop and mobile Home links always target root with exact active state", async ({ page, context, baseURL }) => {
+  await signIn(context, baseURL);
+  await page.goto("/about");
+  const home = page.getByRole("link", { name: "الرئيسية", exact: true });
+  await expect(home).toHaveAttribute("href", "/");
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(home).toHaveAttribute("href", "/");
+  await expect(home.locator("p")).not.toHaveClass(/text-\[#4A9EFF\]/);
+  await home.click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(home.locator("p")).toHaveClass(/text-\[#4A9EFF\]/);
+});

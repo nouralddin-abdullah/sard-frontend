@@ -153,7 +153,7 @@ for (const width of [390, 1440]) {
       });
     });
 
-    for (const path of ["/", "/home", "/privacy"]) {
+    for (const path of ["/", "/about", "/privacy"]) {
       test(`${path}: the banner is there from the first render at its full height, and moves nothing`, async ({ page }) => {
         await page.goto(path);
         await expect(page.locator("header").first()).toBeAttached();
