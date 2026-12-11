@@ -118,7 +118,7 @@ for (const width of [320, 390, 1440]) {
 
     test("production banner opens Google Play directly in a new tab", async ({ page }) => {
       const errors = watchErrors(page);
-      await page.goto("/home");
+      await page.goto("/");
       const bar = banner(page);
       await expect(bar).toBeVisible();
 
@@ -141,7 +141,7 @@ for (const width of [320, 390, 1440]) {
       await link.click();
       const popup = await popupPromise;
       await expect(popup).toHaveURL(PLAY_URL);
-      await expect(page).toHaveURL("/home");
+      await expect(page).toHaveURL("/");
       await popup.close();
 
       const keyboardPopupPromise = page.waitForEvent("popup");
@@ -149,7 +149,7 @@ for (const width of [320, 390, 1440]) {
       await page.keyboard.press("Enter");
       const keyboardPopup = await keyboardPopupPromise;
       await expect(keyboardPopup).toHaveURL(PLAY_URL);
-      await expect(page).toHaveURL("/home");
+      await expect(page).toHaveURL("/");
       await keyboardPopup.close();
 
       await expect(bar).toHaveAttribute("data-nosnippet", "");
@@ -177,7 +177,7 @@ for (const width of [320, 390, 1440]) {
       }
 
       // Closing it hides it at once, remembers when, and it stays closed on the next load and on other pages.
-      await page.goto("/home");
+      await page.goto("/");
       const before = Date.now();
       await banner(page).getByRole("button", { name: "إخفاء الإعلان" }).click();
       await expect(page.locator("#site-banner")).toHaveCount(0);
@@ -202,7 +202,7 @@ for (const width of [320, 390, 1440]) {
     });
 
     test("production banner ignores the beta dismissal", async ({ page }) => {
-      await page.goto("/home");
+      await page.goto("/");
       await page.evaluate(
         ([legacyKey, productionKey]) => {
           localStorage.setItem(legacyKey, String(Date.now()));
@@ -393,9 +393,12 @@ for (const width of [320, 390, 1440]) {
     });
 
     test("no page scrolls sideways; the screenshots do", async ({ page }) => {
-      for (const path of ["/android", "/home", "/privacy"]) {
+      for (const path of ["/android", "/about", "/privacy"]) {
         await page.goto(path);
-        await expect(page.locator("main").first()).toBeVisible();
+        const ready = path === "/about"
+          ? page.getByRole("heading", { level: 1, name: /اكتشف عالماً من/ })
+          : page.locator("main").first();
+        await expect(ready).toBeVisible();
         expect(await sidewaysOverflow(page), `${path} scrolls sideways`).toBe(0);
       }
 
@@ -459,7 +462,7 @@ test("production banner stays usable at 200 percent zoom", async ({ page }) => {
   });
 
   await mockApi(page);
-  await page.goto("/home");
+  await page.goto("/");
 
   const bar = banner(page);
   const link = bar.getByRole("link", { name: PLAY_LINK_LABEL });

@@ -26,7 +26,7 @@ const EarningsPage = () => {
       {/* Hero Section */}
       <div className="relative flex h-auto min-h-screen w-full flex-col items-center justify-center overflow-hidden">
         <Link 
-          to="/home" 
+          to="/"
           className="absolute top-8 right-8 z-20"
         >
           <h1 className="text-white text-3xl font-bold noto-sans-arabic-extrabold hover:text-[#B76E4F] transition-colors">
