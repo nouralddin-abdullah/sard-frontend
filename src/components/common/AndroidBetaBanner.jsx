@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useLocation } from "react-router-dom";
 import { Smartphone, X } from "lucide-react";
+import "./AndroidBetaBanner.css";
 import {
   ANDROID_BETA_BANNER,
   ANDROID_PLAY_LINK_LABEL,
@@ -54,7 +55,7 @@ const AndroidBetaBanner = () => {
       id="site-banner"
       data-nosnippet=""
       aria-label={ANDROID_BETA_BANNER.label}
-      className="relative z-30 h-(--site-banner-height) border-b border-[#4A9EFF]/25 bg-[#12223D] text-white"
+      className="android-beta-banner relative z-30 h-(--site-banner-height) border-b border-[#4A9EFF]/25 bg-[#12223D] text-white"
     >
       {/* On a phone the text takes two lines beside the button; from 640px it is one line in a centered 32rem. */}
       <div className="flex h-full items-center ps-3 pe-1 sm:px-14">
