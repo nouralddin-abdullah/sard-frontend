@@ -2,7 +2,8 @@
 //   /sitemap.xml                              -> every public page (a sitemap index of /sitemap-N.xml past 50,000 URLs)
 //   /api/og/novel/:slug                       -> the novel's share image (og.jpg made by the API with its cover)
 //   Search engines and link-preview bots get server-rendered HTML of the public pages; everyone else gets the React app:
-//   /, /home                                  -> the landing and home pages
+//   /                                         -> Home; /home permanently redirects here
+//   /about                                    -> the landing page; /about/ permanently redirects here
 //   /genre/:slug[?page=N]                     -> a genre's novels
 //   /profile/:username                        -> a member's profile (and novels, for authors); 301 from an old name
 //   /novel/:slug, /novel/:slug/chapter/:id    -> a novel and its chapters
@@ -21,6 +22,7 @@ import { countLetters, hasRealWikiName, isIndexableWikiEntity, isIndexableWikiLi
 import { LEGAL_PAGES, legalPageAt } from '../src/utils/legal-pages.js';
 import { ANDROID_BETA_NAME, ANDROID_BETA_PATH, ANDROID_PLAY_URL, isAndroidBetaPath } from '../src/utils/android-beta.js';
 import { ANDROID_BETA_PAGE } from '../src/content/android-beta-page.js';
+import { ABOUT_PATH, HOME_PATH, canonicalRedirectTarget } from '../src/utils/site-routes.js';
 import { chapterDate } from '../src/utils/chapter-date.js';
 import { toUtcIso } from '../src/utils/date.js';
 import LEGAL_HTML from './dist/legal-pages.js';
@@ -68,6 +70,10 @@ const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
+    const redirectTarget = canonicalRedirectTarget(url);
+    if (redirectTarget) {
+      return permanentRedirect(redirectTarget);
+    }
 
     const sitemap = url.pathname.match(/^\/sitemap(?:-([1-9][0-9]*))?\.xml$/);
     if (sitemap) {
@@ -99,8 +105,8 @@ export default {
 function crawlerPage(url, env) {
   const path = url.pathname;
   let m;
-  if (path === '/') return () => renderLanding(env);
-  if (/^\/home\/?$/.test(path)) return () => renderHome(env);
+  if (path === HOME_PATH) return () => renderHome(env);
+  if (path === ABOUT_PATH) return () => renderLanding(env);
   const legal = legalPageAt(path);
   if (legal) return () => renderLegal(legal);
   if (isAndroidBetaPath(path)) return () => renderAndroidBeta();
@@ -181,15 +187,15 @@ async function renderLanding(env) {
   return html({
     title: SITE_TITLE,
     description: LANDING_DESCRIPTION,
-    url: `${SITE}/`,
-    jsonLd: [websiteJsonLd()],
+    url: `${SITE}${ABOUT_PATH}`,
+    jsonLd: [],
     partial: !trending.data || !newest.data || !genres.data,
     body: `
   ${siteHeader()}
   <main>
     <h1>${escapeHtml(SITE_TITLE)}</h1>
     <p>سرد منصة عربية لقراءة الروايات وكتابتها. يكتب فيها كتّاب عرب رواياتهم الأصلية في الفانتازيا والرومانسية والغموض والأكشن والخيال العلمي والرعب والمغامرة، وينشرونها فصلاً بعد فصل، ويتابعها القرّاء ويقيّمونها ويناقشونها في التعليقات.</p>
-    <p>ولكل رواية موسوعة يبني فيها كاتبها عالمها: شخصياتها وأماكنها وفصائلها وأسرارها. ابدأ من <a href="/home">الصفحة الرئيسية</a> أو اختر نوعك المفضل.</p>
+    <p>ولكل رواية موسوعة يبني فيها كاتبها عالمها: شخصياتها وأماكنها وفصائلها وأسرارها. ابدأ من <a href="/">الصفحة الرئيسية</a> أو اختر نوعك المفضل.</p>
     ${novelSection('الروايات الأكثر رواجاً', trending.data?.items)}
     ${novelSection('أحدث الروايات', newest.data?.items)}
     ${genreSection(genreList)}
@@ -211,7 +217,7 @@ async function renderHome(env) {
   return html({
     title: HOME_TITLE,
     description: HOME_DESCRIPTION,
-    url: `${SITE}/home`,
+    url: `${SITE}${HOME_PATH}`,
     jsonLd: [websiteJsonLd()],
     partial: !trending.data || !newest.data || !allTime.data || !genres.data,
     body: `
@@ -958,7 +964,7 @@ function siteHeader(trail = []) {
     .map((item) => (item.path ? `<a href="${escapeHtml(item.path)}">${escapeHtml(item.name)}</a>` : `<span>${escapeHtml(item.name)}</span>`))
     .join(' › ');
   return `<header>
-    <nav aria-label="سرد"><a href="/">سرد</a> | <a href="/home">الرئيسية</a> | <a href="/leaderboard">المتصدرون</a></nav>
+    <nav aria-label="سرد"><a href="/">سرد</a> | <a href="/">الرئيسية</a> | <a href="/leaderboard">المتصدرون</a></nav>
     ${crumbs ? `<nav aria-label="مسار التصفح"><a href="/">سرد</a> › ${crumbs}</nav>` : ''}
   </header>`;
 }
@@ -1048,8 +1054,8 @@ async function sitemapUrls(env) {
 
   const newest = latest(novels.map((n) => n.lastModified));
   const urls = [
-    { loc: `${SITE}/`, lastmod: newest, priority: '1.0' },
-    { loc: `${SITE}/home`, lastmod: newest, priority: '0.9' },
+    { loc: `${SITE}${HOME_PATH}`, lastmod: newest, priority: '1.0' },
+    { loc: `${SITE}${ABOUT_PATH}`, priority: '0.5' },
     { loc: `${SITE}/leaderboard`, priority: '0.5' },
     ...LEGAL_PAGES.map((page) => ({ loc: `${SITE}${page.path}`, priority: '0.3' })),
     { loc: `${SITE}${ANDROID_BETA_PATH}`, priority: '0.5' },

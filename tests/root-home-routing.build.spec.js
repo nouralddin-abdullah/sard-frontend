@@ -64,6 +64,10 @@ test("About is the unchanged Landing and never redirects signed-in readers", asy
   await expect(page.getByRole("link", { name: "ابدأ القراءة الآن" })).toHaveAttribute("href", "/");
   await page.waitForLoadState("networkidle");
   await expect(page).toHaveURL(/\/about$/);
+
+  await page.goto("/about/?from=legacy");
+  await expect(page).toHaveURL(/\/about\?from=legacy$/);
+  await expect(page.getByRole("heading", { name: /اكتشف عالماً من/ })).toBeVisible();
 });
 
 for (const width of [390, 1440]) {
