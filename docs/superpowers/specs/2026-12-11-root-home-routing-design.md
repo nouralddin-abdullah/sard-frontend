@@ -1,7 +1,9 @@
 # Root Home and About routing design
 
-**Date:** 2026-12-11  
-**Status:** Approved for implementation  
+**Date:** 2026-12-11
+
+**Status:** Approved for implementation
+
 **Branch:** `refactor/root-home-routing`
 
 ## Decision

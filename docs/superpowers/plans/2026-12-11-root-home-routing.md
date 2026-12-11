@@ -22,6 +22,7 @@
 ## File Map
 
 - Create `src/utils/site-routes.js`: shared path constants, legacy-path matcher, and query-preserving target builder.
+- Create `src/components/common/CanonicalRedirect.jsx`: query-preserving, pathname-aware client compatibility guard.
 - Modify `src/utils/routes.jsx`: root/Home, About, and client fallback routes.
 - Modify `src/pages/home/page.jsx`: root metadata only.
 - Modify `src/pages/landing/page.jsx`: remove authentication redirect; About metadata and root CTAs.
@@ -31,6 +32,8 @@
 - Create `public/_redirects`: Pages fallback redirects.
 - Modify `cloudflare-worker/seo-worker.js`: universal redirects, root/About crawler renderers, metadata, links, Sitemap.
 - Modify `cloudflare-worker/wrangler.toml`: About Worker coverage.
+- Modify `cloudflare-worker/DEPLOYMENT.md`: current route ownership and universal redirect behavior.
+- Modify `public/llms.txt`: canonical root Home link for LLM crawlers.
 - Create `tests/root-home-routing.build.spec.js`: production React route, authentication, link, and metadata tests.
 - Create `cloudflare-worker/tests/root-home-routing.mjs`: redirect matrix, crawler parity, configuration, and Sitemap tests.
 - Modify `tests/android-beta.spec.js` and `tests/android-beta.build.spec.js`: use the new canonical routes without weakening existing assertions.
@@ -41,6 +44,7 @@
 
 **Files:**
 - Create: `src/utils/site-routes.js`
+- Create: `src/components/common/CanonicalRedirect.jsx`
 - Create: `tests/root-home-routing.build.spec.js`
 - Modify: `src/utils/routes.jsx`
 - Modify: `src/pages/home/page.jsx`
@@ -122,6 +126,9 @@ test("About is the unchanged Landing and never redirects signed-in readers", asy
   await expect(page.getByRole("link", { name: "ابدأ القراءة الآن" })).toHaveAttribute("href", "/");
   await page.waitForLoadState("networkidle");
   await expect(page).toHaveURL(/\/about$/);
+  await page.goto("/about/?from=legacy");
+  await expect(page).toHaveURL(/\/about\?from=legacy$/);
+  await expect(page.getByRole("heading", { name: /اكتشف عالماً من/ })).toBeVisible();
 });
 
 for (const width of [390, 1440]) {
@@ -130,6 +137,11 @@ for (const width of [390, 1440]) {
     for (const [path, name] of [["/", "home"], ["/about", "about"]]) {
       await page.goto(path);
       await expect(page.locator("#site-banner")).toBeVisible();
+      await expect(
+        path === "/"
+          ? page.getByRole("heading", { name: "رواية الأسبوع المميزة" })
+          : page.getByRole("heading", { name: /اكتشف عالماً من/ })
+      ).toBeVisible();
       await page.waitForLoadState("networkidle");
       if (SCREENS_DIR) await page.screenshot({ path: `${SCREENS_DIR}/${name}-${width}.png`, fullPage: true });
     }
@@ -154,7 +166,7 @@ Expected before implementation: FAIL; `/` renders Landing, `/about` is not found
 Create `src/utils/site-routes.js`:
 
 ```js
-import { SITE_URL } from "./seo";
+import { SITE_URL } from "./seo.js";
 
 export const HOME_PATH = "/";
 export const ABOUT_PATH = "/about";
@@ -173,23 +185,18 @@ export const canonicalRedirectTarget = (url) => {
 
 - [ ] **Step 3: Wire React routes and query-preserving fallbacks**
 
-In `src/utils/routes.jsx`, import `Navigate` and `useLocation` from `react-router-dom` and the two path constants from `./site-routes`. Define:
+Create `src/components/common/CanonicalRedirect.jsx` so the routes module keeps its Fast Refresh contract. The guard reads both `pathname` and `search`; if `pathname === to` it renders `children ?? null`, otherwise it returns `<Navigate replace to={{ pathname: to, search }} />`.
 
-```jsx
-const CanonicalRedirect = ({ to }) => {
-  const { search } = useLocation();
-  return <Navigate replace to={{ pathname: to, search }} />;
-};
-```
+React Router also matches `/about` with the `/about/` route. Therefore both About entries use the guard with Landing as its child: canonical `/about` renders Landing, while only the different `/about/` pathname redirects. Keeping the redirect component in `routes.jsx` itself triggers `react-refresh/only-export-components`.
 
-Use these page entries in place of the current `/` and `/home` entries:
+Import that component and the two path constants in `src/utils/routes.jsx`. Use these page entries in place of the current `/` and `/home` entries:
 
 ```jsx
 { url: HOME_PATH, component: <HomePage /> },
-{ url: ABOUT_PATH, component: <LandingPage /> },
+{ url: ABOUT_PATH, component: <CanonicalRedirect to={ABOUT_PATH}><LandingPage /></CanonicalRedirect> },
 { url: "/home", component: <CanonicalRedirect to={HOME_PATH} /> },
 { url: "/home/", component: <CanonicalRedirect to={HOME_PATH} /> },
-{ url: "/about/", component: <CanonicalRedirect to={ABOUT_PATH} /> },
+{ url: "/about/", component: <CanonicalRedirect to={ABOUT_PATH}><LandingPage /></CanonicalRedirect> },
 ```
 
 - [ ] **Step 4: Assign metadata to the canonical pages**
@@ -220,7 +227,7 @@ Run:
 
 ```bash
 npx playwright test tests/root-home-routing.build.spec.js --workers=1 --reporter=line
-npx eslint src/utils/site-routes.js src/utils/routes.jsx src/pages/home/page.jsx src/pages/landing/page.jsx tests/root-home-routing.build.spec.js
+npx eslint src/components/common/CanonicalRedirect.jsx src/utils/site-routes.js src/utils/routes.jsx src/pages/home/page.jsx src/pages/landing/page.jsx tests/root-home-routing.build.spec.js
 ```
 
 Expected: 5/5 browser tests PASS and ESLint exits 0.
@@ -228,7 +235,7 @@ Expected: 5/5 browser tests PASS and ESLint exits 0.
 - [ ] **Step 6: Commit**
 
 ```bash
-git add src/utils/site-routes.js src/utils/routes.jsx src/pages/home/page.jsx src/pages/landing/page.jsx tests/root-home-routing.build.spec.js
+git add src/components/common/CanonicalRedirect.jsx src/utils/site-routes.js src/utils/routes.jsx src/pages/home/page.jsx src/pages/landing/page.jsx tests/root-home-routing.build.spec.js
 git commit -m "Make root the Home page and add About"
 ```
 
@@ -301,7 +308,7 @@ Change only the link targets in:
 
 - [ ] **Step 3: Migrate existing Android tests without weakening them**
 
-In `tests/android-beta.spec.js`, replace canonical Home visits and URL expectations from `/home` to `/`; replace the horizontal-overflow path `/home` with `/about` so Landing remains covered. Keep `/android`, `/privacy`, all Play-link assertions, banner timings, and viewport coverage unchanged.
+In `tests/android-beta.spec.js`, replace canonical Home visits and URL expectations from `/home` to `/`; replace the horizontal-overflow path `/home` with `/about` so Landing remains covered. Landing has no `main` element, so use its existing hero `h1` as the About readiness locator while keeping the horizontal-overflow assertion unchanged. Keep `/android`, `/privacy`, all Play-link assertions, banner timings, and viewport coverage unchanged.
 
 In `tests/android-beta.build.spec.js`, change the layout-shift matrix from `["/", "/home", "/privacy"]` to `["/", "/about", "/privacy"]`. Keep the zero-shift assertions unchanged.
 
@@ -316,7 +323,7 @@ npx playwright test tests/android-beta.build.spec.js --workers=1 --reporter=line
 npx eslint src/components/common/Header.jsx src/components/common/MobileNavigation.jsx src/pages/earnings/page.jsx src/pages/authorsbenefits/page.jsx src/pages/novel/chapter-reader.jsx tests/root-home-routing.build.spec.js tests/android-beta.spec.js tests/android-beta.build.spec.js
 ```
 
-Expected: routing 6/6, Android browser 20/20, Android build 8/8, ESLint exit 0.
+Expected: routing 6/6, Android browser 20/20, Android build 8/8. All listed files lint cleanly except the chapter reader's existing `handleFollowToggle` error and `trackProgressMutation` warning; confirm both reproduce from `main` and leave that unrelated behavior unchanged.
 
 - [ ] **Step 5: Commit**
 
@@ -333,6 +340,8 @@ git commit -m "Point site navigation to the canonical root"
 - Create: `public/_redirects`
 - Modify: `cloudflare-worker/seo-worker.js`
 - Modify: `cloudflare-worker/wrangler.toml`
+- Modify: `cloudflare-worker/DEPLOYMENT.md`
+- Modify: `public/llms.txt`
 - Create: `cloudflare-worker/tests/root-home-routing.mjs`
 
 **Interfaces:**
@@ -424,6 +433,9 @@ test("Pages and Worker configuration cover the same canonical routes", async () 
   assert.ok(redirects.includes("/about/ /about 301"));
   const wrangler = await readFile(new URL("../wrangler.toml", import.meta.url), "utf8");
   assert.ok(wrangler.includes('pattern = "www.sardnovels.com/about*"'));
+  const llms = await readFile(new URL("../../public/llms.txt", import.meta.url), "utf8");
+  assert.ok(llms.includes(`[الصفحة الرئيسية](${SITE}/)`));
+  assert.equal(llms.includes(`${SITE}/home`), false);
 });
 
 test("sitemap contains canonical root and About only once and excludes redirects", async () => {
@@ -520,7 +532,7 @@ Expected: Worker 6/6 including the two Android tests, React routing 6/6, ESLint 
 - [ ] **Step 6: Commit**
 
 ```bash
-git add public/_redirects cloudflare-worker/seo-worker.js cloudflare-worker/wrangler.toml cloudflare-worker/tests/root-home-routing.mjs
+git add public/_redirects public/llms.txt cloudflare-worker/seo-worker.js cloudflare-worker/DEPLOYMENT.md cloudflare-worker/wrangler.toml cloudflare-worker/tests/root-home-routing.mjs
 git commit -m "Redirect legacy Home and align crawler routes"
 ```
 
@@ -556,10 +568,10 @@ npx playwright test tests/android-beta.spec.js --workers=2 --reporter=line
 npx playwright test tests/android-beta.build.spec.js --workers=1 --reporter=line
 node --test cloudflare-worker/tests/*.mjs
 npm run build
-npx eslint src/utils/site-routes.js src/utils/routes.jsx src/pages/home/page.jsx src/pages/landing/page.jsx src/components/common/Header.jsx src/components/common/MobileNavigation.jsx src/pages/earnings/page.jsx src/pages/authorsbenefits/page.jsx src/pages/novel/chapter-reader.jsx cloudflare-worker/seo-worker.js cloudflare-worker/tests/root-home-routing.mjs tests/root-home-routing.build.spec.js tests/android-beta.spec.js tests/android-beta.build.spec.js
+npx eslint src/components/common/CanonicalRedirect.jsx src/utils/site-routes.js src/utils/routes.jsx src/pages/home/page.jsx src/pages/landing/page.jsx src/components/common/Header.jsx src/components/common/MobileNavigation.jsx src/pages/earnings/page.jsx src/pages/authorsbenefits/page.jsx src/pages/novel/chapter-reader.jsx cloudflare-worker/seo-worker.js cloudflare-worker/tests/root-home-routing.mjs tests/root-home-routing.build.spec.js tests/android-beta.spec.js tests/android-beta.build.spec.js
 ```
 
-Expected: every focused test passes, build exits 0, and ESLint exits 0. Do not describe the repo's pre-existing unrelated lint debt as introduced by this branch.
+Expected: every focused test passes and the build exits 0. Focused ESLint is clean except the chapter reader diagnostics and Landing's `searchPhrases` dependency warning, all reproduced on `main`; repo-wide lint retains its existing unrelated debt. Do not describe either pre-existing lint set as introduced by this branch.
 
 - [ ] **Step 3: Verify visual parity without changing content order**
 

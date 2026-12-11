@@ -78,6 +78,9 @@ test("Pages and Worker configuration cover the same canonical routes", async () 
   assert.ok(redirects.includes("/about/ /about 301"));
   const wrangler = await readFile(new URL("../wrangler.toml", import.meta.url), "utf8");
   assert.ok(wrangler.includes('pattern = "www.sardnovels.com/about*"'));
+  const llms = await readFile(new URL("../../public/llms.txt", import.meta.url), "utf8");
+  assert.ok(llms.includes(`[الصفحة الرئيسية](${SITE}/)`));
+  assert.equal(llms.includes(`${SITE}/home`), false);
 });
 
 test("sitemap contains canonical root and About only once and excludes redirects", async () => {

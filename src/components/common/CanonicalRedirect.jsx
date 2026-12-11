@@ -1,5 +1,7 @@
 import { Navigate, useLocation } from "react-router-dom";
 
+// React Router also matches "/about" with its "/about/" route. Compare the actual pathname so the canonical
+// route renders its page, while only a different legacy pathname is redirected (with its query intact).
 const CanonicalRedirect = ({ to, children }) => {
   const { pathname, search } = useLocation();
 

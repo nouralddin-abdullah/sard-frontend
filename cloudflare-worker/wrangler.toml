@@ -12,9 +12,9 @@ API_URL = "https://api-sareed.runasp.net"
 command = "node build-legal-pages.mjs"
 watch_dir = "../src/content/legal"
 
-# Routes: the worker answers crawlers on the public pages below and passes every other request (and every
-# non-crawler visitor) straight through to the web app. A pattern without a trailing * matches that exact URL only
-# (no query string), so "/" is the home page alone rather than the whole site.
+# Routes: the worker answers crawlers on the public pages below, permanently redirects legacy Home/About URLs for
+# everyone, and passes other canonical non-crawler requests to the web app. A pattern without a trailing * matches
+# that exact URL only (no query string), so "/" is the home page alone rather than the whole site.
 [[routes]]
 pattern = "www.sardnovels.com/"
 zone_name = "sardnovels.com"

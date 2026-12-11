@@ -105,7 +105,7 @@ const MobileNavigation = () => {
             className="flex flex-col items-center justify-center gap-0.5 flex-1 py-1 transition-all"
           >
             <div className={`relative rounded-full px-4 py-1.5 transition-all ${
-              isActive('/') 
+              isActive('/')
                 ? 'bg-[#4A9EFF]/20' 
                 : ''
             }`}>
