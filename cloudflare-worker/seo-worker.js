@@ -8,7 +8,7 @@
 //   /novel/:slug, /novel/:slug/chapter/:id    -> a novel and its chapters
 //   /novel/:novelId/wikipedia[/:entityId]     -> the novel's wiki (موسوعة الرواية) and its entries
 //   /privacy, /terms, /guidelines             -> the legal pages: the owner's texts in src/content/legal, in full
-//   /android                                  -> the Android beta's join page, from src/content/android-beta-page.js
+//   /android                                  -> the Android app's production page, from src/content/android-beta-page.js
 // Crawler HTML and the sitemap are cached for an hour, share images for a week. Anything made without all of its data
 // (an API call failed) is cached for five minutes only, so a hiccup isn't served as the real page for long.
 // Page titles and descriptions, genre names and the wiki thin-page rule come from the web app's own modules (src/utils),
@@ -19,8 +19,8 @@ import { translateGenre } from '../src/utils/translate-genre.js';
 import { GENRES } from '../src/utils/genreSections.js';
 import { countLetters, hasRealWikiName, isIndexableWikiEntity, isIndexableWikiListEntry } from '../src/utils/wiki-pages.js';
 import { LEGAL_PAGES, legalPageAt } from '../src/utils/legal-pages.js';
-import { ANDROID_BETA_NAME, ANDROID_BETA_PATH, isAndroidBetaPath } from '../src/utils/android-beta.js';
-import { ANDROID_BETA_PAGE, EMAIL_URL, SUPPORT_EMAIL, WHATSAPP_NUMBER, WHATSAPP_URL } from '../src/content/android-beta-page.js';
+import { ANDROID_BETA_NAME, ANDROID_BETA_PATH, ANDROID_PLAY_URL, isAndroidBetaPath } from '../src/utils/android-beta.js';
+import { ANDROID_BETA_PAGE } from '../src/content/android-beta-page.js';
 import { chapterDate } from '../src/utils/chapter-date.js';
 import { toUtcIso } from '../src/utils/date.js';
 import LEGAL_HTML from './dist/legal-pages.js';
@@ -285,12 +285,12 @@ ${LEGAL_HTML[page.key]}
   });
 }
 
-// ─── The Android beta ───
+// ─── The Android app ───
 
-/** The join page of the Android beta: the texts and pictures the app's page shows (src/content/android-beta-page.js). */
+/** The Android app's production page: the texts and pictures the app's page shows (src/content/android-beta-page.js). */
 function renderAndroidBeta() {
   const page = ANDROID_BETA_PAGE;
-  const { hero, features, gallery, join, testers, faq } = page;
+  const { hero, features, gallery, download, faq } = page;
   const url = `${SITE}${page.path}`;
   const picture = (image, alt, lazy) =>
     `<img src="${escapeHtml(image.src)}" width="${image.width}" height="${image.height}" alt="${escapeHtml(alt)}"${lazy ? ' loading="lazy"' : ''}>`;
@@ -308,7 +308,7 @@ function renderAndroidBeta() {
     <article>
       <h1>${escapeHtml(hero.title)}</h1>
       <p>${escapeHtml(hero.text)}</p>
-      <p><a href="#${join.id}">${escapeHtml(hero.cta)}</a></p>
+      <p><a href="${escapeHtml(ANDROID_PLAY_URL)}" target="_blank" rel="noopener noreferrer">${escapeHtml(hero.cta)}</a></p>
       <p>${picture(hero.image, hero.image.alt, false)}</p>
       <section>
         <h2>${escapeHtml(features.heading)}</h2>
@@ -320,17 +320,10 @@ ${list(features.items)}
         <h2>${escapeHtml(gallery.heading)}</h2>
 ${gallery.shots.map((shot) => `        <figure>${picture(shot, gallery.alt(shot), true)}<figcaption>${escapeHtml(shot.caption)}</figcaption></figure>`).join('\n')}
       </section>
-      <section id="${join.id}">
-        <h2>${escapeHtml(join.heading)}</h2>
-        <p>${escapeHtml(join.text)}</p>
-        <p><a href="${escapeHtml(WHATSAPP_URL)}">${escapeHtml(join.whatsapp)}</a> | <a href="${escapeHtml(EMAIL_URL)}">${escapeHtml(join.email)}</a></p>
-        <p>${escapeHtml(join.whatsappLabel)}: <bdi dir="ltr">${escapeHtml(WHATSAPP_NUMBER)}</bdi><br>${escapeHtml(join.emailLabel)}: <bdi dir="ltr">${escapeHtml(SUPPORT_EMAIL)}</bdi></p>
-      </section>
-      <section>
-        <h2>${escapeHtml(testers.heading)}</h2>
-        <ul>
-${list(testers.items)}
-        </ul>
+      <section id="${download.id}">
+        <h2>${escapeHtml(download.heading)}</h2>
+        <p>${escapeHtml(download.text)}</p>
+        <p><a href="${escapeHtml(ANDROID_PLAY_URL)}" target="_blank" rel="noopener noreferrer">${escapeHtml(download.cta)}</a></p>
       </section>
       <section>
         <h2>${escapeHtml(faq.heading)}</h2>
@@ -1022,7 +1015,7 @@ function profilePath(userName) {
 // ─── Sitemap ───
 
 // Everything a search engine should index: home pages, genres, novels and their chapters, the authors' profiles, the
-// wiki pages with real content, the legal pages and the Android beta's join page. An API from before the author/genre/wiki fields still gives novels
+// wiki pages with real content, the legal pages and the Android app's production page. An API from before the author/genre/wiki fields still gives novels
 // and chapters, with the genres from the genre list.
 async function renderSitemap(env, part) {
   const urls = await sitemapUrls(env);

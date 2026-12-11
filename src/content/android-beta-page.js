@@ -1,27 +1,11 @@
 // The Android app's production page (/android): its texts and pictures. The web app's page (pages/android) and the SEO
 // worker's crawler page (cloudflare-worker/seo-worker.js) both use this module. The page's address and name are in
-// utils/android-beta.js. Keep this module free of browser APIs. The legacy join, testers and contact exports remain
-// temporarily for the worker, but React no longer renders them.
+// utils/android-beta.js. Keep this module free of browser APIs.
 //
 // Texts marked "owner" are the owner's, as written in the issue «جرّب تطبيق سرد لأندرويد»; don't reword them.
 
 import { SITE_URL } from "../utils/seo.js";
 import { ANDROID_BETA_NAME, ANDROID_BETA_PATH } from "../utils/android-beta.js";
-
-// ─── Contact ───
-
-/** The number and address testers write to, as the page shows them. */
-export const WHATSAPP_NUMBER = "+20 104 421 6091";
-export const SUPPORT_EMAIL = "support@sardnovels.com";
-
-const WHATSAPP_MESSAGE = "مرحبًا، أريد الانضمام لتجربة تطبيق سرد لأندرويد. بريدي على Google Play هو: "; // owner
-const EMAIL_SUBJECT = "الانضمام لتجربة تطبيق سرد"; // owner
-
-/** Opens a chat with the message typed in (wa.me takes the number as digits only, country code first). */
-export const WHATSAPP_URL = `https://wa.me/${WHATSAPP_NUMBER.replace(/\D/g, "")}?text=${encodeURIComponent(WHATSAPP_MESSAGE)}`;
-
-/** Opens a new e-mail with the subject filled in. */
-export const EMAIL_URL = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(EMAIL_SUBJECT)}`;
 
 // ─── Images ───
 
@@ -96,26 +80,6 @@ export const ANDROID_BETA_PAGE = {
     heading: "حمّل سرد لأندرويد",
     text: "التطبيق متاح الآن للجميع على Google Play. حمّله على هاتفك وسجّل الدخول بالحساب نفسه لتصل إلى مكتبتك وقوائم قراءتك.",
     cta: "حمّل التطبيق من Google Play",
-  },
-
-  join: {
-    id: "join",
-    heading: "كيف تنضم إلى التجربة؟",
-    text: "التجربة مفتوحة لمستخدمي أندرويد. لتنضم أرسل لنا بريد Google الذي تستخدمه على هاتفك، وسنضيفك ونرسل لك رابط التحميل من Google Play.", // owner
-    whatsapp: "راسلنا على واتساب", // owner
-    email: "راسلنا بالبريد", // owner
-    whatsappLabel: "واتساب",
-    emailLabel: "البريد",
-  },
-
-  testers: {
-    heading: "ما نطلبه من المختبِرين",
-    // owner
-    items: [
-      { key: "stay", text: "ابقَ مشتركًا في التجربة واحتفظ بالتطبيق مثبّتًا لمدة 14 يومًا على الأقل." },
-      { key: "use", text: "استخدمه كعادتك: اقرأ، وجرّب المكتبة والتعليقات ومشاركة الاقتباسات." },
-      { key: "feedback", text: "أخبرنا بما أعجبك وما لم يعجبك من داخل Google Play أو عبر البريد." },
-    ],
   },
 
   faq: {
