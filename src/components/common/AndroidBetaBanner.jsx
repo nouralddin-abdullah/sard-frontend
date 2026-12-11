@@ -1,7 +1,12 @@
 import { useState } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { useLocation } from "react-router-dom";
 import { Smartphone, X } from "lucide-react";
-import { ANDROID_BETA_BANNER, ANDROID_BETA_PATH, isAndroidBetaPath } from "../../utils/android-beta";
+import {
+  ANDROID_BETA_BANNER,
+  ANDROID_PLAY_LINK_LABEL,
+  ANDROID_PLAY_URL,
+  isAndroidBetaPath,
+} from "../../utils/android-beta";
 
 // Closing the banner hides it for about 30 days: the time it was closed is kept in localStorage.
 const DISMISSED_KEY = "sard-android-beta-banner-closed-at";
@@ -27,8 +32,8 @@ const rememberClosed = () => {
 };
 
 /**
- * The invitation to the Android beta, above every page but the join page it links to (/android). It is in the page's
- * first render, never added or removed by an effect after the page shows, and its height is fixed (index.css), so it
+ * The direct link to the Android app on Google Play, above every page but the legacy join page (/android). It is in the
+ * page's first render, never added or removed by an effect after the page shows, and its height is fixed (index.css), so it
  * doesn't move the page; closing it (a click) is the only thing that does. Nothing inside it moves either: the text
  * fills a box of its own, so a web font arriving late only redraws the letters. It isn't a heading, and data-nosnippet
  * keeps its text out of search results. The page's own fixed boxes sit below it (their z-index is 40 and up).
@@ -37,8 +42,7 @@ const AndroidBetaBanner = () => {
   const { pathname } = useLocation();
   const [closed, setClosed] = useState(closedRecently);
 
-  // Routes match without regard to case, so /Android is the join page too.
-  if (closed || isAndroidBetaPath(pathname.toLowerCase())) return null;
+  if (closed || isAndroidBetaPath(pathname)) return null;
 
   const close = () => {
     rememberClosed();
@@ -54,8 +58,11 @@ const AndroidBetaBanner = () => {
     >
       {/* On a phone the text takes two lines beside the button; from 640px it is one line in a centered 32rem. */}
       <div className="flex h-full items-center ps-3 pe-1 sm:px-14">
-        <Link
-          to={ANDROID_BETA_PATH}
+        <a
+          href={ANDROID_PLAY_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={ANDROID_PLAY_LINK_LABEL}
           className="group flex h-full min-w-0 flex-1 items-center gap-3 rounded-md sm:mx-auto sm:max-w-lg focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#4A9EFF]"
         >
           <Smartphone className="hidden h-5 w-5 flex-shrink-0 text-[#4A9EFF] sm:block" aria-hidden="true" />
@@ -65,7 +72,7 @@ const AndroidBetaBanner = () => {
           <span className="flex-shrink-0 whitespace-nowrap rounded-full bg-[#4A9EFF] px-3 py-1 text-[13px] leading-5 noto-sans-arabic-bold text-white transition-colors group-hover:bg-[#3A8EEF]">
             {ANDROID_BETA_BANNER.button}
           </span>
-        </Link>
+        </a>
         <button
           type="button"
           onClick={close}

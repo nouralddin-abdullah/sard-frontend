@@ -1,4 +1,4 @@
-/* global Buffer */
+/* global Buffer, process */
 import { test, expect } from "@playwright/test";
 
 // The Android beta: the banner above every page but the join page, and the join page at /android. The texts below are
@@ -8,7 +8,26 @@ import { test, expect } from "@playwright/test";
 
 const API = "https://api-sareed.runasp.net";
 
-const BANNER_TEXT = "تطبيق سرد لأندرويد في مرحلة التجربة — انضم إلى المختبِرين";
+const PLAY_URL =
+  "https://play.google.com/store/apps/details?id=com.sardnovels.app&pcampaignid=web_share";
+const PLAY_LINK_LABEL =
+  "حمّل تطبيق سرد لأندرويد من Google Play (يفتح في تبويب جديد)";
+const BANNER_TEXT =
+  "تطبيق سرد لأندرويد متاح الآن على Google Play";
+const SCREENS_DIR = process.env.ANDROID_PRODUCTION_SCREENS_DIR;
+
+const screenshot = async (
+  page,
+  name,
+  { locator, label = page.viewportSize().width } = {}
+) => {
+  if (!SCREENS_DIR) return;
+  const path = `${SCREENS_DIR}/${name}-${label}.png`;
+  await (locator
+    ? locator.screenshot({ path })
+    : page.screenshot({ path, fullPage: true }));
+};
+
 const CLOSED_KEY = "sard-android-beta-banner-closed-at";
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -91,7 +110,7 @@ const banner = (page) => page.getByRole("complementary", { name: "تطبيق س�
 const sidewaysOverflow = (page) =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
-for (const width of [390, 1440]) {
+for (const width of [320, 390, 1440]) {
   const phone = width < 600;
 
   test.describe(`Android beta at ${width}px`, () => {
@@ -101,13 +120,42 @@ for (const width of [390, 1440]) {
       await mockApi(page);
     });
 
-    test("the banner is above every page but /android, links there, and stays closed after a reload", async ({ page }) => {
+    test("production banner opens Google Play directly in a new tab", async ({ page }) => {
       const errors = watchErrors(page);
       await page.goto("/home");
       const bar = banner(page);
       await expect(bar).toBeVisible();
-      await expect(bar.getByRole("link")).toHaveAttribute("href", "/android");
-      await expect(bar.getByRole("link")).toHaveText(`${BANNER_TEXT}انضم الآن`);
+
+      const link = bar.getByRole("link", { name: PLAY_LINK_LABEL });
+      await expect(link).toHaveAttribute("href", PLAY_URL);
+      await expect(link).toHaveAttribute("target", "_blank");
+      await expect(link).toHaveAttribute("rel", "noopener noreferrer");
+      await expect(link).toHaveText(`${BANNER_TEXT}حمّل التطبيق`);
+      await screenshot(page, "home-banner", { locator: bar });
+
+      await page.context().route(PLAY_URL, (route) =>
+        route.fulfill({
+          status: 200,
+          contentType: "text/html",
+          body: "<!doctype html><title>Google Play test</title>",
+        })
+      );
+
+      const popupPromise = page.waitForEvent("popup");
+      await link.click();
+      const popup = await popupPromise;
+      await expect(popup).toHaveURL(PLAY_URL);
+      await expect(page).toHaveURL("/home");
+      await popup.close();
+
+      const keyboardPopupPromise = page.waitForEvent("popup");
+      await link.focus();
+      await page.keyboard.press("Enter");
+      const keyboardPopup = await keyboardPopupPromise;
+      await expect(keyboardPopup).toHaveURL(PLAY_URL);
+      await expect(page).toHaveURL("/home");
+      await keyboardPopup.close();
+
       await expect(bar).toHaveAttribute("data-nosnippet", "");
       // Not a heading, and holding none: it must not be the first heading text a crawler reads.
       await expect(bar.locator("h1, h2, h3, h4, h5, h6")).toHaveCount(0);
@@ -126,11 +174,6 @@ for (const width of [390, 1440]) {
       await page.goto("/privacy");
       await expect(banner(page)).toBeVisible();
 
-      // The whole banner is the link to the join page, which has no banner.
-      await banner(page).getByText(BANNER_TEXT).click();
-      await expect(page).toHaveURL("/android");
-      await expect(page.getByRole("heading", { level: 1, name: "سرد على هاتفك" })).toBeVisible();
-      await expect(page.locator("#site-banner")).toHaveCount(0);
       for (const path of ["/android", "/android/", "/Android"]) {
         await page.goto(path);
         await expect(page.getByRole("heading", { level: 1, name: "سرد على هاتفك" })).toBeVisible();
@@ -377,3 +420,39 @@ for (const width of [390, 1440]) {
     });
   });
 }
+
+test("production banner stays usable at 200 percent zoom", async ({ page }) => {
+  const client = await page.context().newCDPSession(page);
+  await client.send("Emulation.setDeviceMetricsOverride", {
+    width: 720,
+    height: 450,
+    deviceScaleFactor: 2,
+    mobile: false,
+    screenWidth: 1440,
+    screenHeight: 900,
+  });
+
+  await mockApi(page);
+  await page.goto("/home");
+
+  const bar = banner(page);
+  const link = bar.getByRole("link", { name: PLAY_LINK_LABEL });
+  const close = bar.getByRole("button", { name: "إخفاء الإعلان" });
+
+  await expect(bar).toBeVisible();
+  await expect(link).toBeVisible();
+  await expect(close).toBeVisible();
+  await expect(link).toHaveAttribute("href", PLAY_URL);
+  expect(await sidewaysOverflow(page)).toBe(0);
+
+  const linkBox = await link.boundingBox();
+  const closeBox = await close.boundingBox();
+  const overlaps = !(
+    linkBox.x + linkBox.width <= closeBox.x ||
+    closeBox.x + closeBox.width <= linkBox.x ||
+    linkBox.y + linkBox.height <= closeBox.y ||
+    closeBox.y + closeBox.height <= linkBox.y
+  );
+  expect(overlaps).toBe(false);
+  await screenshot(page, "home-banner", { label: "200-percent" });
+});
