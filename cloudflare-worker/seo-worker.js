@@ -10,6 +10,9 @@
 //   /novel/:novelId/wikipedia[/:entityId]     -> the novel's wiki (موسوعة الرواية) and its entries
 //   /privacy, /terms, /guidelines             -> the legal pages: the owner's texts in src/content/legal, in full
 //   /android                                  -> the Android app's production page, from src/content/android-beta-page.js
+//   /delete-account                           -> what deleting an account does, the app's texts (src/locale/ar)
+// http:// on www permanently redirects to https:// for everyone, before anything else is answered (after the legacy
+// redirects, which already point at https). A novel, chapter, profile, genre or wiki that doesn't exist is a 404.
 // Crawler HTML and the sitemap are cached for an hour, share images for a week. Anything made without all of its data
 // (an API call failed) is cached for five minutes only, so a hiccup isn't served as the real page for long.
 // Page titles and descriptions, genre names and the wiki thin-page rule come from the web app's own modules (src/utils),
@@ -25,6 +28,7 @@ import { ANDROID_BETA_PAGE } from '../src/content/android-beta-page.js';
 import { ABOUT_PATH, HOME_PATH, canonicalRedirectTarget } from '../src/utils/site-routes.js';
 import { chapterDate } from '../src/utils/chapter-date.js';
 import { toUtcIso } from '../src/utils/date.js';
+import TRANSLATION from '../src/locale/ar/translation.json' with { type: 'json' };
 import LEGAL_HTML from './dist/legal-pages.js';
 import {
   SITE_URL as SITE,
@@ -67,12 +71,22 @@ const DEFAULT_IMAGE = { url: DEFAULT_SHARE_IMAGE, type: 'image/jpeg', width: 120
 
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+const SITE_HOST = new URL(SITE).host;
+const DELETE_ACCOUNT_PATH = '/delete-account'; // as in src/utils/routes.jsx; Google Play lists this URL
+const DELETE_ACCOUNT_NAME = 'حذف الحساب';
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const redirectTarget = canonicalRedirectTarget(url);
     if (redirectTarget) {
       return permanentRedirect(redirectTarget);
+    }
+
+    // People get this redirect from Pages when the worker passes them on; crawlers were answered over http (200).
+    // Only on the site's own host, so the worker still runs under wrangler dev on localhost.
+    if (url.protocol === 'http:' && url.host === SITE_HOST) {
+      return permanentRedirect(`${SITE}${url.pathname}${url.search}`);
     }
 
     const sitemap = url.pathname.match(/^\/sitemap(?:-([1-9][0-9]*))?\.xml$/);
@@ -110,14 +124,22 @@ function crawlerPage(url, env) {
   const legal = legalPageAt(path);
   if (legal) return () => renderLegal(legal);
   if (isAndroidBetaPath(path)) return () => renderAndroidBeta();
+  if (path === DELETE_ACCOUNT_PATH || path === `${DELETE_ACCOUNT_PATH}/`) return () => renderDeleteAccount();
   if ((m = path.match(/^\/genre\/([^/]+)\/?$/))) return () => renderGenre(m[1], url.searchParams, env);
   if ((m = path.match(/^\/profile\/([^/]+)\/?$/))) return () => renderProfile(m[1], env);
   if ((m = path.match(/^\/novel\/([^/]+)\/wikipedia\/?$/))) return () => renderWiki(m[1], env);
   if ((m = path.match(/^\/novel\/([^/]+)\/wikipedia\/([^/]+)\/?$/))) return () => renderWikiEntry(m[1], m[2], env);
-  if ((m = path.match(/^\/novel\/([^/]+)\/chapter\/([0-9a-f-]{36})\/?$/i))) return () => renderChapter(m[1], m[2], env);
+  // Chapter ids are GUIDs; anything else can't be a chapter.
+  if ((m = path.match(/^\/novel\/([^/]+)\/chapter\/([^/]+)\/?$/))) {
+    const [, slug, chapterId] = m;
+    return GUID.test(chapterId) ? () => renderChapter(slug, chapterId, env) : () => notFound();
+  }
   if ((m = path.match(/^\/novel\/([^/]+)\/?$/))) return () => renderNovel(m[1], env);
   return null;
 }
+
+/** The API answers 400 for a slug or user name it can't parse and 404 for one it doesn't know: either way, no page. */
+const isMissing = (status) => status === 400 || status === 404;
 
 // ─── Caching ───
 
@@ -340,6 +362,52 @@ ${faq.items.map((item) => `        <h3>${escapeHtml(item.question)}</h3>\n      
   });
 }
 
+// ─── Account deletion ───
+
+/** What deleting an account does, in the texts the app's /delete-account page shows (deleteAccount in src/locale/ar). */
+function renderDeleteAccount() {
+  const t = TRANSLATION.deleteAccount;
+  const url = `${SITE}${DELETE_ACCOUNT_PATH}`;
+  const section = ({ title, items }) => `<section>
+        <h2>${escapeHtml(title)}</h2>
+        <ul>
+${items.map((item) => `          <li>${escapeHtml(item)}</li>`).join('\n')}
+        </ul>
+      </section>`;
+
+  return html({
+    title: t.metaTitle,
+    description: t.metaDescription,
+    url,
+    jsonLd: [breadcrumbs([{ name: DELETE_ACCOUNT_NAME, url }])],
+    body: `
+  ${siteHeader([{ name: DELETE_ACCOUNT_NAME }])}
+  <main>
+    <article>
+      <h1>${escapeHtml(t.title)}</h1>
+      <p>${escapeHtml(t.intro)}</p>
+      ${section(t.deleted)}
+      ${section(t.anonymized)}
+      ${section(t.lost)}
+      <section>
+        <h2>${escapeHtml(t.signedOut.title)}</h2>
+        <p>${escapeHtml(t.signedOut.text)}</p>
+        <p><a href="/login" rel="nofollow">${escapeHtml(t.signedOut.signIn)}</a></p>
+      </section>
+      <p>${withMailLinks(t.support)}</p>
+    </article>
+  </main>`,
+  });
+}
+
+/** Text with <mail>address</mail> marks (as react-i18next's Trans reads them) -> escaped HTML with mailto links. */
+function withMailLinks(text) {
+  return String(text || '')
+    .split(/<mail>(.*?)<\/mail>/)
+    .map((part, i) => (i % 2 ? `<a href="mailto:${escapeHtml(part)}">${escapeHtml(part)}</a>` : escapeHtml(part)))
+    .join('');
+}
+
 // ─── Genre page ───
 
 async function renderGenre(rawSlug, params, env) {
@@ -443,7 +511,7 @@ async function renderProfile(rawUserName, env) {
   }
 
   const profileRes = await getJson(env, `/api/User/${encodeURIComponent(userName)}`);
-  if (profileRes.status === 404) {
+  if (isMissing(profileRes.status)) {
     return notFound();
   }
   if (!profileRes.data) {
@@ -542,8 +610,11 @@ async function renderProfile(rawUserName, env) {
 // ─── Novel page ───
 
 async function renderNovel(slug, env) {
+  if (!safeDecode(slug).trim()) {
+    return notFound();
+  }
   const novelRes = await getJson(env, `/api/novel/${slug}`);
-  if (novelRes.status === 404) {
+  if (isMissing(novelRes.status)) {
     return notFound();
   }
   if (!novelRes.data) {
@@ -624,8 +695,11 @@ async function renderNovel(slug, env) {
 // ─── Chapter page ───
 
 async function renderChapter(slug, chapterId, env) {
+  if (!safeDecode(slug).trim()) {
+    return notFound();
+  }
   const novelRes = await getJson(env, `/api/novel/${slug}`);
-  if (novelRes.status === 404) {
+  if (isMissing(novelRes.status)) {
     return notFound();
   }
   if (!novelRes.data) {
@@ -637,7 +711,7 @@ async function renderChapter(slug, chapterId, env) {
     getJson(env, `/api/novel/${novel.id}/chapter/${chapterId}`),
     getJson(env, `/api/novel/${novel.id}/chapter`),
   ]);
-  if (chapterRes.status === 404) {
+  if (isMissing(chapterRes.status)) {
     return notFound();
   }
   if (!chapterRes.data) {
@@ -1021,8 +1095,9 @@ function profilePath(userName) {
 // ─── Sitemap ───
 
 // Everything a search engine should index: home pages, genres, novels and their chapters, the authors' profiles, the
-// wiki pages with real content, the legal pages and the Android app's production page. An API from before the author/genre/wiki fields still gives novels
-// and chapters, with the genres from the genre list.
+// wiki pages with real content, the legal pages, the account deletion page and the Android app's production page. An
+// API from before the author/genre/wiki fields still gives novels and chapters, with the genres from the genre list.
+// Pages that are noindex stay out (the leaderboard, help, contests: docs/seo/indexing-decisions.md).
 async function renderSitemap(env, part) {
   const urls = await sitemapUrls(env);
   if (!urls) {
@@ -1056,8 +1131,8 @@ async function sitemapUrls(env) {
   const urls = [
     { loc: `${SITE}${HOME_PATH}`, lastmod: newest, priority: '1.0' },
     { loc: `${SITE}${ABOUT_PATH}`, priority: '0.5' },
-    { loc: `${SITE}/leaderboard`, priority: '0.5' },
     ...LEGAL_PAGES.map((page) => ({ loc: `${SITE}${page.path}`, priority: '0.3' })),
+    { loc: `${SITE}${DELETE_ACCOUNT_PATH}`, priority: '0.3' },
     { loc: `${SITE}${ANDROID_BETA_PATH}`, priority: '0.5' },
   ];
 

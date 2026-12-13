@@ -30,7 +30,7 @@ const MAX_HOPS = 10;
 const TIMEOUT_MS = 30000;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const LINK_DROP = 0.2; // internal links dropping by more than this share is a regression
-const HEADERS_KEPT = ['content-type', 'x-rendered-by', 'x-robots-tag', 'cache-control', 'x-sard-partial', 'cf-cache-status'];
+const HEADERS_KEPT = ['content-type', 'x-rendered-by', 'x-robots-tag', 'link', 'cache-control', 'x-sard-partial', 'cf-cache-status'];
 
 // ─── Command line ───
 
@@ -324,7 +324,8 @@ function extractHtml(source, pageUrl) {
     } catch {
       continue;
     }
-    if (!/^https?:$/.test(u.protocol) || !SITE_HOSTS.has(u.host)) {
+    // The page's own host counts as the site too (a run against a local worker or a preview resolves "/..." there).
+    if (!/^https?:$/.test(u.protocol) || !(SITE_HOSTS.has(u.host) || u.host === new URL(pageUrl).host)) {
       external++;
       continue;
     }
@@ -417,6 +418,9 @@ function compareFetch(b, c, add) {
   if (b.headers?.['x-robots-tag'] !== c.headers?.['x-robots-tag']) {
     add('regression', `X-Robots-Tag ${b.headers?.['x-robots-tag'] ?? '(none)'} -> ${c.headers?.['x-robots-tag'] ?? '(none)'}`);
   }
+  if (b.headers?.link !== c.headers?.link) {
+    add('change', `Link header ${b.headers?.link ?? '(none)'} -> ${c.headers?.link ?? '(none)'}`);
+  }
   if (b.headers?.['x-rendered-by'] !== c.headers?.['x-rendered-by']) {
     add('change', `X-Rendered-By ${b.headers?.['x-rendered-by'] ?? '(none)'} -> ${c.headers?.['x-rendered-by'] ?? '(none)'}`);
   }
@@ -465,8 +469,27 @@ function compareFetch(b, c, add) {
   }
 }
 
-function compareRuns(baseline, current) {
+/**
+ * A run made with another --base (a local worker, a preview) compared as if it had been made against the baseline's:
+ * its URLs and final URLs on that base are moved to the baseline's base. Absolute URLs elsewhere stay as they are.
+ */
+function rebased(run, base) {
+  if (!run.base || !base || run.base === base) return run;
+  const move = (u) => (typeof u === 'string' && u.startsWith(`${run.base}/`) ? `${base}${u.slice(run.base.length)}` : u);
+  return {
+    ...run,
+    base,
+    results: run.results.map((r) => ({
+      ...r,
+      url: move(r.url),
+      fetches: Object.fromEntries(Object.entries(r.fetches).map(([ua, f]) => [ua, { ...f, finalUrl: move(f.finalUrl) }])),
+    })),
+  };
+}
+
+function compareRuns(baseline, currentRun) {
   const findings = [];
+  const current = rebased(currentRun, baseline.base);
   const currentByUrl = new Map(current.results.map((r) => [r.url, r]));
   for (const b of baseline.results) {
     const c = currentByUrl.get(b.url);
