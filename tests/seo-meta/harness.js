@@ -248,6 +248,8 @@ export const readHead = (page) =>
     for (const el of document.querySelectorAll("link[rel]")) {
       const rel = el.getAttribute("rel");
       if (rel === "canonical") canonical.push(el.getAttribute("href"));
+      // Resource hints (a font preload, a preconnect) are about speed, not what search engines read: not compared.
+      else if (/^(preload|modulepreload|prefetch|preconnect|dns-prefetch)$/i.test(rel)) continue;
       else if (el.hasAttribute("data-rh")) add(otherHelmetTags, `link ${rel}`, el.getAttribute("href"));
     }
     const jsonLd = [...document.querySelectorAll('script[type="application/ld+json"]')].map((el) => {

@@ -22,11 +22,12 @@ const BOTTOM_NAV = "(max-width: 767.98px)";
 const READER_PATH = "/novel/:novelSlug/chapter/:chapterId";
 
 const subscribe = (onChange) => {
+  if (typeof window.matchMedia !== "function") return () => {};
   const query = window.matchMedia(BOTTOM_NAV);
   query.addEventListener("change", onChange);
   return () => query.removeEventListener("change", onChange);
 };
-const hasBottomNav = () => window.matchMedia(BOTTOM_NAV).matches;
+const hasBottomNav = () => typeof window.matchMedia === "function" && window.matchMedia(BOTTOM_NAV).matches;
 
 /** The app's one Toaster: inverted, radius 14, no shadow (theme.css block 9), at the bottom centre. */
 const AppToaster = () => {

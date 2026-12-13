@@ -47,7 +47,7 @@ const resolve = (enabled, mode) => {
 
 const derive = (state) => {
   const resolved = resolve(state.enabled, state.mode);
-  return { resolved, applied: state.forced.at(-1)?.theme ?? resolved };
+  return { resolved, applied: state.forced[state.forced.length - 1]?.theme ?? resolved };
 };
 
 /** Puts the theme on <html>. A switch turns transitions off while the new colours land (theme.css), so nothing fades. */

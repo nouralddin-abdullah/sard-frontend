@@ -6,6 +6,8 @@ import "@fontsource/noto-naskh-arabic/arabic-400.css";
 import "@fontsource/noto-naskh-arabic/latin-400.css";
 import "@fontsource/noto-naskh-arabic/arabic-700.css";
 import "@fontsource/noto-naskh-arabic/latin-700.css";
+// The chapter text's face, found early (design system §5.2): without it the text swaps font after the reader's code loads.
+import naskhArabic400 from "@fontsource/noto-naskh-arabic/files/noto-naskh-arabic-arabic-400-normal.woff2?url";
 import "@fontsource/amiri/400.css";
 import "@fontsource/amiri/700.css";
 import "@fontsource/cairo/400.css";
@@ -55,8 +57,6 @@ const ChapterReaderPage = () => {
   
   // Track reading progress (only for authenticated users)
   const trackProgressMutation = useTrackReadingProgress();
-  
-  // Toggle follow mutation
   
   const [showTOC, setShowTOC] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
@@ -368,6 +368,7 @@ const ChapterReaderPage = () => {
   return (
     <div className="relative" style={{ backgroundColor: currentTheme.bg }} dir="rtl">
       <Helmet>
+        <link rel="preload" as="font" type="font/woff2" href={naskhArabic400} crossOrigin="" />
         <title>{`${chapter?.title || 'الفصل'} - ${novel?.title || 'رواية'} | سرد`}</title>
         <meta 
           name="description" 

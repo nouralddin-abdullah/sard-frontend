@@ -56,7 +56,7 @@ const AndroidBetaBanner = () => {
       id="site-banner"
       data-nosnippet=""
       aria-label={ANDROID_BETA_BANNER.label}
-      className="android-beta-banner relative z-30 h-(--site-banner-height) bg-surface-container text-on-surface"
+      className="android-beta-banner relative z-30 h-(--site-banner-height) border-b border-outline-variant bg-surface-container text-on-surface"
     >
       {/* On a phone the text takes two lines beside the button; from 640px it is one line in a centered 32rem. */}
       <div className="flex h-full items-center ps-3 pe-1 sm:px-14">

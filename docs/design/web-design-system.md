@@ -1709,7 +1709,8 @@ The source files are in `sard-app`:
 | File | Content |
 |---|---|
 | `assets/brand/logo_mark.png` | 1415×618, the white «سرد» wordmark on transparent |
-| `tool/brand/notification_mark.png` and `tool/brand/icon_foreground.png` | 453×496, the feathered «س» alone |
+| `tool/brand/notification_mark.png` | 453×496, the feathered «س» alone |
+| `tool/brand/icon_foreground.png` | 1024×1024, the full «سرد» wordmark (the Android adaptive icon's foreground) |
 | `tool/brand/icon_full.png` | 1024×1024, the wordmark on `#1A88FC`; this is the app's launcher and iOS icon |
 
 The Android adaptive icon is the «س» on `#1A88FC`.
@@ -1748,7 +1749,7 @@ potrace logo.pbm -s --flat -o logo.svg
 | `favicon.svg` | The same design as an SVG (if §15.1 produced a vector of «س», or trace `notification_mark.png` the same way). Modern browsers prefer it |
 | `apple-touch-icon.png` (180) | `convert icon_full.png -resize 180x180 apple-touch-icon.png` (full bleed; iOS rounds it) |
 | `icon-192.png`, `icon-512.png` | `icon_full.png` resized. Manifest `purpose: "any"` |
-| `icon-maskable-512.png` | The «س» (`icon_foreground.png`) at 60% on a full-bleed `#1A88FC` square, inside the 80% safe zone, as the Android adaptive icon is |
+| `icon-maskable-512.png` | The wordmark (`icon_foreground.png`) on a full-bleed `#1A88FC` square, inside the 80% safe zone, as the Android adaptive icon is |
 | `logo.png` (same URL) | 512×512, `#1A88FC` wordmark on white, centered at about 70% width. This fixes the invisible Organization logo. Keep the URL: `seo.js` and the worker point to it |
 | `og-default.jpg` (same URL) | Below |
 

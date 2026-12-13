@@ -1,4 +1,6 @@
 @import "tailwindcss";
+/* A stray example page at the repo root; its classes are not part of the site. */
+@source not "../I'mspecial-ex.html";
 /* Sard web tokens, Tailwind mapping, base styles and utilities (docs/design/web-design-system.md §4). */
 @import "./styles/theme.css";
 
@@ -209,14 +211,14 @@ html, body {
 }
 
 *:not(body)::-webkit-scrollbar-thumb {
-  background: var(--surface-container-highest);
+  background: var(--outline);
   border-radius: 10px;
 }
 
 /* For Firefox */
 *:not(body) {
   scrollbar-width: thin;
-  scrollbar-color: var(--surface-container-highest) transparent;
+  scrollbar-color: var(--outline) transparent;
 }
 
 /* Legacy classes for backward compatibility */
