@@ -38,7 +38,7 @@ function mockFetch() {
     const path = decodeURIComponent(url.pathname);
     if (path === `/api/novel/${NOVEL.slug}`) return Response.json(NOVEL);
     if (path === `/api/novel/${NOVEL_ID}/chapter`) return Response.json([{ id: CHAPTER_ID, title: "الفصل الأول" }]);
-    if (path === `/api/novel/${NOVEL_ID}/chapter/${CHAPTER_ID}`) {
+    if (path.toLowerCase() === `/api/novel/${NOVEL_ID}/chapter/${CHAPTER_ID}`) { // GUIDs in any case, as the API
       return Response.json({ id: CHAPTER_ID, title: "الفصل الأول", paragraphs: [{ orderIndex: 0, content: "<p>نص الفصل.</p>" }] });
     }
     if (path.startsWith(`/api/novel/${NOVEL_ID}/chapter/`)) return new Response("Not found", { status: 404 });

@@ -4,7 +4,7 @@
   "description": "",
   "main": "seo-worker.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "node build-legal-pages.mjs && node --test tests/*.mjs"
   },
   "keywords": [],
   "author": "",
