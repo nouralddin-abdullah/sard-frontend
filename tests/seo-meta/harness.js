@@ -217,8 +217,8 @@ export const guardNetwork = async (page, baseURL) => {
 /**
  * What a crawler reads in the page's head, as react-helmet-async left it: title, description, canonical, robots, every
  * og:* and twitter:* tag, the JSON-LD blocks (parsed), the other tags Helmet manages (data-rh: keywords, author,
- * article:*, ...), <html lang/dir>, and the h1 texts (the page's, and the logo's apart). A tag that appears once is a string, a repeated one an array of its
- * values (a duplicate is a change), a missing one null.
+ * article:*, ...), <html lang/dir>, and the h1 texts (the page's own, and the old logo's apart). A tag that appears once
+ * is a string, a repeated one an array of its values (a duplicate is a change), a missing one null.
  */
 export const readHead = (page) =>
   page.evaluate(() => {
