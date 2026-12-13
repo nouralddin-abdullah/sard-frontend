@@ -17,3 +17,14 @@ Sitemap: https://www.sardnovels.com/sitemap.xml
 
 # Crawl-delay for good bots (optional)
 Crawl-delay: 1
+
+# PetalBot (Petal Search) and Baiduspider: kept out of the whole site. Cloudflare's managed robots.txt, which the live
+# /robots.txt serves before this file, already says so (it counts them among the AI training crawlers); this file says
+# the same so the two agree, and the SEO worker renders no page for them (docs/seo/indexing-decisions.md). To let one
+# in: allow it in Cloudflare (AI Crawl Control), delete its group here, and add it back to CRAWLER in
+# cloudflare-worker/seo-worker.js.
+User-agent: PetalBot
+Disallow: /
+
+User-agent: Baiduspider
+Disallow: /

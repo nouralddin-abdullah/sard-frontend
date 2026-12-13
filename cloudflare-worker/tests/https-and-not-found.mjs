@@ -43,6 +43,8 @@ function mockFetch() {
     }
     if (path.startsWith(`/api/novel/${NOVEL_ID}/chapter/`)) return new Response("Not found", { status: 404 });
     if (path.startsWith("/api/novels/")) return Response.json({ items: [] });
+    // The genres' novel lists, read for the novel list's covers (none here).
+    if (/^\/api\/genre\/[^/]+\/novels$/.test(path)) return Response.json({ items: [], totalItemsCount: 0, totalPages: 0 });
     // The novel list (renamed slugs, links between novels).
     if (path === "/api/novel") return Response.json({ totalPages: 1, items: [{ id: NOVEL_ID, slug: NOVEL.slug, title: NOVEL.title }] });
     if (path === "/api/seo/sitemap") return Response.json([]);
@@ -67,7 +69,8 @@ test("http on www is one 301 to https with the same path and query, for every vi
         for (const path of ["/", "/genre/fantasy?page=2", `${novelPath}/chapter/${CHAPTER_ID}`, "/sitemap.xml", "/api/og/novel/x?v=1", "/privacy/", "/android"]) {
           const response = await call(`http://www.sardnovels.com${path}`, { userAgent, method });
           assert.equal(response.status, 301, `${method} ${path} as ${userAgent}`);
-          assert.equal(response.headers.get("Location"), `${SITE}${path}`);
+          // A page address with a trailing slash goes straight to the https address without it (SEO batch 3, P3-6).
+          assert.equal(response.headers.get("Location"), `${SITE}${path === "/privacy/" ? "/privacy" : path}`);
         }
       }
     }

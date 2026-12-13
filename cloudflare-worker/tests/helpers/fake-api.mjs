@@ -1,8 +1,10 @@
 // A fake Sard API, app and edge cache for the worker tests (no network). Answers like the real API: GET /api/novel
 // (the public novel list), /api/seo/sitemap, /api/novel/{slug} (exact slug; 400 for a blank one), /api/novel/by-id/{id}
-// (public novels only), the chapter list and chapters, the wiki list, genres and rankings. Every other request to the
-// API fails the test; requests to the site itself get the app.
+// (public novels only), the chapter list and chapters, the wiki list and entries, genres and their novel lists (with
+// covers), rankings, members (/api/User/{name}) and their novels. Every other request to the API fails the test;
+// requests to the site itself get the app.
 import worker from "../../seo-worker.js";
+import { GENRES } from "../../../src/utils/genreSections.js";
 
 export const SITE = "https://www.sardnovels.com";
 export const API = "https://api.test";
@@ -11,7 +13,8 @@ export const BROWSER = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/53
 
 /**
  * novels: [{ id, slug, title, status, summary, author: { userName, displayName }, genresList: [{ slug, name }],
- * chapters: [{ id, title, paragraphs, isLocked? }], isDraft?, bySlug? (false: the API can't find it by its slug) }].
+ * chapters: [{ id, title, paragraphs, isLocked?, publishedAt?, updatedAt? }], isDraft?, bySlug? (false: the API can't
+ * find it by its slug), createdAt?, coverImageUrl?, wiki?: [entity] }].
  * fail(path, search): a status to answer instead (0: the request fails with no answer), or nothing to answer normally.
  */
 export function fakeApi(novels, { fail = () => undefined } = {}) {
@@ -26,10 +29,15 @@ export function fakeApi(novels, { fail = () => undefined } = {}) {
   const original = globalThis.fetch;
   const pub = novels.filter((n) => !n.isDraft);
   const dto = (n) => {
-    const { chapters = [], bySlug: _bySlug, ...rest } = n;
+    const { chapters = [], bySlug: _bySlug, wiki: _wiki, ...rest } = n;
     return { chapterCount: chapters.length, ...rest };
   };
-  const listItem = (c) => ({ id: c.id, title: c.title, status: "Published", isLocked: Boolean(c.isLocked), paragraphsCount: (c.paragraphs || []).length });
+  const listItem = (c) => ({
+    id: c.id, title: c.title, status: "Published", isLocked: Boolean(c.isLocked), paragraphsCount: (c.paragraphs || []).length,
+    publishedAt: c.publishedAt ?? null,
+  });
+  const authors = new Map(novels.filter((n) => n.author?.userName).map((n) => [n.author.userName.toLowerCase(), n.author]));
+  const userId = (userName) => `user-${userName.toLowerCase()}`;
 
   globalThis.fetch = async (input) => {
     const url = new URL(input instanceof Request ? input.url : String(input));
@@ -41,7 +49,7 @@ export function fakeApi(novels, { fail = () => undefined } = {}) {
     if (failure) return new Response("Failure", { status: failure });
     let m;
     if (path === "/api/novel") {
-      return Response.json({ totalPages: 1, items: pub.map((n) => ({ id: n.id, slug: n.slug, title: n.title })) });
+      return Response.json({ totalPages: 1, items: pub.map((n) => ({ id: n.id, slug: n.slug, title: n.title, createdAt: n.createdAt ?? "2026-01-01T00:00:00" })) });
     }
     if (path === "/api/seo/sitemap") {
       return Response.json(pub.filter((n) => n.chapters?.length).map((n) => ({
@@ -50,7 +58,7 @@ export function fakeApi(novels, { fail = () => undefined } = {}) {
         lastModified: "2026-12-01T00:00:00",
         authorUserName: n.author?.userName,
         genres: (n.genresList || []).map((g) => g.slug),
-        chapters: n.chapters.map((c) => ({ id: c.id, lastModified: "2026-12-01T00:00:00" })),
+        chapters: n.chapters.map((c) => ({ id: c.id, lastModified: c.publishedAt ?? "2026-12-01T00:00:00" })),
         wiki: [],
       })));
     }
@@ -66,20 +74,48 @@ export function fakeApi(novels, { fail = () => undefined } = {}) {
       const novel = novels.find((n) => n.id === m[1].toLowerCase());
       const chapter = novel?.chapters.find((c) => c.id === m[2].toLowerCase());
       if (!chapter) return new Response("Not found", { status: 404 });
-      return Response.json({ id: chapter.id, title: chapter.title, isLocked: Boolean(chapter.isLocked), lockMessage: chapter.lockMessage ?? null, paragraphs: chapter.paragraphs || [] });
+      return Response.json({
+        id: chapter.id, title: chapter.title, isLocked: Boolean(chapter.isLocked), lockMessage: chapter.lockMessage ?? null,
+        paragraphs: chapter.paragraphs || [], publishedAt: chapter.publishedAt ?? null,
+        ...(chapter.updatedAt ? { updatedAt: chapter.updatedAt } : {}),
+      });
     }
     if ((m = path.match(/^\/api\/novel\/([^/]*)$/))) {
       if (!m[1].trim()) return Response.json({ title: "البيانات المرسلة غير صالحة." }, { status: 400 });
       const novel = pub.find((n) => n.slug === m[1] && n.bySlug !== false);
       return novel ? Response.json(dto(novel)) : new Response("Not found", { status: 404 });
     }
-    if (path.startsWith("/api/novels/")) return Response.json({ items: [] });
+    if ((m = path.match(/^\/api\/novels\/([^/]+)\/entities$/))) {
+      return Response.json({ items: novels.find((n) => n.id === m[1].toLowerCase())?.wiki || [] });
+    }
+    if ((m = path.match(/^\/api\/novels\/([^/]+)\/entities\/([^/]+)$/))) {
+      const entity = novels.flatMap((n) => n.wiki || []).find((e) => e.id === m[2].toLowerCase());
+      return entity ? Response.json(entity) : new Response("Not found", { status: 404 });
+    }
+    if ((m = path.match(/^\/api\/User\/([^/]+)$/))) {
+      const author = authors.get(m[1].toLowerCase());
+      if (!author) return new Response("Not found", { status: 404 });
+      return Response.json({ id: userId(author.userName), userName: author.userName, displayName: author.displayName, userBio: author.bio ?? "", createdAt: "2026-01-01T00:00:00", totalFollowers: 3 });
+    }
+    if ((m = path.match(/^\/api\/myworks\/user\/([^/]+)$/))) {
+      const items = pub.filter((n) => n.author && userId(n.author.userName) === m[1]).map(dto);
+      return Response.json({ items, totalItemsCount: items.length });
+    }
     if (path === "/api/genre") return Response.json([]);
     if ((m = path.match(/^\/api\/genre\/([^/]+)\/novels$/))) {
-      const items = pub.filter((n) => n.genresList?.some((g) => g.slug === m[1])).map(dto);
-      return Response.json({ items, totalItemsCount: items.length, totalPages: items.length ? 1 : 0 });
+      // In the order given ("popular"), or newest first by createdAt; paged like the API.
+      // The API's 404 for a genre it doesn't have.
+      if (!GENRES.some((g) => g.slug === m[1])) return new Response("Not found", { status: 404 });
+      const query = new URLSearchParams(url.search);
+      const size = Number(query.get("PageSize") || 10);
+      const page = Number(query.get("PageNumber") || 1);
+      let all = pub.filter((n) => n.genresList?.some((g) => g.slug === m[1]));
+      if (query.get("Sorting") === "newest") all = all.slice().sort((a, b) => String(b.createdAt ?? "").localeCompare(String(a.createdAt ?? "")));
+      const items = all.slice((page - 1) * size, page * size).map(dto);
+      return Response.json({ items, totalItemsCount: all.length, totalPages: Math.ceil(all.length / size) });
     }
-    if (path.startsWith("/api/rankings/")) return Response.json({ items: [] });
+    // Every site-wide list: the public novels with chapters, as given.
+    if (path.startsWith("/api/rankings/")) return Response.json({ items: pub.filter((n) => n.chapters?.length).map(dto) });
     throw new Error(`Unexpected request: ${url}`);
   };
 
