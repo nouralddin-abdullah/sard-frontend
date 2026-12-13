@@ -226,10 +226,25 @@ export const novelTitle = (novel) => {
  * is locked, or download it in the app to read offline), then as much of the summary as fits in about 160 characters.
  * No writer (see novelTitle). novel: the API's novel ({ title, status, summary }); free: every published chapter is free.
  */
+// A summary with at least this many letters leads the description; a shorter one follows the reading sentence.
+const SUMMARY_LEAD_MIN_LETTERS = 60;
+
+/**
+ * A novel page's meta description. The novel's own summary comes first: the title tag already says «رواية … كاملة -
+ * قراءة وتحميل», phones show only the first ~120 characters, and the same opening on every novel is the templated
+ * metadata the claude-seo quality gates warn about. A short reading and download sentence for this novel closes it.
+ * A summary too short to lead follows the full sentence instead.
+ */
 export const novelDescription = (novel, { free = false } = {}) => {
   const { phrase, complete } = novelPhrase(novel);
-  const lead = `اقرأ ${phrase}${complete ? " كاملة" : ""}${free ? " مجاناً" : ""} على سرد، أو حمّلها في التطبيق لتقرأها بدون إنترنت.`;
-  return clip(`${lead} ${plainText(novel?.summary)}`, DESCRIPTION_MAX);
+  const summary = plainText(novel?.summary);
+  const how = `${complete ? " كاملة" : ""}${free ? " مجاناً" : ""}`;
+  if (countLetters(summary) >= SUMMARY_LEAD_MIN_LETTERS) {
+    const tail = `اقرأها${how} على سرد أو حمّلها في التطبيق.`;
+    return `${clip(summary, DESCRIPTION_MAX - tail.length - 1)} ${tail}`;
+  }
+  const lead = `اقرأ ${phrase}${how} على سرد، أو حمّلها في التطبيق لتقرأها بدون إنترنت.`;
+  return clip(summary ? `${lead} ${summary}` : lead, DESCRIPTION_MAX);
 };
 
 /** The words of a novel's download answer that link to the Android app's page. */

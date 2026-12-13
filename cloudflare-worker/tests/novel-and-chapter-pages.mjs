@@ -88,13 +88,17 @@ test("novel title tags: «رواية … كاملة» only when complete, «قر
 
 test("novel descriptions name both intents honestly and stay within 160 characters", () => {
   const novel = { title: "مدينة الضباب (مكتملة)", status: "Completed", author: { displayName: "♡ 𝓛𝓪𝔂𝓪𝓵𝓲 ♡" }, summary: "<p>حكاية حب</p> في مدينة لا ينقشع عنها الضباب. ".repeat(6) };
+  // A real summary leads; the reading and download sentence for this novel closes it.
   const free = novelDescription(novel, { free: true });
-  assert.ok(free.startsWith("اقرأ رواية مدينة الضباب كاملة مجاناً على سرد، أو حمّلها في التطبيق لتقرأها بدون إنترنت. حكاية حب في مدينة"), free);
-  assert.ok(free.length <= 160 && free.endsWith("…"), free);
+  assert.ok(free.startsWith("حكاية حب في مدينة لا ينقشع عنها الضباب."), free);
+  assert.ok(free.endsWith("… اقرأها كاملة مجاناً على سرد أو حمّلها في التطبيق."), free);
+  assert.ok(free.length <= 160, free);
   assert.equal(free.includes("<p>"), false);
-  // Not free (a locked chapter) and not complete: neither word.
+  // A summary too short to lead follows the full sentence. Not free and not complete: neither word.
   const plain = novelDescription({ title: "قلب واحد", status: "Ongoing", summary: "حب." });
   assert.equal(plain, "اقرأ رواية قلب واحد على سرد، أو حمّلها في التطبيق لتقرأها بدون إنترنت. حب.");
+  const none = novelDescription({ title: "قلب واحد", status: "Ongoing" });
+  assert.equal(none, "اقرأ رواية قلب واحد على سرد، أو حمّلها في التطبيق لتقرأها بدون إنترنت.");
 });
 
 test("the download question has an honest answer that matches the novel's status", () => {
