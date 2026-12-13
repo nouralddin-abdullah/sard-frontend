@@ -37,11 +37,100 @@ wikis, the legal pages and `/android`; none of them got a `noindex`.
 | Chapter with fewer than 50 letters and digits in all its paragraphs (`CHAPTER_MIN_LETTERS`, `isThinChapter` in `src/utils/seo.js`) | **noindex, follow** (worker); the page stays (200) | Essentially no text: a chapter titled «.» whose body is «..», an empty test post, a part's title page («الجزء الأول» with one word), a one-line dedication. On 2026-12-13 that is nine chapters. Every paragraph kind counts (text, centered, quoted, picture captions), so books whose chapters are one long centered paragraph are not caught. Locked chapters keep their page and index status: their text is behind the lock, not missing. |
 | Short announcements, apologies, teasers («الرواية الجديدة نزلت», «اعتذار», «اقتباس») | **unchanged** (indexable) | Some earn search clicks; a 150-letter threshold (the wiki's) would have noindexed one with clicks. They wait for a chapter type for announcements (P3-1 in `audit-actions.md`). |
 
-Thin chapters are still listed in `/sitemap.xml` (noindex pages in a sitemap only make Search Console report them):
-`/api/seo/sitemap` gives chapter ids without their text, and reading every chapter would exceed the worker's
-subrequest limit. Backend follow-up: let `GetSitemapEntriesAsync` (Infrastructure/Repositories/NovelsRepository.cs)
-leave out chapters with fewer than 50 letters and digits in their paragraphs (the same count as `isThinChapter`),
-then the sitemap drops them with no worker change.
+Thin chapters are still listed in `/sitemap.xml` (noindex pages in a sitemap only make Search Console report them).
+The worker can't leave them out itself: `/api/seo/sitemap` gives each chapter as `{ id, lastModified }` only, and
+reading every chapter's text would cost one API call per chapter, far past the worker's subrequest limit. **Backend
+change (checked again in batch 3, still needed):** in `GetSitemapEntriesAsync`
+(`Infrastructure/Repositories/NovelsRepository.cs`), leave out of each novel's `Chapters` the published chapters that
+the worker marks `noindex` as thin:
+
+- not locked by early access for a reader who isn't signed in (a locked chapter's page stays indexable: its text is
+  behind the lock, not missing);
+- and fewer than 50 letters and digits (`char.IsLetterOrDigit`) in the text readers see: the `Content` of its text,
+  center and quote paragraphs with the tags stripped and character references decoded, plus image captions; a break
+  counts nothing. That is `isThinChapter(chapterTexts(paragraphs))` with `CHAPTER_MIN_LETTERS` = 50 in
+  `src/utils/seo.js`. Put the rule in a `Domain/Seo/ChapterPages.cs` (`MinLetters = 50`), as `WikiPages` holds the
+  wiki rule, with a note to keep the two in step.
+- Only chapters with `WordsCount` under 50 (or null) can be thin, since every counted word has a letter or digit, so
+  only their paragraphs need loading.
+- Keep the novel itself, its `LastModified` and the `n.Chapters.Count > 0` filter on all its published chapters: a
+  novel whose chapters are all thin keeps its (indexable) page in the sitemap.
+
+The sitemap then drops them with no worker change. The worker's novel list counts chapters from the same response,
+so such chapters also stop counting for the near-duplicate rule and the links between novels (as they should).
+
+## Near-duplicate novels (decided 2026-12-13, SEO batch 3, P3-4)
+
+Some works were uploaded more than once. Nothing is deleted, merged or redirected: the owner and the authors decide
+that (moderation, or a 301 once the backend can retire a slug). The worker only keeps the copies from competing in
+search (`cloudflare-worker/near-duplicates.js`, decided when its novel list is built, so a page costs no extra API
+call):
+
+- Two novels are copies when their displayed titles match once normalized (`displayNovelTitle`, then
+  `normalizeArabic`, letters and digits only: spaces, punctuation, emoji, a leading «رواية» and a status in the title
+  don't count).
+- The copy with the most published chapters stays indexable; on a tie, the oldest.
+- Another copy gets **a canonical to the kept novel** (no `noindex`: Google advises against combining the two) only when it really is the same content:
+  the same account, and every one of its published chapters matches a chapter of the kept novel by title (the words
+  after the last colon, so a renamed heading still matches). Its chapters then get a canonical
+  to the matching chapter. The copy and those chapters leave the sitemap.
+- Otherwise a copy with one published chapter or none, and fewer than the kept one, is near-empty: `noindex, follow`,
+  its own canonical, out of the sitemap; its chapter keeps its page as it is (it is its own text). A copy without
+  chapters was `noindex` already (above).
+- A copy with more chapters of its own, or another account's novel that shares the title, is another work: unchanged.
+- Copies aren't linked from other novel pages («روايات أخرى نشرها …», «روايات مشابهة») or from the genre pages'
+  newest novels.
+
+Pairs found on 2026-12-13 (all 156 public novels) and what the rule does with them, checked with the worker under
+`wrangler dev` against the live API:
+
+| Title | Novels (published chapters) | Decision |
+| --- | --- | --- |
+| «في عالم ٱخر» | `/novel/594f2-في-عالم-ٱخر-` (2), `/novel/5d095-في-عالم-ٱخر` (1, the older), same account | **594f2 kept.** 5d095 is near-empty: its one chapter («نبدٱ من جديد», one short paragraph) is not one of 594f2's, so it is not the same content: `noindex, follow` and its own canonical. Its novel page (same summary as 594f2) leaves the sitemap; its chapter stays. |
+| «ملحمة سفينة الفكر وحقيقة فلسطين» | `/novel/c65a4-ملحمة-سفينة-الفكر-وحقيقة-فلسطين` (3), `/novel/87106-ملحمة-سفينة-الفكر-و-حقيقة-فلسطين-🇵🇸` (2, the older), same account | **c65a4 kept.** 87106's two chapters are c65a4's first two under renamed headings («الجزء الرابع الفصل الأول: ما وراء الأفق» / «افتتاحية الجزء الرابع و الفصل الأول: ما وراء الأفق»), with the same text (c65a4's first chapter adds an opening): 87106 gets a canonical to c65a4, and each of its chapters a canonical to c65a4's matching chapter (no `noindex`); all three leave the sitemap. |
+| «منزل الجبل» | `/novel/7684d-منزل-الجبل` (42), `/novel/83e79-منزل-الجبل` (0, the older) | 7684d kept. 83e79 has no chapter: `noindex` and out of the sitemap already; no canonical (nothing in common to point at). |
+| «البجعة البيضاء» | `/novel/44abb-البجعة-البيضاء` (1), `/novel/53b92-البجعة-البيضاء` (0) | 44abb kept; 53b92 has no chapter: unchanged (`noindex` already). |
+| «بين الماضي والحاضر» | `/novel/b98c8-بين-الماضي-والحاضر` (0), `/novel/d192a-بين-الماضي-والحاضر` (0) | Both empty: both `noindex` already; nothing to keep. |
+| «الرسالة الأخيرة» | `/novel/c9926-…`, `/novel/96a1e-…`, `/novel/e2336-…` (0 each) | All empty: `noindex` already. |
+
+The audit also grouped these with the «سفينة الفكر» pair; their titles differ, so the worker doesn't treat them as
+copies, and looking at them confirms they aren't:
+
+- `/novel/dd93b-ملحمة-سفينة-الفكر-وحرية-فلسطين-🇵🇸` is another part of the series (its chapters are «الجزء الثاني …»), not a
+  copy: unchanged.
+- `/novel/bcceb-ship-of-thought-pirate` is an English version (one chapter). Another language is not a duplicate page;
+  whether English uploads belong on the Arabic-only site is the owner's call (content), not the worker's.
+
+Note for the lead: Google advises a canonical rather than `noindex` to choose between duplicates within a site. The
+copies with the same chapters carry both, as decided; if Search Console ever reports the kept novel as excluded,
+drop the `noindex` on those copies and keep the canonical.
+
+## PetalBot and Baiduspider (decided 2026-12-13, SEO batch 3, P3-10)
+
+| Crawler | Decision | Why |
+| --- | --- | --- |
+| PetalBot (Petal Search), Baiduspider | **Kept out**: `Disallow: /` in `public/robots.txt`, and the worker renders no page for them (removed from `CRAWLER`; they would get the app's shell) | The live `/robots.txt` (fetched 2026-12-13) starts with Cloudflare's managed block, which disallows both (`User-agent: PetalBot` / `Baiduspider`, `Disallow: /`, listed among its training crawlers) before the site's own rules; crawlers obey that group, so the worker's pages for them were never fetched by a crawler that follows robots.txt. The edge doesn't block them (a GET with their user agents got the worker's page), so robots.txt is the only thing keeping them out. Cloudflare settings stay as they are (not changed here). Now the site's own file and the worker say the same as the managed block, and keep saying it if the managed block is turned off. |
+
+To let Petal Search in later (Huawei phones without Google; the owner's decision): allow PetalBot in Cloudflare (AI
+Crawl Control, `cloudflare-settings.md` §5), delete its group from `public/robots.txt`, and add `petalbot` back to
+`CRAWLER` in `cloudflare-worker/seo-worker.js`. All three, or the two files disagree again.
+
+## Trailing slashes (SEO batch 3, P3-6)
+
+A page the worker renders, asked for with a trailing slash (`/genre/fantasy/`, `/android/`, `/novel/{slug}/`, a
+chapter, a profile, the wikis, the legal pages, `/delete-account/`), is one 301 to its address without the slash, query
+kept, for everyone, http included. Crawlers get the hop straight to where the page really is: a renamed novel's old
+slug with a slash goes to the current slug, a page that doesn't exist answers 404. `/home/` and `/about/` keep their own
+301. App-only pages under those paths (`/novel/{slug}/leaderboard/`, ...) are not touched.
+
+## Chapter dates (SEO batch 3, P3-12)
+
+`Chapter.dateModified` is set from the chapter's `updatedAt` when the API sends one, never earlier than when the chapter
+came out. Today the public chapter API has none (`ChapterSingleReaderDTO` and the chapter list's `ChaptersDTO` carry
+`publishedAt` only), so the block has no `dateModified` yet. **Backend change:** add `UpdatedAt` from
+`Chapter.UpdatedAt` (UTC, sent with "Z" like `PublishedAt`) to `ChapterSingleReaderDTO` (`GET
+/api/novel/{novelId}/chapter/{chapterId}`); the worker then uses it with no change. (`Chapter.UpdatedAt` also moves
+with a change of status; a time of the last change to the title or text, next to `Revision`, would be more exact.)
 
 ## Why "/?utm_source=..." gets a header, not the worker's page
 

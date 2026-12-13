@@ -22,7 +22,13 @@ const crawler = (path) =>
   );
 
 test("Android crawler HTML contains only production content and direct Play links", async () => {
-  for (const path of ["/android", "/android/", "/Android"]) {
+  // With a trailing slash: one 301 to the page's own address (SEO batch 3, P3-6).
+  for (const path of ["/android/", "/Android/", "/android/?utm_source=x"]) {
+    const response = await crawler(path);
+    assert.equal(response.status, 301, path);
+    assert.equal(response.headers.get("Location"), `${SITE}/android${path.includes("?") ? "?utm_source=x" : ""}`, path);
+  }
+  for (const path of ["/android", "/Android"]) {
     const response = await crawler(path);
     const html = await response.text();
     assert.equal(response.status, 200);
@@ -78,6 +84,9 @@ test("sitemap keeps the Android production page", async () => {
     const url = new URL(String(input));
     if (url.pathname === "/api/seo/sitemap") return Response.json([]);
     if (url.pathname === "/api/genre") return Response.json([]);
+    // The novel list behind the sitemap's images and near-duplicates (none here).
+    if (url.pathname === "/api/novel") return Response.json({ totalPages: 1, items: [] });
+    if (/^\/api\/genre\/[^/]+\/novels$/.test(url.pathname)) return Response.json({ items: [], totalItemsCount: 0, totalPages: 0 });
     throw new Error(`Unexpected API request: ${url}`);
   };
   try {

@@ -152,3 +152,25 @@ and the app's HTML request see `/`. Whether a Workers route is matched on the re
 after enabling it, `curl -s -A "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)"
 "https://www.sardnovels.com/?utm_source=x" | grep -E "<title>|canonical"` must show the home title and the canonical
 `https://www.sardnovels.com/`; if it shows the app's default title, remove the rule (it does nothing useful then).
+
+## 5. Optional: let Petal Search in (owner's decision; nothing is required)
+
+**Today (2026-12-13):** the live `/robots.txt` starts with Cloudflare's managed block, which has `User-agent: PetalBot`
+and `User-agent: Baiduspider` with `Disallow: /` (in its "Training crawlers" list). The edge doesn't block them: a GET
+with each user agent got the site. Since SEO batch 3, `public/robots.txt` says the same and the SEO worker renders no
+page for them (`indexing-decisions.md`), so all three agree. Baiduspider brings nothing to an Arabic site and stays out.
+
+Petal Search is the search engine of Huawei phones that ship without Google. If the owner wants Sard there:
+
+1. Dashboard: sardnovels.com, **AI Crawl Control** (Crawlers): set **PetalBot** to **Allow**. Then fetch
+   `https://www.sardnovels.com/robots.txt` and check that the managed block no longer has a `User-agent: PetalBot`
+   group. If it still has one, the managed block can't make that exception: the alternative is turning off Cloudflare's
+   managed robots.txt and moving the rules it adds (the `Content-Signal` line and the training-crawler groups) into
+   `public/robots.txt`, which is a bigger change to decide on its own.
+2. In the repository, in the same change: delete the PetalBot group from `public/robots.txt` and add `petalbot` back to
+   `CRAWLER` in `cloudflare-worker/seo-worker.js` (and to the test lists in `cloudflare-worker/tests/`); deploy the worker
+   and `main`.
+
+Check: the live `/robots.txt` has no PetalBot group, and
+`curl -sI -A "Mozilla/5.0 (compatible; PetalBot;+https://webmaster.petalsearch.com/site/petalbot)" https://www.sardnovels.com/android | grep -i x-rendered-by`
+shows `Cloudflare-Worker`.
