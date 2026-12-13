@@ -142,8 +142,12 @@ No `FAQPage` JSON-LD: Google no longer shows FAQ rich results, and the visible t
 
 - Title and description already come from `genrePageTitle` / `genrePageDescription` and changed with them (the SEO
   meta golden test was updated on purpose).
-- Show `genrePageIntro(genreLabel)` (two or three sentences from `src/content/genre-pages.js`) under the heading; the
-  worker shows it above the novel list.
+- Show `genrePageIntro(genreLabel)` (three or four sentences since batch 3, from `src/content/genre-pages.js`) under
+  the heading; the worker shows it above the novel list.
+- Since batch 3 the worker also shows «أحدث روايات …» (`genreNewestHeading(genreLabel)`): the genre's six newest novels
+  with a published chapter, newest by when their first chapter came out, minus those the page already lists. The app
+  can show the same from `GET /api/genre/{slug}/novels?Sorting=newest` (by creation date; it also lists novels without
+  chapters, which the worker leaves out).
 - Still open from §2: `twitter:card summary_large_image`, an `og:image`, `CollectionPage` JSON-LD.
 
 ### 5e. Structured data
@@ -152,3 +156,14 @@ No `FAQPage` JSON-LD: Google no longer shows FAQ rich results, and the visible t
   one object today: give it a list, or render two scripts). Same `@id` as the WebSite's publisher.
 - `/android`: no `SoftwareApplication` for now (Google needs a real rating or review for it, and Search Console reports
   the block as an invalid app item without one).
+
+### 5f. SEO batch 3 (2026-12-13)
+
+- **Near-duplicate novels** (`indexing-decisions.md`): the worker marks two copies `noindex, follow` (one with a
+  canonical to the kept novel, and its chapters to the kept chapters). The app's novel and chapter pages set
+  `index, follow` and their own canonical for them once JavaScript runs; Google takes the stricter robots, so this only
+  matters for consistency. When the app's pages move to the shared helpers, give it the same decision (a small backend
+  field, or the worker's rule in `cloudflare-worker/near-duplicates.js` moved to `src/utils/`).
+- **Trailing slashes** need nothing in the app: the worker answers them with a 301 before the app is reached.
+- **Covers in lists**: the worker's alt text is «غلاف رواية {displayNovelTitle(title)}»; the app's cover component can use
+  the same.

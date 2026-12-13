@@ -46,8 +46,11 @@ export const genrePageDescription = (genre, page = 1, totalPages = 0) =>
     `${genrePhrase(genre)} عربية أصلية على سرد يكتبها كتّاب عرب وتُنشر فصلاً بعد فصل. اقرأها أونلاين وتابع فصولها الجديدة.`
   }${page > 1 && totalPages ? ` صفحة ${page} من ${totalPages}.` : ""}`;
 
-/** Two or three sentences about the genre on Sard, shown above its novels ("" for a genre without its own text). */
+/** Three or four sentences about the genre on Sard, shown above its novels ("" for a genre without its own text). */
 export const genrePageIntro = (genre) => genreTexts(genre)?.intro ?? "";
+
+/** The heading of a genre page's newest novels: «أحدث روايات رومانسية», «أحدث روايات كوميدية». */
+export const genreNewestHeading = (genre) => `أحدث ${genrePhrase(genre)}`;
 
 /** A member's profile: authors are listed under their novels, everyone else under their name. */
 export const profileTitle = (name, isAuthor) => (isAuthor ? `روايات ${name} | سرد` : `${name} | سرد`);
@@ -74,6 +77,14 @@ export const websiteJsonLd = () => ({
     target: { "@type": "EntryPoint", urlTemplate: `${SITE_URL}/search?q={search_term_string}` },
     "query-input": "required name=search_term_string",
   },
+});
+
+/** The site as the publisher of a page's work (a novel's Book): a reference to organizationJsonLd by its @id. */
+export const publisherJsonLd = () => ({
+  "@type": "Organization",
+  "@id": `${SITE_URL}/#organization`,
+  name: SITE_NAME,
+  url: `${SITE_URL}/`,
 });
 
 /**

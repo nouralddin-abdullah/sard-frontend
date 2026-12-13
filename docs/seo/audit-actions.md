@@ -56,6 +56,18 @@ for bad slugs, `noindex` headers, self-canonicals, valid JSON-LD on every page t
 | P2-6 | «روايات أخرى نشرها {account}» and «روايات مشابهة» on the worker's novel pages; chapter prev/next already existed | «اقرأ أيضاً» on chapter pages; the app (§5b) |
 | P2-7 | `Organization` (logo, `sameAs` the Google Play listing) on `/` | `SoftwareApplication` on `/android` once the page shows a real rating (without one Search Console reports an invalid app item); official social accounts once the site links them; the «عن سرد» page; the app (§5e) |
 
+## Status (batch 3, 2026-12-13; live once the worker is deployed and `main` is on Pages)
+
+| Item | Done | Still open |
+| --- | --- | --- |
+| P3-6 | One 301 to the address without the slash for every worker page with a trailing slash (genres, novels, chapters, profiles, wikis, legal pages, `/android`, `/delete-account`), query kept, http included; crawlers go straight to a renamed novel's current slug or get the 404 (`worker-and-routes.md`) | Nothing |
+| P3-11 | Covers as `<img>` (alt «غلاف رواية {title}», 160×240, the 320 px file) in the home, landing and genre lists; an `image:image` entry with the cover for every novel in `/sitemap.xml` (validated against the sitemap and image-sitemap schemas) | Covers from a custom domain instead of `r2.dev` (P2-4, Cloudflare) |
+| P3-12 | `Book.publisher` (the home page's `Organization` by `@id`) and `Book.isAccessibleForFree`; `Chapter.dateModified` from the API's `updatedAt`; every JSON-LD block checked against schema.org's types and properties (`cloudflare-worker/tests/structured-data.mjs`) | The public chapter API sends no `updatedAt` yet (backend change in `indexing-decisions.md`); `BookSeries` needs a series field |
+| P3-4 | Near-duplicate novels found from the cached novel list: copies with the kept novel's chapters get `noindex, follow` and a canonical to it (their chapters to its chapters), near-empty copies `noindex, follow`; both out of the sitemap and out of the links between novels. Pairs and decisions: `indexing-decisions.md` | Merging or retiring copies (content, with the authors) |
+| P3-10 | `public/robots.txt` disallows PetalBot and Baiduspider, as Cloudflare's managed block already does live; the worker no longer renders for them (`indexing-decisions.md`) | Petal Search, if wanted: the owner's change in Cloudflare (`cloudflare-settings.md` §5) |
+| P2-5 | Genre intros of three or four sentences; «أحدث روايات …» on genre pages links the genre's six newest novels with chapters that the page doesn't list already, with covers | The app's genre page (`spa-followups.md` §5d) |
+| P2-3 | (unchanged) | Thin chapters out of the sitemap: the exact backend change is in `indexing-decisions.md` (the worker can't tell from the sitemap data) |
+
 ## P1 (next 1 to 2 weeks)
 
 ### P1-1. Content moderation item

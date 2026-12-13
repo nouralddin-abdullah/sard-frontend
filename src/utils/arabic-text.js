@@ -37,3 +37,9 @@ export const stripDecoration = (text) =>
     .replace(INVISIBLE, "")
     .replace(/\s+/g, " ")
     .trim();
+
+/**
+ * Text as a key for telling whether two titles are the same, never for display: normalizeArabic, then letters and
+ * digits only, so spaces, punctuation and emoji don't count («في عالم ٱخر » and «في عالم آخر»; «و حقيقة» and «وحقيقة»).
+ */
+export const matchKey = (text) => normalizeArabic(stripDecoration(text)).replace(/[^\p{L}\p{Nd}]/gu, "");

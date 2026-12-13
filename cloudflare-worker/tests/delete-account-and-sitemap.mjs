@@ -28,13 +28,22 @@ function mockFetch() {
     if (url.origin === SITE) return new Response("React app", { status: 200 });
     if (url.pathname === "/api/seo/sitemap") return Response.json([]);
     if (url.pathname === "/api/genre") return Response.json([]);
+    // The novel list behind the sitemap's images and near-duplicates (none here).
+    if (url.pathname === "/api/novel") return Response.json({ totalPages: 1, items: [] });
+    if (/^\/api\/genre\/[^/]+\/novels$/.test(url.pathname)) return Response.json({ items: [], totalItemsCount: 0, totalPages: 0 });
     throw new Error(`Unexpected request: ${url}`);
   };
   return () => { globalThis.fetch = original; };
 }
 
 test("crawlers get /delete-account as a full page with the app's title, description, canonical and texts", async () => {
-  for (const path of ["/delete-account", "/delete-account/", "/delete-account?utm_source=play"]) {
+  // With a trailing slash: one 301 to the page's own address, for crawlers and people (SEO batch 3, P3-6).
+  for (const userAgent of [GOOGLEBOT, BROWSER]) {
+    const slash = await call("/delete-account/?utm_source=play", userAgent);
+    assert.equal(slash.status, 301);
+    assert.equal(slash.headers.get("Location"), `${SITE}/delete-account?utm_source=play`);
+  }
+  for (const path of ["/delete-account", "/delete-account?utm_source=play"]) {
     const response = await call(path);
     const html = await response.text();
     assert.equal(response.status, 200, path);

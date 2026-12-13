@@ -72,13 +72,28 @@ curl -s -A "$UA" -o /dev/null -w "%{http_code} %{redirect_url}\n" \
   "https://www.sardnovels.com/novel/5a837-%D8%A7%D9%84%D8%B9%D8%A7%D9%84%D9%85-%D8%A7%D9%84%D9%85%D8%B8%D9%84%D9%85"   # 301 to the current slug
 ```
 
+Since SEO batch 3 a page address with a trailing slash is one 301 to the address without it, the home, landing and
+genre lists show covers, genre pages link their newest novels, near-duplicate novels are `noindex`
+(`docs/seo/indexing-decisions.md`), and the sitemap has image entries:
+
+```bash
+curl -s -A "$UA" -o /dev/null -w "%{http_code} %{redirect_url}\n" "https://www.sardnovels.com/genre/fantasy/?x=1"   # 301 .../genre/fantasy?x=1
+curl -s -A "$UA" -o /dev/null -w "%{http_code} %{redirect_url}\n" https://www.sardnovels.com/about/                  # 301 .../about (one hop)
+curl -s -A "$UA" https://www.sardnovels.com/genre/fantasy | grep -c '<img '                                          # covers
+curl -s -A "$UA" https://www.sardnovels.com/sitemap.xml | grep -c '<image:image>'                                   # one per novel
+curl -s -A "$UA" "https://www.sardnovels.com/novel/5d095-%D9%81%D9%8A-%D8%B9%D8%A7%D9%84%D9%85-%D9%B1%D8%AE%D8%B1" | grep -E 'name="robots"'   # noindex, follow
+```
+
+PetalBot and Baiduspider get the app since batch 3 (robots.txt keeps them out).
+
 Crawler pages carry `X-Rendered-By: Cloudflare-Worker` and `Cache-Control: public, max-age=3600`. A page built
 while part of the API failed also carries `X-Sard-Partial: 1` and is cached for five minutes only.
 
 ## Caching
 
-Crawler HTML, the sitemap and the novel list behind renamed slugs and the links between novels
-(`/__seo-worker/novel-catalog-v2.json`, an internal cache key) are cached at the edge for an hour, share images for a week (the `?v=` in `og:image`
+Crawler HTML, the sitemap, the novel list behind renamed slugs, the links between novels and the near-duplicates
+(`/__seo-worker/novel-catalog-v3.json`) and the novels' covers (`/__seo-worker/novel-covers-v1.json`; internal cache
+keys) are cached at the edge for an hour, share images for a week (the `?v=` in `og:image`
 changes with the cover). To see a change sooner, purge the URL in the Cloudflare dashboard (Caching, Configuration,
 Custom Purge).
 

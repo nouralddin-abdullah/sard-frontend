@@ -121,3 +121,23 @@ the worker under `wrangler dev` on 2026-12-13); anything else is a real regressi
 URLs added to the list with batch 2 (reported as "not in the baseline" until the next one): two old slugs of renamed
 novels and a chapter under one (301 to the current slug for crawlers), a novel without chapters (`noindex, follow`),
 and the chapter titled «.» (`noindex, follow`).
+
+## Expected differences after SEO batch 3 (2026-12-13)
+
+Checked by crawling two copies of the worker under `wrangler dev` against the live API, one before batch 3 and one with
+it, and comparing the runs (`--current <with> --compare <before>`). Compared with
+`baseline-2026-12-13-after-seo-fixes.json`, a run reports the batch 2 differences above plus these; anything else is a
+real regression.
+
+| URL | Expected |
+| --- | --- |
+| `/genre/fantasy/`, `/novel/a0e72-…/` (the trailing-slash variants in the list) | a new 301 hop to the address without the slash; final URL without it (the page itself, 200) |
+| `/genre/*` | more internal links (the genre's newest novels that the page doesn't list) and more text (the longer intro); `<img>` covers, not graded |
+| Novel pages | «روايات مشابهة» / «روايات أخرى نشرها …» never link a near-duplicate copy, so a page that linked one links another novel (text length changes a little) |
+| `/sitemap.xml` | the near-duplicate copies `/novel/5d095-…` and `/novel/87106-…` and 87106's two chapters gone (4 URLs fewer on 2026-12-13); `image:image` entries, not graded |
+| `/`, `/about` | `<img>` covers in the lists, not graded |
+
+The check doesn't grade images, the JSON-LD's properties or the robots.txt groups. Those are covered by the worker tests
+(`cloudflare-worker/tests/`) and were checked by hand: the sitemap validated against the sitemaps.org and Google image
+schemas with `xmllint`, every JSON-LD block of the crawled pages passed `cloudflare-worker/tests/helpers/schema-org.mjs`,
+and every cover thumbnail the lists show answered 200.

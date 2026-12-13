@@ -19,6 +19,12 @@ in `wrangler.toml` only. On those routes it does, in order:
    `https://www.sardnovels.com/`, `/about/` -> 301 `https://www.sardnovels.com/about`, query string kept
    (`canonicalRedirectTarget` in `src/utils/site-routes.js`). `public/_redirects` has the same three rules as a fallback,
    and the app's `CanonicalRedirect` replaces the URL client-side.
+   **Trailing slashes, for everyone** (since SEO batch 3): a page the worker renders, asked for with a trailing slash
+   (`/genre/{slug}/`, `/novel/{slug}/`, a chapter, `/profile/{name}/`, the wikis, `/android/`, the legal pages,
+   `/delete-account/`), is one 301 to `https://www.sardnovels.com` + the path without the slash, query kept (http
+   included, so still one hop). For crawlers (GET) the page without the slash is made and cached first: if it is itself
+   a 301 (a renamed novel's old slug, an old user name) that 301 is the answer, if it is a 404 the 404, so the hop goes
+   straight to where the page is. App-only paths (`/novel/{slug}/leaderboard/`, ...) are not touched.
 2. **http -> https, for everyone** (since the 2026-12 fixes): `http://www.sardnovels.com/{path}?{query}` -> 301
    `https://www.sardnovels.com/{path}?{query}`, any method, before anything is rendered; only on the site's host.
    `wrangler dev` hands the worker the route's host with its own scheme (http), so run it with
@@ -26,10 +32,11 @@ in `wrangler.toml` only. On those routes it does, in order:
 3. **Sitemap, for everyone**: `/sitemap.xml` (and `/sitemap-N.xml` once there are more than 50,000 URLs).
 4. **Share images, for everyone**: `/api/og/novel/{slug}`.
 5. **Crawlers** (user agent matches the `CRAWLER` regex: Googlebot and Google's inspection tool, GoogleOther,
-   Storebot-Google, Bingbot, Yandex, Baidu, DuckDuckBot, Applebot, PetalBot, and the link-preview bots of X/Twitter,
+   Storebot-Google, Bingbot, Yandex, DuckDuckBot, Applebot, and the link-preview bots of X/Twitter,
    Facebook, LinkedIn, Pinterest, Slack, WhatsApp, Telegram, Discord, Embedly, ...; since batch 2 also the AI search
    and answer crawlers that cite and link: OAI-SearchBot, ChatGPT-User, Claude-SearchBot, Claude-User, PerplexityBot,
-   Perplexity-User, DuckAssistBot; not the training crawlers such as GPTBot or ClaudeBot) **and GET**: server-rendered HTML
+   Perplexity-User, DuckAssistBot; not the training crawlers such as GPTBot or ClaudeBot, and since batch 3 not PetalBot
+   or Baiduspider, which robots.txt keeps out: `indexing-decisions.md`) **and GET**: server-rendered HTML
    for the page types below, cached at the edge for an hour (five minutes when part of the API failed, marked
    `X-Sard-Partial: 1`). If the renderer can't get its main data (returns null) or throws, the request falls through
    to the app. A novel or chapter whose slug the API doesn't know (404 or 400) is checked against the novel list first
@@ -78,12 +85,12 @@ description and image, JSON-LD blocks, and the header `X-Rendered-By: Cloudflare
 
 | Page | URL | Title | Canonical | JSON-LD | Notes |
 | --- | --- | --- | --- | --- | --- |
-| Home | `/` | `HOME_TITLE` (`src/utils/seo.js`) | `https://www.sardnovels.com/` | `WebSite` with `SearchAction` -> `/search?q={search_term_string}`; `Organization` (`organizationJsonLd`: logo, `sameAs` the Google Play listing; since batch 2) | h1 «اكتشف الروايات العربية على سرد»; trending, newest and all-time lists (12 each) linking `/novel/{slug}` and `/genre/{slug}`; the genre list |
-| Landing | `/about` | `SITE_TITLE` | `/about` | none | trending and newest lists, genres |
-| Genre | `/genre/{slug}` and `?page=N` | `genrePageTitle` («روايات {genre} عربية - اقرأ أونلاين \| سرد», «... عربية - صفحة N \| سرد»; the phrase, description and a two- or three-sentence intro per genre from `src/content/genre-pages.js` since batch 2) | page 1: `/genre/{slug}`; page N: `/genre/{slug}?page=N`; with `sorting` (other than `popular`) or `completed`: page 1 | `CollectionPage` (`ItemList`), `BreadcrumbList` | slug must match `^[a-z0-9-]{1,64}$`; unknown genre or page past the last: 404; empty genre: `noindex, follow`; `rel=prev/next` and a numbered pager `?page=N` |
+| Home | `/` | `HOME_TITLE` (`src/utils/seo.js`) | `https://www.sardnovels.com/` | `WebSite` with `SearchAction` -> `/search?q={search_term_string}`; `Organization` (`organizationJsonLd`: logo, `sameAs` the Google Play listing; since batch 2) | h1 «اكتشف الروايات العربية على سرد»; trending, newest and all-time lists (12 each) linking `/novel/{slug}` and `/genre/{slug}`, each novel with its cover (since batch 3: `<img>` of the 320 px file, alt «غلاف رواية {title}», 160×240, inside the novel's link); the genre list |
+| Landing | `/about` | `SITE_TITLE` | `/about` | none | trending and newest lists (with covers, since batch 3), genres |
+| Genre | `/genre/{slug}` and `?page=N` | `genrePageTitle` («روايات {genre} عربية - اقرأ أونلاين \| سرد», «... عربية - صفحة N \| سرد»; the phrase, description and a two- or three-sentence intro per genre from `src/content/genre-pages.js` since batch 2) | page 1: `/genre/{slug}`; page N: `/genre/{slug}?page=N`; with `sorting` (other than `popular`) or `completed`: page 1 | `CollectionPage` (`ItemList`), `BreadcrumbList` | slug must match `^[a-z0-9-]{1,64}$`; unknown genre or page past the last: 404; empty genre: `noindex, follow`; `rel=prev/next` and a numbered pager `?page=N`; since batch 3 the intro is three or four sentences, the list shows covers, and «أحدث روايات …» (`genreNewestHeading`) links the genre's six newest novels with chapters (by when their first chapter came out, from the novel list) that the page doesn't list already, with covers |
 | Profile | `/profile/{username}` | `profileTitle` («روايات {name} \| سرد» for authors, «{name} \| سرد») | `/profile/{current username}` | `ProfilePage` (`Person`), `BreadcrumbList` | an old user name 301s to the current one; members without a published novel: `noindex, follow`; og:type `profile` |
-| Novel | `/novel/{slug}` | `novelTitle` («رواية {title}[ كاملة] - قراءة وتحميل \| سرد», «كاملة» when the status or the author's title says complete (`isCompleteNovel`), status noise stripped by `displayNovelTitle`, no writer; since batch 2); og:title the displayed title only | `/novel/{API slug}` (encoded) | `Book` (with `AggregateRating` once rated), `BreadcrumbList` (genre > novel) | description `novelDescription` (read on Sard or download in the app, then the summary; no writer); status line; the download question and answer (`novelDownloadFaq`, links `/android`); og:image `/api/og/novel/{slug}?v={cover version}`; links: author (`rel=author`), genres, wiki (`/novel/{novelId}/wikipedia`, up to 10 entries), every chapter, «روايات أخرى نشرها {account}» (up to 12; the account is often an uploader) and «روايات مشابهة» (6); no published chapter: `noindex, follow`; an old slug of a renamed novel: 301 |
-| Chapter | `/novel/{slug}/chapter/{uuid}` | «{chapter} - {novel} \| سرد» | `/novel/{API slug}/chapter/{lower-case uuid}` | `Chapter` (position, `isAccessibleForFree`, `isPartOf` Book), `BreadcrumbList` | full text (locked chapters: the lock message); description `chapterDescription` («{chapter} من رواية {novel}: {story}», author's notes skipped, no writer; since batch 2); under 50 letters (`isThinChapter`): `noindex, follow`; `article:published_time`; prev/next chapter links (`rel=prev/next`) and the novel; under an old slug: 301 |
+| Novel | `/novel/{slug}` | `novelTitle` («رواية {title}[ كاملة] - قراءة وتحميل \| سرد», «كاملة» when the status or the author's title says complete (`isCompleteNovel`), status noise stripped by `displayNovelTitle`, no writer; since batch 2); og:title the displayed title only | `/novel/{API slug}` (encoded); a near-duplicate copy with the kept novel's chapters: the kept novel's | `Book` (with `AggregateRating` once rated; since batch 3 `publisher` = the home page's `Organization` by `@id`, and `isAccessibleForFree`: true when no published chapter is locked, false when one is, unsaid without chapters), `BreadcrumbList` (genre > novel) | description `novelDescription` (read on Sard or download in the app, then the summary; no writer); status line; the download question and answer (`novelDownloadFaq`, links `/android`); og:image `/api/og/novel/{slug}?v={cover version}`; links: author (`rel=author`), genres, wiki (`/novel/{novelId}/wikipedia`, up to 10 entries), every chapter, «روايات أخرى نشرها {account}» (up to 12; the account is often an uploader) and «روايات مشابهة» (6); no published chapter: `noindex, follow`; a near-duplicate copy (since batch 3, `indexing-decisions.md`): `noindex, follow`; an old slug of a renamed novel: 301 |
+| Chapter | `/novel/{slug}/chapter/{uuid}` | «{chapter} - {novel} \| سرد» | `/novel/{API slug}/chapter/{lower-case uuid}`; a near-duplicate copy's chapter that the kept novel has: that chapter's | `Chapter` (position, `isAccessibleForFree`, `isPartOf` Book; `dateModified` when the API gives `updatedAt`, since batch 3: it doesn't yet), `BreadcrumbList` | full text (locked chapters: the lock message); description `chapterDescription` («{chapter} من رواية {novel}: {story}», author's notes skipped, no writer; since batch 2); under 50 letters (`isThinChapter`), or a near-duplicate copy's chapter the kept novel has (since batch 3): `noindex, follow`; `article:published_time`; prev/next chapter links (`rel=prev/next`) and the novel; under an old slug: 301 |
 | Novel wiki | `/novel/{novelId}/wikipedia` | «موسوعة رواية {novel} \| سرد» | same URL | `CollectionPage`, `BreadcrumbList` | novelId must be a GUID of a public novel (drafts, deleted, unknown: 404); `noindex, follow` until one entry is worth indexing (`src/utils/wiki-pages.js`) |
 | Wiki entry | `/novel/{novelId}/wikipedia/{entityId}` | «{name} - موسوعة رواية {novel} \| سرد» | same URL | `Article`, `BreadcrumbList` | the entry must belong to that novel; thin entries (under 150 letters of own text): `noindex, follow` |
 | Legal | `/privacy`, `/terms`, `/guidelines` | from `src/utils/legal-pages.js` | the path without slash | `BreadcrumbList` | the whole text, built from `src/content/legal/*.ar.md` by `build-legal-pages.mjs` |
@@ -91,19 +98,27 @@ description and image, JSON-LD blocks, and the header `X-Rendered-By: Cloudflare
 | Account deletion | `/delete-account` | `deleteAccount.metaTitle` («حذف الحساب \| سرد») from `src/locale/ar/translation.json` | `/delete-account` | `BreadcrumbList` | since the 2026-12 fixes; h1, what is deleted / kept without a name / lost, sign-in link (`nofollow`), support e-mail; the same strings the app shows |
 | Not found | (any 404 above) | «الصفحة غير موجودة - سرد» | none | none | status 404, `noindex` (meta and header). Since the 2026-12 fixes also for a slug or user name the API answers with 400 (blank, unreadable), a slug that isn't valid percent-encoding, and a chapter id that isn't a GUID |
 
-Trailing slashes: `/novel/{slug}/`, `/novel/.../chapter/{uuid}/`, `/genre/{slug}/`, `/profile/{name}/`, the wiki pages,
-`/privacy/` (and the other legal pages), `/android/` and `/delete-account/` answer 200 with the canonical without the
-slash (no redirect). Only `/home/` and `/about/` redirect.
+Trailing slashes: since batch 3, `/novel/{slug}/`, `/novel/.../chapter/{uuid}/`, `/genre/{slug}/`, `/profile/{name}/`,
+the wiki pages, `/privacy/` (and the other legal pages), `/android/` and `/delete-account/` are one 301 to the address
+without the slash (step 1 above). Before, they answered 200 with the canonical without the slash.
 
 Data comes from the public API (`API_URL`, GET only): `/api/novel/{slug}`, `/api/novel/{id}/chapter[/{chapterId}]`,
 `/api/novels/{id}/entities[/{entityId}]`, `/api/genre`, `/api/genre/{slug}/novels`, `/api/User/{name}`,
 `/api/myworks/user/{id}`, `/api/rankings/site-wide/{Trending|NewArrivals|AllTime}`, `/api/seo/sitemap`, `/api/novel`,
-`/api/novel/by-id/{id}`.
+`/api/novel/by-id/{id}`, and for the novel list `/api/genre/{slug}/novels?Sorting=newest&PageSize=100` (covers).
 
-**The novel list (since batch 2).** `novelCatalog()` joins `/api/novel` (every public novel: id, slug, title) and
-`/api/seo/sitemap` (those with published chapters: author, genres, chapter count) and keeps the result in the edge cache
-for an hour under `https://www.sardnovels.com/__seo-worker/novel-catalog-v2.json` (an address no route serves), five
-minutes when the sitemap data was missing. Novel pages take their «روايات أخرى نشرها …» / «روايات مشابهة» links from it
+**The novel list (since batch 2).** `novelCatalog()` joins `/api/novel` (every public novel: id, slug, title, created)
+and `/api/seo/sitemap` (those with published chapters: author, genres, chapter count, and since batch 3 when the first
+chapter came out) and keeps the result in the edge cache for an hour under
+`https://www.sardnovels.com/__seo-worker/novel-catalog-v3.json` (an address no route serves; v3 since batch 3), five
+minutes when part of it couldn't be read. Since batch 3 it also holds the near-duplicate decisions
+(`cloudflare-worker/near-duplicates.js`, which reads the chapter lists of the few novels it must compare, at most 8; 4 on
+2026-12-13). Novel, chapter and genre pages and the sitemap read it; a cold build costs the novel list, the sitemap data
+and those chapter lists. **The covers (since batch 3)** are kept apart under
+`https://www.sardnovels.com/__seo-worker/novel-covers-v1.json` (an hour; five minutes when a list failed), from every
+genre's novel list (`Sorting=newest`, 100 to a page, at most 3 pages a genre: `/api/novel` and `/api/seo/sitemap` carry
+no covers; all 156 public novels were in a genre list on 2026-12-13). Only the genre pages (their newest novels) and the
+sitemap (its images) read them, so novel and chapter pages never pay the ten genre calls. Novel pages take their «روايات أخرى نشرها …» / «روايات مشابهة» links from it
 without another API call; the similar ones share the novel's genres (main genre first) in an order seeded by the
 novel's id, so the links spread over the genre and stay the same between renders.
 
@@ -123,7 +138,10 @@ slug}` serves the current novel's share image the same way. Crawlers only: peopl
 `/sitemap.xml` lists, from `/api/seo/sitemap` and `/api/genre`: home (`lastmod` = newest novel change, priority 1.0),
 `/about`, the three legal pages, `/delete-account` (since the 2026-12 fixes; `/leaderboard` was dropped then: it is
 `noindex`), `/android`, the genres that have novels (`lastmod` = their newest
-novel), every public novel and its chapters, each novel's wiki and its entries (only those the API lists as having
+novel), every public novel (since batch 3 with its cover as an `<image:image><image:loc>` entry, the URL the novel page's
+`<img>` shows, namespace `http://www.google.com/schemas/sitemap-image/1.1`, after `<priority>` as sitemap.xsd orders
+it) and its chapters (since batch 3 without the near-duplicate copies and their chapters that point at the kept ones;
+without the novel list it lists them all, with no images, and is cached for five minutes), each novel's wiki and its entries (only those the API lists as having
 real content), and the profile of every author with a public novel. All URLs are absolute on
 `https://www.sardnovels.com`, slugs percent-encoded. Past 50,000 URLs it becomes a sitemap index of `/sitemap-N.xml`;
 below that `/sitemap-N.xml` is 404. If the API can't be read the sitemap answers 503 with `Retry-After: 600`. Cached for
@@ -309,7 +327,7 @@ improvement phase.
 10. **Novel titles** (handled in batch 2: `novelTitle`, with «رواية» and no writer; og:title is the name only) are only «{title} - سرد»: no «رواية», no author, though the og:title has the author. Worth testing
     «رواية {title} - {author} | سرد».
 11. **Trailing-slash duplicates** answer 200 with a canonical instead of a 301 (novels, chapters, genres, profiles,
-    wikis, legal pages, `/android`).
+    wikis, legal pages, `/android`). **Fixed in batch 3**: one 301 to the address without the slash.
 12. **The Android page** (decided in batch 2: no `SoftwareApplication` until the page shows a real rating, which Google requires; `/about` still has none) has only `BreadcrumbList`; a `MobileApplication` (`SoftwareApplication`) block would describe
     the app. The landing page `/about` has no JSON-LD.
 13. **robots.txt** is now two files merged by Cloudflare: its managed block (an extra `User-agent: *` group with

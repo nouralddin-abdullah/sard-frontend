@@ -11,8 +11,10 @@
 //   /privacy, /terms, /guidelines             -> the legal pages: the owner's texts in src/content/legal, in full
 //   /android                                  -> the Android app's production page, from src/content/android-beta-page.js
 //   /delete-account                           -> what deleting an account does, the app's texts (src/locale/ar)
-// http:// on www permanently redirects to https:// for everyone, before anything else is answered (after the legacy
-// redirects, which already point at https). A novel, chapter, profile, genre or wiki that doesn't exist is a 404.
+// A page address with a trailing slash (/genre/fantasy/, /novel/:slug/, /android/, ...) permanently redirects to the
+// address without it, for everyone, in one hop (http included). http:// on www permanently redirects to https:// for
+// everyone, before anything else is answered (after the legacy and trailing-slash redirects, which already point at
+// https). A novel, chapter, profile, genre or wiki that doesn't exist is a 404.
 // Crawler HTML and the sitemap are cached for an hour, share images for a week. Anything made without all of its data
 // (an API call failed) is cached for five minutes only, so a hiccup isn't served as the real page for long.
 // Page titles and descriptions, genre names and the wiki thin-page rule come from the web app's own modules (src/utils),
@@ -30,6 +32,7 @@ import { chapterDate } from '../src/utils/chapter-date.js';
 import { toUtcIso } from '../src/utils/date.js';
 import TRANSLATION from '../src/locale/ar/translation.json' with { type: 'json' };
 import LEGAL_HTML from './dist/legal-pages.js';
+import { chapterListsNeeded, duplicateDecisions, titleGroups } from './near-duplicates.js';
 import {
   SITE_URL as SITE,
   SITE_NAME,
@@ -41,9 +44,11 @@ import {
   genrePageTitle,
   genrePageDescription,
   genrePageIntro,
+  genreNewestHeading,
   profileTitle,
   websiteJsonLd,
   organizationJsonLd,
+  publisherJsonLd,
   displayNovelTitle,
   isCompleteNovel,
   novelTitle,
@@ -56,8 +61,10 @@ import {
 
 // Search engines, Search Console's live test, link-preview bots, and the AI search and answer engines that cite and
 // link their sources (ChatGPT search, Claude, Perplexity, DuckDuckGo's DuckAssist), which don't run JavaScript either.
-// AI training crawlers (GPTBot, ClaudeBot, ...) are not here: robots.txt and Cloudflare keep them out.
-const CRAWLER = /googlebot|google-inspectiontool|googleother|storebot-google|bingbot|bingpreview|yandex|baiduspider|duckduckbot|applebot|petalbot|twitterbot|facebookexternalhit|linkedinbot|embedly|quora link preview|showyoubot|outbrain|pinterest|slackbot|vkshare|whatsapp|telegrambot|discordbot|w3c_validator|oai-searchbot|chatgpt-user|claude-searchbot|claude-user|perplexitybot|perplexity-user|duckassistbot/i;
+// AI training crawlers (GPTBot, ClaudeBot, ...) are not here: robots.txt and Cloudflare keep them out. Nor are PetalBot
+// and Baiduspider: the live robots.txt (Cloudflare's managed block, and public/robots.txt) tells them to keep out, so a
+// page for them would only be made for a crawler that ignores it (docs/seo/indexing-decisions.md).
+const CRAWLER = /googlebot|google-inspectiontool|googleother|storebot-google|bingbot|bingpreview|yandex|duckduckbot|applebot|twitterbot|facebookexternalhit|linkedinbot|embedly|quora link preview|showyoubot|outbrain|pinterest|slackbot|vkshare|whatsapp|telegrambot|discordbot|w3c_validator|oai-searchbot|chatgpt-user|claude-searchbot|claude-user|perplexitybot|perplexity-user|duckassistbot/i;
 
 // Identifies us to the API so these requests don't count as reader views.
 const API_HEADERS = { 'User-Agent': 'SardSeoWorker/1.0 (+https://www.sardnovels.com)', Accept: 'application/json' };
@@ -78,11 +85,20 @@ const WIKI_LIST_SIZE = 100;
 const PROFILE_NOVELS = 50;
 const AUTHOR_NOVEL_LINKS = 12; // «روايات أخرى نشرها …» on a novel page
 const SIMILAR_NOVEL_LINKS = 6; // «روايات مشابهة»
+const NEWEST_GENRE_LINKS = 6; // «أحدث روايات …» on a genre page
+const COVER_LIST_PAGE_SIZE = 100; // the API's maximum for GET /api/genre/{slug}/novels
+const COVER_LIST_PAGES = 3; // per genre: 300 novels before a genre's oldest novels go without a cover in the list
+const DUPLICATE_CHAPTER_LISTS = 8; // chapter lists read to compare near-duplicate novels, at most, per novel list
+// Novel covers in lists (home, genre pages): a 2:3 thumbnail, the API's smallest standard width.
+const COVER_THUMBNAIL = { width: 160, height: 240, file: 320 };
 
 // Every public novel (novelCatalog) is kept at the edge under this address of the site's own host, which no route
 // or page uses. Version it when the stored shape changes.
-const CATALOG_CACHE_KEY = `${SITE}/__seo-worker/novel-catalog-v2.json`;
+const CATALOG_CACHE_KEY = `${SITE}/__seo-worker/novel-catalog-v3.json`;
 const CATALOG_CACHE_SECONDS = 3600;
+// The novels' covers (novelCovers), kept apart: only the genre pages and the sitemap need them, and reading them costs
+// one call per genre, which the novel and chapter pages shouldn't pay for.
+const COVERS_CACHE_KEY = `${SITE}/__seo-worker/novel-covers-v1.json`;
 
 // Share images are 1200x630 JPEGs. Novels without a cover in the standard format (not converted yet, or no cover)
 // get the site's branded default (the web app's public/og-default.jpg), as do the other pages.
@@ -102,6 +118,12 @@ export default {
       return permanentRedirect(redirectTarget);
     }
 
+    const isCrawler = CRAWLER.test(request.headers.get('user-agent') || '');
+    const slashless = withoutTrailingSlash(url);
+    if (slashless) {
+      return isCrawler && request.method === 'GET' ? trailingSlashRedirect(slashless, env, ctx) : permanentRedirect(slashless);
+    }
+
     // People got this redirect from Pages when the worker passed them on; crawlers were answered over http (200).
     // Only on the site's own host. wrangler dev gives the worker that host with its local scheme (http): run it with
     // --upstream-protocol https (DEPLOYMENT.md).
@@ -111,7 +133,7 @@ export default {
 
     const sitemap = url.pathname.match(/^\/sitemap(?:-([1-9][0-9]*))?\.xml$/);
     if (sitemap) {
-      return withCache(url, ctx, SITEMAP_CACHE_SECONDS, () => renderSitemap(env, sitemap[1]));
+      return withCache(url, ctx, SITEMAP_CACHE_SECONDS, () => renderSitemap(env, ctx, sitemap[1]));
     }
 
     const og = url.pathname.match(/^\/api\/og\/novel\/([^/]+)$/);
@@ -119,7 +141,6 @@ export default {
       return withCache(url, ctx, OG_CACHE_SECONDS, () => renderOgImage(og[1], env, ctx));
     }
 
-    const isCrawler = CRAWLER.test(request.headers.get('user-agent') || '');
     const render = isCrawler && request.method === 'GET' ? crawlerPage(url, env, ctx) : null;
     if (!render) {
       return fetch(request);
@@ -135,7 +156,62 @@ export default {
   },
 };
 
-/** The renderer for a public page, or null for everything else (the app serves it as usual). */
+// The pages with a path parameter that the worker renders (crawlerPage), by their address without a trailing slash.
+const GENRE_PAGE = /^\/genre\/([^/]+)$/;
+const PROFILE_PAGE = /^\/profile\/([^/]+)$/;
+const WIKI_PAGE = /^\/novel\/([^/]+)\/wikipedia$/;
+const WIKI_ENTRY_PAGE = /^\/novel\/([^/]+)\/wikipedia\/([^/]+)$/;
+const CHAPTER_PAGE = /^\/novel\/([^/]+)\/chapter\/([^/]+)$/;
+const NOVEL_PAGE = /^\/novel\/([^/]+)$/;
+const PARAMETER_PAGES = [GENRE_PAGE, PROFILE_PAGE, WIKI_PAGE, WIKI_ENTRY_PAGE, CHAPTER_PAGE, NOVEL_PAGE];
+
+/** A fixed page's own address (the legal pages, /android, /delete-account), for its path with or without the slash. */
+function fixedPagePath(path) {
+  if (isAndroidBetaPath(path)) return ANDROID_BETA_PATH;
+  if (path === DELETE_ACCOUNT_PATH || path === `${DELETE_ACCOUNT_PATH}/`) return DELETE_ACCOUNT_PATH;
+  return legalPageAt(path)?.path ?? null;
+}
+
+/**
+ * The address without its trailing slash(es) when a page the worker renders was asked for with one (/genre/fantasy/,
+ * /novel/:slug/, /novel/:slug/chapter/:id/, /profile/:name/, the wikis, /android/, the legal pages, /delete-account/),
+ * query kept, on the canonical https host; null for any other address. /home/ and /about/ are legacy redirects
+ * (src/utils/site-routes.js), handled before this. Paths of app pages (/novel/:slug/leaderboard/, ...) are left alone.
+ */
+function withoutTrailingSlash(url) {
+  const path = url.pathname;
+  if (path === HOME_PATH || !path.endsWith('/')) {
+    return null;
+  }
+  const bare = path.replace(/\/+$/, '');
+  const target = fixedPagePath(bare) ?? (PARAMETER_PAGES.some((page) => page.test(bare)) ? bare : null);
+  return target ? `${SITE}${target}${url.search}` : null;
+}
+
+/**
+ * A crawler's answer at a page address with a trailing slash: one hop to where the page really is. The page without the
+ * slash is made (and cached, for the crawler's next request) first: when it is itself a 301 (a renamed novel's old slug,
+ * a member's old user name), that 301 is the answer, straight to the current address; when it is a 404, the 404.
+ * Otherwise, and when the API fails, a 301 to the address without the slash.
+ */
+async function trailingSlashRedirect(target, env, ctx) {
+  const url = new URL(target);
+  const render = crawlerPage(url, env, ctx);
+  try {
+    const response = render ? await withCache(url, ctx, HTML_CACHE_SECONDS, render) : null;
+    if (response?.status === 301 || response?.status === 404) {
+      return response;
+    }
+  } catch (error) {
+    console.error('Crawler render failed behind a trailing slash:', error);
+  }
+  return permanentRedirect(target);
+}
+
+/**
+ * The renderer for a public page, or null for everything else (the app serves it as usual). Addresses with a trailing
+ * slash never get here (withoutTrailingSlash).
+ */
 function crawlerPage(url, env, ctx) {
   const path = url.pathname;
   let m;
@@ -144,17 +220,17 @@ function crawlerPage(url, env, ctx) {
   const legal = legalPageAt(path);
   if (legal) return () => renderLegal(legal);
   if (isAndroidBetaPath(path)) return () => renderAndroidBeta();
-  if (path === DELETE_ACCOUNT_PATH || path === `${DELETE_ACCOUNT_PATH}/`) return () => renderDeleteAccount();
-  if ((m = path.match(/^\/genre\/([^/]+)\/?$/))) return () => renderGenre(m[1], url.searchParams, env);
-  if ((m = path.match(/^\/profile\/([^/]+)\/?$/))) return () => renderProfile(m[1], env);
-  if ((m = path.match(/^\/novel\/([^/]+)\/wikipedia\/?$/))) return () => renderWiki(m[1], env);
-  if ((m = path.match(/^\/novel\/([^/]+)\/wikipedia\/([^/]+)\/?$/))) return () => renderWikiEntry(m[1], m[2], env);
+  if (path === DELETE_ACCOUNT_PATH) return () => renderDeleteAccount();
+  if ((m = path.match(GENRE_PAGE))) return () => renderGenre(m[1], url.searchParams, env, ctx);
+  if ((m = path.match(PROFILE_PAGE))) return () => renderProfile(m[1], env);
+  if ((m = path.match(WIKI_PAGE))) return () => renderWiki(m[1], env);
+  if ((m = path.match(WIKI_ENTRY_PAGE))) return () => renderWikiEntry(m[1], m[2], env);
   // Chapter ids are GUIDs; anything else can't be a chapter.
-  if ((m = path.match(/^\/novel\/([^/]+)\/chapter\/([^/]+)\/?$/))) {
+  if ((m = path.match(CHAPTER_PAGE))) {
     const [, slug, chapterId] = m;
     return GUID.test(chapterId) ? () => renderChapter(slug, chapterId, url, env, ctx) : () => notFound();
   }
-  if ((m = path.match(/^\/novel\/([^/]+)\/?$/))) return () => renderNovel(m[1], url, env, ctx);
+  if ((m = path.match(NOVEL_PAGE))) return () => renderNovel(m[1], url, env, ctx);
   return null;
 }
 
@@ -214,11 +290,13 @@ async function publicNovels(env) {
 }
 
 /**
- * Every public novel, for renamed slugs and the novel pages' links to other novels: [{ id, slug, title, author,
- * genres, chapters }] from /api/novel (every public novel: id, slug, title) and /api/seo/sitemap (those with published
- * chapters: the author's user name, genre slugs, how many chapters; newest first). Kept small (no chapter ids) and at
- * the edge for an hour, so a novel page costs no extra API call; five minutes when the sitemap data was missing. null
- * when /api/novel can't be read.
+ * Every public novel, for renamed slugs, the links between novels, the genre pages' newest novels, near-duplicates and
+ * the sitemap: { novels: [{ id, slug, title, created, author, genres, chapters, since }], duplicates, complete,
+ * duplicatesComplete }. From /api/novel (every public novel: id, slug, title, when it was created) and /api/seo/sitemap
+ * (those with published chapters: the author's user name, genre slugs, the chapters and when each came out; `since` is
+ * the first, when the novel came out), and duplicates from duplicateDecisions (near-duplicates.js). Kept small (no
+ * chapter ids) and at the edge for an hour, so a page costs no extra API call; five minutes when part of it couldn't be
+ * read. complete: the sitemap data was read (chapters, authors, genres). null when /api/novel can't be read.
  */
 async function novelCatalog(env, ctx) {
   const cache = caches.default;
@@ -233,28 +311,127 @@ async function novelCatalog(env, ctx) {
     return null;
   }
   const withChapters = Array.isArray(seo.data) ? seo.data : [];
-  const entry = (id, slug, extra) => ({ id, slug, title: list.get(id)?.title ?? '', author: '', genres: [], chapters: 0, ...extra });
+  const entry = (id, slug, extra) => ({
+    id,
+    slug,
+    title: list.get(id)?.title ?? '',
+    created: list.get(id)?.createdAt ?? null,
+    author: '',
+    genres: [],
+    chapters: 0,
+    since: null,
+    ...extra,
+  });
   const seen = new Set();
   const novels = [];
   for (const n of withChapters) {
     const id = String(n.id || '').toLowerCase();
     if (!id || !list.has(id) || seen.has(id)) continue;
     seen.add(id);
+    const chapters = n.chapters || [];
     novels.push(entry(id, list.get(id).slug || n.slug, {
       author: n.authorUserName || '',
       genres: Array.isArray(n.genres) ? n.genres : [],
-      chapters: (n.chapters || []).length,
+      chapters: chapters.length,
+      since: toIso(earliest(chapters.map((c) => c.lastModified))) ?? null,
     }));
   }
   for (const [id, n] of list) {
     if (!seen.has(id) && n.slug) novels.push(entry(id, n.slug));
   }
 
-  const catalog = { novels, complete: Array.isArray(seo.data) };
-  const seconds = catalog.complete ? CATALOG_CACHE_SECONDS : PARTIAL_CACHE_SECONDS;
+  const duplicates = await nearDuplicates(env, novels);
+  const catalog = {
+    novels,
+    duplicates: duplicates.decisions,
+    complete: Array.isArray(seo.data),
+    duplicatesComplete: duplicates.complete,
+  };
+  const seconds = catalog.complete && catalog.duplicatesComplete ? CATALOG_CACHE_SECONDS : PARTIAL_CACHE_SECONDS;
   ctx.waitUntil(cache.put(key, Response.json(catalog, { headers: { 'Cache-Control': `public, max-age=${seconds}` } })));
   return catalog;
 }
+
+/**
+ * Every public novel's cover, for the genre pages' newest novels and the sitemap's image entries: { covers: { [novel id]:
+ * cover URL as stored }, complete }. From every genre's novel list (newest first, COVER_LIST_PAGES pages of
+ * COVER_LIST_PAGE_SIZE at most per genre): /api/novel and /api/seo/sitemap carry no covers, and every public novel is in
+ * a genre list (all 156 on 2026-12-13). Kept at the edge for an hour, five minutes when a list couldn't be read (or was
+ * cut short).
+ */
+async function novelCovers(env, ctx) {
+  const cache = caches.default;
+  const key = new Request(COVERS_CACHE_KEY);
+  const hit = await cache.match(key);
+  if (hit) {
+    return hit.json();
+  }
+  const read = await readCovers(env, GENRES.map((g) => g.slug));
+  const result = { covers: Object.fromEntries(read.urls), complete: read.complete };
+  const seconds = result.complete ? CATALOG_CACHE_SECONDS : PARTIAL_CACHE_SECONDS;
+  ctx.waitUntil(cache.put(key, Response.json(result, { headers: { 'Cache-Control': `public, max-age=${seconds}` } })));
+  return result;
+}
+
+/** Cover URLs by novel id from the genres' novel lists (novelCovers); complete is false when a list failed. */
+async function readCovers(env, genreSlugs) {
+  const path = (slug, page) =>
+    `/api/genre/${encodeURIComponent(slug)}/novels?PageNumber=${page}&PageSize=${COVER_LIST_PAGE_SIZE}&Sorting=newest`;
+  const urls = new Map();
+  let complete = true;
+  const add = (res) => {
+    for (const n of res.data?.items || []) {
+      if (n?.id && n.coverImageUrl) urls.set(String(n.id).toLowerCase(), n.coverImageUrl);
+    }
+  };
+  await Promise.all(genreSlugs.map(async (slug) => {
+    const first = await getJson(env, path(slug, 1));
+    if (!first.data) {
+      // A genre the API doesn't know (404) has no novels to show; anything else is a failure.
+      complete &&= first.status === 404;
+      return;
+    }
+    add(first);
+    const pages = first.data.totalPages || 1;
+    complete &&= pages <= COVER_LIST_PAGES;
+    const rest = await Promise.all(
+      Array.from({ length: Math.min(pages, COVER_LIST_PAGES) - 1 }, (_, i) => getJson(env, path(slug, i + 2))),
+    );
+    for (const res of rest) {
+      complete &&= Boolean(res.data);
+      add(res);
+    }
+  }));
+  return { urls, complete };
+}
+
+/**
+ * Near-duplicate novels (near-duplicates.js): the copies to noindex, and to point at the kept novel when they have its
+ * chapters, from the chapter lists of the few novels that need comparing (DUPLICATE_CHAPTER_LISTS at most). complete is
+ * false when a list couldn't be read: that copy is then judged by its chapter count alone until the next try.
+ */
+async function nearDuplicates(env, novels) {
+  const groups = titleGroups(novels);
+  const needed = chapterListsNeeded(groups);
+  const lists = await Promise.all(
+    needed.slice(0, DUPLICATE_CHAPTER_LISTS).map(async (id) => [id, await getJson(env, `/api/novel/${id}/chapter`)]),
+  );
+  const chapterLists = new Map(lists.filter(([, res]) => Array.isArray(res.data)).map(([id, res]) => [id, res.data]));
+  return {
+    decisions: duplicateDecisions(groups, chapterLists),
+    complete: needed.length <= DUPLICATE_CHAPTER_LISTS && chapterLists.size === Math.min(needed.length, DUPLICATE_CHAPTER_LISTS),
+  };
+}
+
+/** The near-duplicate decision for a novel (near-duplicates.js) and the kept novel it points at, or null. */
+function duplicateOf(catalog, novelId) {
+  const decision = catalog?.duplicates?.[String(novelId).toLowerCase()];
+  const kept = decision && catalog.novels.find((n) => n.id === decision.keep);
+  return kept ? { ...decision, kept } : null;
+}
+
+/** True when the catalog misses something a page took from it (it is then cached for five minutes only). */
+const catalogPartial = (catalog) => !catalog?.complete || !catalog.duplicatesComplete;
 
 const MISSING = { missing: true };
 
@@ -337,7 +514,8 @@ function fnv1a(text) {
  */
 function relatedNovels(catalog, novel) {
   const id = String(novel.id).toLowerCase();
-  const others = (catalog?.novels || []).filter((n) => n.id !== id && n.chapters > 0 && n.title.trim());
+  // Never a copy that is noindex as a near-duplicate (its kept novel can be linked instead).
+  const others = (catalog?.novels || []).filter((n) => n.id !== id && n.chapters > 0 && n.title.trim() && !catalog.duplicates?.[n.id]);
   const author = String(novel.author?.userName || '').toLowerCase();
   const byAuthor = author ? others.filter((n) => n.author.toLowerCase() === author) : [];
   const genres = (novel.genresList || []).map((g) => g?.slug).filter(Boolean);
@@ -425,14 +603,26 @@ ${novels.map(novelListItem).join('\n')}
     </section>`;
 }
 
-/** A novel in a list: title link, genres and the start of the summary. */
+/** A novel in a list: its cover and title in one link, genres and the start of the summary. */
 function novelListItem(novel) {
   const genres = (novel.genresList || [])
     .filter((g) => g?.slug)
     .map((g) => `<a href="${genrePath(g.slug)}">${escapeHtml(translateGenre(g.name))}</a>`)
     .join('، ');
   const summary = truncate(novel.summary, 200);
-  return `        <li><a href="${novelPath(novel.slug)}">${escapeHtml(novel.title)}</a>${genres ? ` - ${genres}` : ''}${summary ? `<p>${escapeHtml(summary)}</p>` : ''}</li>`;
+  return `        <li><a href="${novelPath(novel.slug)}">${coverThumbnail(novel.coverImageUrl, novel.title)}${escapeHtml(novel.title)}</a>${genres ? ` - ${genres}` : ''}${summary ? `<p>${escapeHtml(summary)}</p>` : ''}</li>`;
+}
+
+/**
+ * A novel's cover in a list, as an <img> with its size and the alt «غلاف رواية {title}» (the displayed title, so never
+ * «رواية رواية»); '' without a cover. A standard cover shows its 320 px file (smaller than the one the novel page shows),
+ * a legacy cover its only file.
+ */
+function coverThumbnail(url, title) {
+  const src = coverThumbnailUrl(url);
+  if (!src) return '';
+  const alt = `غلاف رواية ${displayNovelTitle(title)}`;
+  return `<img src="${escapeHtml(src)}" alt="${escapeHtml(alt)}" width="${COVER_THUMBNAIL.width}" height="${COVER_THUMBNAIL.height}" loading="lazy">`;
 }
 
 function genreSection(genres, current) {
@@ -569,7 +759,7 @@ function withMailLinks(text) {
 
 // ─── Genre page ───
 
-async function renderGenre(rawSlug, params, env) {
+async function renderGenre(rawSlug, params, env, ctx) {
   const slug = safeDecode(rawSlug);
   if (!slug || !/^[a-z0-9-]{1,64}$/.test(slug)) {
     return notFound();
@@ -581,9 +771,11 @@ async function renderGenre(rawSlug, params, env) {
   const sorting = params.get('sorting');
   const isDefaultView = (!sorting || sorting === 'popular') && !params.has('completed');
 
-  const [novelsRes, genresRes] = await Promise.all([
+  const [novelsRes, genresRes, catalog, covers] = await Promise.all([
     getJson(env, `/api/genre/${encodeURIComponent(slug)}/novels?PageNumber=${page}&PageSize=${GENRE_PAGE_SIZE}&Sorting=popular`),
     getJson(env, '/api/genre'),
+    novelCatalog(env, ctx),
+    novelCovers(env, ctx),
   ]);
   if (novelsRes.status === 404) {
     return notFound();
@@ -605,6 +797,7 @@ async function renderGenre(rawSlug, params, env) {
   const title = genrePageTitle(label, page);
   const description = genrePageDescription(label, page, totalPages);
   const offset = (page - 1) * GENRE_PAGE_SIZE;
+  const newest = newestInGenre(catalog, slug, items);
 
   const collection = {
     '@context': 'https://schema.org',
@@ -647,19 +840,41 @@ async function renderGenre(rawSlug, params, env) {
       page > 1 && isDefaultView ? `<link rel="prev" href="${pageUrl(page - 1)}">` : '',
       page < totalPages && isDefaultView ? `<link rel="next" href="${pageUrl(page + 1)}">` : '',
     ].join(''),
-    partial: !genresRes.data,
+    partial: !genresRes.data || catalogPartial(catalog) || !covers.complete,
     body: `
   ${siteHeader([{ name: `روايات ${label}` }])}
   <main>
     <h1>روايات ${escapeHtml(label)}${page > 1 ? ` - صفحة ${page}` : ''}</h1>
     ${genre.description ? `<p>${escapeHtml(genre.description)}</p>` : ''}
     ${genrePageIntro(label) ? `<p>${escapeHtml(genrePageIntro(label))}</p>` : ''}
+    ${newest.length ? `<section>
+      <h2>${escapeHtml(genreNewestHeading(label))}</h2>
+      <ul>
+${newest.map((n) => `        <li><a href="${novelPath(n.slug)}">${coverThumbnail(covers.covers[n.id], n.title)}${escapeHtml(n.title)}</a></li>`).join('\n')}
+      </ul>
+    </section>` : ''}
     <p>${totalItemsCount} رواية في هذا النوع.</p>
     ${items.length ? `<ol start="${offset + 1}">\n${items.map(novelListItem).join('\n')}\n    </ol>` : '<p>لا توجد روايات منشورة في هذا النوع بعد.</p>'}
     ${pager}
     ${genreSection(genres, slug)}
   </main>`,
   });
+}
+
+/**
+ * The genre's newest novels (NEWEST_GENRE_LINKS) that this page doesn't list already, from the catalog: novels with a
+ * published chapter (the others are noindex), newest first by when their first chapter came out (then when they were
+ * created), never a near-duplicate copy. Most genre pages list the most-read novels first, so a new novel would
+ * otherwise sit on a late page.
+ */
+function newestInGenre(catalog, slug, listed) {
+  const shown = new Set(listed.map((n) => String(n.id).toLowerCase()));
+  const when = (n) => Date.parse(n.since || toIso(n.created) || '') || 0;
+  return (catalog?.novels || [])
+    .filter((n) => n.chapters > 0 && n.genres.includes(slug) && n.title.trim() && !catalog.duplicates?.[n.id])
+    .sort((a, b) => when(b) - when(a) || (Date.parse(toIso(b.created) || '') || 0) - (Date.parse(toIso(a.created) || '') || 0))
+    .slice(0, NEWEST_GENRE_LINKS)
+    .filter((n) => !shown.has(n.id));
 }
 
 // ─── Profile page ───
@@ -804,6 +1019,8 @@ async function renderNovel(slug, url, env, ctx) {
   const faq = novelDownloadFaq(novel, { free });
   const related = relatedNovels(catalog, novel);
   const shownTitle = displayNovelTitle(novel.title);
+  // A near-duplicate copy (near-duplicates.js): a canonical to the kept novel when it has its chapters, else noindex.
+  const duplicate = duplicateOf(catalog, novel.id);
 
   const jsonLd = {
     '@context': 'https://schema.org',
@@ -820,6 +1037,9 @@ async function renderNovel(slug, url, env, ctx) {
     aggregateRating: rating
       ? { '@type': 'AggregateRating', ratingValue: rating, bestRating: 5, worstRating: 1, ratingCount: novel.reviewCount }
       : undefined,
+    publisher: publisherJsonLd(),
+    // Free when no published chapter is locked (early access); unsaid while the chapter list is empty or unknown.
+    isAccessibleForFree: chaptersRes.data && chapters.length ? free : undefined,
   };
 
   const chapterLinks = chapters
@@ -847,9 +1067,12 @@ ${list.map((n) => `        <li><a href="${novelPath(n.slug)}">${escapeHtml(displ
     ogTitle: shownTitle,
     description: novelDescription(novel, { free }),
     url: pageUrl,
+    canonical: duplicate?.same ? `${SITE}${novelPath(duplicate.kept.slug)}` : undefined,
     image: { url: image, type: 'image/jpeg', width: 1200, height: 630, alt: `غلاف رواية ${novel.title}` },
     ogType: 'book',
-    robots: chapterCount === 0 ? 'noindex, follow' : undefined,
+    // A true copy points at the kept novel with a canonical only (Google: don't combine it with noindex); a near-empty
+    // namesake is noindex.
+    robots: chapterCount === 0 || (duplicate && !duplicate.same) ? 'noindex, follow' : undefined,
     jsonLd: [
       jsonLd,
       breadcrumbs([
@@ -857,7 +1080,7 @@ ${list.map((n) => `        <li><a href="${novelPath(n.slug)}">${escapeHtml(displ
         { name: novel.title, url: pageUrl },
       ]),
     ],
-    partial: !chaptersRes.data || !wikiRes.data || !catalog?.complete,
+    partial: !chaptersRes.data || !wikiRes.data || catalogPartial(catalog),
     body: `
   ${siteHeader([...(firstGenre ? [{ name: `روايات ${translateGenre(firstGenre.name)}`, path: genrePath(firstGenre.slug) }] : []), { name: novel.title }])}
   <main>
@@ -895,9 +1118,10 @@ async function renderChapter(slug, chapterId, requestUrl, env, ctx) {
   }
   const novel = novelRes.data;
 
-  const [chapterRes, chaptersRes] = await Promise.all([
+  const [chapterRes, chaptersRes, catalog] = await Promise.all([
     getJson(env, `/api/novel/${novel.id}/chapter/${chapterId}`),
     getJson(env, `/api/novel/${novel.id}/chapter`),
+    novelCatalog(env, ctx),
   ]);
   if (isMissing(chapterRes.status)) {
     return notFound();
@@ -919,6 +1143,13 @@ async function renderChapter(slug, chapterId, requestUrl, env, ctx) {
   // When the chapter came out, as the app's reader page gives it: its publishedAt (backend #39), or, from an API
   // without it, its entry in the chapter list (publishedAt or createdAt).
   const published = toUtcIso(chapter.publishedAt) ?? chapterDate(chapters[position]);
+  // When the chapter was last saved, where the API gives it (the chapter's updatedAt; the public chapter API has none
+  // yet: docs/seo/indexing-decisions.md), never before it came out.
+  const saved = toUtcIso(chapter.updatedAt ?? chapters[position]?.updatedAt);
+  const modified = saved && published && saved < published ? published : saved;
+  // The same chapter in the kept copy of a near-duplicate novel (near-duplicates.js): a canonical to it.
+  const duplicate = duplicateOf(catalog, novel.id);
+  const keptChapter = duplicate?.same ? duplicate.chapters?.[chapterId.toLowerCase()] : null;
 
   // Every paragraph a reader sees (chapter format v1, backend #74): text, centered and quoted paragraphs as their text,
   // a picture as its caption (its address is not text); a scene break and unknown kinds' markup show nothing.
@@ -948,6 +1179,7 @@ async function renderChapter(slug, chapterId, requestUrl, env, ctx) {
     isPartOf: { '@type': 'Book', name: novel.title, url: novelUrl },
     isAccessibleForFree: !chapter.isLocked,
     datePublished: published ?? undefined,
+    dateModified: modified ?? undefined,
   };
 
   // Every paragraph kind a reader sees (src/utils/seo.js chapterTexts), for the description and the thin-page rule.
@@ -970,13 +1202,14 @@ async function renderChapter(slug, chapterId, requestUrl, env, ctx) {
     title: `${chapter.title} - ${novel.title} | سرد`,
     description,
     url,
+    canonical: keptChapter ? `${SITE}${novelPath(duplicate.kept.slug)}/chapter/${keptChapter}` : undefined,
     // A placeholder («.», a test post): the page stays for readers, out of search. A locked chapter keeps its page.
     robots: !chapter.isLocked && isThinChapter(texts) ? 'noindex, follow' : undefined,
     image: { url: shareImageUrl(novel.slug, novel.coverImageUrl), type: 'image/jpeg', width: 1200, height: 630, alt: `غلاف رواية ${novel.title}` },
     ogType: 'article',
     jsonLd: [jsonLd, breadcrumbs([{ name: novel.title, url: novelUrl }, { name: chapter.title, url }])],
     head: published ? `<meta property="article:published_time" content="${published}">` : '',
-    partial: !chaptersRes.data,
+    partial: !chaptersRes.data || catalogPartial(catalog),
     body: `
   ${siteHeader([{ name: novel.title, path: novelPathname }, { name: chapter.title }])}
   <main>
@@ -1183,10 +1416,11 @@ function attributeText(value) {
 // ─── Shared HTML ───
 
 /**
- * A crawler page. robots defaults to indexable; image is { url, alt, type?, width?, height? }; head is extra <head>
- * markup; partial marks a page made without all of its data (cached briefly).
+ * A crawler page. url is the page's address; canonical, when it is another page's (a near-duplicate's kept novel), goes
+ * in rel=canonical and og:url instead. robots defaults to indexable; image is { url, alt, type?, width?, height? }; head
+ * is extra <head> markup; partial marks a page made without all of its data (cached briefly).
  */
-function html({ title, ogTitle, description, url, image = DEFAULT_IMAGE, ogType = 'website', robots, jsonLd = [], head = '', partial = false, body }) {
+function html({ title, ogTitle, description, url, canonical = url, image = DEFAULT_IMAGE, ogType = 'website', robots, jsonLd = [], head = '', partial = false, body }) {
   const robotsValue = robots || 'index, follow, max-image-preview:large';
   const scripts = jsonLd
     .map((data) => `<script type="application/ld+json">${safeJson(data)}</script>`)
@@ -1207,12 +1441,12 @@ function html({ title, ogTitle, description, url, image = DEFAULT_IMAGE, ogType 
   <title>${escapeHtml(title)}</title>
   <meta name="description" content="${escapeHtml(description)}">
   <meta name="robots" content="${robotsValue}">
-  <link rel="canonical" href="${escapeHtml(url)}">
+  <link rel="canonical" href="${escapeHtml(canonical)}">
   ${head}
   <meta property="og:title" content="${escapeHtml(ogTitle || title)}">
   <meta property="og:description" content="${escapeHtml(description)}">
   ${imageMeta}
-  <meta property="og:url" content="${escapeHtml(url)}">
+  <meta property="og:url" content="${escapeHtml(canonical)}">
   <meta property="og:type" content="${ogType}">
   <meta property="og:locale" content="ar_AR">
   <meta property="og:site_name" content="${SITE_NAME}">
@@ -1301,29 +1535,44 @@ function profilePath(userName) {
 
 // ─── Sitemap ───
 
-// Everything a search engine should index: home pages, genres, novels and their chapters, the authors' profiles, the
-// wiki pages with real content, the legal pages, the account deletion page and the Android app's production page. An
-// API from before the author/genre/wiki fields still gives novels and chapters, with the genres from the genre list.
-// Pages that are noindex stay out (the leaderboard, help, contests: docs/seo/indexing-decisions.md).
-async function renderSitemap(env, part) {
-  const urls = await sitemapUrls(env);
-  if (!urls) {
+// Everything a search engine should index: home pages, genres, novels (with their covers as image entries) and their
+// chapters, the authors' profiles, the wiki pages with real content, the legal pages, the account deletion page and
+// the Android app's production page. An API from before the author/genre/wiki fields still gives novels and chapters,
+// with the genres from the genre list. Pages that are noindex stay out (the leaderboard, help, contests, novels
+// without chapters, near-duplicate copies and their chapters that point at the kept ones:
+// docs/seo/indexing-decisions.md). The near-duplicates come from the novel list (novelCatalog), the covers from
+// novelCovers; without them the sitemap lists every novel and chapter, or has no images, and is cached for five minutes.
+async function renderSitemap(env, ctx, part) {
+  const result = await sitemapUrls(env, ctx);
+  if (!result) {
     return new Response('Sitemap temporarily unavailable', { status: 503, headers: { 'Retry-After': '600' } });
   }
+  const { urls, partial } = result;
 
   const parts = Math.ceil(urls.length / SITEMAP_MAX_URLS);
+  let response;
   if (part === undefined) {
-    return xml(parts <= 1 ? urlset(urls) : sitemapIndex(parts, latest(urls.map((u) => u.lastmod))));
+    response = xml(parts <= 1 ? urlset(urls) : sitemapIndex(parts, latest(urls.map((u) => u.lastmod))));
+  } else {
+    const n = Number(part);
+    if (parts <= 1 || n > parts) {
+      return new Response('Not found', { status: 404 });
+    }
+    response = xml(urlset(urls.slice((n - 1) * SITEMAP_MAX_URLS, n * SITEMAP_MAX_URLS)));
   }
-  const n = Number(part);
-  if (parts <= 1 || n > parts) {
-    return new Response('Not found', { status: 404 });
+  if (partial) {
+    response.headers.set(PARTIAL, '1');
   }
-  return xml(urlset(urls.slice((n - 1) * SITEMAP_MAX_URLS, n * SITEMAP_MAX_URLS)));
+  return response;
 }
 
-async function sitemapUrls(env) {
-  const [seo, genresRes] = await Promise.all([getJson(env, '/api/seo/sitemap'), getJson(env, '/api/genre')]);
+async function sitemapUrls(env, ctx) {
+  const [seo, genresRes, catalog, { covers, complete: coversComplete }] = await Promise.all([
+    getJson(env, '/api/seo/sitemap'),
+    getJson(env, '/api/genre'),
+    novelCatalog(env, ctx),
+    novelCovers(env, ctx),
+  ]);
   let novels = seo.data;
   if (!Array.isArray(novels)) {
     // Older API without /api/seo/sitemap: novels only.
@@ -1361,9 +1610,16 @@ async function sitemapUrls(env) {
 
   const authors = new Map();
   for (const novel of novels) {
+    const id = String(novel.id || '').toLowerCase();
     const novelLoc = `${SITE}${novelPath(novel.slug)}`;
-    urls.push({ loc: novelLoc, lastmod: novel.lastModified, priority: '0.8' });
+    // A near-duplicate copy is noindex; the chapters it shares with the kept novel point at the kept ones.
+    const duplicate = id ? catalog?.duplicates?.[id] : null;
+    if (!duplicate) {
+      const cover = coverImageUrl(covers[id]);
+      urls.push({ loc: novelLoc, lastmod: novel.lastModified, priority: '0.8', images: cover ? [cover] : [] });
+    }
     for (const chapter of novel.chapters || []) {
+      if (duplicate?.chapters?.[String(chapter.id).toLowerCase()]) continue;
       urls.push({ loc: `${novelLoc}/chapter/${chapter.id}`, lastmod: chapter.lastModified, priority: '0.6' });
     }
     if (novel.id && novel.wiki?.length) {
@@ -1381,14 +1637,18 @@ async function sitemapUrls(env) {
     urls.push({ loc: `${SITE}${profilePath(userName)}`, lastmod, priority: '0.5' });
   }
 
-  return urls;
+  return { urls, partial: catalogPartial(catalog) || !coversComplete };
 }
 
+/**
+ * A <urlset>; a URL's images (the novel's cover, as its page shows it) follow its priority as Google image extension
+ * entries (image:loc only: Google ignores the other image tags since 2022).
+ */
 function urlset(urls) {
-  const lines = urls.map(({ loc, lastmod, priority }) =>
-    `  <url><loc>${escapeHtml(loc)}</loc>${toIso(lastmod) ? `<lastmod>${toIso(lastmod)}</lastmod>` : ''}<priority>${priority}</priority></url>`);
+  const lines = urls.map(({ loc, lastmod, priority, images = [] }) =>
+    `  <url><loc>${escapeHtml(loc)}</loc>${toIso(lastmod) ? `<lastmod>${toIso(lastmod)}</lastmod>` : ''}<priority>${priority}</priority>${images.map((image) => `<image:image><image:loc>${escapeHtml(image)}</image:loc></image:image>`).join('')}</url>`);
   return `<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
 ${lines.join('\n')}
 </urlset>`;
 }
@@ -1406,6 +1666,20 @@ function xml(body) {
   return new Response(body, {
     headers: { 'Content-Type': 'application/xml; charset=utf-8', 'X-Rendered-By': 'Cloudflare-Worker' },
   });
+}
+
+/** The earliest of some API timestamps (as given), or undefined. */
+function earliest(values) {
+  let best;
+  let bestTime = Infinity;
+  for (const value of values) {
+    const time = Date.parse(toIso(value) || '');
+    if (time < bestTime) {
+      best = value;
+      bestTime = time;
+    }
+  }
+  return best;
 }
 
 /** The latest of some API timestamps (as given), or undefined. */
@@ -1559,6 +1833,19 @@ function httpUrl(value) {
 
 // Invisible direction marks and zero-width characters that sometimes end up in pasted titles (and so in legacy keys).
 const INVISIBLE = /[\u200B-\u200D\u202A-\u202E\u2066-\u2069\uFEFF]/g;
+
+/**
+ * A cover as a list thumbnail: a standard cover's COVER_THUMBNAIL.file px file (the API makes it whenever the cover is
+ * wider), otherwise the cover as stored (coverImageUrl). Null without a usable URL.
+ */
+function coverThumbnailUrl(url) {
+  const clean = String(url || '').replace(INVISIBLE, '');
+  const match = clean.match(STANDARD_COVER);
+  if (match && Number(clean.match(/\/([1-9][0-9]{1,3})\.webp$/)[1]) > COVER_THUMBNAIL.file) {
+    return clean.replace(/\/[1-9][0-9]{1,3}\.webp$/, `/${COVER_THUMBNAIL.file}.webp`);
+  }
+  return coverImageUrl(url);
+}
 
 /**
  * A cover URL crawlers load exactly as stored. Legacy keys contain spaces (sometimes trailing), Arabic and brackets;

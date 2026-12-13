@@ -24,6 +24,9 @@ const mockApi = () => {
     if (url.pathname === "/api/genre" || url.pathname === "/api/competition") return Response.json([]);
     if (url.pathname.startsWith("/api/rankings/")) return Response.json({ items: [] });
     if (url.pathname === "/api/seo/sitemap") return Response.json([]);
+    // The novel list behind the sitemap's images and near-duplicates (none here).
+    if (url.pathname === "/api/novel") return Response.json({ totalPages: 1, items: [] });
+    if (/^\/api\/genre\/[^/]+\/novels$/.test(url.pathname)) return Response.json({ items: [], totalItemsCount: 0, totalPages: 0 });
     throw new Error(`Unexpected request: ${url}`);
   };
   return original;
