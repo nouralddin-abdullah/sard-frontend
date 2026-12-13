@@ -1,0 +1,44 @@
+{
+  "items": [
+    {
+      "id": "3f9a2c71-8b4e-4d1a-9c6f-2e7b5a1d0c84",
+      "title": "ظل الأمير الأخير",
+      "slug": "3f9a2-ظل-الأمير-الأخير",
+      "summary": "في مملكةٍ تحكمها الظلال، يستيقظ سيف ابن الحدّاد ليجد على كفّه ختم العائلة المالكة التي أُبيدت قبل عشرين عاماً. بين حرّاس الملك الجديد الذين يطاردونه، وساحرةٍ عجوز تعرف عن ماضيه أكثر مما يعرف هو، يبدأ رحلةً عبر الصحراء الحمراء ليكشف سرّ الليلة التي سقط فيها القصر.",
+      "coverImageUrl": "https://pub-2da766ccb48c485895ae36b58be35142.r2.dev/novel-covers/3f9a2c71-8b4e-4d1a-9c6f-2e7b5a1d0c84/4c1d8e2f9a7b4c3d8e1f2a3b4c5d6e7f/512.webp",
+      "status": "Ongoing",
+      "lastUpdatedAt": "2026-11-28T19:42:10.5512304",
+      "totalViews": 4820,
+      "totalAverageScore": 4.5,
+      "chapterCount": 3,
+      "wordsCount": null,
+      "isDraft": false,
+      "genresList": [
+        { "id": 3, "name": "Fantasy", "slug": "fantasy" },
+        { "id": 10, "name": "Adventure", "slug": "adventure" }
+      ]
+    },
+    {
+      "id": "e1a7c3b5-6d8f-4a0b-c24e-5f7a9b1c3d46",
+      "title": "أسطورة الوادي المنسي",
+      "slug": "e1a7c-أسطورة-الوادي-المنسي",
+      "summary": "خريطةٌ ممزّقة، وقافلةٌ ضائعة، ووادٍ لا يظهر إلا مرّةً كل مئة عام.",
+      "coverImageUrl": "https://pub-2da766ccb48c485895ae36b58be35142.r2.dev/novel-covers/e1a7c3b5-6d8f-4a0b-c24e-5f7a9b1c3d46/4e5f6a7b8c9d40e1f2a3b4c5d6e7f8a9/512.webp",
+      "status": "Ongoing",
+      "lastUpdatedAt": "2026-10-14T12:30:00.1200000",
+      "totalViews": 640,
+      "totalAverageScore": 0.0,
+      "chapterCount": 1,
+      "wordsCount": null,
+      "isDraft": false,
+      "genresList": [
+        { "id": 10, "name": "Adventure", "slug": "adventure" },
+        { "id": 3, "name": "Fantasy", "slug": "fantasy" }
+      ]
+    }
+  ],
+  "totalPages": 1,
+  "totalItemsCount": 2,
+  "itemsFrom": 1,
+  "itemsTo": 2
+}

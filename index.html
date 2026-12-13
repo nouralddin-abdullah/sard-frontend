@@ -2,10 +2,34 @@
 <html lang="ar" dir="rtl">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/x-icon" href="/favicon.ico" />
-    <link rel="shortcut icon" type="image/x-icon" href="/favicon.ico" />
-    <link rel="apple-touch-icon" href="/logo.png" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark light" />
+    <meta name="theme-color" content="#121212" />
+    <!-- The theme before the first paint (docs/design/web-design-system.md §2.3), ahead of the stylesheets Vite adds:
+         dark unless switching is on (VITE_THEME_SWITCHING=1, or localStorage sard-theme-preview=1 in one browser);
+         then the stored choice, or the OS setting, and dark when neither answers. src/ui/theme/useTheme.js takes over
+         once the app runs. -->
+    <script>
+      (function () {
+        var d = document.documentElement, t = "dark";
+        try {
+          var on = "%VITE_THEME_SWITCHING%" === "1" || localStorage.getItem("sard-theme-preview") === "1";
+          if (on) {
+            var m = localStorage.getItem("sard-theme");
+            if (m !== "light" && m !== "dark") m = "system";
+            t = m === "system" ? (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark") : m;
+          }
+        } catch (e) {}
+        d.setAttribute("data-theme", t);
+        d.style.colorScheme = t;
+        var c = document.querySelector('meta[name="theme-color"]');
+        if (c) c.setAttribute("content", t === "light" ? "#FFFFFF" : "#121212");
+      })();
+    </script>
+    <link rel="icon" href="/favicon.ico" sizes="48x48" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
     
     <!-- Defaults for pages that set none. data-rh marks them as react-helmet-async's, so a page's own tags replace
          them instead of being added after them (crawlers read the first description / og:title they find). -->

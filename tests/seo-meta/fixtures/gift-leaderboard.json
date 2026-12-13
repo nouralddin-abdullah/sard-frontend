@@ -1,0 +1,24 @@
+{
+  "supporters": [
+    {
+      "userId": "f5a7b9c1-3d4e-4f6a-8b8c-0d1e2f3a4b52",
+      "userName": "nour_reader",
+      "displayName": "نور القارئة",
+      "profilePhoto": null,
+      "totalPointsGifted": 1500.0,
+      "totalGiftsCount": 6,
+      "rank": 1
+    },
+    {
+      "userId": "a6b8c0d2-4e5f-4a7b-9c9d-1e2f3a4b5c63",
+      "userName": "khaled99",
+      "displayName": "خالد",
+      "profilePhoto": null,
+      "totalPointsGifted": 500.0,
+      "totalGiftsCount": 2,
+      "rank": 2
+    }
+  ],
+  "totalCount": 2,
+  "lastUpdated": "2026-12-13T15:08:31.5994387"
+}

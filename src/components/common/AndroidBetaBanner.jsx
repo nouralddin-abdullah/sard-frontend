@@ -37,7 +37,8 @@ const rememberClosed = () => {
  * page's first render, never added or removed by an effect after the page shows, and its height is fixed (index.css), so it
  * doesn't move the page; closing it (a click) is the only thing that does. Nothing inside it moves either: the text
  * fills a box of its own, so a web font arriving late only redraws the letters. It isn't a heading, and data-nosnippet
- * keeps its text out of search results. The page's own fixed boxes sit below it (their z-index is 40 and up).
+ * keeps its text out of search results. The page's own fixed boxes sit below it (their z-index is 40 and up). Colours
+ * are the theme's tokens: a surface-container band with a monochrome pill (docs/design/web-design-system.md §3).
  */
 const AndroidBetaBanner = () => {
   const { pathname } = useLocation();
@@ -55,7 +56,7 @@ const AndroidBetaBanner = () => {
       id="site-banner"
       data-nosnippet=""
       aria-label={ANDROID_BETA_BANNER.label}
-      className="android-beta-banner relative z-30 h-(--site-banner-height) border-b border-[#4A9EFF]/25 bg-[#12223D] text-white"
+      className="android-beta-banner relative z-30 h-(--site-banner-height) bg-surface-container text-on-surface"
     >
       {/* On a phone the text takes two lines beside the button; from 640px it is one line in a centered 32rem. */}
       <div className="flex h-full items-center ps-3 pe-1 sm:px-14">
@@ -64,13 +65,19 @@ const AndroidBetaBanner = () => {
           target="_blank"
           rel="noopener noreferrer"
           aria-label={ANDROID_PLAY_LINK_LABEL}
-          className="group flex h-full min-w-0 flex-1 items-center gap-3 rounded-md sm:mx-auto sm:max-w-lg focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#4A9EFF]"
+          className="group flex h-full min-w-0 flex-1 items-center gap-3 rounded-badge sm:mx-auto sm:max-w-lg focus-visible:outline-offset-[-2px]"
         >
-          <Smartphone className="hidden h-5 w-5 flex-shrink-0 text-[#4A9EFF] sm:block" aria-hidden="true" />
-          <span className="min-w-0 flex-1 line-clamp-2 text-[13px] leading-5 text-balance text-gray-100 sm:line-clamp-1 sm:text-sm">
+          <Smartphone
+            size={20}
+            strokeWidth={1.55}
+            className="hidden shrink-0 text-on-surface-variant sm:block"
+            aria-hidden="true"
+          />
+          <span className="min-w-0 flex-1 line-clamp-2 text-body-sm text-balance sm:line-clamp-1 sm:text-body-md">
             {ANDROID_BETA_BANNER.text}
           </span>
-          <span className="flex-shrink-0 whitespace-nowrap rounded-full bg-[#4A9EFF] px-3 py-1 text-[13px] leading-5 noto-sans-arabic-bold text-white transition-colors group-hover:bg-[#3A8EEF]">
+          {/* A primary pill (monochrome; DS §11.5), with the 8% hover layer while the pointer is anywhere on the link. */}
+          <span className="relative isolate inline-flex h-7 shrink-0 items-center whitespace-nowrap rounded-full bg-primary px-3 text-label-md text-on-primary after:absolute after:inset-0 after:-z-10 after:rounded-full after:bg-current after:opacity-0 after:transition-opacity group-hover:after:opacity-[0.08]">
             {ANDROID_BETA_BANNER.button}
           </span>
         </a>
@@ -78,9 +85,9 @@ const AndroidBetaBanner = () => {
           type="button"
           onClick={close}
           aria-label={ANDROID_BETA_BANNER.close}
-          className="ms-1 flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full text-gray-400 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-[#4A9EFF] sm:absolute sm:end-2 sm:top-1/2 sm:-translate-y-1/2"
+          className="relative ms-1 flex size-10 shrink-0 items-center justify-center rounded-full text-on-surface-variant state-layer hover:text-on-surface sm:absolute sm:end-2 sm:top-1/2 sm:-translate-y-1/2"
         >
-          <X className="h-5 w-5" aria-hidden="true" />
+          <X size={20} strokeWidth={1.55} aria-hidden="true" />
         </button>
       </div>
     </aside>

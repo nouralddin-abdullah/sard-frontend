@@ -1,16 +1,17 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-// Fonts come from our own domain, so the first paint doesn't wait on Google Fonts. Same families and weights as the
-// old Google Fonts links: Tajawal is the body font and Noto Sans Arabic 800 the heading font. The reader's extra fonts
-// load with the chapter reader, Markazi with the pages that use it, and the icon font is declared in index.css.
+// Fonts come from our own domain, so the first paint doesn't wait on Google Fonts. Tajawal at the four weights the UI
+// uses (docs/design/web-design-system.md §5); the legacy noto-sans-arabic-* classes map to it too (index.css). The
+// reading fonts load with the chapter reader, Markazi with the pages that use it, and the icon font is declared in
+// index.css.
 import "@fontsource/tajawal/400.css";
 import "@fontsource/tajawal/500.css";
 import "@fontsource/tajawal/700.css";
-import "@fontsource/noto-sans-arabic/800.css";
+import "@fontsource/tajawal/800.css";
 import "./index.css";
 import App from "./App.jsx";
+import AppToaster from "./ui/AppToaster.jsx";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { Toaster } from "sonner";
 import { BrowserRouter } from "react-router-dom";
 import { I18nextProvider } from "react-i18next";
 import { HelmetProvider } from "react-helmet-async";
@@ -87,42 +88,7 @@ createRoot(document.getElementById("root")).render(
       <BrowserRouter>
         <I18nextProvider i18n={i18n}>
           <QueryClientProvider client={queryClient}>
-            <Toaster 
-            position="bottom-right"
-            dir="rtl"
-            toastOptions={{
-              style: {
-                background: '#2C2C2C',
-                color: '#FFFFFF',
-                border: '1px solid #5A5A5A',
-              },
-              className: 'noto-sans-arabic-medium',
-              success: {
-                style: {
-                  background: '#2C2C2C',
-                  color: '#FFFFFF',
-                  border: '1px solid #0077FF',
-                },
-                className: 'noto-sans-arabic-medium',
-                iconTheme: {
-                  primary: '#0077FF',
-                  secondary: '#FFFFFF',
-                },
-              },
-              error: {
-                style: {
-                  background: '#2C2C2C',
-                  color: '#FFFFFF',
-                  border: '1px solid #FF4444',
-                },
-                className: 'noto-sans-arabic-medium',
-                iconTheme: {
-                  primary: '#FF4444',
-                  secondary: '#FFFFFF',
-                },
-              },
-            }}
-          />
+          <AppToaster />
           <App />
         </QueryClientProvider>
       </I18nextProvider>

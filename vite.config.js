@@ -2,9 +2,10 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 
-// Fonts are self-hosted (main.jsx). The first screen's text uses the Arabic subsets of Noto Sans Arabic 800 (headings)
-// and Tajawal 400 (body); preloading them lets the page paint in the right font instead of reflowing when they arrive.
-const PRELOADED_FONTS = /(?:^|\/)(noto-sans-arabic-arabic-800|tajawal-arabic-400)-normal-[\w-]+\.woff2$/;
+// Fonts are self-hosted (main.jsx). The first screen's text uses the Arabic subset of Tajawal at 400 (body), 700 and
+// 800 (titles, buttons); preloading them (about 9 KB each) lets the page paint in the right font instead of reflowing
+// when they arrive (docs/design/web-design-system.md §5.2).
+const PRELOADED_FONTS = /(?:^|\/)tajawal-arabic-(?:400|700|800)-normal-[\w-]+\.woff2$/;
 
 const preloadFonts = () => ({
   name: "sard-preload-fonts",

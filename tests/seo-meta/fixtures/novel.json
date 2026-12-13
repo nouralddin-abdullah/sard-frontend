@@ -1,0 +1,29 @@
+{
+  "id": "3f9a2c71-8b4e-4d1a-9c6f-2e7b5a1d0c84",
+  "title": "ظل الأمير الأخير",
+  "genresList": [
+    { "id": 3, "name": "Fantasy", "slug": "fantasy" },
+    { "id": 10, "name": "Adventure", "slug": "adventure" }
+  ],
+  "slug": "3f9a2-ظل-الأمير-الأخير",
+  "coverImageUrl": "https://pub-2da766ccb48c485895ae36b58be35142.r2.dev/novel-covers/3f9a2c71-8b4e-4d1a-9c6f-2e7b5a1d0c84/4c1d8e2f9a7b4c3d8e1f2a3b4c5d6e7f/512.webp",
+  "summary": "في مملكةٍ تحكمها الظلال، يستيقظ سيف ابن الحدّاد ليجد على كفّه ختم العائلة المالكة التي أُبيدت قبل عشرين عاماً. بين حرّاس الملك الجديد الذين يطاردونه، وساحرةٍ عجوز تعرف عن ماضيه أكثر مما يعرف هو، يبدأ رحلةً عبر الصحراء الحمراء ليكشف سرّ الليلة التي سقط فيها القصر.",
+  "status": "Ongoing",
+  "totalViews": 4820,
+  "lastUpdatedAt": "2026-11-28T19:42:10.5512304",
+  "createdAt": "2026-06-02T14:05:33.1180042",
+  "averageWritingQualityScore": 4.5,
+  "averageUpdatingStabilityScore": 4.0,
+  "averageCharacterDevelopmentScore": 4.5,
+  "averageWorldBuildingScore": 5.0,
+  "totalAverageScore": 4.5,
+  "reviewCount": 2,
+  "chapterCount": 3,
+  "isDraft": false,
+  "author": {
+    "id": "5b7e9c1a-3d2f-4e8a-9b6c-1a2b3c4d5e6f",
+    "userName": "layla-noor",
+    "displayName": "ليلى نور",
+    "profilePhoto": "https://pub-2da766ccb48c485895ae36b58be35142.r2.dev/profile-images/5b7e9c1a-3d2f-4e8a-9b6c-1a2b3c4d5e6f/9f8e7d6c5b4a49382716a5b4c3d2e1f0.jpg"
+  }
+}

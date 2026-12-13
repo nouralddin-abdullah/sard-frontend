@@ -1,0 +1,35 @@
+{
+  "id": "1e2f3a4b-5c6d-4e7f-8a9b-0c1d2e3f4a51",
+  "novelId": "3f9a2c71-8b4e-4d1a-9c6f-2e7b5a1d0c84",
+  "section": "شخصيات",
+  "icon": null,
+  "name": "سيف بن الحدّاد",
+  "shortDescription": "وريث العرش المفقود، نشأ في قرية الحدّادين دون أن يعرف أصله.",
+  "description": "شابٌّ في العشرين، ربّاه الحدّاد سالم كابنه بعد أن وجده رضيعاً عند بوابة القرية ليلة سقوط القصر.\r\n\r\nيظهر على كفّه الأيمن ختم العائلة المالكة كلما اقترب من شيءٍ يخصّ ماضيه، ويطارده حرّاس الملك الجديد منذ الفصل الأول.",
+  "role": "البطل",
+  "imageUrl": "https://pub-2da766ccb48c485895ae36b58be35142.r2.dev/entity-gallery/1e2f3a4b-5c6d-4e7f-8a9b-0c1d2e3f4a51/7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c01",
+  "attributes": { "العمر": "20", "الموطن": "قرية الحدّادين", "السلاح": "مطرقة أبيه" },
+  "articles": [
+    {
+      "id": "2f3a4b5c-6d7e-4f8a-9b0c-1d2e3f4a5b61",
+      "title": "الختم",
+      "content": "<p>ختمٌ على هيئة نسرٍ يحمل سيفين، لا يظهر إلا في حضرة الدم الملكي أو آثار القصر القديم.</p>",
+      "orderIndex": 0
+    }
+  ],
+  "galleryImages": [],
+  "relationships": [
+    {
+      "id": "3a4b5c6d-7e8f-4a9b-8c0d-1e2f3a4b5c71",
+      "targetEntityId": "1e2f3a4b-5c6d-4e7f-8a9b-0c1d2e3f4a52",
+      "targetEntityName": "الساحرة نوار",
+      "targetEntityImage": null,
+      "label": "تعرف سرّه",
+      "reverseLabel": "تعرف سرّه"
+    }
+  ],
+  "createdAt": "2026-06-05T11:12:40.2201137",
+  "updatedAt": "2026-11-20T16:03:12.7710293",
+  "isOwner": false,
+  "isIndexable": true
+}

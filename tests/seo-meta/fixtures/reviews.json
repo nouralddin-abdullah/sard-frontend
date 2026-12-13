@@ -1,0 +1,41 @@
+{
+  "reviews": [
+    {
+      "reviewer": {
+        "id": "f5a7b9c1-3d4e-4f6a-8b8c-0d1e2f3a4b52",
+        "displayName": "نور القارئة",
+        "userName": "nour_reader",
+        "profilePhoto": null
+      },
+      "id": "de57bb79-aee6-463d-7a3f-08de485ed801",
+      "totalAverageScore": 5.0,
+      "content": "عالمٌ مبنيّ بإتقان، وشخصية الساحرة نوار من أجمل ما قرأت. بانتظار الفصل القادم!",
+      "isSpoiler": false,
+      "likeCount": 4,
+      "isLikedByCurrentUser": false,
+      "createdAt": "2026-06-20T21:14:05.1730569",
+      "updatedAt": null
+    },
+    {
+      "reviewer": {
+        "id": "a6b8c0d2-4e5f-4a7b-9c9d-1e2f3a4b5c63",
+        "displayName": "خالد",
+        "userName": "khaled99",
+        "profilePhoto": null
+      },
+      "id": "de57bb79-aee6-463d-7a3f-08de485ed802",
+      "totalAverageScore": 4.0,
+      "content": "بداية قوية جداً، والإيقاع يتباطأ قليلاً في الفصل الثاني.",
+      "isSpoiler": false,
+      "likeCount": 1,
+      "isLikedByCurrentUser": false,
+      "createdAt": "2026-06-12T08:39:23.0992682",
+      "updatedAt": null
+    }
+  ],
+  "currentUserReview": null,
+  "totalCount": 2,
+  "pageSize": 10,
+  "currentPage": 1,
+  "totalPages": 1
+}

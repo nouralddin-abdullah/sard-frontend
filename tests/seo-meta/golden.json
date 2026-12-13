@@ -1,0 +1,1071 @@
+{
+  "_about": "Head tags of each route in tests/seo-meta/harness.js as react-helmet-async leaves them, with the API mocked by tests/seo-meta/fixtures. Compared by tests/seo-meta.build.spec.js; rewritten only by UPDATE_SEO_GOLDEN=1.",
+  "_capturedFrom": "commit 1bdbad0 (the design docs commit, before the redesign changed any page), vite build + vite preview",
+  "about": {
+    "canonical": "https://www.sardnovels.com/about",
+    "description": "سرد منصة عربية لقراءة الروايات وكتابتها: روايات أصلية يكتبها كتّاب عرب في الفانتازيا والرومانسية والغموض والأكشن والخيال العلمي، تُنشر فصلاً بعد فصل.",
+    "h1": {
+      "logo": [
+        "سَرْد"
+      ],
+      "page": [
+        "اكتشف عالماً من الإبداع"
+      ]
+    },
+    "html": {
+      "dir": "rtl",
+      "lang": "ar"
+    },
+    "jsonLd": [],
+    "og": {
+      "og:description": "سرد منصة عربية لقراءة الروايات وكتابتها: روايات أصلية يكتبها كتّاب عرب في الفانتازيا والرومانسية والغموض والأكشن والخيال العلمي، تُنشر فصلاً بعد فصل.",
+      "og:image": "https://www.sardnovels.com/og-default.jpg",
+      "og:locale": "ar_AR",
+      "og:site_name": "سرد",
+      "og:title": "سرد - منصة القراءة والكتابة العربية",
+      "og:type": "website",
+      "og:url": "https://www.sardnovels.com/about"
+    },
+    "otherHelmetTags": {},
+    "path": "/about",
+    "robots": null,
+    "title": "سرد - منصة القراءة والكتابة العربية",
+    "twitter": {
+      "twitter:card": "summary_large_image",
+      "twitter:description": "سرد منصة عربية لقراءة الروايات وكتابتها: روايات أصلية يكتبها كتّاب عرب في الفانتازيا والرومانسية والغموض والأكشن والخيال العلمي، تُنشر فصلاً بعد فصل.",
+      "twitter:image": "https://www.sardnovels.com/og-default.jpg",
+      "twitter:title": "سرد - منصة القراءة والكتابة العربية"
+    }
+  },
+  "android": {
+    "canonical": "https://www.sardnovels.com/android",
+    "description": "حمّل تطبيق سرد لأندرويد من Google Play: قراءة مريحة وبلا إنترنت، ومشاركة الاقتباسات كصور، وإشعارات الفصول الجديدة، مع مكتبتك وحسابك نفسهما على الموقع.",
+    "h1": {
+      "logo": [
+        "سَرْد"
+      ],
+      "page": [
+        "سرد على هاتفك"
+      ]
+    },
+    "html": {
+      "dir": "rtl",
+      "lang": "ar"
+    },
+    "jsonLd": [],
+    "og": {
+      "og:description": "حمّل تطبيق سرد لأندرويد من Google Play: قراءة مريحة وبلا إنترنت، ومشاركة الاقتباسات كصور، وإشعارات الفصول الجديدة، مع مكتبتك وحسابك نفسهما على الموقع.",
+      "og:image": "https://www.sardnovels.com/og-android.jpg",
+      "og:locale": "ar_AR",
+      "og:site_name": "سرد",
+      "og:title": "تطبيق سرد لأندرويد — متاح الآن على Google Play",
+      "og:type": "website",
+      "og:url": "https://www.sardnovels.com/android"
+    },
+    "otherHelmetTags": {},
+    "path": "/android",
+    "robots": null,
+    "title": "تطبيق سرد لأندرويد — متاح الآن على Google Play",
+    "twitter": {
+      "twitter:card": "summary_large_image",
+      "twitter:description": "حمّل تطبيق سرد لأندرويد من Google Play: قراءة مريحة وبلا إنترنت، ومشاركة الاقتباسات كصور، وإشعارات الفصول الجديدة، مع مكتبتك وحسابك نفسهما على الموقع.",
+      "twitter:image": "https://www.sardnovels.com/og-android.jpg",
+      "twitter:title": "تطبيق سرد لأندرويد — متاح الآن على Google Play"
+    }
+  },
+  "authorsbenefits": {
+    "canonical": "https://www.sardnovels.com/authorsbenefits",
+    "description": "اكتشف مميزات الكتابة في سرد - نظام الهدايا، المسابقات، حقوق النشر والمزيد. انضم لأكثر من 400,000 كاتب عربي.",
+    "h1": {
+      "logo": [
+        "سَرْد"
+      ],
+      "page": []
+    },
+    "html": {
+      "dir": "rtl",
+      "lang": "ar"
+    },
+    "jsonLd": [],
+    "og": {},
+    "otherHelmetTags": {},
+    "path": "/authorsbenefits",
+    "robots": null,
+    "title": "مميزات الكتّاب في سرد | انضم لمجتمع الكتاب العرب",
+    "twitter": {}
+  },
+  "chapter": {
+    "canonical": "https://www.sardnovels.com/novel/3f9a2-ظل-الأمير-الأخير/chapter/8d2e4f6a-1b3c-4d5e-8f90-a1b2c3d4e5f2",
+    "description": "اقرأ الفصل الثاني: الصحراء الحمراء من رواية ظل الأمير الأخير بقلم ليلى نور. ...",
+    "h1": {
+      "logo": [],
+      "page": [
+        "الفصل الثاني: الصحراء الحمراء"
+      ]
+    },
+    "html": {
+      "dir": "rtl",
+      "lang": "ar"
+    },
+    "jsonLd": [
+      {
+        "@context": "https://schema.org",
+        "@type": "Article",
+        "author": {
+          "@type": "Person",
+          "name": "ليلى نور",
+          "url": "https://www.sardnovels.com/profile/layla-noor"
+        },
+        "datePublished": "2026-06-10T09:00:00.000Z",
+        "description": "اقرأ الفصل الثاني: الصحراء الحمراء من رواية ظل الأمير الأخير",
+        "headline": "الفصل الثاني: الصحراء الحمراء",
+        "image": "https://pub-2da766ccb48c485895ae36b58be35142.r2.dev/novel-covers/3f9a2c71-8b4e-4d1a-9c6f-2e7b5a1d0c84/4c1d8e2f9a7b4c3d8e1f2a3b4c5d6e7f/512.webp",
+        "inLanguage": "ar",
+        "isPartOf": {
+          "@type": "Book",
+          "name": "ظل الأمير الأخير",
+          "url": "https://www.sardnovels.com/novel/3f9a2-ظل-الأمير-الأخير"
+        },
+        "url": "https://www.sardnovels.com/novel/3f9a2-ظل-الأمير-الأخير/chapter/8d2e4f6a-1b3c-4d5e-8f90-a1b2c3d4e5f2"
+      }
+    ],
+    "og": {
+      "og:description": "اقرأ الفصل الثاني: الصحراء الحمراء من رواية ظل الأمير الأخير",
+      "og:image": "https://www.sardnovels.com/api/og/novel/3f9a2-%D8%B8%D9%84-%D8%A7%D9%84%D8%A3%D9%85%D9%8A%D8%B1-%D8%A7%D9%84%D8%A3%D8%AE%D9%8A%D8%B1?v=4c1d8e2f9a7b4c3d8e1f2a3b4c5d6e7f",
+      "og:image:height": "630",
+      "og:image:type": "image/jpeg",
+      "og:image:width": "1200",
+      "og:locale": "ar_AR",
+      "og:site_name": "سرد",
+      "og:title": "الفصل الثاني: الصحراء الحمراء - ظل الأمير الأخير",
+      "og:type": "article",
+      "og:url": "https://www.sardnovels.com/novel/3f9a2-ظل-الأمير-الأخير/chapter/8d2e4f6a-1b3c-4d5e-8f90-a1b2c3d4e5f2"
+    },
+    "otherHelmetTags": {
+      "meta article:author": "ليلى نور",
+      "meta article:published_time": "2026-06-10T09:00:00.000Z",
+      "meta keywords": "ظل الأمير الأخير, الفصل الثاني: الصحراء الحمراء, فصل, رواية, ليلى نور"
+    },
+    "path": "/novel/3f9a2-%D8%B8%D9%84-%D8%A7%D9%84%D8%A3%D9%85%D9%8A%D8%B1-%D8%A7%D9%84%D8%A3%D8%AE%D9%8A%D8%B1/chapter/8d2e4f6a-1b3c-4d5e-8f90-a1b2c3d4e5f2",
+    "robots": null,
+    "title": "الفصل الثاني: الصحراء الحمراء - ظل الأمير الأخير | سرد",
+    "twitter": {
+      "twitter:card": "summary_large_image",
+      "twitter:description": "اقرأ الفصل الثاني: الصحراء الحمراء من رواية ظل الأمير الأخير",
+      "twitter:image": "https://www.sardnovels.com/api/og/novel/3f9a2-%D8%B8%D9%84-%D8%A7%D9%84%D8%A3%D9%85%D9%8A%D8%B1-%D8%A7%D9%84%D8%A3%D8%AE%D9%8A%D8%B1?v=4c1d8e2f9a7b4c3d8e1f2a3b4c5d6e7f",
+      "twitter:title": "الفصل الثاني: الصحراء الحمراء - ظل الأمير الأخير"
+    }
+  },
+  "contest-im-special": {
+    "canonical": "https://www.sardnovels.com/contests/im-special",
+    "description": "مسابقة الكتابة «أنا مميز» على سرد: الشروط والجوائز والروايات المشاركة.",
+    "h1": {
+      "logo": [
+        "سَرْد"
+      ],
+      "page": [
+        "انا مميز"
+      ]
+    },
+    "html": {
+      "dir": "rtl",
+      "lang": "ar"
+    },
+    "jsonLd": [],
+    "og": {
+      "og:description": "مسابقة الكتابة «أنا مميز» على سرد: الشروط والجوائز والروايات المشاركة.",
+      "og:image": "https://www.sardnovels.com/og-default.jpg",
+      "og:locale": "ar_AR",
+      "og:site_name": "سرد",
+      "og:title": "مسابقة انا مميز | سرد",
+      "og:type": "website",
+      "og:url": "https://www.sardnovels.com/contests/im-special"
+    },
+    "otherHelmetTags": {},
+    "path": "/contests/im-special",
+    "robots": null,
+    "title": "مسابقة انا مميز | سرد",
+    "twitter": {
+      "twitter:card": "summary_large_image",
+      "twitter:description": "مسابقة الكتابة «أنا مميز» على سرد: الشروط والجوائز والروايات المشاركة.",
+      "twitter:image": "https://www.sardnovels.com/og-default.jpg",
+      "twitter:title": "مسابقة انا مميز | سرد"
+    }
+  },
+  "contest-important-notes": {
+    "canonical": "https://www.sardnovels.com/contests/important-notes",
+    "description": "ملاحظات هامة للمشاركين في مسابقات الكتابة على سرد: مراقبة المشاركات، وعدد الكلمات عند التسجيل، وما يجب الانتباه له قبل المشاركة.",
+    "h1": {
+      "logo": [],
+      "page": [
+        "ملاحظات هامة"
+      ]
+    },
+    "html": {
+      "dir": "rtl",
+      "lang": "ar"
+    },
+    "jsonLd": [],
+    "og": {
+      "og:description": "ملاحظات هامة للمشاركين في مسابقات الكتابة على سرد: مراقبة المشاركات، وعدد الكلمات عند التسجيل، وما يجب الانتباه له قبل المشاركة.",
+      "og:image": "https://www.sardnovels.com/og-default.jpg",
+      "og:locale": "ar_AR",
+      "og:site_name": "سرد",
+      "og:title": "ملاحظات هامة - المسابقات | سرد",
+      "og:type": "website",
+      "og:url": "https://www.sardnovels.com/contests/important-notes"
+    },
+    "otherHelmetTags": {},
+    "path": "/contests/important-notes",
+    "robots": null,
+    "title": "ملاحظات هامة - المسابقات | سرد",
+    "twitter": {
+      "twitter:card": "summary_large_image",
+      "twitter:description": "ملاحظات هامة للمشاركين في مسابقات الكتابة على سرد: مراقبة المشاركات، وعدد الكلمات عند التسجيل، وما يجب الانتباه له قبل المشاركة.",
+      "twitter:image": "https://www.sardnovels.com/og-default.jpg",
+      "twitter:title": "ملاحظات هامة - المسابقات | سرد"
+    }
+  },
+  "contest-judging-criteria": {
+    "canonical": "https://www.sardnovels.com/contests/judging-criteria",
+    "description": "كيف تُحكَّم الروايات المشاركة في مسابقات سرد: التوافق مع موضوع المسابقة، والأصالة، والحد الأدنى من الكلمات، وغيرها.",
+    "h1": {
+      "logo": [],
+      "page": [
+        "معايير التحكيم"
+      ]
+    },
+    "html": {
+      "dir": "rtl",
+      "lang": "ar"
+    },
+    "jsonLd": [],
+    "og": {
+      "og:description": "كيف تُحكَّم الروايات المشاركة في مسابقات سرد: التوافق مع موضوع المسابقة، والأصالة، والحد الأدنى من الكلمات، وغيرها.",
+      "og:image": "https://www.sardnovels.com/og-default.jpg",
+      "og:locale": "ar_AR",
+      "og:site_name": "سرد",
+      "og:title": "معايير التحكيم - المسابقات | سرد",
+      "og:type": "website",
+      "og:url": "https://www.sardnovels.com/contests/judging-criteria"
+    },
+    "otherHelmetTags": {},
+    "path": "/contests/judging-criteria",
+    "robots": null,
+    "title": "معايير التحكيم - المسابقات | سرد",
+    "twitter": {
+      "twitter:card": "summary_large_image",
+      "twitter:description": "كيف تُحكَّم الروايات المشاركة في مسابقات سرد: التوافق مع موضوع المسابقة، والأصالة، والحد الأدنى من الكلمات، وغيرها.",
+      "twitter:image": "https://www.sardnovels.com/og-default.jpg",
+      "twitter:title": "معايير التحكيم - المسابقات | سرد"
+    }
+  },
+  "contest-winning-rules": {
+    "canonical": "https://www.sardnovels.com/contests/winning-rules",
+    "description": "قواعد الفوز في مسابقات الكتابة على سرد: إرشادات المحتوى، وحظر الانتحال، وآلية تحديد الفائزين، والتوقيع الحصري.",
+    "h1": {
+      "logo": [],
+      "page": [
+        "قواعد الفوز"
+      ]
+    },
+    "html": {
+      "dir": "rtl",
+      "lang": "ar"
+    },
+    "jsonLd": [],
+    "og": {
+      "og:description": "قواعد الفوز في مسابقات الكتابة على سرد: إرشادات المحتوى، وحظر الانتحال، وآلية تحديد الفائزين، والتوقيع الحصري.",
+      "og:image": "https://www.sardnovels.com/og-default.jpg",
+      "og:locale": "ar_AR",
+      "og:site_name": "سرد",
+      "og:title": "قواعد الفوز - المسابقات | سرد",
+      "og:type": "website",
+      "og:url": "https://www.sardnovels.com/contests/winning-rules"
+    },
+    "otherHelmetTags": {},
+    "path": "/contests/winning-rules",
+    "robots": null,
+    "title": "قواعد الفوز - المسابقات | سرد",
+    "twitter": {
+      "twitter:card": "summary_large_image",
+      "twitter:description": "قواعد الفوز في مسابقات الكتابة على سرد: إرشادات المحتوى، وحظر الانتحال، وآلية تحديد الفائزين، والتوقيع الحصري.",
+      "twitter:image": "https://www.sardnovels.com/og-default.jpg",
+      "twitter:title": "قواعد الفوز - المسابقات | سرد"
+    }
+  },
+  "delete-account": {
+    "canonical": "https://www.sardnovels.com/delete-account",
+    "description": "احذف حسابك في سرد نهائياً: ما يُحذف من بياناتك، وما يبقى دون اسمك، وما تخسره من رصيد وروايات واشتراكات.",
+    "h1": {
+      "logo": [
+        "سَرْد"
+      ],
+      "page": [
+        "حذف حسابك في سرد"
+      ]
+    },
+    "html": {
+      "dir": "rtl",
+      "lang": "ar"
+    },
+    "jsonLd": [],
+    "og": {
+      "og:description": "احذف حسابك في سرد نهائياً: ما يُحذف من بياناتك، وما يبقى دون اسمك، وما تخسره من رصيد وروايات واشتراكات.",
+      "og:image": "https://www.sardnovels.com/og-default.jpg",
+      "og:locale": "ar_AR",
+      "og:site_name": "سرد",
+      "og:title": "حذف الحساب | سرد",
+      "og:type": "website",
+      "og:url": "https://www.sardnovels.com/delete-account"
+    },
+    "otherHelmetTags": {},
+    "path": "/delete-account",
+    "robots": null,
+    "title": "حذف الحساب | سرد",
+    "twitter": {
+      "twitter:card": "summary_large_image",
+      "twitter:description": "احذف حسابك في سرد نهائياً: ما يُحذف من بياناتك، وما يبقى دون اسمك، وما تخسره من رصيد وروايات واشتراكات.",
+      "twitter:image": "https://www.sardnovels.com/og-default.jpg",
+      "twitter:title": "حذف الحساب | سرد"
+    }
+  },
+  "earnings": {
+    "canonical": "https://www.sardnovels.com/earnings",
+    "description": "حوّل كلماتك إلى مصدر دخل. نظام مبتكر يمكّن الكتّاب من تحقيق الربح مباشرة من دعم قرائهم على سرد",
+    "h1": {
+      "logo": [
+        "سرد"
+      ],
+      "page": [
+        "حوّل كلماتك إلى مصدر دخل"
+      ]
+    },
+    "html": {
+      "dir": "rtl",
+      "lang": "ar"
+    },
+    "jsonLd": [],
+    "og": {},
+    "otherHelmetTags": {},
+    "path": "/earnings",
+    "robots": null,
+    "title": "نظام الأرباح للكتّاب - سرد",
+    "twitter": {}
+  },
+  "genre": {
+    "canonical": "https://www.sardnovels.com/genre/fantasy",
+    "description": "اكتشف أفضل روايات فانتازيا العربية على سرد: الأكثر رواجاً والأعلى تقييماً والأحدث.",
+    "h1": {
+      "logo": [
+        "سَرْد"
+      ],
+      "page": [
+        "فانتازيا"
+      ]
+    },
+    "html": {
+      "dir": "rtl",
+      "lang": "ar"
+    },
+    "jsonLd": [],
+    "og": {
+      "og:description": "اكتشف أفضل روايات فانتازيا العربية على سرد: الأكثر رواجاً والأعلى تقييماً والأحدث.",
+      "og:site_name": "سرد",
+      "og:title": "روايات فانتازيا | سرد",
+      "og:type": "website",
+      "og:url": "https://www.sardnovels.com/genre/fantasy"
+    },
+    "otherHelmetTags": {},
+    "path": "/genre/fantasy",
+    "robots": "index, follow",
+    "title": "روايات فانتازيا | سرد",
+    "twitter": {
+      "twitter:card": "summary",
+      "twitter:description": "اكتشف أفضل روايات فانتازيا العربية على سرد: الأكثر رواجاً والأعلى تقييماً والأحدث.",
+      "twitter:title": "روايات فانتازيا | سرد"
+    }
+  },
+  "genre-page-2": {
+    "canonical": "https://www.sardnovels.com/genre/fantasy?page=2",
+    "description": "اكتشف أفضل روايات فانتازيا العربية على سرد: الأكثر رواجاً والأعلى تقييماً والأحدث. صفحة 2 من 3.",
+    "h1": {
+      "logo": [
+        "سَرْد"
+      ],
+      "page": [
+        "فانتازيا"
+      ]
+    },
+    "html": {
+      "dir": "rtl",
+      "lang": "ar"
+    },
+    "jsonLd": [],
+    "og": {
+      "og:description": "اكتشف أفضل روايات فانتازيا العربية على سرد: الأكثر رواجاً والأعلى تقييماً والأحدث. صفحة 2 من 3.",
+      "og:site_name": "سرد",
+      "og:title": "روايات فانتازيا - صفحة 2 | سرد",
+      "og:type": "website",
+      "og:url": "https://www.sardnovels.com/genre/fantasy?page=2"
+    },
+    "otherHelmetTags": {},
+    "path": "/genre/fantasy?page=2",
+    "robots": "index, follow",
+    "title": "روايات فانتازيا - صفحة 2 | سرد",
+    "twitter": {
+      "twitter:card": "summary",
+      "twitter:description": "اكتشف أفضل روايات فانتازيا العربية على سرد: الأكثر رواجاً والأعلى تقييماً والأحدث. صفحة 2 من 3.",
+      "twitter:title": "روايات فانتازيا - صفحة 2 | سرد"
+    }
+  },
+  "guidelines": {
+    "canonical": "https://www.sardnovels.com/guidelines",
+    "description": "إرشادات مجتمع سرد: ما لا نسمح به في الروايات والتعليقات والمراجعات، والمواضيع الناضجة لجمهور 13+، وكيف تبلّغ عن محتوى أو تحظر مستخدمًا، وسلّم العقوبات.",
+    "h1": {
+      "logo": [
+        "سَرْد"
+      ],
+      "page": [
+        "إرشادات مجتمع سرد"
+      ]
+    },
+    "html": {
+      "dir": "rtl",
+      "lang": "ar"
+    },
+    "jsonLd": [],
+    "og": {
+      "og:description": "إرشادات مجتمع سرد: ما لا نسمح به في الروايات والتعليقات والمراجعات، والمواضيع الناضجة لجمهور 13+، وكيف تبلّغ عن محتوى أو تحظر مستخدمًا، وسلّم العقوبات.",
+      "og:image": "https://www.sardnovels.com/og-default.jpg",
+      "og:locale": "ar_AR",
+      "og:site_name": "سرد",
+      "og:title": "إرشادات المجتمع | سرد",
+      "og:type": "website",
+      "og:url": "https://www.sardnovels.com/guidelines"
+    },
+    "otherHelmetTags": {},
+    "path": "/guidelines",
+    "robots": null,
+    "title": "إرشادات المجتمع | سرد",
+    "twitter": {
+      "twitter:card": "summary_large_image",
+      "twitter:description": "إرشادات مجتمع سرد: ما لا نسمح به في الروايات والتعليقات والمراجعات، والمواضيع الناضجة لجمهور 13+، وكيف تبلّغ عن محتوى أو تحظر مستخدمًا، وسلّم العقوبات.",
+      "twitter:image": "https://www.sardnovels.com/og-default.jpg",
+      "twitter:title": "إرشادات المجتمع | سرد"
+    }
+  },
+  "help": {
+    "canonical": "https://www.sardnovels.com/help",
+    "description": "إجابات عن أسئلتك حول سرد: إنشاء الحساب، القراءة وقوائم القراءة، الكتابة والنشر، المحفظة والنقاط، وحل المشكلات.",
+    "h1": {
+      "logo": [
+        "سَرْد"
+      ],
+      "page": [
+        "تحتاج مساعدة؟نحن هنا من أجلك."
+      ]
+    },
+    "html": {
+      "dir": "rtl",
+      "lang": "ar"
+    },
+    "jsonLd": [],
+    "og": {
+      "og:description": "إجابات عن أسئلتك حول سرد: إنشاء الحساب، القراءة وقوائم القراءة، الكتابة والنشر، المحفظة والنقاط، وحل المشكلات.",
+      "og:image": "https://www.sardnovels.com/og-default.jpg",
+      "og:locale": "ar_AR",
+      "og:site_name": "سرد",
+      "og:title": "مركز المساعدة | سرد",
+      "og:type": "website",
+      "og:url": "https://www.sardnovels.com/help"
+    },
+    "otherHelmetTags": {},
+    "path": "/help",
+    "robots": null,
+    "title": "مركز المساعدة | سرد",
+    "twitter": {
+      "twitter:card": "summary_large_image",
+      "twitter:description": "إجابات عن أسئلتك حول سرد: إنشاء الحساب، القراءة وقوائم القراءة، الكتابة والنشر، المحفظة والنقاط، وحل المشكلات.",
+      "twitter:image": "https://www.sardnovels.com/og-default.jpg",
+      "twitter:title": "مركز المساعدة | سرد"
+    }
+  },
+  "help-article": {
+    "canonical": "https://www.sardnovels.com/help/article/recharge-points",
+    "description": "كيفية شحن النقاط نظام الأسعار 10 نقاط = 1 جنيه مصري الحد الأدنى : 500 نقطة 50 ج.م رسوم المعاملة : 10% أمثلة النقاط السعر الرسوم الإجمالي 500 50 5 55 1000 100…",
+    "h1": {
+      "logo": [
+        "سَرْد"
+      ],
+      "page": [
+        "كيفية شحن النقاط",
+        "كيفية شحن النقاط"
+      ]
+    },
+    "html": {
+      "dir": "rtl",
+      "lang": "ar"
+    },
+    "jsonLd": [],
+    "og": {
+      "og:description": "كيفية شحن النقاط نظام الأسعار 10 نقاط = 1 جنيه مصري الحد الأدنى : 500 نقطة 50 ج.م رسوم المعاملة : 10% أمثلة النقاط السعر الرسوم الإجمالي 500 50 5 55 1000 100…",
+      "og:image": "https://www.sardnovels.com/og-default.jpg",
+      "og:locale": "ar_AR",
+      "og:site_name": "سرد",
+      "og:title": "كيفية شحن النقاط - مركز المساعدة | سرد",
+      "og:type": "article",
+      "og:url": "https://www.sardnovels.com/help/article/recharge-points"
+    },
+    "otherHelmetTags": {},
+    "path": "/help/article/recharge-points",
+    "robots": null,
+    "title": "كيفية شحن النقاط - مركز المساعدة | سرد",
+    "twitter": {
+      "twitter:card": "summary_large_image",
+      "twitter:description": "كيفية شحن النقاط نظام الأسعار 10 نقاط = 1 جنيه مصري الحد الأدنى : 500 نقطة 50 ج.م رسوم المعاملة : 10% أمثلة النقاط السعر الرسوم الإجمالي 500 50 5 55 1000 100…",
+      "twitter:image": "https://www.sardnovels.com/og-default.jpg",
+      "twitter:title": "كيفية شحن النقاط - مركز المساعدة | سرد"
+    }
+  },
+  "home": {
+    "canonical": "https://www.sardnovels.com/",
+    "description": "تابع أحدث الروايات العربية وأكثرها رواجاً على سرد، وتصفح الفانتازيا والرومانسية والغموض والأكشن والخيال العلمي وغيرها، واقرأ الفصول الجديدة فور نشرها.",
+    "h1": {
+      "logo": [
+        "سَرْد"
+      ],
+      "page": []
+    },
+    "html": {
+      "dir": "rtl",
+      "lang": "ar"
+    },
+    "jsonLd": [
+      {
+        "@context": "https://schema.org",
+        "@id": "https://www.sardnovels.com/#website",
+        "@type": "WebSite",
+        "alternateName": [
+          "Sard",
+          "Sard Novels"
+        ],
+        "description": "سرد منصة عربية لقراءة الروايات وكتابتها: روايات أصلية يكتبها كتّاب عرب في الفانتازيا والرومانسية والغموض والأكشن والخيال العلمي، تُنشر فصلاً بعد فصل.",
+        "inLanguage": "ar",
+        "name": "سرد",
+        "potentialAction": {
+          "@type": "SearchAction",
+          "query-input": "required name=search_term_string",
+          "target": {
+            "@type": "EntryPoint",
+            "urlTemplate": "https://www.sardnovels.com/search?q={search_term_string}"
+          }
+        },
+        "publisher": {
+          "@id": "https://www.sardnovels.com/#organization",
+          "@type": "Organization",
+          "logo": {
+            "@type": "ImageObject",
+            "url": "https://www.sardnovels.com/logo.png"
+          },
+          "name": "سرد",
+          "url": "https://www.sardnovels.com/"
+        },
+        "url": "https://www.sardnovels.com/"
+      }
+    ],
+    "og": {
+      "og:description": "تابع أحدث الروايات العربية وأكثرها رواجاً على سرد، وتصفح الفانتازيا والرومانسية والغموض والأكشن والخيال العلمي وغيرها، واقرأ الفصول الجديدة فور نشرها.",
+      "og:image": "https://www.sardnovels.com/og-default.jpg",
+      "og:locale": "ar_AR",
+      "og:site_name": "سرد",
+      "og:title": "سرد - منصة الروايات العربية | اكتشف وشارك قصصك المفضلة",
+      "og:type": "website",
+      "og:url": "https://www.sardnovels.com/"
+    },
+    "otherHelmetTags": {},
+    "path": "/",
+    "robots": null,
+    "title": "سرد - منصة الروايات العربية | اكتشف وشارك قصصك المفضلة",
+    "twitter": {
+      "twitter:card": "summary_large_image",
+      "twitter:description": "تابع أحدث الروايات العربية وأكثرها رواجاً على سرد، وتصفح الفانتازيا والرومانسية والغموض والأكشن والخيال العلمي وغيرها، واقرأ الفصول الجديدة فور نشرها.",
+      "twitter:image": "https://www.sardnovels.com/og-default.jpg",
+      "twitter:title": "سرد - منصة الروايات العربية | اكتشف وشارك قصصك المفضلة"
+    }
+  },
+  "leaderboard": {
+    "canonical": "https://www.sardnovels.com/leaderboard",
+    "description": "أكثر أعضاء سرد دعماً للكتّاب بالهدايا: المتصدرون على مر الزمان وهذا الأسبوع.",
+    "h1": {
+      "logo": [
+        "سَرْد"
+      ],
+      "page": [
+        "لوحة المتصدرين"
+      ]
+    },
+    "html": {
+      "dir": "rtl",
+      "lang": "ar"
+    },
+    "jsonLd": [],
+    "og": {
+      "og:description": "أكثر أعضاء سرد دعماً للكتّاب بالهدايا: المتصدرون على مر الزمان وهذا الأسبوع.",
+      "og:image": "https://www.sardnovels.com/og-default.jpg",
+      "og:locale": "ar_AR",
+      "og:site_name": "سرد",
+      "og:title": "لوحة المتصدرين | سرد",
+      "og:type": "website",
+      "og:url": "https://www.sardnovels.com/leaderboard"
+    },
+    "otherHelmetTags": {},
+    "path": "/leaderboard",
+    "robots": null,
+    "title": "لوحة المتصدرين | سرد",
+    "twitter": {
+      "twitter:card": "summary_large_image",
+      "twitter:description": "أكثر أعضاء سرد دعماً للكتّاب بالهدايا: المتصدرون على مر الزمان وهذا الأسبوع.",
+      "twitter:image": "https://www.sardnovels.com/og-default.jpg",
+      "twitter:title": "لوحة المتصدرين | سرد"
+    }
+  },
+  "login": {
+    "canonical": null,
+    "description": "سرد منصة عربية لقراءة الروايات وكتابتها: روايات أصلية يكتبها كتّاب عرب في الفانتازيا والرومانسية والغموض والأكشن والخيال العلمي، تُنشر فصلاً بعد فصل.",
+    "h1": {
+      "logo": [
+        "سَرْد"
+      ],
+      "page": []
+    },
+    "html": {
+      "dir": "rtl",
+      "lang": "ar"
+    },
+    "jsonLd": [],
+    "og": {
+      "og:description": "سرد منصة عربية لقراءة الروايات وكتابتها: روايات أصلية يكتبها كتّاب عرب في الفانتازيا والرومانسية والغموض والأكشن والخيال العلمي، تُنشر فصلاً بعد فصل.",
+      "og:image": "https://www.sardnovels.com/og-default.jpg",
+      "og:image:height": "630",
+      "og:image:width": "1200",
+      "og:locale": "ar_AR",
+      "og:site_name": "سرد",
+      "og:title": "سرد - منصة القراءة والكتابة العربية",
+      "og:type": "website"
+    },
+    "otherHelmetTags": {
+      "meta author": "سرد",
+      "meta keywords": "روايات عربية، قصص، كتابة، قراءة، سرد، روايات، أدب عربي"
+    },
+    "path": "/login",
+    "robots": "index, follow",
+    "title": "سرد - منصة القراءة والكتابة العربية",
+    "twitter": {
+      "twitter:card": "summary_large_image",
+      "twitter:description": "سرد منصة عربية لقراءة الروايات وكتابتها: روايات أصلية يكتبها كتّاب عرب في الفانتازيا والرومانسية والغموض والأكشن والخيال العلمي، تُنشر فصلاً بعد فصل.",
+      "twitter:image": "https://www.sardnovels.com/og-default.jpg",
+      "twitter:title": "سرد - منصة القراءة والكتابة العربية"
+    }
+  },
+  "metwekpeida": {
+    "canonical": "https://www.sardnovels.com/metwekpeida",
+    "description": "تعلم كيفية استخدام ويكبيديا سرد بكل سهولة",
+    "h1": {
+      "logo": [],
+      "page": [
+        "مرحباً بك في ويكبيديا سرد",
+        "أنت جاهز الآن"
+      ]
+    },
+    "html": {
+      "dir": "rtl",
+      "lang": "ar"
+    },
+    "jsonLd": [],
+    "og": {},
+    "otherHelmetTags": {},
+    "path": "/metwekpeida",
+    "robots": null,
+    "title": "دليل ويكبيديا - سرد",
+    "twitter": {}
+  },
+  "not-found": {
+    "canonical": null,
+    "description": null,
+    "h1": {
+      "logo": [
+        "سَرْد"
+      ],
+      "page": [
+        "الصفحة غير موجودة"
+      ]
+    },
+    "html": {
+      "dir": "rtl",
+      "lang": "ar"
+    },
+    "jsonLd": [],
+    "og": {
+      "og:image": "https://www.sardnovels.com/og-default.jpg",
+      "og:locale": "ar_AR",
+      "og:site_name": "سرد",
+      "og:title": "الصفحة غير موجودة | سرد",
+      "og:type": "website"
+    },
+    "otherHelmetTags": {},
+    "path": "/this-page-does-not-exist",
+    "robots": "noindex",
+    "title": "الصفحة غير موجودة | سرد",
+    "twitter": {
+      "twitter:card": "summary_large_image",
+      "twitter:image": "https://www.sardnovels.com/og-default.jpg",
+      "twitter:title": "الصفحة غير موجودة | سرد"
+    }
+  },
+  "novel": {
+    "canonical": "https://www.sardnovels.com/novel/3f9a2-ظل-الأمير-الأخير",
+    "description": "في مملكةٍ تحكمها الظلال، يستيقظ سيف ابن الحدّاد ليجد على كفّه ختم العائلة المالكة التي أُبيدت قبل عشرين عاماً. بين حرّاس الملك الجديد الذين يطاردونه، وساحرةٍ عج...",
+    "h1": {
+      "logo": [
+        "سَرْد"
+      ],
+      "page": [
+        "ظل الأمير الأخير"
+      ]
+    },
+    "html": {
+      "dir": "rtl",
+      "lang": "ar"
+    },
+    "jsonLd": [
+      {
+        "@context": "https://schema.org",
+        "@type": "Book",
+        "author": {
+          "@type": "Person",
+          "name": "ليلى نور",
+          "url": "https://www.sardnovels.com/profile/layla-noor"
+        },
+        "datePublished": "2026-06-02T14:05:33.1180042",
+        "description": "في مملكةٍ تحكمها الظلال، يستيقظ سيف ابن الحدّاد ليجد على كفّه ختم العائلة المالكة التي أُبيدت قبل عشرين عاماً. بين حرّاس الملك الجديد الذين يطاردونه، وساحرةٍ عجوز تعرف عن ماضيه أكثر مما يعرف هو، يبدأ رحلةً عبر الصحراء الحمراء ليكشف سرّ الليلة التي سقط فيها القصر.",
+        "genre": "فانتازيا, مغامرة",
+        "image": "https://pub-2da766ccb48c485895ae36b58be35142.r2.dev/novel-covers/3f9a2c71-8b4e-4d1a-9c6f-2e7b5a1d0c84/4c1d8e2f9a7b4c3d8e1f2a3b4c5d6e7f/512.webp",
+        "inLanguage": "ar",
+        "name": "ظل الأمير الأخير",
+        "numberOfPages": 3,
+        "url": "https://www.sardnovels.com/novel/3f9a2-ظل-الأمير-الأخير"
+      }
+    ],
+    "og": {
+      "og:description": "في مملكةٍ تحكمها الظلال، يستيقظ سيف ابن الحدّاد ليجد على كفّه ختم العائلة المالكة التي أُبيدت قبل عشرين عاماً. بين حرّاس الملك الجديد الذين يطاردونه، وساحرةٍ عج...",
+      "og:image": "https://www.sardnovels.com/api/og/novel/3f9a2-%D8%B8%D9%84-%D8%A7%D9%84%D8%A3%D9%85%D9%8A%D8%B1-%D8%A7%D9%84%D8%A3%D8%AE%D9%8A%D8%B1?v=4c1d8e2f9a7b4c3d8e1f2a3b4c5d6e7f",
+      "og:image:alt": "غلاف رواية ظل الأمير الأخير",
+      "og:image:height": "630",
+      "og:image:type": "image/jpeg",
+      "og:image:width": "1200",
+      "og:locale": "ar_AR",
+      "og:site_name": "سرد",
+      "og:title": "ظل الأمير الأخير - ليلى نور",
+      "og:type": "book",
+      "og:url": "https://www.sardnovels.com/novel/3f9a2-ظل-الأمير-الأخير"
+    },
+    "otherHelmetTags": {
+      "meta keywords": "ظل الأمير الأخير, رواية, فانتازيا, مغامرة, ليلى نور"
+    },
+    "path": "/novel/3f9a2-%D8%B8%D9%84-%D8%A7%D9%84%D8%A3%D9%85%D9%8A%D8%B1-%D8%A7%D9%84%D8%A3%D8%AE%D9%8A%D8%B1",
+    "robots": null,
+    "title": "ظل الأمير الأخير - سرد | منصة الروايات العربية",
+    "twitter": {
+      "twitter:card": "summary_large_image",
+      "twitter:description": "في مملكةٍ تحكمها الظلال، يستيقظ سيف ابن الحدّاد ليجد على كفّه ختم العائلة المالكة التي أُبيدت قبل عشرين عاماً. بين حرّاس الملك الجديد الذين يطاردونه، وساحرةٍ عج...",
+      "twitter:image": "https://www.sardnovels.com/api/og/novel/3f9a2-%D8%B8%D9%84-%D8%A7%D9%84%D8%A3%D9%85%D9%8A%D8%B1-%D8%A7%D9%84%D8%A3%D8%AE%D9%8A%D8%B1?v=4c1d8e2f9a7b4c3d8e1f2a3b4c5d6e7f",
+      "twitter:title": "ظل الأمير الأخير - ليلى نور"
+    }
+  },
+  "privacy": {
+    "canonical": "https://www.sardnovels.com/privacy",
+    "description": "سياسة خصوصية سرد: ما نجمعه من بيانات حين تستخدم الموقع أو تطبيق أندرويد، ولماذا نجمعه، ومن يطّلع عليه، ومدة الاحتفاظ به، وكيف تتحكم فيه وتحذف حسابك.",
+    "h1": {
+      "logo": [
+        "سَرْد"
+      ],
+      "page": [
+        "سياسة الخصوصية"
+      ]
+    },
+    "html": {
+      "dir": "rtl",
+      "lang": "ar"
+    },
+    "jsonLd": [],
+    "og": {
+      "og:description": "سياسة خصوصية سرد: ما نجمعه من بيانات حين تستخدم الموقع أو تطبيق أندرويد، ولماذا نجمعه، ومن يطّلع عليه، ومدة الاحتفاظ به، وكيف تتحكم فيه وتحذف حسابك.",
+      "og:image": "https://www.sardnovels.com/og-default.jpg",
+      "og:locale": "ar_AR",
+      "og:site_name": "سرد",
+      "og:title": "سياسة الخصوصية | سرد",
+      "og:type": "website",
+      "og:url": "https://www.sardnovels.com/privacy"
+    },
+    "otherHelmetTags": {},
+    "path": "/privacy",
+    "robots": null,
+    "title": "سياسة الخصوصية | سرد",
+    "twitter": {
+      "twitter:card": "summary_large_image",
+      "twitter:description": "سياسة خصوصية سرد: ما نجمعه من بيانات حين تستخدم الموقع أو تطبيق أندرويد، ولماذا نجمعه، ومن يطّلع عليه، ومدة الاحتفاظ به، وكيف تتحكم فيه وتحذف حسابك.",
+      "twitter:image": "https://www.sardnovels.com/og-default.jpg",
+      "twitter:title": "سياسة الخصوصية | سرد"
+    }
+  },
+  "profile": {
+    "canonical": "https://www.sardnovels.com/profile/layla-noor",
+    "description": "أكتب الفانتازيا العربية منذ عشر سنوات. أحبّ الصحراء والأساطير القديمة والقهوة المرّة. فصلٌ جديد من «ظل الأمير الأخير» كل أسبوع.",
+    "h1": {
+      "logo": [
+        "سَرْد"
+      ],
+      "page": []
+    },
+    "html": {
+      "dir": "rtl",
+      "lang": "ar"
+    },
+    "jsonLd": [],
+    "og": {
+      "og:description": "أكتب الفانتازيا العربية منذ عشر سنوات. أحبّ الصحراء والأساطير القديمة والقهوة المرّة. فصلٌ جديد من «ظل الأمير الأخير» كل أسبوع.",
+      "og:image": "https://www.sardnovels.com/og-default.jpg",
+      "og:locale": "ar_AR",
+      "og:site_name": "سرد",
+      "og:title": "روايات ليلى نور | سرد",
+      "og:type": "profile",
+      "og:url": "https://www.sardnovels.com/profile/layla-noor"
+    },
+    "otherHelmetTags": {},
+    "path": "/profile/layla-noor",
+    "robots": null,
+    "title": "روايات ليلى نور | سرد",
+    "twitter": {
+      "twitter:card": "summary_large_image",
+      "twitter:description": "أكتب الفانتازيا العربية منذ عشر سنوات. أحبّ الصحراء والأساطير القديمة والقهوة المرّة. فصلٌ جديد من «ظل الأمير الأخير» كل أسبوع.",
+      "twitter:image": "https://www.sardnovels.com/og-default.jpg",
+      "twitter:title": "روايات ليلى نور | سرد"
+    }
+  },
+  "register": {
+    "canonical": null,
+    "description": "سرد منصة عربية لقراءة الروايات وكتابتها: روايات أصلية يكتبها كتّاب عرب في الفانتازيا والرومانسية والغموض والأكشن والخيال العلمي، تُنشر فصلاً بعد فصل.",
+    "h1": {
+      "logo": [
+        "سَرْد"
+      ],
+      "page": []
+    },
+    "html": {
+      "dir": "rtl",
+      "lang": "ar"
+    },
+    "jsonLd": [],
+    "og": {
+      "og:description": "سرد منصة عربية لقراءة الروايات وكتابتها: روايات أصلية يكتبها كتّاب عرب في الفانتازيا والرومانسية والغموض والأكشن والخيال العلمي، تُنشر فصلاً بعد فصل.",
+      "og:image": "https://www.sardnovels.com/og-default.jpg",
+      "og:image:height": "630",
+      "og:image:width": "1200",
+      "og:locale": "ar_AR",
+      "og:site_name": "سرد",
+      "og:title": "سرد - منصة القراءة والكتابة العربية",
+      "og:type": "website"
+    },
+    "otherHelmetTags": {
+      "meta author": "سرد",
+      "meta keywords": "روايات عربية، قصص، كتابة، قراءة، سرد، روايات، أدب عربي"
+    },
+    "path": "/register",
+    "robots": "index, follow",
+    "title": "سرد - منصة القراءة والكتابة العربية",
+    "twitter": {
+      "twitter:card": "summary_large_image",
+      "twitter:description": "سرد منصة عربية لقراءة الروايات وكتابتها: روايات أصلية يكتبها كتّاب عرب في الفانتازيا والرومانسية والغموض والأكشن والخيال العلمي، تُنشر فصلاً بعد فصل.",
+      "twitter:image": "https://www.sardnovels.com/og-default.jpg",
+      "twitter:title": "سرد - منصة القراءة والكتابة العربية"
+    }
+  },
+  "search": {
+    "canonical": null,
+    "description": "ابحث في روايات سرد وكتّابها.",
+    "h1": {
+      "logo": [
+        "سَرْد"
+      ],
+      "page": []
+    },
+    "html": {
+      "dir": "rtl",
+      "lang": "ar"
+    },
+    "jsonLd": [],
+    "og": {
+      "og:description": "ابحث في روايات سرد وكتّابها.",
+      "og:image": "https://www.sardnovels.com/og-default.jpg",
+      "og:locale": "ar_AR",
+      "og:site_name": "سرد",
+      "og:title": "البحث في الروايات | سرد",
+      "og:type": "website"
+    },
+    "otherHelmetTags": {},
+    "path": "/search",
+    "robots": "noindex, follow",
+    "title": "البحث في الروايات | سرد",
+    "twitter": {
+      "twitter:card": "summary_large_image",
+      "twitter:description": "ابحث في روايات سرد وكتّابها.",
+      "twitter:image": "https://www.sardnovels.com/og-default.jpg",
+      "twitter:title": "البحث في الروايات | سرد"
+    }
+  },
+  "terms": {
+    "canonical": "https://www.sardnovels.com/terms",
+    "description": "شروط استخدام سرد: حسابك، والمحتوى الذي تنشره وحقوقك فيه، والنقاط والهدايا، والوصول المبكر، والإشراف والبلاغات، وحذف الحساب.",
+    "h1": {
+      "logo": [
+        "سَرْد"
+      ],
+      "page": [
+        "شروط الاستخدام"
+      ]
+    },
+    "html": {
+      "dir": "rtl",
+      "lang": "ar"
+    },
+    "jsonLd": [],
+    "og": {
+      "og:description": "شروط استخدام سرد: حسابك، والمحتوى الذي تنشره وحقوقك فيه، والنقاط والهدايا، والوصول المبكر، والإشراف والبلاغات، وحذف الحساب.",
+      "og:image": "https://www.sardnovels.com/og-default.jpg",
+      "og:locale": "ar_AR",
+      "og:site_name": "سرد",
+      "og:title": "شروط الاستخدام | سرد",
+      "og:type": "website",
+      "og:url": "https://www.sardnovels.com/terms"
+    },
+    "otherHelmetTags": {},
+    "path": "/terms",
+    "robots": null,
+    "title": "شروط الاستخدام | سرد",
+    "twitter": {
+      "twitter:card": "summary_large_image",
+      "twitter:description": "شروط استخدام سرد: حسابك، والمحتوى الذي تنشره وحقوقك فيه، والنقاط والهدايا، والوصول المبكر، والإشراف والبلاغات، وحذف الحساب.",
+      "twitter:image": "https://www.sardnovels.com/og-default.jpg",
+      "twitter:title": "شروط الاستخدام | سرد"
+    }
+  },
+  "wiki": {
+    "canonical": "https://www.sardnovels.com/novel/3f9a2c71-8b4e-4d1a-9c6f-2e7b5a1d0c84/wikipedia",
+    "description": "موسوعة الرواية على سرد: سيف بن الحدّاد، الساحرة نوار، الصحراء الحمراء.",
+    "h1": {
+      "logo": [
+        "سَرْد"
+      ],
+      "page": [
+        "شخصيات"
+      ]
+    },
+    "html": {
+      "dir": "rtl",
+      "lang": "ar"
+    },
+    "jsonLd": [],
+    "og": {
+      "og:description": "موسوعة الرواية على سرد: سيف بن الحدّاد، الساحرة نوار، الصحراء الحمراء.",
+      "og:image": "https://www.sardnovels.com/og-default.jpg",
+      "og:locale": "ar_AR",
+      "og:site_name": "سرد",
+      "og:title": "موسوعة الرواية: سيف بن الحدّاد، الساحرة نوار، الصحراء الحمراء | سرد",
+      "og:type": "website",
+      "og:url": "https://www.sardnovels.com/novel/3f9a2c71-8b4e-4d1a-9c6f-2e7b5a1d0c84/wikipedia"
+    },
+    "otherHelmetTags": {},
+    "path": "/novel/3f9a2c71-8b4e-4d1a-9c6f-2e7b5a1d0c84/wikipedia",
+    "robots": null,
+    "title": "موسوعة الرواية: سيف بن الحدّاد، الساحرة نوار، الصحراء الحمراء | سرد",
+    "twitter": {
+      "twitter:card": "summary_large_image",
+      "twitter:description": "موسوعة الرواية على سرد: سيف بن الحدّاد، الساحرة نوار، الصحراء الحمراء.",
+      "twitter:image": "https://www.sardnovels.com/og-default.jpg",
+      "twitter:title": "موسوعة الرواية: سيف بن الحدّاد، الساحرة نوار، الصحراء الحمراء | سرد"
+    }
+  },
+  "wiki-entry": {
+    "canonical": "https://www.sardnovels.com/novel/3f9a2c71-8b4e-4d1a-9c6f-2e7b5a1d0c84/wikipedia/1e2f3a4b-5c6d-4e7f-8a9b-0c1d2e3f4a51",
+    "description": "وريث العرش المفقود، نشأ في قرية الحدّادين دون أن يعرف أصله.",
+    "h1": {
+      "logo": [
+        "سَرْد"
+      ],
+      "page": [
+        "سيف بن الحدّاد"
+      ]
+    },
+    "html": {
+      "dir": "rtl",
+      "lang": "ar"
+    },
+    "jsonLd": [],
+    "og": {
+      "og:description": "وريث العرش المفقود، نشأ في قرية الحدّادين دون أن يعرف أصله.",
+      "og:image": "https://pub-2da766ccb48c485895ae36b58be35142.r2.dev/entity-gallery/1e2f3a4b-5c6d-4e7f-8a9b-0c1d2e3f4a51/7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c01",
+      "og:locale": "ar_AR",
+      "og:site_name": "سرد",
+      "og:title": "سيف بن الحدّاد - موسوعة الرواية | سرد",
+      "og:type": "article",
+      "og:url": "https://www.sardnovels.com/novel/3f9a2c71-8b4e-4d1a-9c6f-2e7b5a1d0c84/wikipedia/1e2f3a4b-5c6d-4e7f-8a9b-0c1d2e3f4a51"
+    },
+    "otherHelmetTags": {},
+    "path": "/novel/3f9a2c71-8b4e-4d1a-9c6f-2e7b5a1d0c84/wikipedia/1e2f3a4b-5c6d-4e7f-8a9b-0c1d2e3f4a51",
+    "robots": null,
+    "title": "سيف بن الحدّاد - موسوعة الرواية | سرد",
+    "twitter": {
+      "twitter:card": "summary_large_image",
+      "twitter:description": "وريث العرش المفقود، نشأ في قرية الحدّادين دون أن يعرف أصله.",
+      "twitter:image": "https://pub-2da766ccb48c485895ae36b58be35142.r2.dev/entity-gallery/1e2f3a4b-5c6d-4e7f-8a9b-0c1d2e3f4a51/7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c01",
+      "twitter:title": "سيف بن الحدّاد - موسوعة الرواية | سرد"
+    }
+  },
+  "wiki-entry-thin": {
+    "canonical": "https://www.sardnovels.com/novel/3f9a2c71-8b4e-4d1a-9c6f-2e7b5a1d0c84/wikipedia/1e2f3a4b-5c6d-4e7f-8a9b-0c1d2e3f4a52",
+    "description": "عرّافة الصحراء",
+    "h1": {
+      "logo": [
+        "سَرْد"
+      ],
+      "page": [
+        "الساحرة نوار"
+      ]
+    },
+    "html": {
+      "dir": "rtl",
+      "lang": "ar"
+    },
+    "jsonLd": [],
+    "og": {
+      "og:description": "عرّافة الصحراء",
+      "og:image": "https://www.sardnovels.com/og-default.jpg",
+      "og:locale": "ar_AR",
+      "og:site_name": "سرد",
+      "og:title": "الساحرة نوار - موسوعة الرواية | سرد",
+      "og:type": "article",
+      "og:url": "https://www.sardnovels.com/novel/3f9a2c71-8b4e-4d1a-9c6f-2e7b5a1d0c84/wikipedia/1e2f3a4b-5c6d-4e7f-8a9b-0c1d2e3f4a52"
+    },
+    "otherHelmetTags": {},
+    "path": "/novel/3f9a2c71-8b4e-4d1a-9c6f-2e7b5a1d0c84/wikipedia/1e2f3a4b-5c6d-4e7f-8a9b-0c1d2e3f4a52",
+    "robots": "noindex, follow",
+    "title": "الساحرة نوار - موسوعة الرواية | سرد",
+    "twitter": {
+      "twitter:card": "summary_large_image",
+      "twitter:description": "عرّافة الصحراء",
+      "twitter:image": "https://www.sardnovels.com/og-default.jpg",
+      "twitter:title": "الساحرة نوار - موسوعة الرواية | سرد"
+    }
+  }
+}

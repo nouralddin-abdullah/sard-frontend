@@ -1,4 +1,19 @@
 @import "tailwindcss";
+/* Sard web tokens, Tailwind mapping, base styles and utilities (docs/design/web-design-system.md §4). */
+@import "./styles/theme.css";
+
+/* Legacy pages, until each is rewritten on the tokens (remove this block in Phase 7, or scope it to the routes marked
+   `legacy` once they are). theme.css gives body text a 1.6 line height and balanced or pretty line breaks; the legacy
+   pages were laid out with Tailwind's 1.5 and ordinary breaks, so they keep those. Same layer as theme.css's base, so
+   utilities such as `leading-*` or `text-balance` still win. */
+@layer base {
+  body {
+    line-height: 1.5;
+  }
+  :where(h1, h2, h3, p, li, blockquote) {
+    text-wrap: wrap;
+  }
+}
 
 /* Global Image Error Handling */
 img {
@@ -20,7 +35,7 @@ img::before {
   left: 0;
   width: 100%;
   height: 100%;
-  background-color: #2C2C2C;
+  background-color: var(--surface-container-highest);
 }
 
 /* Material Symbols Outlined: the icon font from @fontsource, with Google Fonts' rules (the font was loaded from Google
@@ -74,12 +89,8 @@ img::before {
   --site-banner-offset: var(--site-banner-height);
 }
 
-/* Global Default Font - Tajawal */
-body {
-  font-family: "Tajawal", sans-serif;
-}
-
-/* Mobile Navigation Spacer - Prevents content from being hidden behind bottom nav */
+/* Mobile Navigation Spacer - Prevents content from being hidden behind the legacy bottom nav (MobileNavigation). It
+   goes in Phase 0C, when the new shell pads <main> above its own bottom nav (DS §11.2). */
 @media (max-width: 768px) {
   main,
   .main-content,
@@ -106,31 +117,29 @@ html, body {
   overscroll-behavior-y: none;
 }
 
-/* Noto Sans Arabic ExtraBold 800 */
+/* Legacy font helpers (about 1,500 uses). They named Noto Sans Arabic, but only its 800 face was loaded, so every one of
+   them rendered ExtraBold. They now map to the UI font, Tajawal, at the weight each name says (DS §4); pages move to the
+   text-* scale as they are rewritten. -regular and -semibold were never defined before. */
+.noto-sans-arabic-regular,
+.noto-sans-arabic-medium,
+.noto-sans-arabic-semibold,
+.noto-sans-arabic-bold,
 .noto-sans-arabic-extrabold {
-  font-family: "Noto Sans Arabic", sans-serif;
-  font-optical-sizing: auto;
-  font-weight: 800;
+  font-family: var(--font-sans);
   font-style: normal;
-  font-variation-settings: "wdth" 100;
 }
-
-/* Noto Sans Arabic Bold 700 */
-.noto-sans-arabic-bold {
-  font-family: "Noto Sans Arabic", sans-serif;
-  font-optical-sizing: auto;
-  font-weight: 700;
-  font-style: normal;
-  font-variation-settings: "wdth" 100;
+.noto-sans-arabic-regular {
+  font-weight: 400;
 }
-
-/* Noto Sans Arabic Medium 500 */
 .noto-sans-arabic-medium {
-  font-family: "Noto Sans Arabic", sans-serif;
-  font-optical-sizing: auto;
   font-weight: 500;
-  font-style: normal;
-  font-variation-settings: "wdth" 100;
+}
+.noto-sans-arabic-semibold,
+.noto-sans-arabic-bold {
+  font-weight: 700;
+}
+.noto-sans-arabic-extrabold {
+  font-weight: 800;
 }
 
 /* Tajawal Font Classes */
@@ -182,7 +191,8 @@ html, body {
   animation: float 3s ease-in-out infinite;
 }
 
-/* Custom Scrollbar Styles - Applied globally to all scrollable elements except body */
+/* Custom Scrollbar Styles - Applied globally to all scrollable elements except body. Thumb on the theme's skeleton
+   tone (DS §4). */
 /* For Webkit browsers (Chrome, Safari, Edge) */
 *:not(body)::-webkit-scrollbar {
   width: 6px;
@@ -194,14 +204,14 @@ html, body {
 }
 
 *:not(body)::-webkit-scrollbar-thumb {
-  background: rgba(50, 80, 120, 0.7);
+  background: var(--surface-container-highest);
   border-radius: 10px;
 }
 
 /* For Firefox */
 *:not(body) {
   scrollbar-width: thin;
-  scrollbar-color: rgba(50, 80, 120, 0.7) transparent;
+  scrollbar-color: var(--surface-container-highest) transparent;
 }
 
 /* Legacy classes for backward compatibility */
@@ -215,17 +225,17 @@ html, body {
 }
 
 .custom-scrollbar::-webkit-scrollbar-thumb {
-  background: rgba(90, 90, 90, 0.8);
+  background: var(--surface-container-highest);
   border-radius: 10px;
 }
 
 .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-  background: rgba(90, 90, 90, 1);
+  background: var(--outline);
 }
 
 .custom-scrollbar {
   scrollbar-width: thin;
-  scrollbar-color: rgba(90, 90, 90, 0.8) transparent;
+  scrollbar-color: var(--surface-container-highest) transparent;
 }
 
 .custom-scrollbar-dark::-webkit-scrollbar {
@@ -238,13 +248,13 @@ html, body {
 }
 
 .custom-scrollbar-dark::-webkit-scrollbar-thumb {
-  background: rgba(50, 80, 120, 0.7);
+  background: var(--surface-container-highest);
   border-radius: 10px;
 }
 
 .custom-scrollbar-dark {
   scrollbar-width: thin;
-  scrollbar-color: rgba(50, 80, 120, 0.7) transparent;
+  scrollbar-color: var(--surface-container-highest) transparent;
 }
 
 /* Hide scrollbar but keep scrolling functionality */
