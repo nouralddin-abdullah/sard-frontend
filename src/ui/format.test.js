@@ -1,0 +1,63 @@
+/* global process */
+// Unit tests for src/ui/format.js: npm run test:unit (node --test, no dependency).
+import { test } from "node:test";
+import assert from "node:assert/strict";
+
+// A fixed zone east of UTC, so an API date late in the UTC day lands on the next local day. Set before format.js
+// builds its Intl formatters, hence the dynamic import.
+process.env.TZ = "Asia/Riyadh";
+const { formatCompact, formatDate, formatNumber, formatScore } = await import("./format.js");
+
+const NBSP = "\u00A0";
+
+test("formatNumber groups with Western digits", () => {
+  assert.equal(formatNumber(1250), "1,250");
+  assert.equal(formatNumber(0), "0");
+  assert.equal(formatNumber(987), "987");
+  assert.equal(formatNumber(1234567), "1,234,567");
+  assert.equal(formatNumber("42"), "42");
+  assert.equal(formatNumber(null), "0");
+  assert.equal(formatNumber(undefined), "0");
+  assert.equal(formatNumber(Number.NaN), "0");
+});
+
+test("formatCompact writes «ألف» from 1,000, with three significant digits as the app does", () => {
+  assert.equal(formatCompact(999), "999");
+  assert.equal(formatCompact(1000), `1${NBSP}ألف`);
+  assert.equal(formatCompact(1200), `1.2${NBSP}ألف`);
+  assert.equal(formatCompact(1234), `1.23${NBSP}ألف`);
+  assert.equal(formatCompact(1045), `1.04${NBSP}ألف`); // the app's half-even rounding
+  assert.equal(formatCompact(2500), `2.5${NBSP}ألف`);
+  assert.equal(formatCompact(12345), `12.3${NBSP}ألف`);
+  assert.equal(formatCompact(123456), `123${NBSP}ألف`);
+  assert.equal(formatCompact(1250000), `1.25${NBSP}مليون`);
+  assert.equal(formatCompact(0), "0");
+  assert.equal(formatCompact(null), "0");
+});
+
+test("formatCompact never writes the old «الف» and keeps the unit with its number", () => {
+  for (const value of [1000, 1999, 45000, 999999]) {
+    const text = formatCompact(value);
+    assert.match(text, /^[\d.]+\u00A0(ألف|مليون)$/, text);
+    assert.doesNotMatch(text, /الف/, text);
+  }
+});
+
+test("formatScore has one decimal", () => {
+  assert.equal(formatScore(4.5), "4.5");
+  assert.equal(formatScore(4), "4.0");
+  assert.equal(formatScore(3.96), "4.0");
+  assert.equal(formatScore(0), "0.0");
+  assert.equal(formatScore(null), "0.0");
+});
+
+test("formatDate writes the day, the month's name and the year", () => {
+  assert.equal(formatDate(new Date(2025, 11, 25, 12)), "25 ديسمبر 2025");
+  assert.equal(formatDate(new Date(2026, 0, 3, 9).getTime()), "3 يناير 2026");
+  // API dates are UTC with or without "Z": 22:30 UTC is already the 25th in Riyadh.
+  assert.equal(formatDate("2025-12-24T22:30:00"), "25 ديسمبر 2025");
+  assert.equal(formatDate("2025-12-24T22:30:00.1234567Z"), "25 ديسمبر 2025");
+  assert.equal(formatDate(null), "");
+  assert.equal(formatDate(""), "");
+  assert.equal(formatDate("not a date"), "");
+});

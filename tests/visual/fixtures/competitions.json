@@ -1,0 +1,15 @@
+[
+  {
+    "id": "f07b592f-0b2d-4ca2-a5ec-a29782065a04",
+    "name": "انا مميز",
+    "slug": "im-special",
+    "imageUrl": "https://pub-2da766ccb48c485895ae36b58be35142.r2.dev/competitions/im-special.webp",
+    "totalPrize": 100.0,
+    "status": "Completed",
+    "participationStartDate": "2025-12-25T14:45:38.138",
+    "participationEndDate": "2025-12-30T14:45:38.138",
+    "resultsDate": "2026-02-01T14:45:38.138",
+    "participantCount": 0,
+    "canJoin": false
+  }
+]
