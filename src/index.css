@@ -3,10 +3,15 @@
 @import "./styles/theme.css";
 
 /* Legacy pages, until each is rewritten on the tokens (remove this block in Phase 7, or scope it to the routes marked
-   `legacy` once they are). theme.css gives body text a 1.6 line height and balanced or pretty line breaks; the legacy
-   pages were laid out with Tailwind's 1.5 and ordinary breaks, so they keep those. Same layer as theme.css's base, so
-   utilities such as `leading-*` or `text-balance` still win. */
+   `legacy` once they are). theme.css gives body text a 1.6 line height and balanced or pretty line breaks, and keeps a
+   scrollbar gutter on pages that don't scroll; the legacy pages were laid out with Tailwind's 1.5, ordinary breaks and
+   no gutter, so they keep those. (With the gutter, headless Chromium, which hides scrollbars, reports scrollWidth 10px
+   under clientWidth: the android-beta spec's `toBe(0)` sideways checks then need `<= 0`.) Same layer as theme.css's
+   base, so utilities such as `leading-*` or `text-balance` still win. */
 @layer base {
+  :root {
+    scrollbar-gutter: auto;
+  }
   body {
     line-height: 1.5;
   }
