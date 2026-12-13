@@ -29,6 +29,20 @@ How to read the table: "Worker page" = the worker renders it for crawlers (route
 Every other public page keeps what it had: the worker renders home, `/about`, genres, profiles, novels, chapters,
 wikis, the legal pages and `/android`; none of them got a `noindex`.
 
+## Thin novels and chapters (decided 2026-12-13, batch 2)
+
+| Page | Decision | Why |
+| --- | --- | --- |
+| Novel with no published chapter (`/novel/{slug}`, the chapter list is empty) | **noindex, follow** (worker); the page stays (200) | Nothing to read yet: a search result would lead to a summary and no chapters. `/api/seo/sitemap` already leaves these novels out. On 2026-12-13: 27 of 156 public novels. |
+| Chapter with fewer than 50 letters and digits in all its paragraphs (`CHAPTER_MIN_LETTERS`, `isThinChapter` in `src/utils/seo.js`) | **noindex, follow** (worker); the page stays (200) | Essentially no text: a chapter titled «.» whose body is «..», an empty test post, a part's title page («الجزء الأول» with one word), a one-line dedication. On 2026-12-13 that is nine chapters. Every paragraph kind counts (text, centered, quoted, picture captions), so books whose chapters are one long centered paragraph are not caught. Locked chapters keep their page and index status: their text is behind the lock, not missing. |
+| Short announcements, apologies, teasers («الرواية الجديدة نزلت», «اعتذار», «اقتباس») | **unchanged** (indexable) | Some earn search clicks; a 150-letter threshold (the wiki's) would have noindexed one with clicks. They wait for a chapter type for announcements (P3-1 in `audit-actions.md`). |
+
+Thin chapters are still listed in `/sitemap.xml` (noindex pages in a sitemap only make Search Console report them):
+`/api/seo/sitemap` gives chapter ids without their text, and reading every chapter would exceed the worker's
+subrequest limit. Backend follow-up: let `GetSitemapEntriesAsync` (Infrastructure/Repositories/NovelsRepository.cs)
+leave out chapters with fewer than 50 letters and digits in their paragraphs (the same count as `isThinChapter`),
+then the sitemap drops them with no worker change.
+
 ## Why "/?utm_source=..." gets a header, not the worker's page
 
 A Workers route pattern can't contain a query string, and pattern matching considers the whole URL including the query,

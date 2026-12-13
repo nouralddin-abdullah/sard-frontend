@@ -52,13 +52,13 @@ shows). Align the app to the worker unless noted; move each value into `src/util
 
 | Page | App (`src/`) | Worker (crawlers) | Align to |
 | --- | --- | --- | --- |
-| Novel `/novel/:slug` title | «{title} - سرد \| منصة الروايات العربية» (`src/pages/novel/page.jsx`) | «{title} - سرد» | one helper, e.g. `novelTitle(novel)`; consider «رواية {title} - {author} \| سرد» (problem 10 in `worker-and-routes.md`) |
-| Novel description | `summary.substring(0, 160) + "..."` | `truncate(summary, 160)` (159 characters + «…», whitespace collapsed, HTML stripped) | `clip()` from `seo.js` in both |
+| Novel `/novel/:slug` title | «{title} - سرد \| منصة الروايات العربية» (`src/pages/novel/page.jsx`) | `novelTitle(novel)` (since batch 2) | `novelTitle(novel)` from `src/utils/seo.js` (§5b) |
+| Novel description | `summary.substring(0, 160) + "..."` | `novelDescription(novel, { free })` (since batch 2) | `novelDescription` from `seo.js` (§5b) |
 | Novel canonical / og:url | `https://www.sardnovels.com/novel/${novelSlug}`: the URL's own parameter, not encoded, as typed | the API's slug, `encodeURIComponent`-ed | the API's slug, encoded |
 | Novel JSON-LD | `Book` with `genre` as one joined string, `numberOfPages`, `aggregateRating` from `overallRating` with `reviewCount`, author URL not encoded, no `BreadcrumbList` | `Book` with `genre` as a list, `dateModified`, `aggregateRating` from `totalAverageScore` with `ratingCount` (only once rated), `BreadcrumbList` (genre > novel) | the worker's |
 | Novel keywords | `<meta name="keywords">` | none | drop it (ignored by Google) |
 | Chapter JSON-LD | `Article` (`headline`, `image`) | `Chapter` (`position`, `isAccessibleForFree`, `isPartOf` Book) + `BreadcrumbList` | `Chapter` |
-| Chapter description, og:description | «اقرأ {chapter} من رواية {novel} بقلم {author}. {content 120}...» and «اقرأ {chapter} من رواية {novel}» | the first 160 characters of the chapter text (locked: the novel's summary), same for og | one helper; problem 9 in `worker-and-routes.md` suggests title + novel + opening sentence |
+| Chapter description, og:description | «اقرأ {chapter} من رواية {novel} بقلم {author}. {content 120}...» and «اقرأ {chapter} من رواية {novel}» | `chapterDescription(...)` (since batch 2), same for og | `chapterDescription` from `seo.js` (§5c) |
 | Chapter canonical | from the URL parameters (an upper-case id stays upper-case, the slug as typed) | the API's slug, lower-case id | the worker's |
 | Wiki `/novel/:id/wikipedia` title | «موسوعة الرواية: {first three names} \| سرد» | «موسوعة رواية {novel} \| سرد» | the worker's (it names the novel) |
 | Wiki description | «موسوعة الرواية على سرد: {names}.» | «موسوعة رواية {novel} على سرد: {names}. {first line}» | the worker's |
@@ -94,3 +94,61 @@ shows). Align the app to the worker unless noted; move each value into `src/util
 - `/search` stays the catalogue page that `/explore` points to and the `SearchAction` target.
 - The worker imports `src/locale/ar/translation.json` (`deleteAccount.*`) for `/delete-account`: keep those keys, or
   change the worker with them.
+
+## 5. SEO batch 2 (2026-12-13): what the worker does now and the app must match
+
+The worker took these on its own (crawlers only). Each value comes from a shared helper, so the app gets the same by
+importing it. Nothing here is in `src/pages` or `src/components` yet: the redesign owns them.
+
+### 5a. Renamed novels: send people from an old slug to the current one
+
+Crawlers get one 301 from the worker. People get the app, which today shows «الرواية غير موجودة» for an old slug (and
+for every chapter under it). The worker doesn't redirect people on purpose: it would have to call the API on their
+requests, and its cached novel list can be an hour old, so right after a rename it could send the novel's *new* slug
+to the old one (and browsers keep a 301). The app has fresh data and only needs it on a miss:
+
+- In the novel page and the chapter reader (`src/pages/novel/page.jsx`, `src/pages/novel/chapter-reader.jsx`): when
+  `GET /api/novel/{slug}` answers 404 and the slug starts with five hex characters and a dash (`/^[0-9a-f]{5}-/i`),
+  call `GET /api/novel?pageNumber=1&pageSize=1000` (every public novel: id, slug, title) and keep the novels whose slug
+  starts with the same five characters (case-insensitive).
+- Exactly one: `navigate(`/novel/${encodeURIComponent(slug)}${chapter ? `/chapter/${chapterId.toLowerCase()}` : ""}${search}`, { replace: true })`.
+  None or several: the not-found view as today (with `noindex`, §1a).
+- Never navigate to the slug that was asked for (no loop when the API can't find its own slug).
+- A small backend endpoint (`GET /api/novel/by-prefix/{5 hex}` returning the current slug) would save the list
+  request; the list works today.
+
+### 5b. Novel page
+
+| What | Helper (`src/utils/seo.js`) | Today in the app |
+| --- | --- | --- |
+| `<title>` | `novelTitle(novel)`: «رواية {title}[ كاملة] - قراءة وتحميل \| سرد» («كاملة» only when `status` is Completed; status noise stripped by `displayNovelTitle`; at most 60 characters) | «{title} - سرد \| منصة الروايات العربية» |
+| description, og/twitter description | `novelDescription(novel, { free })`, `free` = the chapter list is not empty and no chapter `isLocked` | `summary.substring(0, 160)` |
+| og:title | `${displayNovelTitle(novel.title)} - ${author.displayName}` | the title |
+| robots | `noindex, follow` when the novel has no published chapter (`chapterCount === 0` or an empty chapter list) | indexable |
+| visible text | a status line «الحالة: مكتملة / مستمرة» (`isCompletedNovel(status)`), and the download question and answer from `novelDownloadFaq(novel, { free })`: `question` as a heading, `answer` as a paragraph with `appLinkText` linked to `/android` | none |
+| links to other novels | «من أعمال الكاتب» (the author's other novels with chapters, newest first, up to 12) and «روايات مشابهة» (6 novels with chapters sharing a genre, the main genre first, not the author's own), as real `<a href>` links with `displayNovelTitle` as text. The worker picks the similar ones from `/api/seo/sitemap` + `/api/novel`; the app can use the same lists, or `GET /api/novel/{id}/recommendations?count=6` (exists, not checked against the worker's choice) | none |
+
+No `FAQPage` JSON-LD: Google no longer shows FAQ rich results, and the visible text is what search and AI answers read.
+
+### 5c. Chapter reader
+
+- description and og/twitter description: `chapterDescription({ novel, title, position, texts: chapterTexts(chapter.paragraphs), locked })`
+  («{chapter} من رواية {novel} بقلم {writer}: {the story's first words}», author's notes before the story skipped);
+  today «اقرأ {chapter} من رواية {novel} بقلم {author}. {content 120}...».
+- robots `noindex, follow` when `!chapter.isLocked && isThinChapter(chapterTexts(chapter.paragraphs))` (under
+  `CHAPTER_MIN_LETTERS` = 50 letters in every paragraph kind: «.» with «..», empty test posts, title-only pages).
+
+### 5d. Genre page (`src/pages/genre/GenrePage.jsx`)
+
+- Title and description already come from `genrePageTitle` / `genrePageDescription` and changed with them (the SEO
+  meta golden test was updated on purpose).
+- Show `genrePageIntro(genreLabel)` (two or three sentences from `src/content/genre-pages.js`) under the heading; the
+  worker shows it above the novel list.
+- Still open from §2: `twitter:card summary_large_image`, an `og:image`, `CollectionPage` JSON-LD.
+
+### 5e. Structured data
+
+- Home (`src/pages/home/page.jsx`): add `organizationJsonLd()` next to `websiteJsonLd()` (`PageMeta`'s `jsonLd` takes
+  one object today: give it a list, or render two scripts). Same `@id` as the WebSite's publisher.
+- `/android`: add `androidAppJsonLd(ANDROID_BETA_PAGE.description)` (`SoftwareApplication`, free, Android, the Play
+  listing; no rating until the page shows a real one).

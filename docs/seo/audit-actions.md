@@ -43,6 +43,19 @@ for bad slugs, `noindex` headers, self-canonicals, valid JSON-LD on every page t
 - Ship **P1-2 before any novel is renamed**, including renames meant to clean titles for SEO.
 - Title cleanup is a display-level change (P1-3), never a change to the stored title or slug.
 
+## Status (batch 2, 2026-12-13; live once the worker is deployed)
+
+| Item | Done | Still open |
+| --- | --- | --- |
+| P1-2 | Worker: an old slug (and its chapters) is one 301 to the current page for crawlers, found by the slug's id prefix (`worker-and-routes.md`) | People: the app's lookup (`spa-followups.md` §5a); optionally a backend prefix endpoint |
+| P1-3 | `novelTitle` / `novelDescription` / `displayNovelTitle` in `src/utils/seo.js`, used by the worker; «قراءة وتحميل» in the title, the download question and answer on the page, a status line | The app's novel page (§5b). Novels whose title says «مكتملة»/«كاملة» but whose `status` is Ongoing lose that word: their status should be set to Completed |
+| P2-1 | AI search and answer crawlers in `CRAWLER`; `public/llms.txt` rewritten | The Cloudflare rule for PerplexityBot (`cloudflare-settings.md` §3, the lead applies it) |
+| P2-2 | `chapterDescription` (author's notes skipped) | Novel-first chapter titles (not changed); the app (§5c) |
+| P2-3 | `noindex, follow` for novels without chapters and chapters under 50 letters (`indexing-decisions.md`) | Thin chapters out of the sitemap (backend); the profile rule |
+| P2-5 | Genre titles, descriptions and intros (`src/content/genre-pages.js`), shared with the app's titles | Longer intros with novel links, cover thumbnails, the app's intro and tags (§5d) |
+| P2-6 | «من أعمال الكاتب» and «روايات مشابهة» on the worker's novel pages; chapter prev/next already existed | «اقرأ أيضاً» on chapter pages; the app (§5b) |
+| P2-7 | `Organization` (logo, `sameAs` the Google Play listing) on `/`, `SoftwareApplication` on `/android` | Official social accounts once the site links them; the «عن سرد» page; the app (§5e) |
+
 ## P1 (next 1 to 2 weeks)
 
 ### P1-1. Content moderation item

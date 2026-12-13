@@ -43,6 +43,9 @@ http://www.sardnovels.com/genre/fantasy   # http on a worker route (301 to https
 /novel/%20                                                                      # blank slug, the API answers 400 (404 for crawlers)
 /novel/a0e72-%D9%87%D9%85%D8%B3-%D8%A7%D9%84%D8%A3%D9%88%D8%AA%D8%A7%D8%B1/leaderboard   # app page under a novel (noindex)
 /novel/a0e72-%D9%87%D9%85%D8%B3-%D8%A7%D9%84%D8%A3%D9%88%D8%AA%D8%A7%D8%B1/supporters    # app page under a novel (noindex)
+/novel/5a837-%D8%A7%D9%84%D8%B9%D8%A7%D9%84%D9%85-%D8%A7%D9%84%D9%85%D8%B8%D9%84%D9%85   # old slug of a renamed novel (301 to the current slug for crawlers, since the 2026-12 batch 2)
+/novel/5f086-%D9%83%D8%B1%D9%8A%D8%B2%D9%8A-%D9%84%D8%A7%D9%8A-%D9%84%D8%A7%D9%86%D8%AF   # old slug of a renamed novel (301)
+/novel/77cdf-lord                                                               # novel without chapters (noindex, follow)
 
 # Chapters
 /novel/68472-%D8%B1%D9%88%D8%AD-%D9%85%D9%84%D8%A7%D9%83%D9%8A-(-%D8%AC%D8%A7%D8%B1%D9%8A-%D8%AA%D8%B9%D8%AF%D9%8A%D9%84-%D8%A7%D9%84%D8%B3%D8%B1%D8%AF-)/chapter/bcebed2d-f835-4122-9709-ed0119cfedad
@@ -52,6 +55,8 @@ http://www.sardnovels.com/genre/fantasy   # http on a worker route (301 to https
 /novel/57312-%D9%85%D9%84%D8%A7%D9%83-%D9%88%D8%B3%D9%84%D8%B7%D8%A7%D9%86-%D9%8A%D8%AC%D9%85%D8%B9-%D8%A8%D9%8A%D9%86-%D8%A7%D9%84%D8%BA%D8%B1%D9%88%D8%B1-%D9%88%D8%A7%D9%84%D8%A8%D8%B1%D8%A7%D8%A1%D8%A9/chapter/5dbbdca3-ce9b-463b-af6a-948854a78fcb
 /novel/a0e72-%D9%87%D9%85%D8%B3-%D8%A7%D9%84%D8%A3%D9%88%D8%AA%D8%A7%D8%B1/chapter/00000000-0000-0000-0000-000000000000   # unknown chapter (expect 404 for crawlers)
 /novel/a0e72-%D9%87%D9%85%D8%B3-%D8%A7%D9%84%D8%A3%D9%88%D8%AA%D8%A7%D8%B1/chapter/not-a-chapter-id                       # not a chapter id (404 for crawlers)
+/novel/5a837-%D8%A7%D9%84%D8%B9%D8%A7%D9%84%D9%85-%D8%A7%D9%84%D9%85%D8%B8%D9%84%D9%85/chapter/2ff2888d-89f2-41bb-a729-270fd1b36f37   # chapter under an old slug (301)
+/novel/08ef5-%D8%AC%D9%86%D9%88%D9%86-%D8%A7%D9%84%D8%B9%D9%82%D9%84%D8%A7%D8%A1/chapter/2726c960-6fb8-4eb0-9356-7e48cb376f04   # chapter without text, titled "." (noindex, follow)
 
 # Share image (worker route)
 /api/og/novel/af5bc-%D9%85%D9%85%D9%84%D9%83%D8%A9-%D8%B3%D9%81%D9%8A%D8%AF-%22-%D8%A3%D9%88%D9%84-%D8%A7%D9%84%D8%A2%D8%AB%D9%85%D9%8A%D9%86%22

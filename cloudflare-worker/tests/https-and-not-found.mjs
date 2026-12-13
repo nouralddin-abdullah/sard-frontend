@@ -43,6 +43,9 @@ function mockFetch() {
     }
     if (path.startsWith(`/api/novel/${NOVEL_ID}/chapter/`)) return new Response("Not found", { status: 404 });
     if (path.startsWith("/api/novels/")) return Response.json({ items: [] });
+    // The novel list (renamed slugs, links between novels).
+    if (path === "/api/novel") return Response.json({ totalPages: 1, items: [{ id: NOVEL_ID, slug: NOVEL.slug, title: NOVEL.title }] });
+    if (path === "/api/seo/sitemap") return Response.json([]);
     // The real API: 400 for a slug or user name it can't read (blank), 404 for one it doesn't know.
     if (path.startsWith("/api/novel/") || path.startsWith("/api/User/")) {
       const key = path.split("/")[3];
