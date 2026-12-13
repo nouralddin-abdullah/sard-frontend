@@ -20,7 +20,22 @@ node scripts/seo-check/check.mjs --current /tmp/seo-now.json --compare scripts/s
 ```
 
 Options: `--base <origin>` resolves the paths in the list (default `https://www.sardnovels.com`; use it for a preview
-deployment), `--delay <ms>`, `--ua googlebot,chrome` (one or both), `--report <file>` saves the comparison as JSON.
+deployment or a local worker), `--delay <ms>`, `--ua googlebot,chrome` (one or both), `--report <file>` saves the
+comparison as JSON.
+
+A run made with another `--base` is compared as if it had been made on the baseline's: its URLs on that base are moved
+to the baseline's before comparing, and links to the run's own host count as internal. Absolute URLs in the list
+(`http://sardnovels.com/`, ...) are always fetched as written, so they still hit the live site.
+
+```bash
+# The SEO worker on this machine (cloudflare-worker/DEPLOYMENT.md, "Local testing"), compared with the baseline
+node scripts/seo-check/check.mjs scripts/seo-check/urls.txt --base http://127.0.0.1:8787 --ua googlebot \
+  --compare scripts/seo-check/baseline-2026-12-13.json
+```
+
+Locally every path reaches the worker (no routes) and what it passes on comes from the live site, so such a run checks
+the worker's pages only: `/?utm_source=...` renders the home page locally but not in production, and the Pages files
+(`public/_headers`, `public/_redirects`) only show after a Pages deploy (or with `npx wrangler pages dev dist`).
 
 Behind a proxy (`HTTPS_PROXY` set), the script restarts itself with `NODE_USE_ENV_PROXY=1`, which Node's `fetch` needs
 to use the proxy. TLS verification stays on.
@@ -66,3 +81,25 @@ what the app renders in a browser.
 Novel and chapter pages change when authors edit them (a new summary changes the description, new chapters add
 links), so read a regression on those pages before treating it as a bug. The baseline is a snapshot of the live site
 on the date in its name.
+
+## Expected differences after the 2026-12 crawler fixes
+
+Once the worker is deployed, `main` is on Pages and the owner has added the redirect rule
+(`docs/seo/cloudflare-settings.md`), a compare with `baseline-2026-12-13.json` reports these on purpose
+(`docs/seo/indexing-decisions.md`); anything else is a real regression. Then save a new baseline.
+
+| URL | Expected |
+| --- | --- |
+| `http://www.sardnovels.com/` (Googlebot) | a new 301 hop to `https://www.sardnovels.com/` (was a 200 over http) |
+| `http://sardnovels.com/` | fewer hops: 2 -> 1 (after the owner's redirect rule) |
+| `/delete-account` (Googlebot) | the worker's page: title, description, canonical, robots, `X-Robots-Tag`, `X-Rendered-By`, h1, `BreadcrumbList` |
+| `/sitemap.xml` | `/leaderboard` gone (pattern lost), `/delete-account` added |
+| `/?utm_source=seo-check` | `Link` header with the canonical `https://www.sardnovels.com/` |
+| `/login`, `/register`, `/library`, `/dashboard/works` | `X-Robots-Tag` (none) -> `noindex` |
+| `/search`, `/search?q=...`, `/leaderboard`, `/help`, `/help/article/*`, `/metwekpeida` | `X-Robots-Tag` (none) -> `noindex, follow` |
+| `/explore` | a new 301 hop to `/search`, final URL `/search` |
+
+URLs added to the list on 2026-12-13 after the baseline (reported as "not in the baseline" until the next one):
+`http://www.sardnovels.com/genre/fantasy` (301 to https), `/novel/%20` (404 for crawlers), a novel's `/leaderboard` and
+`/supporters` (noindex), a chapter with a non-GUID id (404 for crawlers), `/contests/im-special` (noindex), `/explore/`
+(301), `/forgot-password`, `/settings`, `/notifications` (noindex).

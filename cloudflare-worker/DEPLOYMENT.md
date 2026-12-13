@@ -1,11 +1,16 @@
 # SEO worker: deployment
 
 `seo-worker.js` answers search engines and link-preview bots with server-rendered HTML for the public pages
-(Home at `/`, Landing at `/about`, genres, author profiles, novels, chapters, novel wikis, the legal pages, and the
-Android app's production page), builds `sitemap.xml`, and serves the novels' share images under `/api/og/`.
-`/home`, `/home/`, and `/about/` return a universal query-preserving 301 for every visitor before caching or
-crawler detection. Other non-crawler requests pass through to the React app. The worker reads the public API
-(`API_URL` in `wrangler.toml`) with GET requests only.
+(Home at `/`, Landing at `/about`, genres, author profiles, novels, chapters, novel wikis, the legal pages, the
+account deletion page, and the Android app's production page), builds `sitemap.xml`, and serves the novels' share
+images under `/api/og/`. `/home`, `/home/`, and `/about/` return a universal query-preserving 301 for every visitor
+before caching or crawler detection, and any `http://www.sardnovels.com/...` request gets a 301 to the same `https`
+URL. Other non-crawler requests pass through to the React app. The worker reads the public API (`API_URL` in
+`wrangler.toml`) with GET requests only.
+
+What the worker doesn't do is in the Pages files, deployed with the app from `main`: `public/_headers` (`noindex` for
+private and not-indexed pages, the home page's canonical header) and `public/_redirects` (`/explore` -> `/search`, and
+the legacy redirects as a fallback). Zone settings for the owner: `docs/seo/cloudflare-settings.md`.
 
 ## Deploy
 
@@ -32,6 +37,7 @@ npx wrangler deploy
 | `www.sardnovels.com/terms*` | the terms of use |
 | `www.sardnovels.com/guidelines*` | the community guidelines |
 | `www.sardnovels.com/android*` | the Android app's production page |
+| `www.sardnovels.com/delete-account*` | what deleting an account does (texts from `src/locale/ar/translation.json`) |
 
 The worker imports the genre names, the wiki thin-page rule, the legal pages' titles and the Android beta page's texts
 from `../src/utils/`, so deploy from a full checkout. Before bundling, wrangler runs `build-legal-pages.mjs` (`[build]`
@@ -48,6 +54,9 @@ curl -s -A "$UA" -o /dev/null -w "%{http_code}\n" https://www.sardnovels.com/gen
 curl -s -A "$UA" https://www.sardnovels.com/sitemap.xml | head
 curl -s -A "$UA" https://www.sardnovels.com/privacy | grep -E "<title>|canonical|<h1>"
 curl -s -A "$UA" https://www.sardnovels.com/android | grep -E "<title>|canonical|<h1>|og:image\""
+curl -s -A "$UA" https://www.sardnovels.com/delete-account | grep -E "<title>|canonical|<h1>"
+curl -s -A "$UA" -o /dev/null -w "%{http_code} %{redirect_url}\n" http://www.sardnovels.com/genre/fantasy   # 301 https://...
+curl -s -A "$UA" -o /dev/null -w "%{http_code}\n" "https://www.sardnovels.com/novel/%20"                  # 404
 curl -sI https://www.sardnovels.com/genre/fantasy       # a normal visitor: the app, no X-Rendered-By header
 ```
 
@@ -60,15 +69,32 @@ Crawler HTML and the sitemap are cached at the edge for an hour, share images fo
 changes with the cover). To see a change sooner, purge the URL in the Cloudflare dashboard (Caching, Configuration,
 Custom Purge).
 
+## Tests
+
+```bash
+npm test        # in cloudflare-worker/: builds dist/legal-pages.js, then node --test tests/*.mjs (Node 22+)
+```
+
+They run the worker in Node with a fake API (no network) and read `wrangler.toml`, `public/_headers`,
+`public/_redirects` and the app's route list.
+
 ## Local testing
 
 ```bash
-npx wrangler dev --local --var API_URL:https://api-sareed.runasp.net
+npx wrangler dev --local --upstream-protocol https --var API_URL:https://api-sareed.runasp.net
 curl -s -A "$UA" http://127.0.0.1:8787/genre/fantasy
 ```
 
+`wrangler dev` hands the worker the first route's host (`www.sardnovels.com`) with the scheme of `--upstream-protocol`;
+without `https` the worker sees `http://www.sardnovels.com/...` and answers every request with its http -> https 301.
 Requests that the worker passes through go to the live site, so test the crawler pages locally and the pass-through
-on the live site.
+on the live site. Locally every path reaches the worker (there are no routes), so `/?utm_source=x` renders the home
+page here while in production it never reaches the worker. To compare a local run with the baseline:
+`node ../scripts/seo-check/check.mjs ../scripts/seo-check/urls.txt --base http://127.0.0.1:8787 --ua googlebot --compare
+../scripts/seo-check/baseline-2026-12-13.json`.
+
+`public/_headers` and `public/_redirects` can be checked locally with the Pages engine: `npm run build` at the root,
+then `npx wrangler pages dev dist` and `curl -sI http://127.0.0.1:8788/login` (expect `x-robots-tag: noindex`).
 
 ## Troubleshooting
 

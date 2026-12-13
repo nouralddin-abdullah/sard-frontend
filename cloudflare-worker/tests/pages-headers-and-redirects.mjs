@@ -46,12 +46,12 @@ const PUBLIC = [
   "/", "/?utm_source=x", "/about", "/android", "/privacy", "/terms", "/guidelines", "/delete-account",
   "/novel/abcde-%D8%B1%D9%88%D8%A7%D9%8A%D8%A9", "/novel/abcde-x/", "/novel/abcde-x/chapter/aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee",
   "/novel/11111111-2222-4333-8444-555555555555/wikipedia", "/novel/11111111-2222-4333-8444-555555555555/wikipedia/aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee",
-  "/genre/fantasy", "/genre/fantasy?page=2", "/profile/writer", "/profile/writer?tab=my-works", "/authorsbenefits", "/earnings",
+  "/genre/fantasy", "/genre/fantasy?page=2", "/login", "/login?redirect=/library", "/register", "/profile/writer", "/profile/writer?tab=my-works", "/authorsbenefits", "/earnings",
   "/sitemap.xml", "/robots.txt", "/llms.txt", "/api/og/novel/abcde-x", "/og-default.jpg", "/app-screens/hero-1600.webp", "/assets/index.js",
 ];
 
 const NOINDEX = [
-  "/login", "/login/", "/login?redirect=/library", "/register", "/forgot-password", "/change-password", "/auth/success", "/auth/error",
+  "/forgot-password", "/change-password", "/auth/success", "/auth/error",
   "/settings", "/notifications", "/library", "/dashboard/works", "/dashboard/works/1/edit", "/dashboard/works/1/chapters/new",
   "/novel/create", "/novel/abcde-x/leaderboard", "/novel/11111111-2222-4333-8444-555555555555/wikipedia/aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee/edit",
   "/search", "/search?q=%D8%B3%D8%B1%D8%AF", "/novel/abcde-x/supporters", "/reading-list/1", "/profile/writer/list/1",
@@ -92,7 +92,7 @@ test("every app route has a decision: indexable, redirected, or noindex in publi
   // when it is indexable, to the worker if crawlers need its HTML): docs/seo/indexing-decisions.md.
   const INDEXABLE = new Set([
     "HOME_PATH", "ABOUT_PATH", "/authorsbenefits", "/profile/:username", "/delete-account", "/privacy", "/terms", "/guidelines",
-    "/android", "/novel/:novelSlug", "/novel/:novelId/wikipedia", "/novel/:novelId/wikipedia/:entityId",
+    "/android", "/login", "/register", "/novel/:novelSlug", "/novel/:novelId/wikipedia", "/novel/:novelId/wikipedia/:entityId",
     "/novel/:novelSlug/chapter/:chapterId", "/genre/:genreSlug", "/earnings",
   ]);
   const REDIRECTED = new Set(["/home", "/home/", "/about/"]);

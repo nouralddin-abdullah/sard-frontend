@@ -83,8 +83,9 @@ export default {
       return permanentRedirect(redirectTarget);
     }
 
-    // People get this redirect from Pages when the worker passes them on; crawlers were answered over http (200).
-    // Only on the site's own host, so the worker still runs under wrangler dev on localhost.
+    // People got this redirect from Pages when the worker passed them on; crawlers were answered over http (200).
+    // Only on the site's own host. wrangler dev gives the worker that host with its local scheme (http): run it with
+    // --upstream-protocol https (DEPLOYMENT.md).
     if (url.protocol === 'http:' && url.host === SITE_HOST) {
       return permanentRedirect(`${SITE}${url.pathname}${url.search}`);
     }

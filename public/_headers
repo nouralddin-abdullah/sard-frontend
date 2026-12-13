@@ -10,11 +10,8 @@
 /
   Link: <https://www.sardnovels.com/>; rel="canonical"
 
-# Signing in, accounts and authoring: never a search result.
-/login*
-  X-Robots-Tag: noindex
-/register*
-  X-Robots-Tag: noindex
+# Accounts and authoring: never a search result. /login and /register stay indexable: people reach them from brand
+# searches («سرد تسجيل») and they earned clicks in the baseline (docs/seo/indexing-decisions.md).
 /forgot-password*
   X-Robots-Tag: noindex
 /change-password*
