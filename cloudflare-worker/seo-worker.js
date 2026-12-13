@@ -40,12 +40,24 @@ import {
   HOME_DESCRIPTION,
   genrePageTitle,
   genrePageDescription,
+  genrePageIntro,
   profileTitle,
   websiteJsonLd,
+  organizationJsonLd,
+  displayNovelTitle,
+  isCompleteNovel,
+  novelTitle,
+  novelDescription,
+  novelDownloadFaq,
+  chapterTexts,
+  chapterDescription,
+  isThinChapter,
 } from '../src/utils/seo.js';
 
-// Search engines, Search Console's live test, and link-preview bots.
-const CRAWLER = /googlebot|google-inspectiontool|googleother|storebot-google|bingbot|bingpreview|yandex|baiduspider|duckduckbot|applebot|petalbot|twitterbot|facebookexternalhit|linkedinbot|embedly|quora link preview|showyoubot|outbrain|pinterest|slackbot|vkshare|whatsapp|telegrambot|discordbot|w3c_validator/i;
+// Search engines, Search Console's live test, link-preview bots, and the AI search and answer engines that cite and
+// link their sources (ChatGPT search, Claude, Perplexity, DuckDuckGo's DuckAssist), which don't run JavaScript either.
+// AI training crawlers (GPTBot, ClaudeBot, ...) are not here: robots.txt and Cloudflare keep them out.
+const CRAWLER = /googlebot|google-inspectiontool|googleother|storebot-google|bingbot|bingpreview|yandex|baiduspider|duckduckbot|applebot|petalbot|twitterbot|facebookexternalhit|linkedinbot|embedly|quora link preview|showyoubot|outbrain|pinterest|slackbot|vkshare|whatsapp|telegrambot|discordbot|w3c_validator|oai-searchbot|chatgpt-user|claude-searchbot|claude-user|perplexitybot|perplexity-user|duckassistbot/i;
 
 // Identifies us to the API so these requests don't count as reader views.
 const API_HEADERS = { 'User-Agent': 'SardSeoWorker/1.0 (+https://www.sardnovels.com)', Accept: 'application/json' };
@@ -64,6 +76,13 @@ const HOME_LIST_SIZE = 12;
 const NOVEL_LIST_PAGE_SIZE = 1000; // the API's maximum for GET /api/novel
 const WIKI_LIST_SIZE = 100;
 const PROFILE_NOVELS = 50;
+const AUTHOR_NOVEL_LINKS = 12; // «روايات أخرى نشرها …» on a novel page
+const SIMILAR_NOVEL_LINKS = 6; // «روايات مشابهة»
+
+// Every public novel (novelCatalog) is kept at the edge under this address of the site's own host, which no route
+// or page uses. Version it when the stored shape changes.
+const CATALOG_CACHE_KEY = `${SITE}/__seo-worker/novel-catalog-v2.json`;
+const CATALOG_CACHE_SECONDS = 3600;
 
 // Share images are 1200x630 JPEGs. Novels without a cover in the standard format (not converted yet, or no cover)
 // get the site's branded default (the web app's public/og-default.jpg), as do the other pages.
@@ -97,11 +116,11 @@ export default {
 
     const og = url.pathname.match(/^\/api\/og\/novel\/([^/]+)$/);
     if (og) {
-      return withCache(url, ctx, OG_CACHE_SECONDS, () => renderOgImage(og[1], env));
+      return withCache(url, ctx, OG_CACHE_SECONDS, () => renderOgImage(og[1], env, ctx));
     }
 
     const isCrawler = CRAWLER.test(request.headers.get('user-agent') || '');
-    const render = isCrawler && request.method === 'GET' ? crawlerPage(url, env) : null;
+    const render = isCrawler && request.method === 'GET' ? crawlerPage(url, env, ctx) : null;
     if (!render) {
       return fetch(request);
     }
@@ -117,7 +136,7 @@ export default {
 };
 
 /** The renderer for a public page, or null for everything else (the app serves it as usual). */
-function crawlerPage(url, env) {
+function crawlerPage(url, env, ctx) {
   const path = url.pathname;
   let m;
   if (path === HOME_PATH) return () => renderHome(env);
@@ -133,9 +152,9 @@ function crawlerPage(url, env) {
   // Chapter ids are GUIDs; anything else can't be a chapter.
   if ((m = path.match(/^\/novel\/([^/]+)\/chapter\/([^/]+)\/?$/))) {
     const [, slug, chapterId] = m;
-    return GUID.test(chapterId) ? () => renderChapter(slug, chapterId, env) : () => notFound();
+    return GUID.test(chapterId) ? () => renderChapter(slug, chapterId, url, env, ctx) : () => notFound();
   }
-  if ((m = path.match(/^\/novel\/([^/]+)\/?$/))) return () => renderNovel(m[1], env);
+  if ((m = path.match(/^\/novel\/([^/]+)\/?$/))) return () => renderNovel(m[1], url, env, ctx);
   return null;
 }
 
@@ -194,6 +213,144 @@ async function publicNovels(env) {
   return new Map(items.map((n) => [String(n.id).toLowerCase(), n]));
 }
 
+/**
+ * Every public novel, for renamed slugs and the novel pages' links to other novels: [{ id, slug, title, author,
+ * genres, chapters }] from /api/novel (every public novel: id, slug, title) and /api/seo/sitemap (those with published
+ * chapters: the author's user name, genre slugs, how many chapters; newest first). Kept small (no chapter ids) and at
+ * the edge for an hour, so a novel page costs no extra API call; five minutes when the sitemap data was missing. null
+ * when /api/novel can't be read.
+ */
+async function novelCatalog(env, ctx) {
+  const cache = caches.default;
+  const key = new Request(CATALOG_CACHE_KEY);
+  const hit = await cache.match(key);
+  if (hit) {
+    return hit.json();
+  }
+
+  const [list, seo] = await Promise.all([publicNovels(env), getJson(env, '/api/seo/sitemap')]);
+  if (!list) {
+    return null;
+  }
+  const withChapters = Array.isArray(seo.data) ? seo.data : [];
+  const entry = (id, slug, extra) => ({ id, slug, title: list.get(id)?.title ?? '', author: '', genres: [], chapters: 0, ...extra });
+  const seen = new Set();
+  const novels = [];
+  for (const n of withChapters) {
+    const id = String(n.id || '').toLowerCase();
+    if (!id || !list.has(id) || seen.has(id)) continue;
+    seen.add(id);
+    novels.push(entry(id, list.get(id).slug || n.slug, {
+      author: n.authorUserName || '',
+      genres: Array.isArray(n.genres) ? n.genres : [],
+      chapters: (n.chapters || []).length,
+    }));
+  }
+  for (const [id, n] of list) {
+    if (!seen.has(id) && n.slug) novels.push(entry(id, n.slug));
+  }
+
+  const catalog = { novels, complete: Array.isArray(seo.data) };
+  const seconds = catalog.complete ? CATALOG_CACHE_SECONDS : PARTIAL_CACHE_SECONDS;
+  ctx.waitUntil(cache.put(key, Response.json(catalog, { headers: { 'Cache-Control': `public, max-age=${seconds}` } })));
+  return catalog;
+}
+
+const MISSING = { missing: true };
+
+/**
+ * The current novel behind a slug the API doesn't know: a renamed novel. A rename gives the novel a new slug and the
+ * API forgets the old one, but a slug's first five characters are its id's and never change (`<5 hex>-<title>`). The
+ * catalog only finds the id (exactly one public novel with that prefix); the novel itself comes fresh from the API by
+ * id, so a catalog an hour old can't lead to a slug that was just replaced.
+ * { novel } when found; MISSING when there is no such novel (no or several matches, a draft, the API's own slug: the
+ * caller's 404); null when the API failed (no catalog, or the call by id failed with no answer, a 5xx or another
+ * status that isn't 400/404), so the caller can fall back rather than answer a 404 for a novel that exists.
+ */
+async function novelForOldSlug(rawSlug, env, ctx) {
+  const requested = safeDecode(rawSlug).trim();
+  const prefix = requested.slice(0, 6).toLowerCase();
+  if (!/^[0-9a-f]{5}-$/.test(prefix)) {
+    return MISSING;
+  }
+  const catalog = await novelCatalog(env, ctx);
+  if (!catalog) {
+    return null;
+  }
+  const matches = catalog.novels.filter((n) => n.slug.slice(0, 6).toLowerCase() === prefix);
+  if (matches.length !== 1) {
+    return MISSING;
+  }
+  const [match] = matches;
+  const current = await getJson(env, `/api/novel/by-id/${match.id}`);
+  if (!current.data) {
+    return isMissing(current.status) ? MISSING : null;
+  }
+  const novel = current.data;
+  if (!novel.slug || novel.isDraft || String(novel.id).toLowerCase() !== match.id || novel.slug === requested) {
+    return MISSING;
+  }
+  return { novel };
+}
+
+/**
+ * A renamed novel's old address (novelForOldSlug): one 301 to its current page (the same chapter's, for a chapter,
+ * checked with the API), query kept. No such novel or chapter: 404. The API failing on the way: null, so the request
+ * goes to the app (as when the API fails for any page) instead of telling crawlers a real page is gone.
+ */
+async function renamedNovel(rawSlug, chapterId, url, env, ctx) {
+  const found = await novelForOldSlug(rawSlug, env, ctx);
+  if (!found) {
+    return null;
+  }
+  if (found.missing) {
+    return notFound();
+  }
+  const { novel } = found;
+  let target = `${SITE}${novelPath(novel.slug)}`;
+  if (chapterId) {
+    const id = chapterId.toLowerCase();
+    const chapter = await getJson(env, `/api/novel/${String(novel.id).toLowerCase()}/chapter/${id}`);
+    if (!chapter.data) {
+      return isMissing(chapter.status) ? notFound() : null;
+    }
+    target += `/chapter/${id}`;
+  }
+  return permanentRedirect(`${target}${url.search}`);
+}
+
+/** 32-bit FNV-1a: a stable pseudo-random order, so each novel page links a different handful of similar novels. */
+function fnv1a(text) {
+  let hash = 0x811c9dc5;
+  for (const ch of String(text)) {
+    hash ^= ch.codePointAt(0);
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+  }
+  return hash;
+}
+
+/**
+ * Links from a novel page to other novels with published chapters: the other novels the same account published (newest
+ * first; the account is often an uploader, so the page says «نشرها», not «الكاتب»), and a handful that share its
+ * genres, the main genre first. The similar ones are picked in an order seeded by the novel's id, so the links spread
+ * over the whole genre instead of all pointing at the same few novels, and stay put between renders.
+ */
+function relatedNovels(catalog, novel) {
+  const id = String(novel.id).toLowerCase();
+  const others = (catalog?.novels || []).filter((n) => n.id !== id && n.chapters > 0 && n.title.trim());
+  const author = String(novel.author?.userName || '').toLowerCase();
+  const byAuthor = author ? others.filter((n) => n.author.toLowerCase() === author) : [];
+  const genres = (novel.genresList || []).map((g) => g?.slug).filter(Boolean);
+  const order = (a, b) => fnv1a(`${id}:${a.id}`) - fnv1a(`${id}:${b.id}`);
+  const candidates = others.filter((n) => !byAuthor.includes(n));
+  const sameMain = candidates.filter((n) => genres[0] && n.genres.includes(genres[0])).sort(order);
+  const sameOther = candidates.filter((n) => !sameMain.includes(n) && n.genres.some((g) => genres.includes(g))).sort(order);
+  return {
+    byAuthor: byAuthor.slice(0, AUTHOR_NOVEL_LINKS),
+    similar: [...sameMain, ...sameOther].slice(0, SIMILAR_NOVEL_LINKS),
+  };
+}
+
 // ─── Landing and home pages ───
 
 async function renderLanding(env) {
@@ -241,7 +398,7 @@ async function renderHome(env) {
     title: HOME_TITLE,
     description: HOME_DESCRIPTION,
     url: `${SITE}${HOME_PATH}`,
-    jsonLd: [websiteJsonLd()],
+    jsonLd: [websiteJsonLd(), organizationJsonLd()],
     partial: !trending.data || !newest.data || !allTime.data || !genres.data,
     body: `
   ${siteHeader()}
@@ -330,6 +487,7 @@ function renderAndroidBeta() {
     description: page.description,
     url,
     image: page.shareImage,
+    // No SoftwareApplication: without a real rating Search Console reports it as an invalid app item.
     jsonLd: [breadcrumbs([{ name: page.name, url }])],
     body: `
   ${siteHeader([{ name: page.name }])}
@@ -495,6 +653,7 @@ async function renderGenre(rawSlug, params, env) {
   <main>
     <h1>روايات ${escapeHtml(label)}${page > 1 ? ` - صفحة ${page}` : ''}</h1>
     ${genre.description ? `<p>${escapeHtml(genre.description)}</p>` : ''}
+    ${genrePageIntro(label) ? `<p>${escapeHtml(genrePageIntro(label))}</p>` : ''}
     <p>${totalItemsCount} رواية في هذا النوع.</p>
     ${items.length ? `<ol start="${offset + 1}">\n${items.map(novelListItem).join('\n')}\n    </ol>` : '<p>لا توجد روايات منشورة في هذا النوع بعد.</p>'}
     ${pager}
@@ -610,40 +769,47 @@ async function renderProfile(rawUserName, env) {
 
 // ─── Novel page ───
 
-async function renderNovel(slug, env) {
+async function renderNovel(slug, url, env, ctx) {
   if (!safeDecode(slug).trim()) {
     return notFound();
   }
   const novelRes = await getJson(env, `/api/novel/${slug}`);
   if (isMissing(novelRes.status)) {
-    return notFound();
+    return renamedNovel(slug, null, url, env, ctx);
   }
   if (!novelRes.data) {
     return null;
   }
   const novel = novelRes.data;
 
-  const [chaptersRes, wikiRes] = await Promise.all([
+  const [chaptersRes, wikiRes, catalog] = await Promise.all([
     getJson(env, `/api/novel/${novel.id}/chapter`),
     getJson(env, `/api/novels/${novel.id}/entities?pageNumber=1&pageSize=${WIKI_LIST_SIZE}`),
+    novelCatalog(env, ctx),
   ]);
   const chapters = chaptersRes.data || [];
   const wikiEntries = (wikiRes.data?.items || []).filter((e) => hasRealWikiName(e.name));
 
   const novelPathname = novelPath(novel.slug);
-  const url = `${SITE}${novelPathname}`;
+  const pageUrl = `${SITE}${novelPathname}`;
   const image = shareImageUrl(novel.slug, novel.coverImageUrl);
   const cover = coverImageUrl(novel.coverImageUrl);
   const author = (novel.author?.displayName || '').trim();
   const authorPath = novel.author?.userName ? profilePath(novel.author.userName) : null;
   const genres = (novel.genresList || []).filter((g) => g?.slug);
   const rating = novel.reviewCount > 0 && novel.totalAverageScore >= 1 ? Math.round(novel.totalAverageScore * 100) / 100 : null;
+  // No published chapter (the list, or the novel's own count when the list failed): nothing to read yet.
+  const chapterCount = chaptersRes.data ? chapters.length : novel.chapterCount;
+  const free = chapters.length > 0 && chapters.every((c) => !c.isLocked);
+  const faq = novelDownloadFaq(novel, { free });
+  const related = relatedNovels(catalog, novel);
+  const shownTitle = displayNovelTitle(novel.title);
 
   const jsonLd = {
     '@context': 'https://schema.org',
     '@type': 'Book',
     name: novel.title,
-    url,
+    url: pageUrl,
     image: cover || image,
     author: { '@type': 'Person', name: author, url: authorPath ? `${SITE}${authorPath}` : undefined },
     description: novel.summary || '',
@@ -661,47 +827,68 @@ async function renderNovel(slug, env) {
     .join('\n');
   const genreLinks = genres.map((g) => `<a href="${genrePath(g.slug)}">${escapeHtml(translateGenre(g.name))}</a>`).join('، ');
   const firstGenre = genres[0];
+  const novelLinks = (heading, list) => (list.length
+    ? `<section>
+      <h2>${escapeHtml(heading)}</h2>
+      <ul>
+${list.map((n) => `        <li><a href="${novelPath(n.slug)}">${escapeHtml(displayNovelTitle(n.title))}</a></li>`).join('\n')}
+      </ul>
+    </section>`
+    : '');
+  const faqAnswer = escapeHtml(faq.answer).replace(
+    escapeHtml(faq.appLinkText),
+    `<a href="${ANDROID_BETA_PATH}">${escapeHtml(faq.appLinkText)}</a>`,
+  );
 
   return html({
-    title: `${novel.title} - سرد`,
-    // Link previews show og:title and og:description under the image, which carries no text.
-    ogTitle: author ? `${novel.title.trim()} - ${author}` : novel.title.trim(),
-    description: truncate(novel.summary, 160),
-    url,
+    title: novelTitle(novel),
+    // Link previews show og:title and og:description under the image, which carries no text. The novel's name only: the
+    // account shown is often the uploader's, not the writer's.
+    ogTitle: shownTitle,
+    description: novelDescription(novel, { free }),
+    url: pageUrl,
     image: { url: image, type: 'image/jpeg', width: 1200, height: 630, alt: `غلاف رواية ${novel.title}` },
     ogType: 'book',
+    robots: chapterCount === 0 ? 'noindex, follow' : undefined,
     jsonLd: [
       jsonLd,
       breadcrumbs([
         ...(firstGenre ? [{ name: `روايات ${translateGenre(firstGenre.name)}`, url: `${SITE}${genrePath(firstGenre.slug)}` }] : []),
-        { name: novel.title, url },
+        { name: novel.title, url: pageUrl },
       ]),
     ],
-    partial: !chaptersRes.data || !wikiRes.data,
+    partial: !chaptersRes.data || !wikiRes.data || !catalog?.complete,
     body: `
   ${siteHeader([...(firstGenre ? [{ name: `روايات ${translateGenre(firstGenre.name)}`, path: genrePath(firstGenre.slug) }] : []), { name: novel.title }])}
   <main>
     <h1>${escapeHtml(novel.title)}</h1>
     <p>بقلم: ${authorPath ? `<a href="${authorPath}" rel="author">${escapeHtml(author)}</a>` : escapeHtml(author)}</p>
     ${genreLinks ? `<p>التصنيف: ${genreLinks}</p>` : ''}
+    <p>الحالة: ${isCompleteNovel(novel) ? 'مكتملة' : 'مستمرة'}</p>
     ${rating ? `<p>التقييم: ${rating} من 5 (${novel.reviewCount} ${novel.reviewCount === 1 ? 'تقييم' : 'تقييمات'})</p>` : ''}
     ${cover ? `<img src="${escapeHtml(cover)}" alt="${escapeHtml(`غلاف رواية ${novel.title}`)}" width="320" height="480">` : ''}
     <p>${escapeHtml(novel.summary || '')}</p>
     ${wikiEntries.length ? `<p><a href="/novel/${novel.id}/wikipedia">موسوعة الرواية</a>: ${wikiEntries.slice(0, 10).map((e) => `<a href="/novel/${novel.id}/wikipedia/${e.id}">${escapeHtml(e.name.trim())}</a>`).join('، ')}</p>` : ''}
     ${chapters.length ? `<h2>الفصول (${chapters.length})</h2>\n    <ol>\n${chapterLinks}\n    </ol>` : ''}
+    <section>
+      <h2>${escapeHtml(faq.question)}</h2>
+      <p>${faqAnswer}</p>
+    </section>
+    ${novelLinks(`روايات أخرى نشرها ${author || novel.author?.userName || ''}`.trim(), related.byAuthor)}
+    ${novelLinks('روايات مشابهة', related.similar)}
   </main>`,
   });
 }
 
 // ─── Chapter page ───
 
-async function renderChapter(slug, chapterId, env) {
+async function renderChapter(slug, chapterId, requestUrl, env, ctx) {
   if (!safeDecode(slug).trim()) {
     return notFound();
   }
   const novelRes = await getJson(env, `/api/novel/${slug}`);
   if (isMissing(novelRes.status)) {
-    return notFound();
+    return renamedNovel(slug, chapterId, requestUrl, env, ctx);
   }
   if (!novelRes.data) {
     return null;
@@ -733,10 +920,17 @@ async function renderChapter(slug, chapterId, env) {
   // without it, its entry in the chapter list (publishedAt or createdAt).
   const published = toUtcIso(chapter.publishedAt) ?? chapterDate(chapters[position]);
 
+  // Every paragraph a reader sees (chapter format v1, backend #74): text, centered and quoted paragraphs as their text,
+  // a picture as its caption (its address is not text); a scene break and unknown kinds' markup show nothing.
   const paragraphs = (chapter.paragraphs || [])
-    .filter((p) => (p.contentType || 'text') === 'text')
+    .slice()
     .sort((a, b) => a.orderIndex - b.orderIndex)
-    .map((p) => htmlToText(p.content))
+    .map((p) => {
+      const kind = String(p.contentType || 'text').toLowerCase();
+      if (kind === 'break') return '';
+      if (kind === 'image') return String(p.caption || '').trim();
+      return htmlToText(p.content);
+    })
     .filter(Boolean);
 
   const text = chapter.isLocked
@@ -756,6 +950,16 @@ async function renderChapter(slug, chapterId, env) {
     datePublished: published ?? undefined,
   };
 
+  // Every paragraph kind a reader sees (src/utils/seo.js chapterTexts), for the description and the thin-page rule.
+  const texts = chapterTexts(chapter.paragraphs);
+  const description = chapterDescription({
+    novel,
+    title: chapter.title,
+    position: position >= 0 ? position + 1 : null,
+    texts,
+    locked: chapter.isLocked,
+  });
+
   const pager = [
     previous ? `<a rel="prev" href="${novelPathname}/chapter/${previous.id}">الفصل السابق: ${escapeHtml(previous.title)}</a>` : '',
     `<a href="${novelPathname}">فهرس الفصول</a>`,
@@ -764,8 +968,10 @@ async function renderChapter(slug, chapterId, env) {
 
   return html({
     title: `${chapter.title} - ${novel.title} | سرد`,
-    description: truncate(chapter.isLocked ? novel.summary : paragraphs.join(' '), 160),
+    description,
     url,
+    // A placeholder («.», a test post): the page stays for readers, out of search. A locked chapter keeps its page.
+    robots: !chapter.isLocked && isThinChapter(texts) ? 'noindex, follow' : undefined,
     image: { url: shareImageUrl(novel.slug, novel.coverImageUrl), type: 'image/jpeg', width: 1200, height: 630, alt: `غلاف رواية ${novel.title}` },
     ogType: 'article',
     jsonLd: [jsonLd, breadcrumbs([{ name: novel.title, url: novelUrl }, { name: chapter.title, url }])],
@@ -1224,10 +1430,16 @@ function latest(values) {
 // cover, so a new cover is a new cache entry for Cloudflare and for Facebook/WhatsApp.
 const STANDARD_COVER = /\/novel-covers\/[0-9a-fA-F-]{36}\/([0-9a-f]{32})\/[1-9][0-9]{1,3}\.webp$/;
 
-async function renderOgImage(slug, env) {
-  const { status, data: novel } = await getJson(env, `/api/novel/${slug}`);
-  if (status === 404) {
-    return new Response('Novel not found', { status: 404 });
+async function renderOgImage(slug, env, ctx) {
+  const lookup = await getJson(env, `/api/novel/${slug}`);
+  let novel = lookup.data;
+  if (lookup.status === 404) {
+    // An old slug of a renamed novel (in links shared before the rename): the current novel's image, without a hop.
+    const found = await novelForOldSlug(slug, env, ctx);
+    if (found?.missing) {
+      return new Response('Novel not found', { status: 404 });
+    }
+    novel = found?.novel ?? null;
   }
   if (!novel) {
     // The API is down or failing: stand in with the default image, briefly (not for the week a real image gets).

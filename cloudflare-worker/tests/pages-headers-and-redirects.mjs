@@ -12,6 +12,25 @@ const redirectsFile = await read("../../public/_redirects");
 const wrangler = await read("../wrangler.toml");
 const appRoutes = await read("../../src/utils/routes.jsx");
 
+/**
+ * routes.jsx without its dev-only blocks: `if (import.meta.env.DEV) { ... }` (Vite replaces the condition with false in
+ * a production build, so those routes, such as the /__ui style guide, never reach the site).
+ */
+function withoutDevOnlyBlocks(source) {
+  let out = source;
+  for (let start = out.indexOf("if (import.meta.env.DEV)"); start >= 0; start = out.indexOf("if (import.meta.env.DEV)")) {
+    let depth = 0;
+    let end = out.indexOf("{", start);
+    for (; end < out.length; end += 1) {
+      if (out[end] === "{") depth += 1;
+      if (out[end] === "}" && --depth === 0) break;
+    }
+    out = out.slice(0, start) + out.slice(end + 1);
+  }
+  return out;
+}
+const productionRoutes = withoutDevOnlyBlocks(appRoutes);
+
 const pattern = (path) =>
   new RegExp(`^${path.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*").replace(/:[A-Za-z]\w*/g, "[^/]+")}$`);
 
@@ -97,7 +116,8 @@ test("every app route has a decision: indexable, redirected, or noindex in publi
   ]);
   const REDIRECTED = new Set(["/home", "/home/", "/about/"]);
   const NOT_FOUND = new Set(["*"]);
-  const routes = [...appRoutes.matchAll(/url:\s*(?:"([^"]+)"|([A-Z_]+))/g)].map((m) => m[1] ?? m[2]);
+  // Dev-only routes (inside `if (import.meta.env.DEV)`) are not in production builds and need no decision.
+  const routes = [...productionRoutes.matchAll(/url:\s*(?:"([^"]+)"|([A-Z_]+))/g)].map((m) => m[1] ?? m[2]);
   assert.ok(routes.length > 40, "routes.jsx was read");
   for (const route of routes) {
     if (INDEXABLE.has(route) || REDIRECTED.has(route) || NOT_FOUND.has(route)) continue;
@@ -118,4 +138,9 @@ test("the worker routes /delete-account and never the whole site", () => {
   assert.ok(wrangler.includes('pattern = "www.sardnovels.com/delete-account*"'));
   assert.ok(wrangler.includes('pattern = "www.sardnovels.com/"'));
   assert.equal(/pattern = "[^"]*\/\*"\s*\n\s*zone_name/.test(wrangler.replace(/www\.sardnovels\.com\/(genre|profile|novel|api\/og)\/\*/g, "")), false);
+});
+
+test("dev-only routes are skipped: the /__ui style guide is not a production route", () => {
+  assert.ok(appRoutes.includes("import.meta.env.DEV") ? !productionRoutes.includes('"/__ui"') : true);
+  assert.equal(withoutDevOnlyBlocks('a\nif (import.meta.env.DEV) {\n  const x = { y: 1 };\n  routes.splice(0, 0, { url: "/__dev" });\n}\nb'), "a\n\nb");
 });

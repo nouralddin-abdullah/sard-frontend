@@ -60,12 +60,25 @@ curl -s -A "$UA" -o /dev/null -w "%{http_code}\n" "https://www.sardnovels.com/no
 curl -sI https://www.sardnovels.com/genre/fantasy       # a normal visitor: the app, no X-Rendered-By header
 ```
 
+Since SEO batch 2 the crawler pages also go to the AI search and answer crawlers (OAI-SearchBot, ChatGPT-User,
+Claude-SearchBot, Claude-User, PerplexityBot, Perplexity-User, DuckAssistBot), and a renamed novel's old slug is one
+301 to its current page (Cloudflare blocks PerplexityBot until the rule in `docs/seo/cloudflare-settings.md` §3 is
+added):
+
+```bash
+OAI="Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; OAI-SearchBot/1.0; +https://openai.com/searchbot"
+curl -sI -A "$OAI" https://www.sardnovels.com/android | grep -i x-rendered-by                  # Cloudflare-Worker
+curl -s -A "$UA" -o /dev/null -w "%{http_code} %{redirect_url}\n" \
+  "https://www.sardnovels.com/novel/5a837-%D8%A7%D9%84%D8%B9%D8%A7%D9%84%D9%85-%D8%A7%D9%84%D9%85%D8%B8%D9%84%D9%85"   # 301 to the current slug
+```
+
 Crawler pages carry `X-Rendered-By: Cloudflare-Worker` and `Cache-Control: public, max-age=3600`. A page built
 while part of the API failed also carries `X-Sard-Partial: 1` and is cached for five minutes only.
 
 ## Caching
 
-Crawler HTML and the sitemap are cached at the edge for an hour, share images for a week (the `?v=` in `og:image`
+Crawler HTML, the sitemap and the novel list behind renamed slugs and the links between novels
+(`/__seo-worker/novel-catalog-v2.json`, an internal cache key) are cached at the edge for an hour, share images for a week (the `?v=` in `og:image`
 changes with the cover). To see a change sooner, purge the URL in the Cloudflare dashboard (Caching, Configuration,
 Custom Purge).
 
@@ -87,7 +100,8 @@ curl -s -A "$UA" http://127.0.0.1:8787/genre/fantasy
 
 `wrangler dev` hands the worker the first route's host (`www.sardnovels.com`) with the scheme of `--upstream-protocol`;
 without `https` the worker sees `http://www.sardnovels.com/...` and answers every request with its http -> https 301.
-Requests that the worker passes through go to the live site, so test the crawler pages locally and the pass-through
+wrangler only rebuilds when the legal texts change (`watch_dir` in `wrangler.toml`): restart it after editing
+`seo-worker.js` or `src/utils`. Requests that the worker passes through go to the live site, so test the crawler pages locally and the pass-through
 on the live site. Locally every path reaches the worker (there are no routes), so `/?utm_source=x` renders the home
 page here while in production it never reaches the worker. To compare a local run with the baseline:
 `node ../scripts/seo-check/check.mjs ../scripts/seo-check/urls.txt --base http://127.0.0.1:8787 --ua googlebot --compare

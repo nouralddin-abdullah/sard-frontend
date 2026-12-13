@@ -1,38 +1,39 @@
 # سرد (Sard)
 
-> سرد منصة عربية لقراءة الروايات وكتابتها: روايات أصلية يكتبها كتّاب عرب وتُنشر فصلاً بعد فصل، في الفانتازيا والرومانسية والغموض والأكشن والخيال العلمي وغيرها. الموقع باللغة العربية فقط، وقراءة الفصول المجانية لا تحتاج حساباً.
+> سرد منصة عربية لقراءة الروايات وكتابتها: روايات يكتبها كتّاب عرب وتُنشر فصلاً بعد فصل، في الرومانسية والفانتازيا والغموض والأكشن والخيال العلمي والرعب وغيرها. الموقع باللغة العربية فقط، وقراءة الفصول المجانية لا تحتاج حساباً. ولسرد تطبيق لأندرويد يحمّل الفصول للقراءة بدون إنترنت. لا يوفّر سرد ملفات pdf.
 
-Sard is an Arabic-only platform for reading and writing original web novels, published chapter by chapter.
+Sard is an Arabic-only platform for reading and writing web novels, published chapter by chapter, with an Android app that downloads chapters for offline reading.
 
-- كل رواية لها صفحة على `https://www.sardnovels.com/novel/{slug}`، وكل فصل على `https://www.sardnovels.com/novel/{slug}/chapter/{chapterId}`.
-- موسوعة الرواية (الشخصيات والأماكن) على `https://www.sardnovels.com/novel/{novelId}/wikipedia`.
-- صفحة الكاتب على `https://www.sardnovels.com/profile/{username}`.
-- كل الصفحات العامة مذكورة في [خريطة الموقع](https://www.sardnovels.com/sitemap.xml).
+- كل رواية لها صفحة على `https://www.sardnovels.com/novel/{slug}` (الكاتب والتصنيف والحالة والملخص وقائمة الفصول)، وكل فصل على `https://www.sardnovels.com/novel/{slug}/chapter/{chapterId}`.
+- موسوعة الرواية (شخصياتها وأماكنها)، إن كتبها مؤلفها، على `https://www.sardnovels.com/novel/{novelId}/wikipedia`.
+- صفحة الكاتب ورواياته على `https://www.sardnovels.com/profile/{username}`.
+- كل الصفحات التي تصلح للبحث مذكورة في [خريطة الموقع](https://www.sardnovels.com/sitemap.xml).
 
 ## تصفح الروايات
 
-- [الصفحة الرئيسية](https://www.sardnovels.com/): الروايات الرائجة والجديدة ورواية الأسبوع
-- [المتصدرون](https://www.sardnovels.com/leaderboard): ترتيب الروايات والكتّاب
-- [البحث](https://www.sardnovels.com/search): البحث عن رواية أو كاتب
+- [الصفحة الرئيسية](https://www.sardnovels.com/): الروايات الأكثر رواجاً هذا الأسبوع، والجديدة، والأكثر قراءة
+- [عن سرد](https://www.sardnovels.com/about): ما هي منصة سرد
 
 ## التصنيفات
 
-- [روايات فانتازيا](https://www.sardnovels.com/genre/fantasy)
 - [روايات رومانسية](https://www.sardnovels.com/genre/romance)
-- [روايات غموض](https://www.sardnovels.com/genre/mystery)
 - [روايات أكشن](https://www.sardnovels.com/genre/action)
+- [روايات فانتازيا](https://www.sardnovels.com/genre/fantasy)
 - [روايات خيال علمي](https://www.sardnovels.com/genre/science-fiction)
+- [روايات غموض](https://www.sardnovels.com/genre/mystery)
 - [روايات إثارة](https://www.sardnovels.com/genre/thriller)
 - [روايات دراما](https://www.sardnovels.com/genre/drama)
+- [روايات كوميدية](https://www.sardnovels.com/genre/comedy)
 - [روايات رعب](https://www.sardnovels.com/genre/horror)
-- [روايات مغامرة](https://www.sardnovels.com/genre/adventure)
+- [روايات مغامرات](https://www.sardnovels.com/genre/adventure)
 
-## للكتّاب
+## التطبيق
 
-- [مميزات الكتّاب في سرد](https://www.sardnovels.com/authorsbenefits)
-- [نظام الأرباح للكتّاب](https://www.sardnovels.com/earnings)
-- [دليل موسوعة الرواية](https://www.sardnovels.com/metwekpeida)
+- [تطبيق سرد لأندرويد](https://www.sardnovels.com/android): قراءة الروايات وتحميل فصولها للقراءة بدون إنترنت، من Google Play
 
 ## Optional
 
-- [مركز المساعدة](https://www.sardnovels.com/help)
+- [سياسة الخصوصية](https://www.sardnovels.com/privacy)
+- [شروط الاستخدام](https://www.sardnovels.com/terms)
+- [إرشادات المجتمع](https://www.sardnovels.com/guidelines)
+- [حذف الحساب](https://www.sardnovels.com/delete-account): ما يُحذف من بيانات الحساب وما يبقى

@@ -1,6 +1,6 @@
 {
   "_about": "Head tags of each route in tests/seo-meta/harness.js as react-helmet-async leaves them, with the API mocked by tests/seo-meta/fixtures. Compared by tests/seo-meta.build.spec.js; rewritten only by UPDATE_SEO_GOLDEN=1.",
-  "_capturedFrom": "commit 1bdbad0 (the design docs commit, before the redesign changed any page), vite build + vite preview",
+  "_capturedFrom": "commit 1bdbad0 (the design docs commit, before the redesign changed any page), vite build + vite preview; then genre, genre-page-2 from the working tree of claude/beautiful-goodall-m3r4zp (SEO batch 2026-12-13: genre titles and descriptions from src/content/genre-pages.js)",
   "about": {
     "canonical": "https://www.sardnovels.com/about",
     "description": "سرد منصة عربية لقراءة الروايات وكتابتها: روايات أصلية يكتبها كتّاب عرب في الفانتازيا والرومانسية والغموض والأكشن والخيال العلمي، تُنشر فصلاً بعد فصل.",
@@ -355,7 +355,7 @@
   },
   "genre": {
     "canonical": "https://www.sardnovels.com/genre/fantasy",
-    "description": "اكتشف أفضل روايات فانتازيا العربية على سرد: الأكثر رواجاً والأعلى تقييماً والأحدث.",
+    "description": "روايات فانتازيا عربية أصلية على سرد: عوالم سحرية وممالك ومخلوقات أسطورية يصنعها كتّاب عرب، وتُنشر فصلاً بعد فصل. اقرأها أونلاين وتابع فصولها الجديدة.",
     "h1": {
       "logo": [
         "سَرْد"
@@ -370,25 +370,25 @@
     },
     "jsonLd": [],
     "og": {
-      "og:description": "اكتشف أفضل روايات فانتازيا العربية على سرد: الأكثر رواجاً والأعلى تقييماً والأحدث.",
+      "og:description": "روايات فانتازيا عربية أصلية على سرد: عوالم سحرية وممالك ومخلوقات أسطورية يصنعها كتّاب عرب، وتُنشر فصلاً بعد فصل. اقرأها أونلاين وتابع فصولها الجديدة.",
       "og:site_name": "سرد",
-      "og:title": "روايات فانتازيا | سرد",
+      "og:title": "روايات فانتازيا عربية - اقرأ أونلاين | سرد",
       "og:type": "website",
       "og:url": "https://www.sardnovels.com/genre/fantasy"
     },
     "otherHelmetTags": {},
     "path": "/genre/fantasy",
     "robots": "index, follow",
-    "title": "روايات فانتازيا | سرد",
+    "title": "روايات فانتازيا عربية - اقرأ أونلاين | سرد",
     "twitter": {
       "twitter:card": "summary",
-      "twitter:description": "اكتشف أفضل روايات فانتازيا العربية على سرد: الأكثر رواجاً والأعلى تقييماً والأحدث.",
-      "twitter:title": "روايات فانتازيا | سرد"
+      "twitter:description": "روايات فانتازيا عربية أصلية على سرد: عوالم سحرية وممالك ومخلوقات أسطورية يصنعها كتّاب عرب، وتُنشر فصلاً بعد فصل. اقرأها أونلاين وتابع فصولها الجديدة.",
+      "twitter:title": "روايات فانتازيا عربية - اقرأ أونلاين | سرد"
     }
   },
   "genre-page-2": {
     "canonical": "https://www.sardnovels.com/genre/fantasy?page=2",
-    "description": "اكتشف أفضل روايات فانتازيا العربية على سرد: الأكثر رواجاً والأعلى تقييماً والأحدث. صفحة 2 من 3.",
+    "description": "روايات فانتازيا عربية أصلية على سرد: عوالم سحرية وممالك ومخلوقات أسطورية يصنعها كتّاب عرب، وتُنشر فصلاً بعد فصل. اقرأها أونلاين وتابع فصولها الجديدة. صفحة 2 من 3.",
     "h1": {
       "logo": [
         "سَرْد"
@@ -403,20 +403,20 @@
     },
     "jsonLd": [],
     "og": {
-      "og:description": "اكتشف أفضل روايات فانتازيا العربية على سرد: الأكثر رواجاً والأعلى تقييماً والأحدث. صفحة 2 من 3.",
+      "og:description": "روايات فانتازيا عربية أصلية على سرد: عوالم سحرية وممالك ومخلوقات أسطورية يصنعها كتّاب عرب، وتُنشر فصلاً بعد فصل. اقرأها أونلاين وتابع فصولها الجديدة. صفحة 2 من 3.",
       "og:site_name": "سرد",
-      "og:title": "روايات فانتازيا - صفحة 2 | سرد",
+      "og:title": "روايات فانتازيا عربية - صفحة 2 | سرد",
       "og:type": "website",
       "og:url": "https://www.sardnovels.com/genre/fantasy?page=2"
     },
     "otherHelmetTags": {},
     "path": "/genre/fantasy?page=2",
     "robots": "index, follow",
-    "title": "روايات فانتازيا - صفحة 2 | سرد",
+    "title": "روايات فانتازيا عربية - صفحة 2 | سرد",
     "twitter": {
       "twitter:card": "summary",
-      "twitter:description": "اكتشف أفضل روايات فانتازيا العربية على سرد: الأكثر رواجاً والأعلى تقييماً والأحدث. صفحة 2 من 3.",
-      "twitter:title": "روايات فانتازيا - صفحة 2 | سرد"
+      "twitter:description": "روايات فانتازيا عربية أصلية على سرد: عوالم سحرية وممالك ومخلوقات أسطورية يصنعها كتّاب عرب، وتُنشر فصلاً بعد فصل. اقرأها أونلاين وتابع فصولها الجديدة. صفحة 2 من 3.",
+      "twitter:title": "روايات فانتازيا عربية - صفحة 2 | سرد"
     }
   },
   "guidelines": {

@@ -1,10 +1,24 @@
 // Page titles and descriptions shared by the web app and the SEO worker (cloudflare-worker/seo-worker.js), which serves
 // the same pages to crawlers as plain HTML. Keep this module free of browser APIs.
 
+import { GENRE_PAGES } from "../content/genre-pages.js";
+import { normalizeArabic, stripDecoration } from "./arabic-text.js";
+import { GENRES } from "./genreSections.js";
+import { translateGenre } from "./translate-genre.js";
+import { countLetters } from "./wiki-pages.js";
+
 export const SITE_URL = "https://www.sardnovels.com";
 export const SITE_NAME = "سرد";
 export const SITE_TITLE = "سرد - منصة القراءة والكتابة العربية";
 export const DEFAULT_SHARE_IMAGE = `${SITE_URL}/og-default.jpg`;
+export const SITE_LOGO = { url: `${SITE_URL}/logo.png`, width: 362, height: 202 };
+
+/** The Android app's Google Play listing, without tracking parameters (structured data names it as the app). */
+export const ANDROID_APP_LISTING = "https://play.google.com/store/apps/details?id=com.sardnovels.app";
+
+/** Title tags longer than this get cut in search results (about 600 px). */
+const TITLE_MAX = 60;
+const DESCRIPTION_MAX = 160;
 
 export const LANDING_DESCRIPTION =
   "سرد منصة عربية لقراءة الروايات وكتابتها: روايات أصلية يكتبها كتّاب عرب في الفانتازيا والرومانسية والغموض والأكشن والخيال العلمي، تُنشر فصلاً بعد فصل.";
@@ -13,14 +27,27 @@ export const HOME_TITLE = "سرد - منصة الروايات العربية | �
 export const HOME_DESCRIPTION =
   "تابع أحدث الروايات العربية وأكثرها رواجاً على سرد، وتصفح الفانتازيا والرومانسية والغموض والأكشن والخيال العلمي وغيرها، واقرأ الفصول الجديدة فور نشرها.";
 
-/** Genre page title and description; page 2 onwards is its own page with its own title. */
+// ─── Genre pages ───
+
+// The genre's own texts (src/content/genre-pages.js) by its Arabic name, as the pages pass it (translateGenre), or slug.
+const GENRE_SLUGS = new Map(GENRES.flatMap((g) => [[translateGenre(g.name), g.slug], [g.slug, g.slug]]));
+const genreTexts = (genre) => GENRE_PAGES[GENRE_SLUGS.get(genre)] ?? null;
+const genrePhrase = (genre) => genreTexts(genre)?.phrase ?? `روايات ${genre}`;
+
+/** Genre page title and description; page 2 onwards is its own page with its own title. genre: the Arabic name. */
 export const genrePageTitle = (genre, page = 1) =>
-  page > 1 ? `روايات ${genre} - صفحة ${page} | سرد` : `روايات ${genre} | سرد`;
+  page > 1
+    ? `${genrePhrase(genre)} عربية - صفحة ${page} | ${SITE_NAME}`
+    : `${genrePhrase(genre)} عربية - اقرأ أونلاين | ${SITE_NAME}`;
 
 export const genrePageDescription = (genre, page = 1, totalPages = 0) =>
-  `اكتشف أفضل روايات ${genre} العربية على سرد: الأكثر رواجاً والأعلى تقييماً والأحدث.${
-    page > 1 && totalPages ? ` صفحة ${page} من ${totalPages}.` : ""
-  }`;
+  `${
+    genreTexts(genre)?.description ??
+    `${genrePhrase(genre)} عربية أصلية على سرد يكتبها كتّاب عرب وتُنشر فصلاً بعد فصل. اقرأها أونلاين وتابع فصولها الجديدة.`
+  }${page > 1 && totalPages ? ` صفحة ${page} من ${totalPages}.` : ""}`;
+
+/** Two or three sentences about the genre on Sard, shown above its novels ("" for a genre without its own text). */
+export const genrePageIntro = (genre) => genreTexts(genre)?.intro ?? "";
 
 /** A member's profile: authors are listed under their novels, everyone else under their name. */
 export const profileTitle = (name, isAuthor) => (isAuthor ? `روايات ${name} | سرد` : `${name} | سرد`);
@@ -49,6 +76,24 @@ export const websiteJsonLd = () => ({
   },
 });
 
+/**
+ * The organization behind the site, for the home page. sameAs lists only addresses that are verifiably Sard's own: the
+ * Google Play listing of the app (com.sardnovels.app). The site links no official social accounts; add them here once
+ * it does.
+ */
+export const organizationJsonLd = () => ({
+  "@context": "https://schema.org",
+  "@type": "Organization",
+  "@id": `${SITE_URL}/#organization`,
+  name: SITE_NAME,
+  alternateName: ["Sard", "Sard Novels"],
+  url: `${SITE_URL}/`,
+  logo: { "@type": "ImageObject", url: SITE_LOGO.url, width: SITE_LOGO.width, height: SITE_LOGO.height },
+  description: LANDING_DESCRIPTION,
+  email: "support@sardnovels.com",
+  sameAs: [ANDROID_APP_LISTING],
+});
+
 /** Plain text of at most max characters, cut at a word with an ellipsis. */
 export const clip = (text, max = 160) => {
   const clean = String(text ?? "").replace(/\s+/g, " ").trim();
@@ -56,4 +101,223 @@ export const clip = (text, max = 160) => {
   const cut = clean.slice(0, max - 1);
   const lastSpace = cut.lastIndexOf(" ");
   return `${(lastSpace > max * 0.6 ? cut.slice(0, lastSpace) : cut).trimEnd()}…`;
+};
+
+/** Editor HTML or plain text -> one line of plain text (tags become spaces, common character references decoded). */
+const plainText = (html) =>
+  String(html ?? "")
+    .replace(/<[^>]*>/g, " ")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#0?39;/g, "'")
+    .replace(/&amp;/g, "&")
+    .replace(/\s+/g, " ")
+    .trim();
+
+// ─── Novels ───
+
+// A status that authors write into their titles: «(مكتملة)», «/ كاملة», «(قيد التعديل)», «( جاري تعديل السرد )».
+// Matched on normalized text (normalizeArabic: ة -> ه, ى -> ي) with dashes and dots as spaces.
+const STATUS_NOISE =
+  /^(?:مكتمل|مكتمله|كامل|كامله|مستمر|مستمره|متوقف|متوقفه|(?:قيد|تحت|جاري|جار) (?:ال)?(?:تعديل|كتابه|تحرير|مراجعه|تدقيق|تنزيل|نشر)(?: (?:ال)?سرد)?)$/;
+const isStatusNoise = (text) => STATUS_NOISE.test(normalizeArabic(String(text ?? "").replace(/[-_–—.،,:؛!]+/g, " ")));
+
+const SEPARATED_TAIL = /\s*[/|\\\-–—:،,]+\s*([^/|\\\-–—:،,]*)$/;
+
+/**
+ * A novel's title as search results and link previews show it: without the status authors put in it («(مكتملة)»,
+ * «/ كاملة», «(قيد التعديل)»), emoji, a leading «رواية» (the title tag adds its own) or stray dots, with tidy spaces
+ * inside brackets and quotes. Display only: the stored title and the slug never change. Falls back to the title as
+ * stored when nothing readable would be left.
+ */
+export const displayNovelTitle = (title) => {
+  const stored = String(title ?? "").replace(/\s+/g, " ").trim();
+  let text = stripDecoration(stored).replace(/\(([^()]*)\)|\[([^[\]]*)\]/g, (group, round, square) =>
+    isStatusNoise(round ?? square) ? " " : group
+  );
+  for (let before = null; before !== text; ) {
+    before = text;
+    text = text.replace(SEPARATED_TAIL, (tail, words) => (isStatusNoise(words) ? "" : tail));
+  }
+  text = text
+    .trim()
+    .replace(/^رواي[ةه](?=[\s(:\-–—"«]|$)\s*[:\-–—]?\s*/u, "")
+    .replace(/^\(\s*([^()]+?)\s*\)$/, "$1")
+    .replace(/\(\s+/g, "(")
+    .replace(/\s+\)/g, ")")
+    .replace(/"\s*([^"]*?)\s*"/g, '"$1"')
+    .replace(/^[\s.…·•\-–—_~*]+/, "")
+    .replace(/[\s.…·•\-–—_~*،,:؛/|]+$/, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (countLetters(text)) return text;
+  // Nothing but a status («( مكتملة )», «رواية (مكتملة)»): the stored title, tidied; novelPhrase then adds neither a
+  // second «رواية» nor a second «كاملة».
+  const tidy = stripDecoration(stored).replace(/\(\s+/g, "(").replace(/\s+\)/g, ")");
+  return countLetters(tidy) ? tidy : stored;
+};
+
+/** True when the novel's status (the API's `status`) says it is complete. */
+export const isCompletedNovel = (status) => status === 1 || /^completed$/i.test(String(status ?? "").trim());
+
+const COMPLETE_NOISE = /^(?:مكتمل|مكتمله|كامل|كامله)$/;
+const isCompleteNoise = (text) =>
+  COMPLETE_NOISE.test(normalizeArabic(String(text ?? "").replace(/[-_–—.،,:؛!]+/g, " ").trim()));
+
+/** True when the author wrote that the novel is complete into its title: «(مكتملة)», «( كاملة )», «/ كاملة». */
+export const titleSaysComplete = (title) => {
+  const stored = String(title ?? "").replace(/\s+/g, " ").trim();
+  for (const [, round, square] of stored.matchAll(/\(([^()]*)\)|\[([^[\]]*)\]/g)) {
+    if (isCompleteNoise(round ?? square)) return true;
+  }
+  let text = stored;
+  for (let before = null; before !== text; ) {
+    before = text;
+    const tail = text.match(SEPARATED_TAIL);
+    if (tail && isCompleteNoise(tail[1])) return true;
+    if (tail && isStatusNoise(tail[1])) text = text.slice(0, tail.index);
+  }
+  return false;
+};
+
+/**
+ * True when the novel is complete: its status says so, or its author wrote «مكتملة» / «كاملة» into the title (several
+ * finished novels still have the status Ongoing, and searches like «رواية … كاملة» reach them).
+ */
+export const isCompleteNovel = (novel) => isCompletedNovel(novel?.status) || titleSaysComplete(novel?.title);
+
+// «مكتملة»/«كاملة» as a word of the displayed title: what's left of a title that is only a status («( مكتملة )»).
+const COMPLETE_WORD = /(?:^|\s)(?:مكتمل|مكتمله|كامل|كامله)(?:\s|$)/;
+
+/**
+ * «رواية {title}» and whether to add «كاملة», for titles, descriptions and the download answer: never «رواية رواية»
+ * (a title that is only «رواية» and a status), never a second «كاملة» (a title that is only a status keeps it).
+ */
+const novelPhrase = (novel) => {
+  const name = displayNovelTitle(novel?.title);
+  const words = normalizeArabic(name.replace(/[()[\]"«»“”]/g, " "));
+  return {
+    name,
+    phrase: /^روايه(?:\s|$)/.test(words) ? name : `رواية ${name}`,
+    complete: isCompleteNovel(novel) && !COMPLETE_WORD.test(words),
+  };
+};
+
+/**
+ * A novel page's title tag: «رواية {title}[ كاملة] - قراءة وتحميل | سرد», with «كاملة» only when the novel is
+ * complete (its status, or «مكتملة» in its title). «قراءة وتحميل» is true: the novel is read on the site, and the Sard
+ * app downloads its chapters for offline reading (never «pdf»: there are no PDF files). No writer: people search for
+ * the novel's name, and the account shown is often the uploader's. Too long: without «قراءة وتحميل», then the title cut.
+ * novel: the API's novel ({ title, status }).
+ */
+export const novelTitle = (novel) => {
+  const { phrase, complete } = novelPhrase(novel);
+  const core = `${phrase}${complete ? " كاملة" : ""}`;
+  for (const title of [`${core} - قراءة وتحميل | ${SITE_NAME}`, `${core} | ${SITE_NAME}`]) {
+    if (title.length <= TITLE_MAX) return title;
+  }
+  return `${clip(core, TITLE_MAX - ` | ${SITE_NAME}`.length)} | ${SITE_NAME}`;
+};
+
+/**
+ * A novel page's meta description: one short sentence (read it on Sard, «كاملة» when complete, «مجاناً» when no chapter
+ * is locked, or download it in the app to read offline), then as much of the summary as fits in about 160 characters.
+ * No writer (see novelTitle). novel: the API's novel ({ title, status, summary }); free: every published chapter is free.
+ */
+export const novelDescription = (novel, { free = false } = {}) => {
+  const { phrase, complete } = novelPhrase(novel);
+  const lead = `اقرأ ${phrase}${complete ? " كاملة" : ""}${free ? " مجاناً" : ""} على سرد، أو حمّلها في التطبيق لتقرأها بدون إنترنت.`;
+  return clip(`${lead} ${plainText(novel?.summary)}`, DESCRIPTION_MAX);
+};
+
+/** The words of a novel's download answer that link to the Android app's page. */
+export const ANDROID_APP_LINK_TEXT = "تطبيق سرد لأندرويد";
+
+/**
+ * The question people search about every novel («… pdf», «تحميل رواية …») and its honest answer, shown on the novel
+ * page: Sard has no PDF files; the novel is read on the site and its chapters download in the app for offline reading.
+ * appLinkText: the words of the answer to link to /android.
+ */
+export const novelDownloadFaq = (novel, { free = false } = {}) => {
+  const { phrase, complete } = novelPhrase(novel);
+  const read = complete
+    ? `قراءة ${phrase} كاملة${free ? " مجاناً" : ""}`
+    : `قراءة ${phrase}${free ? " مجاناً" : ""} ومتابعة فصولها الجديدة`;
+  return {
+    question: `هل يمكن تحميل ${phrase} pdf؟`,
+    answer: `لا يوفّر سرد ملفات pdf، لكن يمكنك ${read} على موقع سرد، وتحميلها في ${ANDROID_APP_LINK_TEXT} لتقرأها بدون إنترنت.`,
+    appLinkText: ANDROID_APP_LINK_TEXT,
+  };
+};
+
+// ─── Chapters ───
+
+/**
+ * A chapter with fewer letters (and digits) than this in all its paragraphs, about ten words, has essentially no text:
+ * a placeholder («.» with «..»), an empty test post, a part's title page or a one-line dedication. Its page stays for
+ * readers, with noindex. Chosen from the live chapters (2026-12-13): it catches nine, none with more than one click in
+ * 90 days. Short announcements are a separate decision (docs/seo/indexing-decisions.md): some of them earn clicks.
+ */
+export const CHAPTER_MIN_LETTERS = 50;
+
+/**
+ * A chapter's paragraphs as a reader sees them, in order, as plain text: text, centered and quoted paragraphs, a
+ * picture's caption; a scene break and an empty paragraph give nothing. paragraphs: the API's chapter.paragraphs.
+ */
+export const chapterTexts = (paragraphs) =>
+  (Array.isArray(paragraphs) ? paragraphs : [])
+    .slice()
+    .sort((a, b) => (a?.orderIndex ?? 0) - (b?.orderIndex ?? 0))
+    .map((p) => {
+      const kind = String(p?.contentType || "text").toLowerCase();
+      if (kind === "break") return "";
+      return plainText(kind === "image" ? p?.caption : p?.content);
+    })
+    .filter(Boolean);
+
+/** True for a chapter whose text is too short to be worth a search result (see CHAPTER_MIN_LETTERS). */
+export const isThinChapter = (texts) => countLetters((texts || []).join(" ")) < CHAPTER_MIN_LETTERS;
+
+// Words of the notes authors put before a chapter's story: voting and comment requests, greetings, prayers, bylines,
+// apologies for a delay, schedules and accounts. Matched on normalized text (normalizeArabic), in short paragraphs only.
+const NOTE_WORDS =
+  /تصويت|صوتو|فوت|ڤوت|vote|تفاعل|كومنت|لايك|لا تنسو|لاتنسو|متنسوش|متنساش|ماتنسو|قبل القراءه|قبل ما تقر|مساء الخير|صباح الخير|السلام عليكم|مرحبا|اهلا|صلوا علي|صلو علي|اللهم صل|صلي الله|استغفر|سبحان الله|بقلم|الكاتبه|الكاتب|تاليف|قراءه ممتعه|اتمني|رايكم|انتظروني|البارت القادم|الفصل القادم|البارت الجاي|نزل البارت|بعتذر|اعتذر|اسفه|اسف علي|متاسف|التاخير|sorry|الحمد لله|انستا|instagram|تيك توك|tiktok|تلجرام|telegram|واتباد|wattpad|حسابي|الاكونت/;
+const HEADING = /^(?:الفصل|البارت|بارت|الجزء|part|chapter|ch)(?:[\s\d٠-٩:.-]|$)/;
+const NOTE_MAX_LETTERS = 200;
+
+/** True for a paragraph that is an author's note, a heading or decoration rather than the story. */
+const isAuthorNote = (text, novelName) => {
+  const letters = countLetters(text);
+  if (letters < 3) return true;
+  const plain = normalizeArabic(text);
+  if (plain.startsWith("#")) return true;
+  const words = plain.replace(/[#_"'«»“”()[\].,،:؛!؟?*~\-–—]+/g, " ").replace(/\s+/g, " ").trim();
+  if (novelName && words === normalizeArabic(novelName)) return true;
+  if (letters <= 40 && HEADING.test(words)) return true;
+  return letters <= NOTE_MAX_LETTERS && NOTE_WORDS.test(plain);
+};
+
+/** The chapter's story from its first paragraph that isn't an author's note; "" when there is none. */
+const storyText = (texts, novelName) => {
+  const start = texts.findIndex((text) => !isAuthorNote(text, novelName));
+  return start < 0 ? "" : texts.slice(start).filter((text) => countLetters(text) >= 3).join(" ");
+};
+
+/**
+ * A chapter page's meta description: «{chapter} من رواية {novel}: {the story's first words}…», skipping the author's
+ * notes before the story; no writer (see novelTitle), so more of the chapter's own text fits. A chapter titled with no
+ * letters («.») is «الفصل {position}». Locked, or with no story text: «… على سرد.» and the novel's summary (or what the
+ * chapter says). novel: the API's novel; title, position (1-based): the chapter's; texts: chapterTexts(chapter.paragraphs).
+ */
+export const chapterDescription = ({ novel, title, position, texts = [], locked = false }) => {
+  const { name, phrase } = novelPhrase(novel);
+  const chapterName = stripDecoration(title);
+  const label = countLetters(chapterName) ? chapterName : position ? `الفصل ${position}` : "فصل";
+  const lead = `${label} من ${phrase}`;
+  const story = locked ? "" : storyText(texts, name);
+  if (story) return clip(`${lead}: ${story}`, DESCRIPTION_MAX);
+  const said = locked ? "" : texts.filter((text) => countLetters(text) >= 3).join(" ");
+  return clip(`${lead} على سرد. ${said || plainText(novel?.summary)}`, DESCRIPTION_MAX);
 };

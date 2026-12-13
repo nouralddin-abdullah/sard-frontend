@@ -103,3 +103,21 @@ URLs added to the list on 2026-12-13 after the baseline (reported as "not in the
 `http://www.sardnovels.com/genre/fantasy` (301 to https), `/novel/%20` (404 for crawlers), a novel's `/leaderboard` and
 `/supporters` (noindex), a chapter with a non-GUID id (404 for crawlers), `/contests/im-special` (noindex), `/explore/`
 (301), `/forgot-password`, `/settings`, `/notifications` (noindex).
+
+## Expected differences after SEO batch 2 (2026-12-13)
+
+Compared with `baseline-2026-12-13-after-seo-fixes.json`, the worker of batch 2 changes these on purpose (checked with
+the worker under `wrangler dev` on 2026-12-13); anything else is a real regression.
+
+| URL | Expected |
+| --- | --- |
+| Every novel page | title `novelTitle` («رواية …[ كاملة] - قراءة وتحميل \| سرد»), description `novelDescription` (no writer), og:description with it; og:title the displayed title only (no status the author put in the title, no account name) |
+| Every chapter page | description `chapterDescription` («{chapter} من رواية …: …», no writer); og:description with it |
+| `/genre/*` (with `?page=N` and the trailing-slash variant) | title «روايات … عربية - اقرأ أونلاين \| سرد» («… عربية - صفحة N \| سرد»), description from `src/content/genre-pages.js` |
+| `/`, `/home`, `/home/` | JSON-LD type added: `Organization` |
+| `/?utm_source=seo-check` (local run only) | the home page: locally every path reaches the worker (see above) |
+| `/sitemap.xml` (against this baseline) | `/leaderboard` gone: a change of the first crawler fixes; the live sitemap has none either (the baseline's crawl still listed it) |
+
+URLs added to the list with batch 2 (reported as "not in the baseline" until the next one): two old slugs of renamed
+novels and a chapter under one (301 to the current slug for crawlers), a novel without chapters (`noindex, follow`),
+and the chapter titled «.» (`noindex, follow`).
