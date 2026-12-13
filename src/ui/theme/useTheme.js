@@ -13,6 +13,7 @@ import { create } from "zustand";
 const STORAGE_KEY = "sard-theme";
 const PREVIEW_KEY = "sard-theme-preview";
 const MODES = ["light", "dark", "system"];
+// design-ok: the theme-color meta takes literal colours (the surface of each theme, §2.1).
 const THEME_COLOR = { light: "#FFFFFF", dark: "#121212" };
 const LIGHT_SCHEME = "(prefers-color-scheme: light)";
 

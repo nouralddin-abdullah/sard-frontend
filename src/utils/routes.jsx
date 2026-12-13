@@ -248,4 +248,11 @@ const routes = [
   },
 ];
 
+// Dev only: the /__ui style guide of the src/ui primitives (docs/design/web-design-system.md §17). Vite replaces
+// import.meta.env.DEV with false in a production build, so this block, the route and the page's chunk are not in dist/.
+if (import.meta.env.DEV) {
+  const StyleGuidePage = lazy(() => import("../ui/styleguide/StyleGuidePage"));
+  routes.splice(routes.length - 1, 0, { url: "/__ui", component: <StyleGuidePage /> });
+}
+
 export default routes;

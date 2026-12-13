@@ -1,0 +1,55 @@
+import { useEffect, useState } from "react";
+
+const NONE = { start: false, end: false };
+
+/**
+ * Which inline edges of a horizontal scroller hide more content: { start, end }. Updated on scroll and whenever the
+ * scroller or its items change size (fonts, images). Works in both directions: in RTL, scrollLeft runs from 0 at the
+ * start to negative values.
+ */
+export const useScrollEdges = (ref) => {
+  const [edges, setEdges] = useState(NONE);
+
+  useEffect(() => {
+    const element = ref.current;
+    if (!element) return undefined;
+
+    const update = () => {
+      const max = element.scrollWidth - element.clientWidth;
+      const position = Math.abs(element.scrollLeft);
+      const next = { start: max > 1 && position > 1, end: max > 1 && position < max - 1 };
+      setEdges((previous) => (previous.start === next.start && previous.end === next.end ? previous : next));
+    };
+
+    update();
+    element.addEventListener("scroll", update, { passive: true });
+    const resize = typeof ResizeObserver === "function" ? new ResizeObserver(update) : null;
+    const observeItems = () => {
+      if (!resize) return;
+      resize.disconnect();
+      resize.observe(element);
+      for (const child of element.children) resize.observe(child);
+    };
+    observeItems();
+    const mutations =
+      typeof MutationObserver === "function" ? new MutationObserver(() => (observeItems(), update())) : null;
+    mutations?.observe(element, { childList: true });
+
+    return () => {
+      element.removeEventListener("scroll", update);
+      resize?.disconnect();
+      mutations?.disconnect();
+    };
+  }, [ref]);
+
+  return edges;
+};
+
+/** The class and CSS variables that fade the hidden edges (the edge-fade-auto utility in theme.css). */
+export const edgeFade = ({ start, end }) =>
+  start || end
+    ? {
+        className: "edge-fade-auto",
+        style: { "--fade-start": start ? "24px" : "0px", "--fade-end": end ? "24px" : "0px" },
+      }
+    : { className: "", style: undefined };

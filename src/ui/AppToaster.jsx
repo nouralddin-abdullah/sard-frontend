@@ -2,18 +2,16 @@ import { useSyncExternalStore } from "react";
 import { matchPath, useLocation } from "react-router-dom";
 import { CircleAlert, CircleCheck, Info, LoaderCircle, TriangleAlert } from "lucide-react";
 import { Toaster } from "sonner";
+import Icon from "./Icon";
 import { useTheme } from "./theme/useTheme";
 
 // Neutral icons: success and error differ by icon and wording, never by colour (docs/design/web-design-system.md §11.12).
-const icon = (Icon, spin = false) => (
-  <Icon size={20} strokeWidth={1.55} aria-hidden="true" className={spin ? "shrink-0 animate-spin" : "shrink-0"} />
-);
 const ICONS = {
-  success: icon(CircleCheck),
-  error: icon(CircleAlert),
-  info: icon(Info),
-  warning: icon(TriangleAlert),
-  loading: icon(LoaderCircle, true),
+  success: <Icon icon={CircleCheck} size={20} />,
+  error: <Icon icon={CircleAlert} size={20} />,
+  info: <Icon icon={Info} size={20} />,
+  warning: <Icon icon={TriangleAlert} size={20} />,
+  loading: <Icon icon={LoaderCircle} size={20} className="animate-spin" />,
 };
 
 // Toasts sit above whatever is fixed to the bottom of the screen. Until Phase 0C that is the legacy MobileNavigation

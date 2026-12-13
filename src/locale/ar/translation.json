@@ -553,5 +553,61 @@
       "sectionSubtitle": "ارفع صورة غلاف تناسب نبرة قصتك.",
       "previewHint": "اختر صورة لترى معاينتها بجانب الغلاف الحالي."
     }
+  },
+  "ui": {
+    "close": "إغلاق",
+    "cancel": "إلغاء",
+    "loading": "جارٍ التحميل…",
+    "retry": "إعادة المحاولة",
+    "loadFailed": "تعذّر التحميل",
+    "seeAll": "عرض الكل",
+    "previous": "السابق",
+    "next": "التالي",
+    "unread": "غير مقروء",
+    "search": {
+      "label": "بحث",
+      "placeholder": "ابحث عن رواية أو كاتب",
+      "clear": "مسح البحث"
+    },
+    "field": {
+      "showPassword": "إظهار كلمة المرور"
+    },
+    "loadMore": {
+      "button": "عرض المزيد",
+      "loaded_zero": "لا توجد نتائج أخرى",
+      "loaded_one": "تم تحميل نتيجة واحدة",
+      "loaded_two": "تم تحميل نتيجتين",
+      "loaded_few": "تم تحميل {{count}} نتائج",
+      "loaded_many": "تم تحميل {{count}} نتيجة",
+      "loaded_other": "تم تحميل {{count}} نتيجة"
+    },
+    "pagination": {
+      "label": "التنقل بين الصفحات",
+      "pageOf": "صفحة {{page}} من {{total}}",
+      "page": "الصفحة {{page}}"
+    },
+    "breadcrumbs": "مسار التنقل",
+    "rating": {
+      "label": "التقييم {{score}} من 5",
+      "input": "تقييمك",
+      "star_zero": "{{count}} نجمة",
+      "star_one": "نجمة واحدة",
+      "star_two": "نجمتان",
+      "star_few": "{{count}} نجوم",
+      "star_many": "{{count}} نجمة",
+      "star_other": "{{count}} نجمة"
+    },
+    "novel": {
+      "rank": "المرتبة {{rank}}",
+      "author": "الكاتب",
+      "readingNow": "تقرأ الآن",
+      "locked": "فصل مقفل",
+      "views": "{{count}} قراءة",
+      "status": {
+        "Ongoing": "مستمرة",
+        "Completed": "مكتملة",
+        "Hiatus": "متوقفة"
+      }
+    }
   }
 }
