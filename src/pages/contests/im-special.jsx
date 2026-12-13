@@ -716,7 +716,7 @@ const ImSpecialContestPage = () => {
 
       {/* Floating Join Button */}
       {competition?.canJoin && (
-        <div className="fixed bottom-20 md:bottom-6 left-6 z-50">
+        <div className="fixed bottom-[calc(80px+env(safe-area-inset-bottom))] lg:bottom-6 left-6 z-50">
           <button 
             onClick={() => setIsJoinModalOpen(true)}
             className="w-16 h-16 rounded-full bg-white text-black shadow-2xl flex flex-col items-center justify-center hover:scale-110 transition-transform duration-200 border-2 border-white/20"

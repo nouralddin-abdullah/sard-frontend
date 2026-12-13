@@ -6,6 +6,7 @@ import BareLayout from "../../ui/layout/BareLayout";
 import ReaderLayout from "../../ui/layout/ReaderLayout";
 import StandardLayout from "../../ui/layout/StandardLayout";
 import StudioLayout from "../../ui/layout/StudioLayout";
+import { loadShell } from "../../ui/layout/load-shell";
 import { useShell } from "../../ui/layout/shell-state";
 import useForcedTheme from "../../ui/theme/useForcedTheme";
 
@@ -27,6 +28,16 @@ const currentRoute = (location) => {
   const matches = matchRoutes(MATCHABLE, location);
   return matches ? matches[matches.length - 1].route : null;
 };
+
+// The layouts whose header, footer and bottom nav come from the shell's chunk (ui/layout/lazy-shell.jsx). On a first
+// load of one of them, start that chunk now, with the entry, so it downloads alongside the page's code; the chapter
+// reader (and the bare pages) never download it.
+const SHELL_LAYOUTS = new Set(["standard", "auth", "studio"]);
+if (typeof window !== "undefined" && SHELL_LAYOUTS.has(currentRoute(window.location)?.layout ?? "standard")) {
+  loadShell().catch(() => {
+    // The layout's own import tries again (and its error shows); nothing to do here.
+  });
+}
 
 const AppRouter = () => {
   const location = useLocation();

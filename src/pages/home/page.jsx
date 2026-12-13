@@ -1,715 +1,232 @@
-import { useState, useEffect, useMemo, useRef, useCallback } from "react";
-import { Link } from "react-router-dom";
-import { Swiper, SwiperSlide } from "swiper/react";
-import { Navigation, Pagination, Autoplay, EffectCoverflow, EffectCards } from "swiper/modules";
-import { TrendingUp, Clock, Eye, Star, Sparkles, Crown, BookOpen } from "lucide-react";
-import AddNovelToReadingListModal from "../../components/novel/AddNovelToReadingListModal";
-import AuthRequiredModal from "../../components/common/AuthRequiredModal";
-import GenreShowcase from "../../components/home/GenreShowcase";
+import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
+import Cookies from "js-cookie";
 import PageMeta from "../../components/common/PageMeta";
-import { HOME_DESCRIPTION, HOME_TITLE, websiteJsonLd } from "../../utils/seo";
-import { HOME_PATH } from "../../utils/site-routes";
-import GenreBadge from "../../components/common/GenreBadge";
+import { TOKEN_KEY } from "../../constants/token-key";
+import { useGetNovelRecommendations } from "../../hooks/novel/useGetNovelRecommendations";
 import { useGetRankings } from "../../hooks/novel/useGetRankings";
-import { useGetGenreRankings } from "../../hooks/novel/useGetGenreRankings";
 import { useGetReadingHistory } from "../../hooks/novel/useGetReadingHistory";
 import { useGetLoggedInUser } from "../../hooks/user/useGetLoggedInUser";
-import { getRandomGenreSections, RANKING_TITLES } from "../../utils/genreSections";
-import { translateGenre } from "../../utils/translate-genre";
-import Cookies from "js-cookie";
-import { TOKEN_KEY } from "../../constants/token-key";
-import screenshot8 from "../../assets/Screenshot_8.webp";
-import earningsRoute from "../../assets/earningsRoute.webp";
-import metwekpediaImage from "../../assets/metwekpedia.webp";
+import ErrorRetryPanel from "../../ui/ErrorRetryPanel";
+import SectionHeader from "../../ui/SectionHeader";
+import PicksMosaic from "../../ui/novel/PicksMosaic";
+import { HOME_DESCRIPTION, HOME_TITLE, websiteJsonLd } from "../../utils/seo";
+import { HOME_PATH } from "../../utils/site-routes";
+import AboutSard from "./AboutSard";
+import AllTimeList from "./AllTimeList";
+import ContinueTile from "./ContinueTile";
+import FeaturedHero from "./FeaturedHero";
+import GenreSection from "./GenreSection";
+import HomeBlock from "./HomeBlock";
+import HomeShelf from "./HomeShelf";
+import { PicksSkeleton } from "./HomeSkeletons";
+import {
+  ALL_TIME_COUNT,
+  CONTINUE_COUNT,
+  NEW_ARRIVALS_COUNT,
+  RECOMMENDATIONS_COUNT,
+  TRENDING_PAGE_SIZE,
+  continueReading,
+  featured,
+  picks,
+  rail,
+  trendingShelf,
+} from "./home-composition";
+import { novelTile } from "./tiles";
 
-// Import Swiper styles
-import "swiper/css";
-import "swiper/css/navigation";
-import "swiper/css/pagination";
-import "swiper/css/effect-coverflow";
-import "swiper/css/effect-cards";
-import NovelCover from "../../components/common/NovelCover";
-import { coverThumbnailUrl } from "../../utils/cover-image";
+// The add-to-list sheets load only when someone asks for them (the home's first screen doesn't need their code).
+const loadAuthSheet = () => import("../../components/common/AuthRequiredModal");
+const loadListSheet = () => import("../../components/novel/AddNovelToReadingListModal");
+const AuthRequiredModal = lazy(loadAuthSheet);
+const AddNovelToReadingListModal = lazy(loadListSheet);
+const prepareSheets = () => {
+  loadAuthSheet();
+  loadListSheet();
+};
 
-const HomePage = () => {
-  const [mounted, setMounted] = useState(false);
-  const [selectedArrival, setSelectedArrival] = useState(null);
-  const [isAddToListModalOpen, setIsAddToListModalOpen] = useState(false);
-  const [selectedNovelForList, setSelectedNovelForList] = useState(null);
-  const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
-  const [authModalAction, setAuthModalAction] = useState("");
-  const [currentFeaturedIndex, setCurrentFeaturedIndex] = useState(0);
-  const [isPaused, setIsPaused] = useState(false);
-  const autoPlayRef = useRef(null);
-  const dragRef = useRef({ startX: 0, isDragging: false });
+const continueKey = (item) => item.novelId;
 
-  // Get current user and reading history
-  const token = Cookies.get(TOKEN_KEY);
-  const { data: currentUser } = useGetLoggedInUser();
-  const { data: readingHistoryData } = useGetReadingHistory(1, 6); // Get first 6 novels
-
-  // Fetch rankings from API - single call for 22 items (6 featured + 8 trending + 8 suggestions)
-  const { data: trendingData, isLoading: trendingLoading } = useGetRankings("Trending", 22);
-  const { data: newArrivalsData, isLoading: newArrivalsLoading } = useGetRankings("NewArrivals", 8);
-
-  // Split trending data into sections
-  const featuredNovels = useMemo(() => trendingData?.items?.slice(0, 6) || [], [trendingData]);
-  const trendingNowNovels = useMemo(() => trendingData?.items?.slice(6, 14) || [], [trendingData]);
-  const suggestedNovels = useMemo(() => trendingData?.items?.slice(14, 22) || [], [trendingData]);
-
-  // Get random genre sections (cached for 15 minutes)
-  const genreSections = useMemo(() => getRandomGenreSections(), []);
-
-  // Fetch data for each genre section
-  const genreSection1 = useGetGenreRankings(
-    genreSections[0].genre.slug,
-    genreSections[0].rankingType,
-    10
-  );
-  const genreSection2 = useGetGenreRankings(
-    genreSections[1].genre.slug,
-    genreSections[1].rankingType,
-    10
-  );
-  const genreSection3 = useGetGenreRankings(
-    genreSections[2].genre.slug,
-    genreSections[2].rankingType,
-    10
-  );
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-
-  // Auto-spin featured novels every 5 seconds
-  useEffect(() => {
-    if (isPaused || featuredNovels.length === 0) return;
-    
-    autoPlayRef.current = setInterval(() => {
-      setCurrentFeaturedIndex((prev) => (prev + 1) % featuredNovels.length);
-    }, 5000);
-
-    return () => {
-      if (autoPlayRef.current) {
-        clearInterval(autoPlayRef.current);
-      }
-    };
-  }, [isPaused, featuredNovels.length]);
-
-  // Drag handlers for featured novel carousel
-  const handleDragStart = useCallback((e) => {
-    const clientX = e.type === 'touchstart' ? e.touches[0].clientX : e.clientX;
-    dragRef.current = { startX: clientX, isDragging: true };
-    setIsPaused(true);
-  }, []);
-
-  const handleDragEnd = useCallback((e) => {
-    if (!dragRef.current.isDragging) return;
-    
-    const clientX = e.type === 'touchend' ? e.changedTouches[0].clientX : e.clientX;
-    const diff = dragRef.current.startX - clientX;
-    const threshold = 50;
-
-    // Reset dragging state first
-    dragRef.current.isDragging = false;
-
-    if (Math.abs(diff) > threshold && featuredNovels.length > 0) {
-      if (diff > 0) {
-        // Swiped left - next (RTL: previous visually)
-        setCurrentFeaturedIndex((prev) => (prev + 1) % featuredNovels.length);
-      } else {
-        // Swiped right - previous (RTL: next visually)
-        setCurrentFeaturedIndex((prev) => (prev - 1 + featuredNovels.length) % featuredNovels.length);
-      }
-    }
-
-    // Resume auto-play after 3 seconds of no interaction
-    setTimeout(() => setIsPaused(false), 3000);
-  }, [featuredNovels.length]);
-
-  // Set initial selected arrival when data loads
-  useEffect(() => {
-    if (newArrivalsData?.items?.length > 0 && !selectedArrival) {
-      setSelectedArrival(newArrivalsData.items[0]);
-    }
-  }, [newArrivalsData, selectedArrival]);
-
-  if (!mounted) {
-    return (
-      <div className="flex items-center justify-center min-h-screen bg-[#1C1C1C]">
-        <div className="text-white text-xl noto-sans-arabic-medium">جاري التحميل...</div>
-      </div>
+/** «مختارات لك»: the mosaic of ten covers, its skeleton, or its error. Hidden when there is nothing to pick from. */
+const Picks = ({ items, loading, error, onRetry }) => {
+  const { t } = useTranslation();
+  if (!items.length && !loading && !error) return null;
+  let body;
+  if (items.length) {
+    body = (
+      <PicksMosaic
+        label={t("home.picks")}
+        items={items.map((novel) => ({ href: `/novel/${novel.slug}`, title: novel.title, coverUrl: novel.coverImageUrl }))}
+      />
     );
-  }
+  } else if (loading) body = <PicksSkeleton />;
+  else body = <ErrorRetryPanel error={error} onRetry={onRetry} />;
+  return (
+    <section aria-labelledby="home-picks">
+      <SectionHeader id="home-picks" title={t("home.picks")} />
+      {body}
+    </section>
+  );
+};
+
+/**
+ * The home page (docs/design/page-inventory.md Phase 1A; the app's home: lib/ui/features/home). In order: a visually
+ * hidden h1, «رواية الأسبوع المميزة», «مختارات لك», «أكمل القراءة» (members), «الأكثر رواجًا», «وصل حديثًا»,
+ * «تصفّح حسب النوع» with three genre shelves, «الأعلى على الإطلاق» and «تعرّف على سرد». Each section loads, fails
+ * and retries on its own; one that loaded empty is hidden, one that failed says so. Every novel is a real link.
+ */
+const HomePage = () => {
+  const { t } = useTranslation();
+  const hasToken = Boolean(Cookies.get(TOKEN_KEY));
+  const me = useGetLoggedInUser();
+  const member = Boolean(me.data?.userName);
+
+  const trendingQuery = useGetRankings("Trending", TRENDING_PAGE_SIZE);
+  const newQuery = useGetRankings("NewArrivals", NEW_ARRIVALS_COUNT);
+  const allTimeQuery = useGetRankings("AllTime", ALL_TIME_COUNT);
+  const historyQuery = useGetReadingHistory(1, CONTINUE_COUNT + 2);
+
+  const trending = trendingQuery.data?.items;
+  const hero = useMemo(() => featured(trending), [trending]);
+  const reading = useMemo(() => continueReading(historyQuery.data?.items), [historyQuery.data]);
+  const latestId = member ? reading[0]?.novelId : undefined;
+  const recsQuery = useGetNovelRecommendations(latestId, RECOMMENDATIONS_COUNT, Boolean(latestId));
+
+  // A failed recommendation request doesn't fail the picks: they fall back to the week's trending novels (a real
+  // list), as in the app. The failure is logged.
+  useEffect(() => {
+    if (recsQuery.error) console.warn("Home: recommendations unavailable, the picks show trending novels", recsQuery.error);
+  }, [recsQuery.error]);
+
+  // The picks wait for what decides them: her reading (signed in) and the novels like the one she read last.
+  const picksWaiting =
+    trendingQuery.isLoading || (hasToken && (me.isLoading || historyQuery.isLoading)) || recsQuery.isLoading;
+  const pickList = useMemo(() => {
+    if (picksWaiting || !trending) return [];
+    return picks({
+      trending,
+      recommended: (recsQuery.data ?? []).filter((novel) => novel.id !== latestId),
+      reading: reading.map(continueKey),
+      hero,
+    });
+  }, [picksWaiting, trending, recsQuery.data, latestId, reading, hero]);
+  const trendingList = useMemo(
+    () => (picksWaiting || !trending ? [] : trendingShelf({ trending, picks: pickList, hero })),
+    [picksWaiting, trending, pickList, hero]
+  );
+  const newList = useMemo(() => rail(newQuery.data?.items, NEW_ARRIVALS_COUNT), [newQuery.data]);
+  const allTimeList = useMemo(() => rail(allTimeQuery.data?.items, ALL_TIME_COUNT), [allTimeQuery.data]);
+
+  // The add-to-list button: members get the list sheet, guests the sign-in sheet. Each sheet stays mounted once
+  // opened, so it can close with its animation and give focus back to the button.
+  const [sheet, setSheet] = useState({ kind: null, novel: null, opened: {} });
+  const openSheet = useCallback(
+    (novel) => {
+      const kind = member ? "list" : "auth";
+      setSheet((current) => ({ kind, novel, opened: { ...current.opened, [kind]: true } }));
+    },
+    [member]
+  );
+  const closeSheet = useCallback(() => setSheet((current) => ({ ...current, kind: null })), []);
 
   return (
-    <div className="min-h-screen bg-[#1C1C1C]">
-        <PageMeta title={HOME_TITLE} description={HOME_DESCRIPTION} path={HOME_PATH} jsonLd={websiteJsonLd()} />
+    <>
+      <PageMeta title={HOME_TITLE} description={HOME_DESCRIPTION} path={HOME_PATH} jsonLd={websiteJsonLd()} />
+      <h1 className="sr-only">{t("home.h1")}</h1>
 
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-20">
-          {/* This Week's Featured Read & More to Discover */}
-          <section>
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-              {/* Left Section: Featured Novel */}
-              <div className="lg:col-span-7">
-                <h2 className="text-3xl font-bold text-white noto-sans-arabic-extrabold mb-6 px-4">رواية الأسبوع المميزة</h2>
-                
-                {trendingLoading || featuredNovels.length === 0 ? (
-                  <div className="bg-[#2C2C2C] rounded-2xl p-6 md:p-8 border border-gray-700 shadow-lg h-64 flex items-center justify-center">
-                    <div className="text-white text-xl noto-sans-arabic-medium">جاري التحميل...</div>
-                  </div>
-                ) : (
-                  <div 
-                    className="bg-[#2C2C2C] rounded-2xl p-4 md:p-8 border border-gray-700 shadow-lg relative overflow-hidden cursor-grab active:cursor-grabbing select-none touch-pan-y"
-                    onMouseDown={handleDragStart}
-                    onMouseUp={handleDragEnd}
-                    onMouseLeave={(e) => { if (dragRef.current.isDragging) handleDragEnd(e); }}
-                    onTouchStart={handleDragStart}
-                    onTouchEnd={handleDragEnd}
-                    onTouchCancel={handleDragEnd}
-                    onMouseEnter={() => setIsPaused(true)}
-                    onMouseOut={(e) => { if (!dragRef.current.isDragging && !e.currentTarget.contains(e.relatedTarget)) setIsPaused(false); }}
-                  >
-                    {/* Blurred Background Image */}
-                    <div 
-                      key={`bg-${currentFeaturedIndex}`}
-                      className="absolute inset-0 bg-cover bg-center opacity-50 blur-lg scale-110 transition-all duration-300"
-                      style={{ backgroundImage: featuredNovels[currentFeaturedIndex]?.coverImageUrl ? `url("${coverThumbnailUrl(featuredNovels[currentFeaturedIndex].coverImageUrl)}")` : undefined }}
-                    />
-                    
-                    {/* Content */}
-                    <div className="relative z-10 flex flex-row items-stretch gap-4 md:gap-8 w-full">
-                      <Link to={`/novel/${featuredNovels[currentFeaturedIndex]?.slug}`} className="w-28 md:w-40 flex-shrink-0">
-                        <NovelCover
-                          src={featuredNovels[currentFeaturedIndex]?.coverImageUrl}
-                          title={featuredNovels[currentFeaturedIndex]?.title}
-                          priority
-                          rounded="rounded-xl"
-                          className="w-full shadow-lg hover:scale-105 transition-transform duration-300 cursor-pointer"
-                          sizes="(min-width: 768px) 160px, 112px"
-                        />
-                      </Link>
-                      
-                      <div className="text-white flex flex-col flex-1 min-w-0 justify-between py-1">
-                        <div className="flex-1 overflow-hidden">
-                          <Link to={`/novel/${featuredNovels[currentFeaturedIndex]?.slug}`}>
-                            <h3 className="text-lg md:text-3xl font-bold mb-2 md:mb-4 noto-sans-arabic-extrabold hover:text-[#4A9EFF] transition-colors cursor-pointer line-clamp-2">
-                              {featuredNovels[currentFeaturedIndex]?.title}
-                            </h3>
-                          </Link>
-                          <p className="text-gray-300 text-sm md:text-base leading-relaxed noto-sans-arabic-regular line-clamp-3 md:line-clamp-4">
-                            {featuredNovels[currentFeaturedIndex]?.summary}
-                          </p>
-                        </div>
-                        
-                        {/* Navigation Dots */}
-                        <div className="flex items-center gap-2 mt-3 md:mt-4">
-                          {featuredNovels.map((_, index) => (
-                            <button
-                              key={index}
-                              onClick={() => setCurrentFeaturedIndex(index)}
-                              className={`w-2 h-2 md:w-3 md:h-3 rounded-full transition-all duration-300 ${
-                                index === currentFeaturedIndex 
-                                  ? 'bg-white opacity-100' 
-                                  : 'bg-white opacity-50 hover:opacity-75'
-                              }`}
-                              aria-label={`اذهب إلى الرواية ${index + 1}`}
-                            />
-                          ))}
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {/* Right Section: Meet Sard */}
-              <div className="lg:col-span-5">
-                <h2 className="text-3xl font-bold text-white noto-sans-arabic-extrabold mb-6 px-4">تعرف على سرد</h2>
-                <div className="space-y-4">
-                  <Link 
-                    to="/earnings"
-                    className="block hover:bg-[#2C2C2C]/50 p-1 rounded-lg transition-all"
-                  >
-                    <div className="flex items-center justify-between border-b border-gray-700 pb-4">
-                      <div className="flex-1 min-w-0 pl-4">
-                        <h4 className="font-bold text-white noto-sans-arabic-bold">نظام الأرباح للكتّاب</h4>
-                        <p className="text-sm text-gray-400 noto-sans-arabic-regular mt-1">حوّل كلماتك إلى مصدر دخل على سرد</p>
-                      </div>
-                      <img 
-                        alt="نظام الأرباح" 
-                        width={96}
-                        height={64}
-                        loading="lazy"
-                        decoding="async"
-                        className="w-24 h-16 object-cover rounded flex-shrink-0" 
-                        src={earningsRoute}
-                      />
-                    </div>
-                  </Link>
-
-                  <Link 
-                    to="/authorsbenefits"
-                    className="block hover:bg-[#2C2C2C]/50 p-1 rounded-lg transition-all"
-                  >
-                    <div className="flex items-center justify-between border-b border-gray-700 pb-4">
-                      <div className="flex-1 min-w-0 pl-4">
-                        <h4 className="font-bold text-white noto-sans-arabic-bold">مميزات الكتّاب في سرد</h4>
-                        <p className="text-sm text-gray-400 noto-sans-arabic-regular mt-1">لماذا يجب أن تبدأ رحلة الكتابة هنا في سرد؟</p>
-                      </div>
-                      <img 
-                        alt="مميزات الكتّاب" 
-                        width={96}
-                        height={64}
-                        loading="lazy"
-                        decoding="async"
-                        className="w-24 h-16 object-cover rounded flex-shrink-0" 
-                        src={screenshot8}
-                      />
-                    </div>
-                  </Link>
-
-                  <Link 
-                    to="/metwekpeida"
-                    className="block hover:bg-[#2C2C2C]/50 p-1 rounded-lg transition-all"
-                  >
-                    <div className="flex items-center justify-between">
-                      <div className="flex-1 min-w-0 pl-4">
-                        <h4 className="font-bold text-white noto-sans-arabic-bold">موسوعة ويكبيديا</h4>
-                        <p className="text-sm text-gray-400 noto-sans-arabic-regular mt-1">ابدع موسوعة روايتك وأحيِ عالمك الخاص</p>
-                      </div>
-                      <img 
-                        alt="موسوعة ويكبيديا" 
-                        width={96}
-                        height={64}
-                        loading="lazy"
-                        decoding="async"
-                        className="w-24 h-16 object-cover rounded flex-shrink-0" 
-                        src={metwekpediaImage}
-                      />
-                    </div>
-                  </Link>
-                </div>
-              </div>
-            </div>
-          </section>
-
-          {/* Trending Now - Grid on desktop, Horizontal Slider on mobile */}
-          <section>
-            <div className="flex items-center gap-3 mb-6 md:mb-8">
-              <div className="w-12 h-12 bg-[#4A9EFF] rounded-xl flex items-center justify-center shadow-lg">
-                <TrendingUp className="w-6 h-6 text-white" />
-              </div>
-              <div>
-                <h2 className="text-3xl font-bold text-white noto-sans-arabic-extrabold">الرائج الآن</h2>
-                <p className="text-gray-400 noto-sans-arabic-regular text-sm">الروايات الأكثر شعبية هذا الأسبوع</p>
-              </div>
-            </div>
-
-            {trendingLoading ? (
-              <div className="flex justify-center items-center h-48 md:h-64">
-                <div className="text-white text-xl noto-sans-arabic-medium">جاري التحميل...</div>
-              </div>
-            ) : (
-              <>
-                {/* Mobile: Horizontal Slider */}
-                <div className="md:hidden flex gap-4 overflow-x-auto scrollbar-thin scrollbar-thumb-[#4A9EFF] scrollbar-track-gray-800 pb-4 px-1" style={{ scrollSnapType: 'x mandatory' }}>
-                  {trendingNowNovels.map((novel) => (
-                    <Link
-                      key={novel.id}
-                      to={`/novel/${novel.slug}`}
-                      className="group flex-shrink-0"
-                      style={{ scrollSnapAlign: 'start', width: '120px' }}
-                    >
-                      <NovelCover
-                        src={novel.coverImageUrl}
-                        title={novel.title}
-                        className="mb-2 w-[120px] shadow-lg transition-transform duration-300 group-hover:scale-105"
-                        sizes="120px"
-                      >
-                        <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
-                      </NovelCover>
-                      <h3 className="text-white text-xs noto-sans-arabic-bold line-clamp-2 text-center">
-                        {novel.title}
-                      </h3>
-                    </Link>
-                  ))}
-                </div>
-
-                {/* Desktop: Grid */}
-                <div className="hidden md:grid grid-cols-4 lg:grid-cols-6 xl:grid-cols-8 gap-6 justify-items-center">
-                  {trendingNowNovels.map((novel) => (
-                    <Link
-                      key={novel.id}
-                      to={`/novel/${novel.slug}`}
-                      className="group w-full max-w-[160px]"
-                    >
-                      <NovelCover
-                        src={novel.coverImageUrl}
-                        title={novel.title}
-                        className="mb-3 w-full shadow-lg transition-transform duration-300 group-hover:scale-105"
-                        sizes="160px"
-                      >
-                        <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
-                      </NovelCover>
-                      <h3 className="text-white text-sm noto-sans-arabic-bold line-clamp-2 mb-2 text-center">
-                        {novel.title}
-                      </h3>
-                    </Link>
-                  ))}
-                </div>
-              </>
-            )}
-          </section>
-
-          {/* We Also Suggest - Grid on desktop, Horizontal Slider on mobile */}
-          {suggestedNovels.length > 0 && (
-            <section>
-              <div className="flex items-center gap-3 mb-6 md:mb-8">
-                <div className="w-12 h-12 bg-[#4A9EFF] rounded-xl flex items-center justify-center shadow-lg">
-                  <Sparkles className="w-6 h-6 text-white" />
-                </div>
-                <div>
-                  <h2 className="text-3xl font-bold text-white noto-sans-arabic-extrabold">نقترح عليك أيضاً</h2>
-                  <p className="text-gray-400 noto-sans-arabic-regular text-sm">المزيد من الروايات الرائجة</p>
-                </div>
-              </div>
-
-              {/* Mobile: Horizontal Slider */}
-              <div className="md:hidden flex gap-4 overflow-x-auto scrollbar-thin scrollbar-thumb-[#4A9EFF] scrollbar-track-gray-800 pb-4 px-1" style={{ scrollSnapType: 'x mandatory' }}>
-                {suggestedNovels.map((novel) => (
-                  <Link
-                    key={novel.id}
-                    to={`/novel/${novel.slug}`}
-                    className="group flex-shrink-0"
-                    style={{ scrollSnapAlign: 'start', width: '120px' }}
-                  >
-                    <NovelCover
-                      src={novel.coverImageUrl}
-                      title={novel.title}
-                      className="mb-2 w-[120px] shadow-lg transition-transform duration-300 group-hover:scale-105"
-                      sizes="120px"
-                    >
-                      <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
-                    </NovelCover>
-                    <h3 className="text-white text-xs noto-sans-arabic-bold line-clamp-2 text-center">
-                      {novel.title}
-                    </h3>
-                  </Link>
-                ))}
-              </div>
-
-              {/* Desktop: Grid */}
-              <div className="hidden md:grid grid-cols-4 lg:grid-cols-6 xl:grid-cols-8 gap-6 justify-items-center">
-                {suggestedNovels.map((novel) => (
-                  <Link
-                    key={novel.id}
-                    to={`/novel/${novel.slug}`}
-                    className="group w-full max-w-[160px]"
-                  >
-                    <NovelCover
-                      src={novel.coverImageUrl}
-                      title={novel.title}
-                      className="mb-3 w-full shadow-lg transition-transform duration-300 group-hover:scale-105"
-                      sizes="160px"
-                    >
-                      <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
-                    </NovelCover>
-                    <h3 className="text-white text-sm noto-sans-arabic-bold line-clamp-2 mb-2 text-center">
-                      {novel.title}
-                    </h3>
-                  </Link>
-                ))}
-              </div>
-            </section>
-          )}
-
-          {/* New Arrivals */}
-          <section>
-            <div className="flex items-center gap-3 mb-8">
-              <div className="w-12 h-12 bg-[#4A9EFF] rounded-xl flex items-center justify-center shadow-lg">
-                <BookOpen className="w-6 h-6 text-white" />
-              </div>
-              <div>
-                <h2 className="text-3xl font-bold text-white noto-sans-arabic-extrabold">وصل حديثاً</h2>
-                <p className="text-gray-400 noto-sans-arabic-regular text-sm">أحدث الروايات المضافة للمنصة</p>
-              </div>
-            </div>
-
-            {newArrivalsLoading ? (
-              <div className="flex justify-center items-center h-64">
-                <div className="text-white text-xl noto-sans-arabic-medium">جاري التحميل...</div>
-              </div>
-            ) : newArrivalsData?.items?.length > 0 ? (
-              <>
-                {/* Horizontal Novel Covers Carousel */}
-                <div className="mb-8 relative" style={{ paddingTop: "10px", paddingBottom: "10px" }}>
-                  <div className="flex gap-4 overflow-x-auto scrollbar-thin scrollbar-thumb-[#4A9EFF] scrollbar-track-gray-800 md:justify-center px-4 md:px-0" style={{ paddingTop: "5px", paddingBottom: "10px" }}>
-                    {newArrivalsData.items.map((novel) => (
-                      <button
-                        key={novel.id}
-                        onClick={() => setSelectedArrival(novel)}
-                        className={`flex-shrink-0 relative rounded-2xl overflow-hidden transition-all duration-300 ${
-                          selectedArrival?.id === novel.id
-                            ? "ring-1 ring-[#4A9EFF] scale-105"
-                            : "hover:scale-105 hover:ring-1 hover:ring-gray-600"
-                        }`}
-                        style={{ width: "120px" }}
-                      >
-                        <NovelCover src={novel.coverImageUrl} title={novel.title} rounded="rounded-2xl" className="w-full" sizes="120px">
-                          {selectedArrival?.id === novel.id && (
-                            <div className="absolute inset-0 rounded-2xl border border-[#4A9EFF]" />
-                          )}
-                        </NovelCover>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Selected Novel Details */}
-                {selectedArrival && (
-                  <div className="bg-[#2C2C2C] rounded-2xl overflow-hidden border border-gray-700">
-                    <div className="flex flex-col md:flex-row gap-6 p-6">
-                      {/* Large Cover Image */}
-                      <div className="flex-shrink-0 mx-auto md:mx-0">
-                        <NovelCover
-                          src={selectedArrival.coverImageUrl}
-                          title={selectedArrival.title}
-                          rounded="rounded-xl"
-                          className="w-48 border-2 border-gray-700 shadow-2xl"
-                          sizes="192px"
-                        />
-                      </div>
-
-                      {/* Novel Info */}
-                      <div className="flex-1 space-y-4">
-                        <div key={selectedArrival.id} className="animate-fadeIn">
-                          <h3 className="text-3xl font-bold text-white noto-sans-arabic-extrabold mb-2">
-                            {selectedArrival.title}
-                          </h3>
-                          {selectedArrival.genresList?.[0] && (
-                            <p className="text-[#4A9EFF] noto-sans-arabic-medium text-lg">
-                              {translateGenre(selectedArrival.genresList[0].name)}
-                            </p>
-                          )}
-                        </div>
-
-                        <p key={`${selectedArrival.id}-summary`} className="text-gray-300 noto-sans-arabic-regular text-base leading-relaxed animate-fadeIn whitespace-pre-line">
-                          {selectedArrival.summary && selectedArrival.summary.length > 400 
-                            ? `${selectedArrival.summary.substring(0, 400)}...` 
-                            : selectedArrival.summary}
-                        </p>
-
-                        <div key={`${selectedArrival.id}-meta`} className="flex items-center gap-6 pt-4 border-t border-gray-700 animate-fadeIn">
-                          <div className="flex items-center gap-2 text-gray-400">
-                            <Eye className="w-5 h-5 text-[#4A9EFF]" />
-                            <span className="text-sm noto-sans-arabic-regular">{selectedArrival.totalViews} مشاهدة</span>
-                          </div>
-                          {selectedArrival.totalAverageScore > 0 && (
-                            <div className="flex items-center gap-2">
-                              <Star className="w-5 h-5 text-yellow-500 fill-yellow-500" />
-                              <span className="text-white font-bold">{selectedArrival.totalAverageScore.toFixed(1)}</span>
-                            </div>
-                          )}
-                        </div>
-
-                        <div className="flex gap-4 pt-4">
-                          <Link
-                            to={`/novel/${selectedArrival.slug}`}
-                            className="flex-1 px-6 py-3 bg-[#4A9EFF] text-white rounded-lg noto-sans-arabic-bold text-center hover:bg-[#3A8EEF] hover:shadow-lg hover:shadow-blue-500/50 transition-all duration-300"
-                          >
-                            اقرأ الآن
-                          </Link>
-                          <button 
-                            onClick={() => {
-                              if (!currentUser) {
-                                setIsAuthModalOpen(true);
-                                setAuthModalAction("لإضافة الرواية لقائمة القراءة");
-                              } else {
-                                setSelectedNovelForList({
-                                  novelId: selectedArrival.id,
-                                  novelTitle: selectedArrival.title
-                                });
-                                setIsAddToListModalOpen(true);
-                              }
-                            }}
-                            className="px-6 py-3 bg-[#2C2C2C] border-2 border-[#4A9EFF] text-[#4A9EFF] rounded-lg noto-sans-arabic-bold hover:bg-[#4A9EFF] hover:text-white transition-all duration-300"
-                          >
-                            أضف لقائمة القراءة +
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                )}
-              </>
-            ) : null}
-          </section>
-
-          {/* Continue Reading */}
-          {token && currentUser && readingHistoryData?.items && readingHistoryData.items.length > 0 && (
-            <section>
-              <div className="flex items-center gap-3 mb-8">
-                <div className="w-12 h-12 bg-[#4A9EFF] rounded-xl flex items-center justify-center shadow-lg">
-                  <Clock className="w-6 h-6 text-white" />
-                </div>
-                <div>
-                  <h2 className="text-3xl font-bold text-white noto-sans-arabic-extrabold">تابع القراءة</h2>
-                  <p className="text-gray-400 noto-sans-arabic-regular text-sm">استكمل رحلتك من حيث توقفت</p>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {readingHistoryData.items.slice(0, 3).map((novel) => (
-                  <Link key={novel.novelId} to={`/novel/${novel.slug}/chapter/${novel.lastReadChapterId}`}>
-                    <div className="group relative bg-[#2C2C2C] rounded-2xl overflow-hidden border border-gray-700 hover:border-[#4A9EFF] transition-all duration-300 shadow-lg hover:shadow-blue-500/20">
-                      <div className="flex gap-4 p-4">
-                        <NovelCover
-                          src={novel.coverImageUrl}
-                          title={novel.title}
-                          rounded="rounded-xl"
-                          className="w-28 flex-shrink-0 self-start border border-slate-700/50"
-                          imgClassName="group-hover:scale-110 transition-transform duration-500"
-                          sizes="112px"
-                        />
-                        <div className="flex-1 space-y-3">
-                          <h3 className="text-xl font-bold text-white noto-sans-arabic-bold group-hover:text-[#4A9EFF] transition-colors line-clamp-2">
-                            {novel.title}
-                          </h3>
-                          <p className="text-gray-400 noto-sans-arabic-regular text-sm">
-                            الفصل {novel.lastReadChapterNumber} من {novel.totalChapters}
-                          </p>
-                          
-                          {/* Progress Bar */}
-                          <div className="space-y-2">
-                            <div className="flex justify-between text-xs text-gray-400 noto-sans-arabic-regular">
-                              <span>التقدم</span>
-                              <span>{Math.round(novel.progressPercentage)}%</span>
-                            </div>
-                            <div className="w-full h-2 bg-gray-700 rounded-full overflow-hidden">
-                              <div
-                                className="h-full bg-[#4A9EFF] rounded-full transition-all duration-500"
-                                style={{ width: `${novel.progressPercentage}%` }}
-                              />
-                            </div>
-                          </div>
-
-                          <button className="mt-4 px-4 py-2 bg-[#4A9EFF] text-white rounded-lg noto-sans-arabic-bold text-sm hover:bg-[#3A8EEF] hover:shadow-lg transition-all duration-300">
-                            متابعة القراءة
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                  </Link>
-                ))}
-              </div>
-            </section>
-          )}
-
-          {/* Dynamic Genre Sections */}
-          {[genreSection1, genreSection2, genreSection3]
-            .map((section, index) => ({ section, index }))
-            .filter(({ section }) => !section.isLoading && !section.error && section.data?.items && section.data.items.length > 0)
-            .map(({ section, index }) => {
-              const genreInfo = genreSections[index];
-              const rankingInfo = RANKING_TITLES[genreInfo.rankingType];
-              
-              // Icon component mapping
-              const IconComponent = 
-                rankingInfo.icon === "Sparkles" ? Sparkles :
-                rankingInfo.icon === "TrendingUp" ? TrendingUp :
-                Star;
-
-              return (
-                <section key={index}>
-                  <div className="flex items-center gap-3 mb-8">
-                    <div className="w-12 h-12 bg-[#4A9EFF] rounded-xl flex items-center justify-center shadow-lg">
-                      <IconComponent className="w-6 h-6 text-white" />
-                    </div>
-                    <div>
-                      <h2 className="text-3xl font-bold text-white noto-sans-arabic-extrabold">
-                        {rankingInfo.title} {translateGenre(genreInfo.genre.name)}
-                      </h2>
-                      <p className="text-gray-400 noto-sans-arabic-regular text-sm">
-                        {rankingInfo.subtitle.replace("{genre}", genreInfo.genre.description)}
-                      </p>
-                    </div>
-                  </div>
-
-                  {section.data?.items && section.data.items.length > 0 && (
-                  <Swiper
-                    modules={[Navigation, Pagination, Autoplay]}
-                    spaceBetween={12}
-                    slidesPerView={'auto'}
-                    navigation={false}
-                    pagination={{ clickable: true }}
-                    autoplay={genreInfo.rankingType === "trending" ? {
-                      delay: 4000,
-                      disableOnInteraction: false,
-                    } : false}
-                    className="category-swiper"
-                    style={{ paddingBottom: "50px", paddingTop: "10px", overflowY: "visible", overflowX: "hidden" }}
-                  >
-                    {section.data.items.map((novel) => (
-                      <SwiperSlide key={novel.id} style={{ width: '120px', height: 'auto' }}>
-                        <Link to={`/novel/${novel.slug}`} className="block">
-                          <div className="group relative">
-                            {/* Cover in the site-wide 2:3 frame */}
-                            <NovelCover
-                              src={novel.coverImageUrl}
-                              title={novel.title}
-                              className="mb-3 w-full shadow-lg transition-transform duration-300 group-hover:scale-105"
-                              sizes="120px"
-                            >
-                              <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
-
-                              {/* Rank Badge */}
-                              <div className="absolute top-1.5 start-1.5 px-2 py-0.5 bg-[#4A9EFF] backdrop-blur-sm rounded-md">
-                                <span className="text-[10px] font-bold text-white noto-sans-arabic-bold">
-                                  #{section.data.items.indexOf(novel) + 1}
-                                </span>
-                              </div>
-                            </NovelCover>
-
-                            {/* Novel Title */}
-                            <h3 className="text-white text-sm noto-sans-arabic-bold line-clamp-2 text-center">
-                              {novel.title}
-                            </h3>
-                          </div>
-                        </Link>
-                      </SwiperSlide>
-                    ))}
-                  </Swiper>
-                  )}
-                </section>
-              );
-            })}
-        </div>
-
-        {/* Genre Showcase Section */}
-        <GenreShowcase />
-
-        {/* Add to Reading List Modal */}
-        {selectedNovelForList && (
-          <AddNovelToReadingListModal
-            isOpen={isAddToListModalOpen}
-            onClose={() => {
-              setIsAddToListModalOpen(false);
-              setSelectedNovelForList(null);
-            }}
-            novelId={selectedNovelForList.novelId}
-            novelTitle={selectedNovelForList.novelTitle}
+      <div className="flex flex-col gap-7 pt-6 lg:gap-10 lg:pt-8">
+        <HomeBlock>
+          <FeaturedHero
+            novel={hero}
+            loading={trendingQuery.isLoading}
+            error={trendingQuery.error}
+            onRetry={() => trendingQuery.refetch()}
+            onAddToList={openSheet}
+            onPrepareAddToList={prepareSheets}
           />
+        </HomeBlock>
+
+        <HomeBlock>
+          <Picks
+            items={pickList}
+            loading={picksWaiting}
+            error={trendingQuery.error}
+            onRetry={() => trendingQuery.refetch()}
+          />
+        </HomeBlock>
+
+        {hasToken && (me.isLoading || member) && (
+          <HomeBlock deferred>
+            <HomeShelf
+              title={t("home.continue.title")}
+              items={member ? reading : []}
+              loading={me.isLoading || historyQuery.isLoading}
+              error={historyQuery.error}
+              onRetry={() => historyQuery.refetch()}
+              renderItem={(item) => <ContinueTile key={item.novelId} item={item} />}
+              progress
+            />
+          </HomeBlock>
         )}
 
-        {/* Auth Required Modal */}
-        <AuthRequiredModal
-          isOpen={isAuthModalOpen}
-          onClose={() => setIsAuthModalOpen(false)}
-          action={authModalAction}
-        />
+        <HomeBlock deferred>
+          <HomeShelf
+            title={t("home.trending")}
+            items={trendingList}
+            loading={picksWaiting}
+            error={trendingQuery.error}
+            onRetry={() => trendingQuery.refetch()}
+            renderItem={novelTile}
+          />
+        </HomeBlock>
+
+        <HomeBlock deferred>
+          <HomeShelf
+            title={t("home.newArrivals")}
+            items={newList}
+            loading={newQuery.isLoading}
+            error={newQuery.error}
+            onRetry={() => newQuery.refetch()}
+            renderItem={novelTile}
+          />
+        </HomeBlock>
+
+        <HomeBlock deferred estimate={1400}>
+          <GenreSection />
+        </HomeBlock>
+
+        <HomeBlock deferred estimate={900}>
+          <AllTimeList
+            items={allTimeList}
+            loading={allTimeQuery.isLoading}
+            error={allTimeQuery.error}
+            onRetry={() => allTimeQuery.refetch()}
+          />
+        </HomeBlock>
+
+        <HomeBlock deferred estimate={300}>
+          <AboutSard />
+        </HomeBlock>
       </div>
-    );
-  };
+
+      <Suspense fallback={null}>
+        {sheet.opened.auth && (
+          <AuthRequiredModal
+            isOpen={sheet.kind === "auth"}
+            onClose={closeSheet}
+            action={t("home.featured.authAction")}
+          />
+        )}
+        {sheet.opened.list && sheet.novel && (
+          <AddNovelToReadingListModal
+            isOpen={sheet.kind === "list"}
+            onClose={closeSheet}
+            novelId={sheet.novel.id}
+            novelTitle={sheet.novel.title}
+          />
+        )}
+      </Suspense>
+    </>
+  );
+};
 
 export default HomePage;

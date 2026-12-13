@@ -1,7 +1,7 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import axios from "axios";
 import { BASE_URL } from "../../constants/base-url";
 import { TOKEN_KEY } from "../../constants/token-key";
+import { apiError } from "../../utils/api-error";
 import Cookies from "js-cookie";
 
 /**
@@ -37,16 +37,15 @@ import Cookies from "js-cookie";
  *   itemsTo: number
  * }
  */
+// fetch, not axios: the home asks for this, and axios (14 KB gzipped) would otherwise load with the home's first screen.
 const fetchReadingHistory = async (pageNumber, pageSize) => {
   const token = Cookies.get(TOKEN_KEY);
-  const { data } = await axios.get(
-    `${BASE_URL}/api/library/reading-progress`,
-    {
-      params: { pageNumber, pageSize },
-      headers: { Authorization: `Bearer ${token}` },
-    }
-  );
-  return data;
+  const params = new URLSearchParams({ pageNumber: String(pageNumber), pageSize: String(pageSize) });
+  const response = await fetch(`${BASE_URL}/api/library/reading-progress?${params}`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!response.ok) throw await apiError(response, "تعذّر تحميل سجل القراءة");
+  return response.json();
 };
 
 export const useGetReadingHistory = (pageNumber = 1, pageSize = 20) => {

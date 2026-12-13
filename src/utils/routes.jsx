@@ -95,7 +95,6 @@ const routes = [
   {
     url: HOME_PATH,
     layout: "standard",
-    legacy: true,
     component: <HomePage />,
   },
   {

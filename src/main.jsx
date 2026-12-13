@@ -16,6 +16,10 @@ import { BrowserRouter } from "react-router-dom";
 import { I18nextProvider } from "react-i18next";
 import { HelmetProvider } from "react-helmet-async";
 import i18n from "./i18n.js";
+import { preloadHomeHero } from "./pages/home/hero-preload.js";
+
+// On the home page, start the featured cover (the LCP image) before the page's own code loads (Phase 1A).
+preloadHomeHero();
 
 const queryClient = new QueryClient({
   defaultOptions: {

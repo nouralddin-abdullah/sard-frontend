@@ -1,4 +1,4 @@
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { BASE_URL } from "../../constants/base-url";
 import Cookies from "js-cookie";
 import { TOKEN_KEY } from "../../constants/token-key";
@@ -27,8 +27,11 @@ const createWork = async (formData) => {
 };
 
 export const useCreateWork = () => {
+  const queryClient = useQueryClient();
   return useMutation({
     mutationKey: ["my-works"],
     mutationFn: createWork,
+    // A first novel makes her an author: the phone header's studio pen (useIsAuthor) shows at once.
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["my-works", "has-works"] }),
   });
 };

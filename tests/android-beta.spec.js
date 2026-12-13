@@ -103,6 +103,9 @@ const watchErrors = (page) => {
 
 const banner = (page) => page.getByRole("complementary", { name: "تطبيق سرد لأندرويد" });
 
+// Above 0, the page scrolls sideways. Pages on the design tokens keep a scrollbar gutter (theme.css), which headless
+// Chromium leaves empty, so their content is narrower than the viewport and this is negative: still no sideways scroll
+// (the home is one of them since Phase 1A), hence the checks below are "at most 0".
 const sidewaysOverflow = (page) =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
@@ -160,7 +163,7 @@ for (const width of [320, 390, 1440]) {
       const box = await bar.boundingBox();
       expect(box.y).toBe(0);
       expect(box.height).toBe(phone ? 56 : 44);
-      expect(await sidewaysOverflow(page)).toBe(0);
+      expect(await sidewaysOverflow(page)).toBeLessThanOrEqual(0);
       // The phone's bottom navigation stays clear of it.
       if (phone) {
         const nav = await page.locator("nav.fixed.bottom-0").boundingBox();
@@ -438,7 +441,7 @@ for (const width of [320, 390, 1440]) {
         await expect(next).toBeEnabled();
       }
       expect(await page.evaluate(() => window.scrollX)).toBe(0);
-      expect(await sidewaysOverflow(page)).toBe(0);
+      expect(await sidewaysOverflow(page)).toBeLessThanOrEqual(0);
 
       // The lazy screenshots do load inside the row: the first on sight, the last once the row is at its end.
       const loaded = (img) => img.evaluate((el) => el.complete && el.naturalWidth > 0);
@@ -472,7 +475,7 @@ test("production banner stays usable at 200 percent zoom", async ({ page }) => {
   await expect(link).toBeVisible();
   await expect(close).toBeVisible();
   await expect(link).toHaveAttribute("href", PLAY_URL);
-  expect(await sidewaysOverflow(page)).toBe(0);
+  expect(await sidewaysOverflow(page)).toBeLessThanOrEqual(0);
 
   const linkBox = await link.boundingBox();
   const closeBox = await close.boundingBox();
@@ -500,7 +503,7 @@ test("android production page stays usable at 200 percent zoom", async ({ page }
   await page.goto("/android");
   await expect(page.locator("main h1")).toHaveText("سرد على هاتفك");
   await expect(page.locator("main").getByRole("link", { name: PLAY_LINK_LABEL })).toHaveCount(2);
-  expect(await sidewaysOverflow(page)).toBe(0);
+  expect(await sidewaysOverflow(page)).toBeLessThanOrEqual(0);
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
   await screenshot(page, "android-page", { label: "200-percent" });
 });

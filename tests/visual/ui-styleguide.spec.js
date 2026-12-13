@@ -596,10 +596,16 @@ for (const reader of ["", ...READER_THEMES]) {
       await expect(sheet).toBeHidden();
       await expect(trigger).toBeFocused();
 
-      // Tab closes it too (APG) and gives focus back to the trigger; it never leaves the open dialog for the page.
+      // In the sheet the items are in the tab order: Tab moves through them (× included) and never leaves the dialog.
       await trigger.click();
       await expect(items.first()).toBeFocused();
       await page.keyboard.press("Tab");
+      await expect(items.nth(1)).toBeFocused();
+      for (let i = 0; i < 8; i += 1) {
+        await page.keyboard.press("Tab");
+        expect((await focused(page))?.inDialog, `Tab ${i + 2} stays in the sheet`).toBe(true);
+      }
+      await page.keyboard.press("Escape");
       await expect(sheet).toBeHidden();
       await expect(trigger).toBeFocused();
 

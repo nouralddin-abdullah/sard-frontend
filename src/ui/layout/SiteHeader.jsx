@@ -32,7 +32,7 @@ const linkColour = (current) => (current ? "text-on-surface" : "text-on-surface-
  * - Tablet (768–1023): the same, with the search field in the middle.
  * - Desktop (≥1024), 64 tall: the logo and the links (الرئيسية, اكتشف, المكتبة, المتصدرون, المسابقات as a menu), the
  *   search, then «استوديو الكتابة» for every member (icon only below 1280), the bell with the unread dot and the avatar
- *   menu; a guest gets the theme button, «تسجيل الدخول» and «إنشاء حساب».
+ *   menu; a guest gets the theme button and «دخول» (from 1280 «تسجيل الدخول» and «إنشاء حساب»).
  *
  * Every destination is a real link. The logo is never a heading.
  */
@@ -89,15 +89,24 @@ const SiteHeader = () => {
       </>
     );
   } else if (desktop) {
+    // From 1280 both buttons; at 1024-1279 the links and the search leave room for one, «دخول» as on a phone (the
+    // sign-in page links to registration).
     end = (
       <>
         <ThemeMenu />
-        <Button variant="text" size="compact" href={LOGIN_PATH}>
-          {t("ui.shell.signInLong")}
-        </Button>
-        <Button variant="primary" size="compact" href={REGISTER_PATH}>
-          {t("ui.shell.register")}
-        </Button>
+        <span className="xl:hidden">
+          <Button variant="tonal" size="compact" href={LOGIN_PATH}>
+            {t("ui.shell.signIn")}
+          </Button>
+        </span>
+        <span className="hidden gap-2 xl:flex">
+          <Button variant="text" size="compact" href={LOGIN_PATH}>
+            {t("ui.shell.signInLong")}
+          </Button>
+          <Button variant="primary" size="compact" href={REGISTER_PATH}>
+            {t("ui.shell.register")}
+          </Button>
+        </span>
       </>
     );
   } else {
@@ -126,7 +135,7 @@ const SiteHeader = () => {
       >
         <Container className="flex h-14 items-center gap-2 lg:h-16 lg:gap-4">
           <LogoLink />
-          <nav aria-label={t("ui.shell.mainNav")} className="hidden lg:block">
+          <nav aria-label={t("ui.shell.mainNav")} className="hidden shrink-0 lg:block">
             <ul className="flex items-center gap-1">
               {HEADER_LINKS.map((link) => {
                 const current = link.active(pathname);
@@ -148,8 +157,10 @@ const SiteHeader = () => {
               </li>
             </ul>
           </nav>
+          {/* The search takes what the links and buttons leave, up to 400 (tablet), 240 (lg) or 360 (xl): it shrinks
+              rather than running under them. */}
           <div className="hidden min-w-0 flex-1 justify-center md:flex lg:justify-end">
-            <HeaderSearch className="w-full max-w-100 lg:w-60 xl:w-90" />
+            <HeaderSearch className="w-full max-w-100 lg:max-w-60 xl:max-w-90" />
           </div>
           <div className="ms-auto flex shrink-0 items-center gap-1 md:ms-0 lg:gap-2">{end}</div>
         </Container>

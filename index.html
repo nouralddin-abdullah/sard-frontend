@@ -26,6 +26,36 @@
         if (c) c.setAttribute("content", t === "light" ? "#FFFFFF" : "#121212");
       })();
     </script>
+    <!-- Every page asks the API and most show covers: open both connections while the app's code downloads. -->
+    <link rel="preconnect" href="https://api-sareed.runasp.net" crossorigin />
+    <link rel="preconnect" href="https://pub-2da766ccb48c485895ae36b58be35142.r2.dev" />
+    <!-- The home's featured novel is its largest image (LCP). On the home only: ask for the trending list now instead of
+         after the app's code has loaded (useGetRankings takes this answer, src/utils/early-fetch.js; main.jsx preloads
+         the cover as soon as it is in, src/pages/home/hero-preload.js), and fetch the home page's own code alongside
+         the main bundle (the build fills in the list, vite.config.js; empty in dev). The URL must stay equal to
+         HOME_TRENDING_URL in hero-preload.js (a unit test checks it). -->
+    <script>
+      (function () {
+        if (location.pathname !== "/") return;
+        var chunks = /*sard:home-chunks*/[];
+        for (var i = 0; i < chunks.length; i++) {
+          var link = document.createElement("link");
+          link.rel = "modulepreload";
+          link.crossOrigin = "";
+          link.href = chunks[i];
+          document.head.appendChild(link);
+        }
+        if (!window.fetch) return;
+        var url = "https://api-sareed.runasp.net/api/rankings/site-wide/Trending?PageSize=26&PageNumber=1";
+        var request = fetch(url).then(function (response) {
+          if (!response.ok) throw new Error("rankings " + response.status);
+          return response.json();
+        });
+        request.catch(function () {});
+        window.__sardEarly = window.__sardEarly || {};
+        window.__sardEarly[url] = request;
+      })();
+    </script>
     <link rel="icon" href="/favicon.ico" sizes="48x48" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />

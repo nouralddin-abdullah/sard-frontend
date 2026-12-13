@@ -12,6 +12,7 @@ export const Modal = ({
 
   return createPortal(
     <div
+      data-legacy=""
       className={`fixed inset-0 z-50 flex items-center justify-center transition-opacity duration-200 ${
         isOpen ? "visible bg-black/80" : "invisible bg-transparent"
       } ${overlayClassName}`}

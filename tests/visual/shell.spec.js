@@ -36,9 +36,10 @@ const LAYOUT = {
   bare: { header: 0, footer: 0, bottomNav: false },
 };
 
-// The pages the phase is checked on (the lead's list): the layout each uses, and whether it needs a member.
+// The pages the phase is checked on (the lead's list): the layout each uses, whether it needs a member, and whether a
+// later phase has moved it onto the tokens (`migrated`: it follows the theme instead of staying dark; the home since 1A).
 const PAGES = [
-  { name: "home", path: "/", layout: "standard" },
+  { name: "home", path: "/", layout: "standard", migrated: true },
   { name: "novel", path: `/novel/${encodeURIComponent(NOVEL_SLUG)}`, layout: "standard" },
   { name: "chapter", path: `/novel/${encodeURIComponent(NOVEL_SLUG)}/chapter/${CHAPTER_ID}`, layout: "reader" },
   { name: "login", path: "/login", layout: "auth" },
@@ -85,6 +86,10 @@ const shellCounts = (page) =>
 
 const expectShell = async (page, layout, { phone }) => {
   const want = LAYOUT[layout];
+  // The header, footer and bottom nav come from the shell's own chunk (lazy): wait for them before counting.
+  if (want.header) await expect(page.locator('[data-shell="header"]')).toBeVisible();
+  if (want.footer) await expect(page.locator('[data-shell="footer"]')).toBeVisible();
+  if (want.bottomNav && phone) await expect(page.locator("[data-bottom-nav]")).toBeVisible();
   const counts = await shellCounts(page);
   expect(counts.header, `${layout}: shell header`).toBe(want.header);
   expect(counts.footer, `${layout}: shell footer`).toBe(want.footer);
@@ -124,13 +129,14 @@ for (const variant of VARIANTS) {
     test.use(contextOptions(variant));
 
     for (const item of PAGES) {
-      test(`${item.name}: the ${item.layout} shell, clean, legacy page kept dark`, async ({ page, context, baseURL }) => {
+      const kept = item.migrated ? "migrated page follows the theme" : "legacy page kept dark";
+      test(`${item.name}: the ${item.layout} shell, clean, ${kept}`, async ({ page, context, baseURL }) => {
         if (item.member) await signIn(context, baseURL);
         const guard = await preparePage(page, baseURL);
         await page.goto(item.path);
         await settle(page);
         // Legacy routes stay dark in a light preview (useForcedTheme); the shell follows them.
-        await expectDocument(page, "dark");
+        await expectDocument(page, item.migrated ? variant.theme : "dark");
         await expectShell(page, item.layout, { phone });
         await expectNoHorizontalScroll(page);
         expect(await badLinks(page), "links without a real href").toEqual([]);
@@ -380,6 +386,7 @@ test.describe("header contents on a desktop", () => {
     await expect(header.getByRole("link", { name: "تسجيل الدخول" })).toHaveAttribute("href", "/login");
     await expect(header.getByRole("link", { name: "إنشاء حساب" })).toHaveAttribute("href", "/register");
     await expect(header.locator("h1")).toHaveCount(0);
+    await expect(page.getByRole("contentinfo")).toContainText(`© ${new Date().getFullYear()}`);
     const box = await header.boundingBox();
     expect(Math.round(box.height)).toBe(64);
     expectClean(guard);
@@ -417,6 +424,112 @@ test.describe("header contents on a desktop", () => {
     await expect(header).not.toHaveAttribute("data-scrolled", "");
     expectClean(guard);
   });
+});
+
+// The tightest desktop header: 1024, where the links, the search and the end buttons share 960px. Nothing may overlap
+// (the search used to run under «المسابقات» for a guest), and the search keeps a usable width.
+for (const member of [false, true]) {
+  test.describe(`the header at 1024 for a ${member ? "member" : "guest"}`, () => {
+    test.use(contextOptions({ width: 1024, height: 800, theme: "dark" }));
+
+    test("no two header items overlap; the search shrinks, never under the links", async ({ page, context, baseURL }) => {
+      if (member) await signIn(context, baseURL, { unread: 2 });
+      const guard = await preparePage(page, baseURL);
+      await page.goto("/__shell");
+      await settle(page);
+      const header = page.locator("[data-site-header]");
+      const boxes = await header.evaluate((root) => {
+        const pick = (selector) => [...root.querySelectorAll(selector)].filter((e) => e.getClientRects().length > 0);
+        const items = [
+          ...pick('a[aria-label="سرد، الصفحة الرئيسية"]'),
+          ...pick("nav li > a, nav li > button"),
+          ...pick('form[role="search"] > label > span'),
+          ...pick(".ms-auto > *"),
+        ];
+        return items.map((e) => {
+          const r = e.getBoundingClientRect();
+          return { name: (e.getAttribute("aria-label") || e.textContent || e.tagName).trim().slice(0, 30), x: r.x, right: r.right, y: r.y, bottom: r.bottom };
+        });
+      });
+      expect(boxes.length).toBeGreaterThanOrEqual(member ? 10 : 9);
+      const overlaps = [];
+      for (let i = 0; i < boxes.length; i += 1) {
+        for (let j = i + 1; j < boxes.length; j += 1) {
+          const a = boxes[i];
+          const b = boxes[j];
+          const apart = a.right <= b.x + 0.5 || b.right <= a.x + 0.5 || a.bottom <= b.y + 0.5 || b.bottom <= a.y + 0.5;
+          if (!apart) overlaps.push(`${a.name} × ${b.name}`);
+        }
+      }
+      expect(overlaps, "overlapping header items").toEqual([]);
+      const field = await header.getByRole("search").locator("label > span").boundingBox();
+      expect(field.width, "search width").toBeGreaterThanOrEqual(160);
+      if (!member) {
+        await expect(header.getByRole("link", { name: "دخول", exact: true })).toBeVisible();
+        await expect(header.getByRole("link", { name: "إنشاء حساب" })).toBeHidden();
+      }
+      await screenshot(page, `header-1024-${member ? "member" : "guest"}`, { fullPage: false });
+      expectClean(guard);
+    });
+  });
+}
+
+// A guest who opens a member page from the bottom nav or a link: the sign-in state, no member requests (they would
+// answer 401), and signing in comes back here.
+test.describe("member pages for a guest", () => {
+  test.use(contextOptions({ width: 390, height: 844, theme: "dark" }));
+
+  for (const [path, title, message] of [
+    ["/notifications", "الإشعارات", "سجّل الدخول لترى إشعاراتك"],
+    ["/settings", "الإعدادات", "سجّل الدخول لتعديل إعداداتك"],
+    ["/library", "المكتبة", "سجّل الدخول لترى مكتبتك"],
+  ]) {
+    test(`${path}: the sign-in state, not an error or a spinner`, async ({ page, baseURL }) => {
+      const guard = await preparePage(page, baseURL);
+      const memberCalls = [];
+      page.on("request", (request) => {
+        if (/\/api\/(notifications|User\/my-profile|library)/.test(request.url())) memberCalls.push(request.url());
+      });
+      await page.goto(path);
+      await settle(page);
+      await expect(page.locator("main h1")).toHaveText(title);
+      await expect(page.getByText(message)).toBeVisible();
+      await expect(page.getByRole("alert")).toHaveCount(0);
+      const signIn = page.locator("main").getByRole("link", { name: "تسجيل الدخول" });
+      await expect(signIn).toHaveAttribute("href", "/login");
+      expect(memberCalls, "member requests from a guest").toEqual([]);
+      await screenshot(page, `guest${path.replace("/", "-")}-390`, { fullPage: false });
+      await signIn.click();
+      await expect(page).toHaveURL(/\/login$/);
+      const saved = await page.evaluate(() => JSON.parse(sessionStorage.getItem("sard-return-path") ?? "null"));
+      expect(saved?.path).toBe(path);
+      expectClean(guard);
+    });
+  }
+});
+
+test.describe("the sign-in pages", () => {
+  test.use(contextOptions({ width: 390, height: 844, theme: "dark" }));
+
+  for (const [path, title] of [
+    ["/login", "مرحباً بعودتك"],
+    ["/register", null],
+  ]) {
+    test(`${path}: one logo (the header's), the form's title is the h1`, async ({ page, baseURL }) => {
+      const guard = await preparePage(page, baseURL);
+      await page.goto(path);
+      await settle(page);
+      await expect(page.getByRole("link", { name: "سرد، الصفحة الرئيسية" })).toHaveCount(1);
+      await expect(page.getByText("سَرْد", { exact: true })).toHaveCount(0);
+      await expect(page.locator("h1")).toHaveCount(1);
+      await expect(page.locator("main h1")).toHaveCount(1);
+      if (title) await expect(page.locator("main h1")).toHaveText(title);
+      const year = String(new Date().getFullYear());
+      await expect(page.locator('[data-shell="footer"]')).toContainText(`© ${year}`);
+      await screenshot(page, `auth${path.replace("/", "-")}-390`, { fullPage: false });
+      expectClean(guard);
+    });
+  }
 });
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -476,7 +589,10 @@ test.describe("keyboard on a desktop", () => {
     const trigger = page.locator("[data-site-header]").getByRole("button", { name: "المسابقات" });
     const menu = page.getByRole("menu", { name: "المسابقات" });
 
+    // The first hover starts the positioning library's download (it opens nothing).
+    const library = page.waitForRequest(/floating-ui/);
     await trigger.hover();
+    await library;
     await page.waitForTimeout(600);
     await expect(menu).toBeHidden();
 
@@ -605,7 +721,7 @@ test.describe("keyboard on a desktop", () => {
 test.describe("keyboard on a phone", () => {
   test.use(contextOptions({ width: 390, height: 844, theme: "dark" }));
 
-  test("the account sheet: focus inside, arrows, Tab and Escape close it and return focus; المسابقات opens a second sheet", async ({
+  test("the account sheet: focus inside, arrows, Tab trapped, Escape returns focus; المسابقات opens a second sheet", async ({
     page,
     context,
     baseURL,
@@ -623,8 +739,8 @@ test.describe("keyboard on a phone", () => {
     await expect(items).toHaveCount(12);
     await expect(items.first()).toBeFocused();
     await expect(page.locator("html")).toHaveCSS("overflow-y", "hidden");
-    // The arrows move through the items; Tab closes the menu (APG) and focus goes back to the avatar, never to the
-    // page behind the open sheet.
+    // The arrows move through the items, and so does Tab: it stays trapped in the sheet (× included), like the
+    // competitions sheet, and never reaches the page behind.
     await page.keyboard.press("ArrowDown");
     await expect(sheet.getByRole("menuitem", { name: "قوائمي" })).toBeFocused();
     await page.keyboard.press("End");
@@ -632,13 +748,15 @@ test.describe("keyboard on a phone", () => {
     await page.keyboard.press("ArrowDown");
     await expect(items.first()).toBeFocused();
     await page.keyboard.press("Tab");
-    await expect(sheet).toBeHidden();
-    await expect(trigger).toBeFocused();
-    expect((await focused(page))?.inDialog).toBe(false);
-
-    await trigger.click();
+    await expect(items.nth(1)).toBeFocused();
+    for (let i = 0; i < 16; i += 1) {
+      await page.keyboard.press("Tab");
+      expect((await focused(page))?.inDialog, `Tab ${i + 2} stays in the sheet`).toBe(true);
+    }
+    await page.keyboard.press("Shift+Tab");
+    expect((await focused(page))?.inDialog).toBe(true);
     await expect(sheet).toBeVisible();
-    await page.keyboard.press("ArrowDown");
+    await sheet.getByRole("menuitem", { name: "قوائمي" }).focus();
     await expect(sheet.getByRole("menuitem", { name: "قوائمي" })).toBeFocused();
     await animationsDone(sheet);
     const box = await sheet.boundingBox();

@@ -9,7 +9,7 @@ const suspensionMessage = (urlParams) => {
   const until = urlParams.get("until");
   return urlParams.get("permanent") === "1" || !until
     ? `تم إيقاف حسابك نهائياً لمخالفته قواعد سرد. ${contact}`
-    : `تم إيقاف حسابك مؤقتاً حتى ${until.replaceAll("-", "/")} لمخالفته قواعد سرد. ${contact}`;
+    : `تم إيقاف حسابك مؤقتاً حتى ${until.replace(/-/g, "/")} لمخالفته قواعد سرد. ${contact}`;
 };
 
 const AuthFailure = () => {
@@ -29,15 +29,6 @@ const AuthFailure = () => {
       setError(errorDescription || errorParam);
     }
   }, []);
-
-  const handleRetry = () => {
-    // In a real app, you'd redirect to your login/auth page
-    window.location.href = "/login";
-  };
-
-  const handleGoHome = () => {
-    window.location.href = "/";
-  };
 
   return (
     <div

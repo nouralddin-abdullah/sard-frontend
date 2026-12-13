@@ -10,6 +10,13 @@ const load = () =>
     throw error;
   }));
 
+/** Starts downloading the library before it is needed (a menu trigger's first hover or focus), so opening is instant. */
+export const preloadFloating = () => {
+  load().catch(() => {
+    // Opening will try again, and falls back to placeWithoutLibrary.
+  });
+};
+
 /**
  * Where the library can't load: a plain placement under (or above, if there is no room) the trigger, aligned to its
  * start or end in the page's direction and kept 8px inside the screen. It doesn't follow scrolling, but the element is

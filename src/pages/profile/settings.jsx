@@ -1,17 +1,20 @@
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { Camera, Loader2, Save, ArrowRight, User, Link as LinkIcon, Lock, Ban, Trash2 } from "lucide-react";
+import { Camera, Loader2, Save, ArrowRight, User, Link as LinkIcon, Lock, Ban, Trash2, Settings } from "lucide-react";
+import Cookies from "js-cookie";
 import BlockedUsers from "../../components/profile/BlockedUsers";
 import { useGetLoggedInUser } from "../../hooks/user/useGetLoggedInUser";
 import { useUpdateMe } from "../../hooks/user/useUpdateMe";
 import { useUpdatePassword } from "../../hooks/user/useUpdatePassword";
 import { toast } from "sonner";
+import { TOKEN_KEY } from "../../constants/token-key";
+import GuestEmptyState from "../../ui/layout/GuestEmptyState";
 
 // Must match the API's ChangePasswordValidator.
 const MIN_NEW_PASSWORD_LENGTH = 8;
 
-const SettingsPage = () => {
+const SettingsForm = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { data: userData, isPending } = useGetLoggedInUser();
@@ -748,6 +751,22 @@ const SettingsPage = () => {
         </div>
       </div>
     </>
+  );
+};
+
+// A guest has nothing to set: the sign-in state, instead of a spinner that never ends (the member query never runs
+// without a token).
+const SettingsPage = () => {
+  const { t } = useTranslation();
+  if (Cookies.get(TOKEN_KEY)) return <SettingsForm />;
+  return (
+    <GuestEmptyState
+      path="/settings"
+      icon={Settings}
+      title={t("ui.shell.account.settings")}
+      message={t("ui.shell.guest.settings.message")}
+      description={t("ui.shell.guest.settings.description")}
+    />
   );
 };
 

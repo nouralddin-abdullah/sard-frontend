@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router-dom";
-import { Loader2, BookOpen, Info, ListPlus, LogIn } from "lucide-react";
+import { Loader2, BookOpen, Info, ListPlus, LibraryBig } from "lucide-react";
 import AddNovelToReadingListModal from "../novel/AddNovelToReadingListModal";
 import { useGetReadingHistoryPages } from "../../hooks/novel/useGetReadingHistory";
 import { useGetLoggedInUser } from "../../hooks/user/useGetLoggedInUser";
@@ -9,6 +9,7 @@ import Cookies from "js-cookie";
 import { TOKEN_KEY } from "../../constants/token-key";
 import { DEFAULT_AVATAR_SVG } from "../common/SafeImage";
 import NovelCover from "../common/NovelCover";
+import GuestEmptyState from "../../ui/layout/GuestEmptyState";
 
 const ReadingHistoryCard = ({ novel, onAddToList }) => {
   const [showActions, setShowActions] = useState(false);
@@ -120,7 +121,6 @@ const LibraryReadingHistory = () => {
   const { t } = useTranslation();
   const [selectedNovel, setSelectedNovel] = useState(null);
   const [isAddToListModalOpen, setIsAddToListModalOpen] = useState(false);
-  const navigate = useNavigate();
   
   const token = Cookies.get(TOKEN_KEY);
   const { data: currentUser } = useGetLoggedInUser();
@@ -140,27 +140,16 @@ const LibraryReadingHistory = () => {
     setIsAddToListModalOpen(true);
   };
 
-  // Show auth prompt if not logged in
+  // Show auth prompt if not logged in: the shell's sign-in state, the same as the notifications' and the settings'.
   if (!token || !currentUser) {
     return (
-      <div className="min-h-screen bg-[#2C2C2C] flex items-center justify-center px-4">
-        <div className="text-center max-w-md">
-          <LogIn className="w-16 h-16 text-[#0077FF] mx-auto mb-6" />
-          <h2 className="text-3xl font-bold text-white mb-4 noto-sans-arabic-extrabold">
-            مكتبتي
-          </h2>
-          <p className="text-[#B0B0B0] noto-sans-arabic-medium text-lg mb-8">
-            سجل الدخول لتتبع تقدمك في القراءة وإدارة مكتبتك الشخصية
-          </p>
-          <button
-            onClick={() => navigate("/login")}
-            className="px-8 py-3 bg-[#0077FF] hover:bg-[#0066DD] text-white rounded-lg noto-sans-arabic-medium transition-colors flex items-center gap-2 mx-auto"
-          >
-            <LogIn className="w-5 h-5" />
-            <span>تسجيل الدخول</span>
-          </button>
-        </div>
-      </div>
+      <GuestEmptyState
+        path="/library"
+        icon={LibraryBig}
+        title={t("ui.shell.nav.library")}
+        message={t("ui.shell.guest.library.message")}
+        description={t("ui.shell.guest.library.description")}
+      />
     );
   }
 

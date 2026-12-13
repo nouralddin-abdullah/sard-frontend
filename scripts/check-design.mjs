@@ -26,6 +26,11 @@ const MIGRATED = [
   "src/App.jsx",
   "src/components/common/AppRouter.jsx",
   "src/utils/routes.jsx",
+  // Phase 1A: the home page and the sheets it opens (sign-in, add to a reading list, new reading list).
+  "src/pages/home/**",
+  "src/components/common/AuthRequiredModal.jsx",
+  "src/components/novel/AddNovelToReadingListModal.jsx",
+  "src/components/profile/CreateReadingListModal.jsx",
 ];
 
 /** Where italic is part of the content (the chapter reader and editor, §6). None migrated yet. */

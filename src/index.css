@@ -7,13 +7,14 @@
 /* Legacy pages, until each is rewritten on the tokens. theme.css gives body text a 1.6 line height and balanced or pretty
    line breaks, and keeps a scrollbar gutter on pages that don't scroll; the legacy pages were laid out with Tailwind's
    1.5, ordinary breaks and no gutter, so they keep those. Scoped to the page area of routes still marked `legacy` in
-   src/utils/routes.jsx (the layouts put data-legacy on their <main>, the bare layout on its wrapper), so the new shell
-   and every migrated page get the real base; remove this block when the last page drops the flag (Phase 7). (With the
-   gutter, headless Chromium, which hides scrollbars, reports scrollWidth 10px under clientWidth: the android-beta
-   spec's `toBe(0)` sideways checks then need `<= 0`.) Same layer as theme.css's base, so utilities such as `leading-*`
-   or `text-balance` still win. */
+   src/utils/routes.jsx (the layouts put data-legacy on their <main>, the bare layout on its wrapper, the legacy modals
+   on the root they portal into <body>), so the new shell and every migrated page get the real base; remove this block
+   when the last page drops the flag (Phase 7). (With the gutter, headless Chromium, which hides scrollbars, reports
+   scrollWidth 10px under clientWidth: the android-beta spec's `toBe(0)` sideways checks then need `<= 0`.) Same layer
+   as theme.css's base, so utilities such as `leading-*` or `text-balance` still win. */
 @layer base {
-  :root:has([data-legacy]) {
+  /* The page area only (#root): a legacy modal portalled into <body> (data-legacy too) leaves the gutter alone. */
+  :root:has(#root [data-legacy]) {
     scrollbar-gutter: auto;
   }
   [data-legacy] {

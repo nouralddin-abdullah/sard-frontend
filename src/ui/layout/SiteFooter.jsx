@@ -62,7 +62,7 @@ const SiteFooter = ({ flush = false }) => {
         <div className="flex flex-col items-center gap-4 lg:flex-row lg:justify-between">
           <LegalLinks />
           <ThemeControl />
-          <p className="text-center text-body-sm text-on-surface-variant">{t("ui.shell.footer.copyright")}</p>
+          <p className="text-center text-body-sm text-on-surface-variant">{t("ui.shell.footer.copyright", { year: new Date().getFullYear() })}</p>
         </div>
       </Container>
     </footer>

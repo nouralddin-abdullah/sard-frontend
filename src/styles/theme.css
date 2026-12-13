@@ -260,7 +260,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
+  /* ::backdrop too: a sheet's scrim faded in over 200ms here (Phase 1A). */
+  *, *::before, *::after, *::backdrop {
     animation-duration: 1ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 1ms !important;

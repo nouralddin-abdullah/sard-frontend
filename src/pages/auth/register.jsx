@@ -12,16 +12,6 @@ export default function RegisterPage() {
       style={{ backgroundColor: "#2C2C2C" }}
     >
       <div className="w-full max-w-md">
-        {/* Logo Section */}
-        <div className="text-center mb-8">
-          <Link to="/" className="inline-block">
-            <h1 className="noto-sans-arabic-extrabold text-white text-[56px] leading-none mb-2 hover:opacity-80 transition-opacity">
-              سَرْد
-            </h1>
-          </Link>
-          <p className="text-gray-400 text-[14px]">منصة الروايات العربية</p>
-        </div>
-
         {/* Main Card */}
         <div
           className="rounded-3xl shadow-2xl p-8 border border-gray-700/50 backdrop-blur-sm relative overflow-hidden"
@@ -32,9 +22,9 @@ export default function RegisterPage() {
 
           {/* Header */}
           <div className="text-center mb-6">
-            <h2 className="text-[32px] noto-sans-arabic-extrabold text-white mb-2">
+            <h1 className="text-[32px] noto-sans-arabic-extrabold text-white mb-2">
               {t("auth.register.title")}
-            </h2>
+            </h1>
             <p className="text-gray-400 text-[15px]">{t("auth.register.subtitle")}</p>
           </div>
 

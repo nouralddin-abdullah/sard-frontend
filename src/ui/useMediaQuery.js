@@ -29,7 +29,9 @@ export const CAN_HOVER = "(hover: hover)";
 export const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
 
 /** The Popover API (top layer, light dismiss). Where it is missing, menus fall back to sheets and tooltips to none. */
-export const supportsPopover = typeof HTMLElement !== "undefined" && Object.hasOwn(HTMLElement.prototype, "popover");
+// `in`, not Object.hasOwn: this runs when the entry loads, and Object.hasOwn is missing before Safari 15.4 / Chrome 93,
+// where it would stop the whole site from rendering.
+export const supportsPopover = typeof HTMLElement !== "undefined" && "popover" in HTMLElement.prototype;
 
 /** Smooth, unless the reader asked for reduced motion (CSS cannot override an explicit "smooth" from a script). */
 export const scrollBehavior = () => (list(REDUCED_MOTION)?.matches ? "auto" : "smooth");

@@ -14,7 +14,7 @@ const AccountMenuHeader = ({ userName, name, photo }) => {
     <Anchor
       href={profilePath(userName)}
       role="menuitem"
-      tabIndex={-1}
+      tabIndex={menu?.sheet ? 0 : -1}
       onClick={() => menu?.close({ restoreFocus: false })}
       className="relative flex min-h-16 w-full items-center gap-3 px-4 py-2 text-start text-on-surface state-layer focus-visible:-outline-offset-2"
     >

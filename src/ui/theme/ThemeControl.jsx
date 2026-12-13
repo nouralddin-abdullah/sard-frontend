@@ -1,6 +1,8 @@
+import { useContext } from "react";
 import { Monitor, Moon, Sun } from "lucide-react";
 import { cx } from "../../utils/cx";
 import Icon from "../Icon";
+import { MenuContext } from "../menu-context";
 import SegmentedControl from "../SegmentedControl";
 import { useTheme } from "./useTheme";
 
@@ -26,6 +28,7 @@ const ThemeControl = ({ variant, showLabel = true, className }) => {
   const enabled = useTheme((state) => state.enabled);
   const mode = useTheme((state) => state.mode);
   const setMode = useTheme((state) => state.setMode);
+  const menu = useContext(MenuContext);
 
   if (!enabled) return null;
   if (variant !== "menu") {
@@ -48,7 +51,7 @@ const ThemeControl = ({ variant, showLabel = true, className }) => {
               type="button"
               role="menuitemradio"
               aria-checked={selected}
-              tabIndex={-1}
+              tabIndex={menu?.sheet ? 0 : -1}
               onClick={() => setMode(option.value)}
               className={cx(
                 "relative inline-flex h-8 flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-full border border-transparent px-2 text-label-md state-layer hit-target focus-visible:-outline-offset-2",
