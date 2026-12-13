@@ -1,3 +1,8 @@
+# Old addresses, one permanent redirect each; Pages keeps the query string. The SEO worker answers /home, /home/ and
+# /about/ itself before these (they are the fallback). /explore, listed by search engines from an old sitemap, has no
+# page in the app: its equivalent is the catalogue of every novel with filters and sorting at /search.
 /home / 301
 /home/ / 301
 /about/ /about 301
+/explore /search 301
+/explore/ /search 301

@@ -67,3 +67,12 @@ zone_name = "sardnovels.com"
 [[routes]]
 pattern = "www.sardnovels.com/android*"
 zone_name = "sardnovels.com"
+
+# What deleting an account does (Google Play lists this URL).
+[[routes]]
+pattern = "www.sardnovels.com/delete-account*"
+zone_name = "sardnovels.com"
+
+# Not routed here on purpose (docs/seo/indexing-decisions.md): "/" with a query string (only "www.sardnovels.com/*",
+# the whole site, would match it; public/_headers gives it a canonical instead), and the pages that are noindex
+# (public/_headers) or stay with the app for now (/authorsbenefits, /earnings).

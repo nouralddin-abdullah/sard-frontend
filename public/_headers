@@ -1,0 +1,54 @@
+# Response headers Cloudflare Pages adds to what it serves for www.sardnovels.com (the React app and public/).
+# The SEO worker's crawler pages (its routes in cloudflare-worker/wrangler.toml) are answered by the worker and don't get
+# these; anything the worker passes on to the app does. A rule matches the path whatever the query string; a trailing *
+# also matches nothing, so "/login*" covers /login and /login/ (checked with wrangler pages dev). Never "/auth*": it
+# would match /authorsbenefits. Why each page is here: docs/seo/indexing-decisions.md.
+
+# Home with a query string (/?utm_source=...). The worker's route "www.sardnovels.com/" matches "/" without a query only
+# (a route can't match "/?..." without taking the whole site), so these get the app's shell, whose canonical appears only
+# after JavaScript runs. The header gives every crawler the same canonical as the home page's own HTML.
+/
+  Link: <https://www.sardnovels.com/>; rel="canonical"
+
+# Accounts and authoring: never a search result. /login and /register stay indexable: people reach them from brand
+# searches («سرد تسجيل») and they earned clicks in the baseline (docs/seo/indexing-decisions.md).
+/forgot-password*
+  X-Robots-Tag: noindex
+/change-password*
+  X-Robots-Tag: noindex
+/auth/*
+  X-Robots-Tag: noindex
+/settings*
+  X-Robots-Tag: noindex
+/notifications*
+  X-Robots-Tag: noindex
+/library*
+  X-Robots-Tag: noindex
+/dashboard*
+  X-Robots-Tag: noindex
+/novel/create*
+  X-Robots-Tag: noindex
+/novel/:novelId/wikipedia/:entityId/edit*
+  X-Robots-Tag: noindex
+/novel/:slug/leaderboard*
+  X-Robots-Tag: noindex
+
+# Pages the app already marks noindex (react-helmet-async); the header says so before JavaScript runs.
+/search*
+  X-Robots-Tag: noindex, follow
+/novel/:slug/supporters*
+  X-Robots-Tag: noindex, follow
+/reading-list/*
+  X-Robots-Tag: noindex, follow
+/profile/:username/list/*
+  X-Robots-Tag: noindex, follow
+
+# Public pages that are not worth a place in search results (and are not in the sitemap).
+/leaderboard*
+  X-Robots-Tag: noindex, follow
+/help*
+  X-Robots-Tag: noindex, follow
+/contests*
+  X-Robots-Tag: noindex, follow
+/metwekpeida*
+  X-Robots-Tag: noindex, follow
