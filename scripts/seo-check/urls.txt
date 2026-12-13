@@ -1,0 +1,98 @@
+# SEO check URL list for www.sardnovels.com (see README.md). One URL or site path per line; "# ..." is a note.
+# Chosen 2026-12-13 from the public pages that get search traffic, plus one page of every public URL type and the
+# redirects, trailing-slash variants and 404s whose behaviour must not change.
+
+# Home, its legacy addresses, and host variants (all must end on https://www.sardnovels.com/ in one 301)
+/                                   # home
+/?utm_source=seo-check              # home with a query string (outside the worker's exact "/" route)
+/home                               # legacy: 301 to /
+/home/                              # legacy: 301 to /
+/about                              # landing page
+/about/                             # legacy: 301 to /about
+https://sardnovels.com/             # bare host
+http://sardnovels.com/              # http, bare host
+http://www.sardnovels.com/          # http
+
+# Crawl control
+/robots.txt
+/sitemap.xml                        # one <urlset> while under 50,000 URLs
+/sitemap-1.xml                      # child sitemaps exist only past 50,000 URLs (404 until then)
+
+# Android app page
+/android
+
+# Novels (the ones with the most search traffic)
+/novel/af5bc-%D9%85%D9%85%D9%84%D9%83%D8%A9-%D8%B3%D9%81%D9%8A%D8%AF-%22-%D8%A3%D9%88%D9%84-%D8%A7%D9%84%D8%A2%D8%AB%D9%85%D9%8A%D9%86%22
+/novel/662d2-%D8%B4%D9%8A%D8%AE-%D9%81%D9%8A-%D9%85%D8%AD%D8%B1%D8%A7%D8%A8-%D9%82%D9%84%D8%A8%D9%8A-(-%D9%85%D9%83%D8%AA%D9%85%D9%84%D8%A9-)
+/novel/51efa-%D8%B2%D9%87%D8%B1%D8%A9-%D8%A2%D9%84-%D9%81%D9%88%D8%B3%D8%AA%D8%A7%D8%B1%D9%8A%D9%83%D9%8A
+/novel/e7ae7-%D9%85%D8%A7-%D8%A8%D9%8A%D9%86-%D8%A7%D9%84%D8%A3%D9%84%D9%81-%D9%88%D9%83%D9%88%D8%B2-%D8%A7%D9%84%D8%B0%D8%B1%D8%A9-(%D9%85%D9%83%D8%AA%D9%85%D9%84%D8%A9-)
+/novel/6949f-%D8%AF%D9%8A%D8%AC%D9%88%D8%B1-%D8%A7%D9%84%D9%87%D9%88%D9%89--%D9%83%D8%A7%D9%85%D9%84%D8%A9
+/novel/8eb8a-%D8%A3%D8%AD%D9%81%D8%A7%D8%AF-%D8%A7%D9%84%D9%8A%D8%AE%D8%A7%D9%86%D8%AF%D8%B1%D9%88-(-%D8%A7%D8%A8%D9%88%D8%A7%D8%A8-%D8%A7%D9%84%D8%AC%D8%AD%D9%8A%D9%85-%D8%A7%D9%84%D8%AA%D8%B3%D8%B9%D8%A9)
+/novel/dc0ff-%D9%81%D8%B1%D8%A7%D8%B9%D9%86%D8%A9-%D8%A7%D9%84%D8%A7%D9%84%D9%81%D9%8A%D9%86%D8%A7%D8%AA-(%D9%84%D8%B9%D9%86%D8%A9-%D8%A7%D9%84%D9%81%D8%B1%D8%A7%D8%B9%D9%86%D8%A9-%D9%A3)
+/novel/a0e72-%D9%87%D9%85%D8%B3-%D8%A7%D9%84%D8%A3%D9%88%D8%AA%D8%A7%D8%B1
+/novel/67852-%D9%86%D8%A7%D8%B1%D9%8A%D9%86-%D8%A8%D9%8A%D9%86-%D8%A7%D9%84%D8%AD%D8%A8-%D9%88%D8%A7%D9%84%D9%88%D8%AC%D8%B9
+/novel/5019d-%D8%B9%D8%B4%D9%82%D8%AA%D9%83-%D9%85%D8%AC%D9%86%D9%88%D9%86%D8%AA%D9%8A-(%D8%A8%D9%86%D8%AA-%D8%A7%D9%84%D8%B4%D9%8A%D8%B7%D8%A7%D9%86-2)
+/novel/8bbc9-%D9%8A%D8%A7-%D9%84%D9%8A%D9%84%D8%A9-%D8%A7%D9%84%D8%B9%D9%8A%D8%AF
+/novel/5f086-%D9%83%D8%B1%D9%8A%D8%B2%D9%8A-%D9%84%D8%A7%D9%86%D8%AF
+/novel/833d0-%D8%AD%D9%8A%D9%86-%D8%AC%D9%85%D8%B9%D9%86%D8%A7-%D8%A7%D9%84%D9%82%D8%AF%D8%B1
+/novel/a8520-%D8%A3%D8%B3%D8%AF-%D9%85%D8%B4%D9%83%D9%89-%22%D9%85%D8%A7-%D8%A8%D8%B9%D8%AF-%D8%A7%D9%84%D8%AC%D9%84%D8%A7%D8%A1-%22
+/novel/61e44-%D9%82%D8%AA%D9%8A%D9%84-%D8%A7%D9%84%D9%88%D8%B1%D8%AF%D8%A9-%D8%A7%D9%84%D8%A3%D8%AE%D9%8A%D8%B1%D8%A9
+/novel/a0e72-%D9%87%D9%85%D8%B3-%D8%A7%D9%84%D8%A3%D9%88%D8%AA%D8%A7%D8%B1/   # trailing slash variant
+/novel/00000-seo-check-missing-novel                                            # unknown novel (expect 404 for crawlers)
+
+# Chapters
+/novel/68472-%D8%B1%D9%88%D8%AD-%D9%85%D9%84%D8%A7%D9%83%D9%8A-(-%D8%AC%D8%A7%D8%B1%D9%8A-%D8%AA%D8%B9%D8%AF%D9%8A%D9%84-%D8%A7%D9%84%D8%B3%D8%B1%D8%AF-)/chapter/bcebed2d-f835-4122-9709-ed0119cfedad
+/novel/51efa-%D8%B2%D9%87%D8%B1%D8%A9-%D8%A2%D9%84-%D9%81%D9%88%D8%B3%D8%AA%D8%A7%D8%B1%D9%8A%D9%83%D9%8A/chapter/c6fcf0a4-4bfd-4801-a537-cea592746e97
+/novel/51efa-%D8%B2%D9%87%D8%B1%D8%A9-%D8%A2%D9%84-%D9%81%D9%88%D8%B3%D8%AA%D8%A7%D8%B1%D9%8A%D9%83%D9%8A/chapter/4c926629-41c1-4d03-bbe6-ab8fb661e43f
+/novel/dc0ff-%D9%81%D8%B1%D8%A7%D8%B9%D9%86%D8%A9-%D8%A7%D9%84%D8%A7%D9%84%D9%81%D9%8A%D9%86%D8%A7%D8%AA-(%D9%84%D8%B9%D9%86%D8%A9-%D8%A7%D9%84%D9%81%D8%B1%D8%A7%D8%B9%D9%86%D8%A9-%D9%A3)/chapter/97a22689-1354-4052-9bd6-930d4a0584e2
+/novel/57312-%D9%85%D9%84%D8%A7%D9%83-%D9%88%D8%B3%D9%84%D8%B7%D8%A7%D9%86-%D9%8A%D8%AC%D9%85%D8%B9-%D8%A8%D9%8A%D9%86-%D8%A7%D9%84%D8%BA%D8%B1%D9%88%D8%B1-%D9%88%D8%A7%D9%84%D8%A8%D8%B1%D8%A7%D8%A1%D8%A9/chapter/5dbbdca3-ce9b-463b-af6a-948854a78fcb
+/novel/a0e72-%D9%87%D9%85%D8%B3-%D8%A7%D9%84%D8%A3%D9%88%D8%AA%D8%A7%D8%B1/chapter/00000000-0000-0000-0000-000000000000   # unknown chapter (expect 404 for crawlers)
+
+# Share image (worker route)
+/api/og/novel/af5bc-%D9%85%D9%85%D9%84%D9%83%D8%A9-%D8%B3%D9%81%D9%8A%D8%AF-%22-%D8%A3%D9%88%D9%84-%D8%A7%D9%84%D8%A2%D8%AB%D9%85%D9%8A%D9%86%22
+
+# Genres
+/genre/comedy
+/genre/action
+/genre/fantasy
+/genre/mystery?page=3               # paginated genre page (own canonical)
+/genre/fantasy/                     # trailing slash variant
+/genre/seo-check-unknown-genre      # unknown genre (expect 404 for crawlers)
+
+# Profiles (authors)
+/profile/m1gaka
+/profile/asmaa
+/profile/sardnovels-official
+
+# Novel wiki (موسوعة الرواية)
+/novel/5a837e37-694b-4a99-bb94-332ca08973c8/wikipedia
+/novel/5a837e37-694b-4a99-bb94-332ca08973c8/wikipedia/e96f2c1f-5547-4f03-b560-a09b1393cda2
+
+# Legal pages
+/privacy
+/terms
+/guidelines
+/delete-account
+
+# Help
+/help
+/help/article/rich-text-editor
+/help/article/setup-profile
+
+# Leaderboard, search
+/leaderboard
+/search
+/search?q=%D8%B3%D8%B1%D8%AF
+
+# Other app pages that appear in search results
+/register
+/login
+/explore                            # no such route in the app today
+/earnings
+/library
+/authorsbenefits
+/metwekpeida
+/dashboard/works
+
+# Not found
+/seo-check-this-page-does-not-exist
