@@ -25,3 +25,7 @@ dist-ssr
 
 # Cloudflare Worker
 .wrangler
+
+# Playwright output (screenshots, traces); only the last-run marker is tracked
+test-results/*
+!test-results/.last-run.json
