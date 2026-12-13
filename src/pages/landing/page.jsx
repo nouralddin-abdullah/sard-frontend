@@ -1,10 +1,9 @@
 import React from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { ArrowRight, BookOpen, Sparkles, Users, TrendingUp, Heart, MessageCircle, Smile, Search, Compass, Swords, Wand2, Rocket, Zap, Drama, Laugh, Ghost } from "lucide-react";
 import Header from "../../components/common/Header";
 import { useGetRankings } from "../../hooks/novel/useGetRankings";
 import { useGetGenresList } from "../../hooks/genre/useGetGenreList";
-import { useGetLoggedInUser } from "../../hooks/user/useGetLoggedInUser";
 import { translateGenre } from "../../utils/translate-genre";
 import landingSImage from "../../assets/Landing-S.webp";
 import landingTextImage from "../../assets/Landing-textinmiddleofit.webp";
@@ -13,7 +12,8 @@ import picture1Image from "../../assets/Picture1.webp";
 import NovelCover from "../../components/common/NovelCover";
 import PageMeta from "../../components/common/PageMeta";
 import SiteFooter from "../../components/common/SiteFooter";
-import { LANDING_DESCRIPTION, SITE_TITLE, websiteJsonLd } from "../../utils/seo";
+import { LANDING_DESCRIPTION, SITE_TITLE } from "../../utils/seo";
+import { ABOUT_PATH, HOME_PATH } from "../../utils/site-routes";
 
 // Icon mapping for genres
 const GENRE_ICONS = {
@@ -30,17 +30,8 @@ const GENRE_ICONS = {
 };
 
 const LandingPage = () => {
-  const navigate = useNavigate();
   const { data: trendingData, isLoading } = useGetRankings("Trending", 8);
   const { data: genres, isLoading: genresLoading } = useGetGenresList();
-  const { data: currentUser } = useGetLoggedInUser();
-
-  // Redirect to home if user is logged in
-  React.useEffect(() => {
-    if (currentUser) {
-      navigate("/home", { replace: true });
-    }
-  }, [currentUser, navigate]);
 
   // Typing animation states
   const [typingText, setTypingText] = React.useState("");
@@ -101,7 +92,7 @@ const LandingPage = () => {
 
   return (
     <>
-      <PageMeta title={SITE_TITLE} description={LANDING_DESCRIPTION} path="/" jsonLd={websiteJsonLd()} />
+      <PageMeta title={SITE_TITLE} description={LANDING_DESCRIPTION} path={ABOUT_PATH} />
       <Header />
       <div className="min-h-screen bg-[#1C1C1C]">
         {/* Hero Section with S Image on Left and Text on Right */}
@@ -187,7 +178,7 @@ const LandingPage = () => {
                 </p>
                 <div className="flex gap-4 justify-center lg:justify-end flex-wrap">
                   <Link
-                    to="/home"
+                    to={HOME_PATH}
                     className="bg-[#4A9EFF] hover:bg-[#3A8EEF] text-white px-8 py-4 rounded-xl noto-sans-arabic-bold text-lg transition-all transform hover:scale-105 flex items-center gap-2"
                   >
                     ابدأ القراءة الآن
@@ -251,7 +242,7 @@ const LandingPage = () => {
 
             <div className="text-center mt-8">
               <Link
-                to="/home"
+                to={HOME_PATH}
                 className="inline-flex items-center gap-2 text-[#4A9EFF] hover:text-[#3A8EEF] noto-sans-arabic-bold text-lg transition-colors"
               >
                 عرض المزيد

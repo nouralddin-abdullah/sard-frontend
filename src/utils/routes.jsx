@@ -1,4 +1,6 @@
 import { lazy } from "react";
+import CanonicalRedirect from "../components/common/CanonicalRedirect";
+import { ABOUT_PATH, HOME_PATH } from "./site-routes";
 
 // Every page is its own chunk, so a reader downloads the code of the page they open (not the editor, the
 // dashboard or the contests). AppRouter shows a placeholder while a chunk loads; main.jsx reloads the page
@@ -24,6 +26,7 @@ const ProfilePage = lazy(() => import("../pages/profile/page"));
 const SettingsPage = lazy(() => import("../pages/profile/settings"));
 const DeleteAccountPage = lazy(() => import("../pages/profile/delete-account"));
 const LegalPage = lazy(() => import("../pages/legal/page"));
+const AndroidBetaPage = lazy(() => import("../pages/android/page"));
 const ReadingListPage = lazy(() => import("../pages/profile/ReadingListPage"));
 const LibraryPage = lazy(() => import("../pages/profile/LibraryPage"));
 const SearchPage = lazy(() => import("../pages/search/page"));
@@ -72,12 +75,24 @@ const routes = [
 
   // pages
   {
-    url: "/",
-    component: <LandingPage />,
+    url: HOME_PATH,
+    component: <HomePage />,
+  },
+  {
+    url: ABOUT_PATH,
+    component: <CanonicalRedirect to={ABOUT_PATH}><LandingPage /></CanonicalRedirect>,
   },
   {
     url: "/home",
-    component: <HomePage />,
+    component: <CanonicalRedirect to={HOME_PATH} />,
+  },
+  {
+    url: "/home/",
+    component: <CanonicalRedirect to={HOME_PATH} />,
+  },
+  {
+    url: "/about/",
+    component: <CanonicalRedirect to={ABOUT_PATH}><LandingPage /></CanonicalRedirect>,
   },
   {
     url: "/authorsbenefits",
@@ -125,6 +140,12 @@ const routes = [
   {
     url: "/guidelines",
     component: <LegalPage pageKey="guidelines" />,
+  },
+  // Join the Android beta (closed testing on Google Play). The site banner links here; the SEO worker serves the same
+  // page to crawlers.
+  {
+    url: "/android",
+    component: <AndroidBetaPage />,
   },
   {
     url: "/profile/:username/list/:listId",

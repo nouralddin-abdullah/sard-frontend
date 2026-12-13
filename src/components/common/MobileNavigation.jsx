@@ -65,14 +65,9 @@ const MobileNavigation = () => {
     window.location.reload();
   };
 
-  // Determine home link based on auth status
-  const homeLink = currentUser ? "/home" : "/";
-
   // Check if current path is active
   const isActive = (path) => {
-    if (path === '/home' || path === '/') {
-      return location.pathname === '/home' || location.pathname === '/';
-    }
+    if (path === '/') return location.pathname === '/';
     return location.pathname.startsWith(path);
   };
 
@@ -106,11 +101,11 @@ const MobileNavigation = () => {
         <div className="flex justify-around items-start pt-2 pb-1 px-1">
           {/* Home */}
           <Link 
-            to={homeLink}
+            to="/"
             className="flex flex-col items-center justify-center gap-0.5 flex-1 py-1 transition-all"
           >
             <div className={`relative rounded-full px-4 py-1.5 transition-all ${
-              isActive('/home') || isActive('/') 
+              isActive('/')
                 ? 'bg-[#4A9EFF]/20' 
                 : ''
             }`}>
@@ -118,8 +113,8 @@ const MobileNavigation = () => {
                 width="22" 
                 height="22" 
                 viewBox="0 0 24 24" 
-                fill={isActive('/home') || isActive('/') ? '#4A9EFF' : 'none'}
-                stroke={isActive('/home') || isActive('/') ? '#4A9EFF' : '#9CA3AF'}
+                fill={isActive('/') ? '#4A9EFF' : 'none'}
+                stroke={isActive('/') ? '#4A9EFF' : '#9CA3AF'}
                 strokeWidth="2" 
                 strokeLinecap="round" 
                 strokeLinejoin="round"
@@ -129,7 +124,7 @@ const MobileNavigation = () => {
               </svg>
             </div>
             <p className={`text-[10px] font-medium ${
-              isActive('/home') || isActive('/') ? 'text-[#4A9EFF] font-semibold' : 'text-[#9CA3AF]'
+              isActive('/') ? 'text-[#4A9EFF] font-semibold' : 'text-[#9CA3AF]'
             }`}>الرئيسية</p>
           </Link>
 

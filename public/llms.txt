@@ -11,7 +11,7 @@ Sard is an Arabic-only platform for reading and writing original web novels, pub
 
 ## تصفح الروايات
 
-- [الصفحة الرئيسية](https://www.sardnovels.com/home): الروايات الرائجة والجديدة ورواية الأسبوع
+- [الصفحة الرئيسية](https://www.sardnovels.com/): الروايات الرائجة والجديدة ورواية الأسبوع
 - [المتصدرون](https://www.sardnovels.com/leaderboard): ترتيب الروايات والكتّاب
 - [البحث](https://www.sardnovels.com/search): البحث عن رواية أو كاتب
 

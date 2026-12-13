@@ -9,13 +9,13 @@ import AuthRequiredModal from "../../components/common/AuthRequiredModal";
 import GenreShowcase from "../../components/home/GenreShowcase";
 import PageMeta from "../../components/common/PageMeta";
 import { HOME_DESCRIPTION, HOME_TITLE, websiteJsonLd } from "../../utils/seo";
+import { HOME_PATH } from "../../utils/site-routes";
 import GenreBadge from "../../components/common/GenreBadge";
 import { useGetRankings } from "../../hooks/novel/useGetRankings";
 import { useGetGenreRankings } from "../../hooks/novel/useGetGenreRankings";
 import { useGetReadingHistory } from "../../hooks/novel/useGetReadingHistory";
 import { useGetLoggedInUser } from "../../hooks/user/useGetLoggedInUser";
 import { getRandomGenreSections, RANKING_TITLES } from "../../utils/genreSections";
-import { formatViews } from "../../utils/format-views";
 import { translateGenre } from "../../utils/translate-genre";
 import Cookies from "js-cookie";
 import { TOKEN_KEY } from "../../constants/token-key";
@@ -145,7 +145,7 @@ const HomePage = () => {
 
   return (
     <div className="min-h-screen bg-[#1C1C1C]">
-        <PageMeta title={HOME_TITLE} description={HOME_DESCRIPTION} path="/home" jsonLd={websiteJsonLd()} />
+        <PageMeta title={HOME_TITLE} description={HOME_DESCRIPTION} path={HOME_PATH} jsonLd={websiteJsonLd()} />
         <Header />
 
         <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-20">
