@@ -12,6 +12,7 @@
 https://sardnovels.com/             # bare host
 http://sardnovels.com/              # http, bare host
 http://www.sardnovels.com/          # http
+http://www.sardnovels.com/genre/fantasy   # http on a worker route (301 to https for crawlers too, since 2026-12)
 
 # Crawl control
 /robots.txt
@@ -39,6 +40,9 @@ http://www.sardnovels.com/          # http
 /novel/61e44-%D9%82%D8%AA%D9%8A%D9%84-%D8%A7%D9%84%D9%88%D8%B1%D8%AF%D8%A9-%D8%A7%D9%84%D8%A3%D8%AE%D9%8A%D8%B1%D8%A9
 /novel/a0e72-%D9%87%D9%85%D8%B3-%D8%A7%D9%84%D8%A3%D9%88%D8%AA%D8%A7%D8%B1/   # trailing slash variant
 /novel/00000-seo-check-missing-novel                                            # unknown novel (expect 404 for crawlers)
+/novel/%20                                                                      # blank slug, the API answers 400 (404 for crawlers)
+/novel/a0e72-%D9%87%D9%85%D8%B3-%D8%A7%D9%84%D8%A3%D9%88%D8%AA%D8%A7%D8%B1/leaderboard   # app page under a novel (noindex)
+/novel/a0e72-%D9%87%D9%85%D8%B3-%D8%A7%D9%84%D8%A3%D9%88%D8%AA%D8%A7%D8%B1/supporters    # app page under a novel (noindex)
 
 # Chapters
 /novel/68472-%D8%B1%D9%88%D8%AD-%D9%85%D9%84%D8%A7%D9%83%D9%8A-(-%D8%AC%D8%A7%D8%B1%D9%8A-%D8%AA%D8%B9%D8%AF%D9%8A%D9%84-%D8%A7%D9%84%D8%B3%D8%B1%D8%AF-)/chapter/bcebed2d-f835-4122-9709-ed0119cfedad
@@ -47,6 +51,7 @@ http://www.sardnovels.com/          # http
 /novel/dc0ff-%D9%81%D8%B1%D8%A7%D8%B9%D9%86%D8%A9-%D8%A7%D9%84%D8%A7%D9%84%D9%81%D9%8A%D9%86%D8%A7%D8%AA-(%D9%84%D8%B9%D9%86%D8%A9-%D8%A7%D9%84%D9%81%D8%B1%D8%A7%D8%B9%D9%86%D8%A9-%D9%A3)/chapter/97a22689-1354-4052-9bd6-930d4a0584e2
 /novel/57312-%D9%85%D9%84%D8%A7%D9%83-%D9%88%D8%B3%D9%84%D8%B7%D8%A7%D9%86-%D9%8A%D8%AC%D9%85%D8%B9-%D8%A8%D9%8A%D9%86-%D8%A7%D9%84%D8%BA%D8%B1%D9%88%D8%B1-%D9%88%D8%A7%D9%84%D8%A8%D8%B1%D8%A7%D8%A1%D8%A9/chapter/5dbbdca3-ce9b-463b-af6a-948854a78fcb
 /novel/a0e72-%D9%87%D9%85%D8%B3-%D8%A7%D9%84%D8%A3%D9%88%D8%AA%D8%A7%D8%B1/chapter/00000000-0000-0000-0000-000000000000   # unknown chapter (expect 404 for crawlers)
+/novel/a0e72-%D9%87%D9%85%D8%B3-%D8%A7%D9%84%D8%A3%D9%88%D8%AA%D8%A7%D8%B1/chapter/not-a-chapter-id                       # not a chapter id (404 for crawlers)
 
 # Share image (worker route)
 /api/og/novel/af5bc-%D9%85%D9%85%D9%84%D9%83%D8%A9-%D8%B3%D9%81%D9%8A%D8%AF-%22-%D8%A3%D9%88%D9%84-%D8%A7%D9%84%D8%A2%D8%AB%D9%85%D9%8A%D9%86%22
@@ -79,6 +84,9 @@ http://www.sardnovels.com/          # http
 /help/article/rich-text-editor
 /help/article/setup-profile
 
+# Contests
+/contests/im-special                # finished contest (noindex)
+
 # Leaderboard, search
 /leaderboard
 /search
@@ -87,12 +95,16 @@ http://www.sardnovels.com/          # http
 # Other app pages that appear in search results
 /register
 /login
-/explore                            # no such route in the app today
+/explore                            # no route in the app: 301 to /search (public/_redirects)
+/explore/
 /earnings
 /library
 /authorsbenefits
 /metwekpeida
 /dashboard/works
+/forgot-password
+/settings
+/notifications
 
 # Not found
 /seo-check-this-page-does-not-exist
