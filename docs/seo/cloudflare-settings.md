@@ -5,6 +5,14 @@ deploy applies them. Each says what to change, why, and how to check it. Observe
 
 ## 1. One redirect from the bare domain to https://www (required)
 
+**Done 2026-12-13 16:25 UTC** (with the owner's go-ahead; ruleset version 2). The existing rule «Redirect from root to
+WWW» used to match `https://sardnovels.com*` only, so `http://sardnovels.com/` first went to `https://sardnovels.com/`
+and then to www. It now matches `(http.host eq "sardnovels.com")` with the target
+`concat("https://www.sardnovels.com", http.request.uri.path)`, 301, query string kept. Checked after the change: http and
+https on the bare host, with a path, a query string and an encoded Arabic path, each take one 301 to the www page.
+www is unaffected. The previous rule: `(http.request.full_uri wildcard r"https://sardnovels.com*")` →
+`wildcard_replace(http.request.full_uri, r"https://sardnovels.com*", r"https://www.sardnovels.com${1}")`.
+
 Today `http://sardnovels.com/` takes two hops: `301 https://sardnovels.com/` then `301 https://www.sardnovels.com/`.
 `https://sardnovels.com/*` takes one. That is the pattern of Cloudflare's "Redirect from root to WWW" template, which
 matches **HTTPS requests only**; plain-http requests to the bare domain are first upgraded to https somewhere else, then
