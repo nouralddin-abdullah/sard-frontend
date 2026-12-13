@@ -1,10 +1,11 @@
 import React, { Suspense } from "react";
 import { Route, Routes, useLocation } from "react-router-dom";
+import { CircleAlert, RotateCw, WifiOff } from "lucide-react";
 import routes from "../../utils/routes";
 
-// Shown only while a page's code downloads (pages are lazy, see utils/routes). Dark like the pages, so there is no
-// white flash; navigations between pages keep the current page on screen instead (React Router uses transitions).
-const PageLoading = () => <div className="min-h-screen bg-[#1C1C1C]" aria-busy="true" />;
+// Shown only while a page's code downloads (pages are lazy, see utils/routes). The page surface, so there is no flash;
+// navigations between pages keep the current page on screen instead (React Router uses transitions).
+const PageLoading = () => <div className="min-h-screen bg-surface" aria-busy="true" />;
 
 // A page that fails to load or render shows this instead of a blank screen. Going to another page clears it, without
 // remounting pages on ordinary navigations.
@@ -29,15 +30,23 @@ class PageErrorBoundary extends React.Component {
 
   render() {
     if (!this.state.failed) return this.props.children;
+    // The error state of docs/design/web-design-system.md §11.12: icon circle, title, hint and a tonal retry button.
+    const Icon = typeof navigator !== "undefined" && navigator.onLine === false ? WifiOff : CircleAlert;
     return (
-      <div className="min-h-screen bg-[#1C1C1C] flex flex-col items-center justify-center gap-4 px-6 text-center">
-        <p className="text-white text-xl noto-sans-arabic-bold">تعذّر تحميل الصفحة</p>
-        <p className="text-gray-400 noto-sans-arabic-medium">تحقّق من اتصالك بالإنترنت ثم أعد المحاولة.</p>
+      <div className="flex min-h-screen flex-col items-center justify-center bg-surface px-4 text-center">
+        <div className="flex size-16 items-center justify-center rounded-full bg-surface-container-high">
+          <Icon size={28} strokeWidth={1.55} aria-hidden="true" className="shrink-0 text-on-surface-variant" />
+        </div>
+        <div role="alert" className="mt-4 max-w-80">
+          <p className="text-title-sm text-on-surface">تعذّر تحميل الصفحة</p>
+          <p className="mt-1 text-body-sm text-on-surface-variant">تحقّق من اتصالك بالإنترنت ثم أعد المحاولة.</p>
+        </div>
         <button
           type="button"
           onClick={() => window.location.reload()}
-          className="rounded-lg bg-[#4A9EFF] px-6 py-2 text-white noto-sans-arabic-bold hover:bg-[#3A8EEF] transition-colors"
+          className="relative mt-4 inline-flex h-10 items-center justify-center gap-2 rounded-full bg-surface-container-high px-5 text-label-lg text-on-surface state-layer"
         >
+          <RotateCw size={20} strokeWidth={1.55} aria-hidden="true" className="shrink-0" />
           إعادة المحاولة
         </button>
       </div>

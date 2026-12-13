@@ -1,0 +1,422 @@
+/* ==========================================================================
+   src/styles/theme.css: Sard web tokens, Tailwind mapping, base, utilities.
+   Values mirror sard-app lib/ui/core/theme/sard_colors.dart; "web:" marks the
+   three light-mode departures (docs/design/web-design-system.md §3).
+   ========================================================================== */
+
+/* 1. Variants -------------------------------------------------------------
+   Tokens already switch with the theme; `dark:` is for the rare page-level
+   exception (never inside the reader, whose themes are independent).        */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/* 2. Raw tokens: dark is the base, so no-JS and unknown states are dark.     */
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+  --surface: #121212;
+  --surface-container-lowest: #0D0D0D;
+  --surface-container-low: #171717;
+  --surface-container: #1C1C1C;
+  --surface-container-high: #242424;
+  --surface-container-highest: #2E2E2E;
+  --on-surface: #F5F5F5;
+  --on-surface-variant: #A1A1A1;
+  --outline: #6E6E6E;
+  --outline-strong: #6E6E6E;            /* web: control borders (= outline in dark) */
+  --outline-variant: #262626;
+  --primary: #F5F5F5;
+  --on-primary: #121212;
+  --error: #F2555A;
+  --on-error: #121212;
+  --error-container: #3A1C1D;
+  --on-error-container: #FFDADB;
+  --inverse-surface: #F5F5F5;
+  --on-inverse-surface: #121212;
+  --accent: #1A88FC;
+  --accent-text: #4DA3FD;
+  --accent-container: #11263D;
+  --on-accent: #FFFFFF;
+  --scrim: rgb(0 0 0 / 0.6);
+  --floating-shadow: 0 8px 24px rgb(0 0 0 / 0.45);
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+  --surface: #FFFFFF;
+  --surface-container-lowest: #FFFFFF;
+  --surface-container-low: #FAFAFA;
+  --surface-container: #F4F4F5;
+  --surface-container-high: #EDEDEE;
+  --surface-container-highest: #E4E4E7;
+  --on-surface: #121212;
+  --on-surface-variant: #5F5F63;
+  --outline: #A1A1A6;
+  --outline-strong: #808086;            /* web: 3:1 on every light surface */
+  --outline-variant: #EBEBEC;
+  --primary: #121212;
+  --on-primary: #FFFFFF;
+  --error: #C4262D;                     /* web: app #D92D34 */
+  --on-error: #FFFFFF;
+  --error-container: #FDECEC;
+  --on-error-container: #8C1D21;
+  --inverse-surface: #121212;
+  --on-inverse-surface: #FFFFFF;
+  --accent: #1A88FC;
+  --accent-text: #0A66C2;               /* web: app #0B6FD6 */
+  --accent-container: #E6F1FE;
+  --on-accent: #FFFFFF;
+  --scrim: rgb(0 0 0 / 0.4);
+  --floating-shadow: 0 4px 16px rgb(0 0 0 / 0.08), 0 1px 3px rgb(0 0 0 / 0.06);
+}
+
+/* 3. Reader page themes: on the reader root only (§6). Tones are the app's
+   lerp(page, ink, t): low .03, container .06, high .09, highest .13,
+   outline .45, outline-variant .12, on-surface-variant .7 (sepia .85).      */
+[data-reader-theme] {
+  background-color: var(--surface);
+  color: var(--on-surface);
+}
+[data-reader-theme="light"] {
+  color-scheme: light;
+  --surface: #FFFFFF;
+  --surface-container-lowest: #FFFFFF;
+  --surface-container-low: #F8F8F8;
+  --surface-container: #F1F1F1;
+  --surface-container-high: #EBEBEB;
+  --surface-container-highest: #E2E2E2;
+  --on-surface: #1D1D1D;
+  --on-surface-variant: #616161;
+  --outline: #999999;
+  --outline-strong: #808086;
+  --outline-variant: #E4E4E4;
+  --primary: #1D1D1D;
+  --on-primary: #FFFFFF;
+  --inverse-surface: #1D1D1D;
+  --on-inverse-surface: #FFFFFF;
+  --error: #C4262D;
+  --on-error: #FFFFFF;
+  --error-container: #FDECEC;
+  --on-error-container: #8C1D21;
+  --accent-text: #0A66C2;
+  --accent-container: #E6F1FE;
+  --scrim: rgb(0 0 0 / 0.4);
+  --floating-shadow: 0 4px 16px rgb(0 0 0 / 0.08), 0 1px 3px rgb(0 0 0 / 0.06);
+}
+[data-reader-theme="sepia"] {
+  color-scheme: light;
+  --surface: #F4ECD8;
+  --surface-container-lowest: #F4ECD8;
+  --surface-container-low: #EFE7D3;
+  --surface-container: #EBE2CE;
+  --surface-container-high: #E6DDC9;
+  --surface-container-highest: #E0D6C3;
+  --on-surface: #5B4636;
+  --on-surface-variant: #725F4E;
+  --outline: #AFA18F;
+  --outline-strong: #897867;            /* web: lerp .7, 3.5:1 on the page */
+  --outline-variant: #E2D8C5;
+  --primary: #5B4636;
+  --on-primary: #F4ECD8;
+  --inverse-surface: #5B4636;
+  --on-inverse-surface: #F4ECD8;
+  --error: #C4262D;
+  --on-error: #FFFFFF;
+  --error-container: #FDECEC;
+  --on-error-container: #8C1D21;
+  --accent-text: #0A66C2;               /* app #0B6FD6 is 4.19:1 on sepia */
+  --accent-container: #E6F1FE;
+  --scrim: rgb(0 0 0 / 0.4);
+  --floating-shadow: 0 4px 16px rgb(60 40 20 / 0.10), 0 1px 3px rgb(60 40 20 / 0.08);
+}
+[data-reader-theme="dark"] {
+  color-scheme: dark;
+  --surface: #1B1B1B;
+  --surface-container-lowest: #1B1B1B;
+  --surface-container-low: #212121;
+  --surface-container: #262626;
+  --surface-container-high: #2C2C2C;
+  --surface-container-highest: #333333;
+  --on-surface: #D6D6D6;
+  --on-surface-variant: #9E9E9E;
+  --outline: #6F6F6F;
+  --outline-strong: #6F6F6F;
+  --outline-variant: #313131;
+  --primary: #D6D6D6;
+  --on-primary: #1B1B1B;
+  --inverse-surface: #D6D6D6;
+  --on-inverse-surface: #1B1B1B;
+  --error: #F2555A;
+  --on-error: #121212;
+  --error-container: #3A1C1D;
+  --on-error-container: #FFDADB;
+  --accent-text: #4DA3FD;
+  --accent-container: #11263D;
+  --scrim: rgb(0 0 0 / 0.6);
+  --floating-shadow: 0 8px 24px rgb(0 0 0 / 0.45);
+}
+
+/* 4. Tailwind mapping (runtime values -> utilities such as bg-surface,
+   text-on-surface-variant, bg-surface-container-high, text-accent-text).    */
+@theme inline {
+  --color-surface: var(--surface);
+  --color-surface-container-lowest: var(--surface-container-lowest);
+  --color-surface-container-low: var(--surface-container-low);
+  --color-surface-container: var(--surface-container);
+  --color-surface-container-high: var(--surface-container-high);
+  --color-surface-container-highest: var(--surface-container-highest);
+  --color-on-surface: var(--on-surface);
+  --color-on-surface-variant: var(--on-surface-variant);
+  --color-outline: var(--outline);
+  --color-outline-strong: var(--outline-strong);
+  --color-outline-variant: var(--outline-variant);
+  --color-primary: var(--primary);
+  --color-on-primary: var(--on-primary);
+  --color-error: var(--error);
+  --color-on-error: var(--on-error);
+  --color-error-container: var(--error-container);
+  --color-on-error-container: var(--on-error-container);
+  --color-inverse-surface: var(--inverse-surface);
+  --color-on-inverse-surface: var(--on-inverse-surface);
+  --color-accent: var(--accent);
+  --color-accent-text: var(--accent-text);
+  --color-accent-container: var(--accent-container);
+  --color-on-accent: var(--on-accent);
+  --color-scrim: var(--scrim);
+}
+
+/* 5. Static scales: fonts, type, radii, widths, easing.                    */
+@theme {
+  --font-sans: "Tajawal", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-reading: "Noto Naskh Arabic", "Sakkal Majalla", "Traditional Arabic", serif;
+  --font-amiri: "Amiri", "Noto Naskh Arabic", serif;
+
+  --text-display-lg: 3rem;          --text-display-lg--line-height: 1.15;   --text-display-lg--font-weight: 800;
+  --text-display-md: 2.5rem;        --text-display-md--line-height: 1.15;   --text-display-md--font-weight: 800;
+  --text-display-sm: 2.125rem;      --text-display-sm--line-height: 1.15;   --text-display-sm--font-weight: 800;
+  --text-headline-lg: 1.875rem;     --text-headline-lg--line-height: 1.25;  --text-headline-lg--font-weight: 800;
+  --text-headline-md: 1.6875rem;    --text-headline-md--line-height: 1.3;   --text-headline-md--font-weight: 800;
+  --text-headline-sm: 1.5rem;       --text-headline-sm--line-height: 1.3;   --text-headline-sm--font-weight: 800;
+  --text-title-lg: 1.25rem;         --text-title-lg--line-height: 1.3;      --text-title-lg--font-weight: 800;
+  --text-title-md: 1.0625rem;       --text-title-md--line-height: 1.35;     --text-title-md--font-weight: 800;
+  --text-title-sm: 0.9375rem;       --text-title-sm--line-height: 1.4;      --text-title-sm--font-weight: 700;
+  --text-body-lg: 1rem;             --text-body-lg--line-height: 1.6;       --text-body-lg--font-weight: 400;
+  --text-body-md: 0.90625rem;       --text-body-md--line-height: 1.55;      --text-body-md--font-weight: 400;
+  --text-body-sm: 0.8125rem;        --text-body-sm--line-height: 1.5;       --text-body-sm--font-weight: 400;
+  --text-label-lg: 0.9375rem;       --text-label-lg--line-height: 1.2;      --text-label-lg--font-weight: 700;
+  --text-label-md: 0.78125rem;      --text-label-md--line-height: 1.3;      --text-label-md--font-weight: 700;
+  --text-label-sm: 0.6875rem;       --text-label-sm--line-height: 1.2;      --text-label-sm--font-weight: 700;
+
+  --radius-cover-sm: 4px;   /* covers narrower than 48px */
+  --radius-cover: 6px;
+  --radius-badge: 8px;
+  --radius-input: 14px;
+  --radius-card: 16px;
+  --radius-sheet: 24px;     /* pills: rounded-full */
+
+  --container-form: 27.5rem;     /* 440 */
+  --container-reader: 42.5rem;   /* 680 */
+  --container-text: 45rem;       /* 720 */
+  --container-content: 60rem;    /* 960 */
+  --container-page: 75rem;       /* 1200 */
+
+  --ease-out-cubic: cubic-bezier(0.33, 1, 0.68, 1);
+}
+
+/* 6. Base ------------------------------------------------------------------ */
+@layer base {
+  :root {
+    background-color: var(--surface);
+    color: var(--on-surface);
+    scrollbar-color: var(--surface-container-highest) transparent;
+    scrollbar-gutter: stable;
+    font-synthesis-weight: none;          /* never fake bold; synthetic italic is allowed */
+    -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+  body {
+    background-color: var(--surface);
+    color: var(--on-surface);
+    font-family: var(--font-sans);
+    font-size: 1rem;
+    line-height: 1.6;
+  }
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  ::selection {
+    background-color: var(--accent-container);
+    color: var(--on-surface);
+  }
+  :where(h1, h2, h3) { text-wrap: balance; }
+  :where(p, li, blockquote) { text-wrap: pretty; }
+}
+
+:root[data-theme-switching] *,
+:root[data-theme-switching] *::before,
+:root[data-theme-switching] *::after {
+  transition: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* 7. Utilities ------------------------------------------------------------- */
+
+/* Hover 8% / pressed 12% of the content colour, under the content. The element
+   needs `relative` (primitives add it). */
+@utility state-layer {
+  isolation: isolate;
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    background-color: currentColor;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 150ms cubic-bezier(0.33, 1, 0.68, 1);
+  }
+  @media (hover: hover) {
+    &:hover::after { opacity: 0.08; }
+  }
+  &:active::after { opacity: 0.12; }
+  &:is(:disabled, [aria-disabled="true"])::after { opacity: 0; }
+}
+
+/* Grows the touch target of a small control (chip, 32px icon) to 48x48
+   without changing its layout. The element needs `relative`. */
+@utility hit-target {
+  &::before {
+    content: "";
+    position: absolute;
+    inset-block: min(0px, calc((100% - 48px) / 2));
+    inset-inline: min(0px, calc((100% - 48px) / 2));
+  }
+}
+
+/* The 1px frame on covers and avatars: on-surface at 6%, drawn inside. */
+@utility image-frame {
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--on-surface) 6%, transparent);
+    pointer-events: none;
+  }
+}
+
+/* The only shadow: floating surfaces without a scrim (menus, popovers,
+   search suggestions). */
+@utility shadow-floating {
+  box-shadow: var(--floating-shadow);
+}
+
+@utility scrollbar-none {
+  scrollbar-width: none;
+  &::-webkit-scrollbar { display: none; }
+}
+
+/* Fades both inline edges of a horizontal scroller; set it only while the
+   row overflows (data-overflow). */
+@utility edge-fade {
+  mask-image: linear-gradient(to left, transparent 0, #000 24px, #000 calc(100% - 24px), transparent 100%);
+}
+
+@utility skeleton {
+  background-color: var(--surface-container-highest);
+  background-image: linear-gradient(90deg, transparent 0%, color-mix(in srgb, var(--on-surface) 5%, transparent) 50%, transparent 100%);
+  background-size: 200% 100%;
+  background-repeat: no-repeat;
+  animation: sard-shimmer 1.6s linear infinite;
+  &:where([dir="rtl"] *) { animation-direction: reverse; }   /* sweep from the start edge */
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+    background-image: none;
+  }
+}
+@keyframes sard-shimmer {
+  from { background-position: 150% 0; }
+  to { background-position: -50% 0; }
+}
+
+/* 8. Sheet / dialog (src/ui/Sheet.jsx renders <dialog class="sard-sheet">) -- */
+.sard-sheet {
+  inset-inline: 0;
+  margin: auto 0 0;                      /* bottom sheet below 768px */
+  width: 100%;
+  max-width: 100%;
+  max-height: 90dvh;
+  padding: 0;
+  border: 0;
+  border-radius: 24px 24px 0 0;
+  background-color: var(--surface-container-low);
+  color: var(--on-surface);
+  overflow: hidden;
+  translate: 0 100%;
+  transition: translate 250ms cubic-bezier(0.33, 1, 0.68, 1), overlay 250ms allow-discrete, display 250ms allow-discrete;
+}
+.sard-sheet[open] {
+  display: flex;
+  flex-direction: column;
+  translate: 0 0;
+}
+@starting-style {
+  .sard-sheet[open] { translate: 0 100%; }
+}
+.sard-sheet::backdrop {
+  background-color: var(--scrim, rgb(0 0 0 / 0.5));
+  opacity: 0;
+  transition: opacity 200ms cubic-bezier(0.33, 1, 0.68, 1), overlay 200ms allow-discrete, display 200ms allow-discrete;
+}
+.sard-sheet[open]::backdrop { opacity: 1; }
+@starting-style {
+  .sard-sheet[open]::backdrop { opacity: 0; }
+}
+@media (min-width: 48rem) {
+  .sard-sheet {
+    margin: auto;
+    width: min(var(--sheet-width, 560px), calc(100% - 48px));
+    max-height: min(85dvh, 760px);
+    border-radius: 24px;
+    translate: none;
+    opacity: 0;
+    scale: 0.98;
+    transition: opacity 200ms cubic-bezier(0.33, 1, 0.68, 1), scale 200ms cubic-bezier(0.33, 1, 0.68, 1),
+      overlay 200ms allow-discrete, display 200ms allow-discrete;
+  }
+  .sard-sheet[open] { opacity: 1; scale: 1; }
+  @starting-style {
+    .sard-sheet[open] { opacity: 0; scale: 0.98; }
+  }
+}
+.sard-sheet[data-size="sm"] { --sheet-width: 480px; }
+.sard-sheet[data-size="lg"] { --sheet-width: 720px; }
+html:has(.sard-sheet[open]) { overflow: hidden; }
+
+/* 9. Toasts (sonner injects its CSS at runtime; these selectors outrank it) */
+:root [data-sonner-toaster][data-sonner-theme] {
+  --normal-bg: var(--inverse-surface);
+  --normal-border: var(--inverse-surface);
+  --normal-text: var(--on-inverse-surface);
+  --border-radius: 14px;
+  --width: 360px;
+  font-family: var(--font-sans);
+}
+:root [data-sonner-toaster] [data-sonner-toast] {
+  box-shadow: none;
+  padding: 14px 16px;
+  gap: 12px;
+  font-size: 0.90625rem;
+  line-height: 1.55;
+  font-weight: 500;
+}

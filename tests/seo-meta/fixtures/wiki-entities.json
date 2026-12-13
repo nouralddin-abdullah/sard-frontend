@@ -1,0 +1,44 @@
+{
+  "items": [
+    {
+      "id": "1e2f3a4b-5c6d-4e7f-8a9b-0c1d2e3f4a51",
+      "section": "شخصيات",
+      "icon": null,
+      "name": "سيف بن الحدّاد",
+      "shortDescription": "وريث العرش المفقود، نشأ في قرية الحدّادين دون أن يعرف أصله.",
+      "imageUrl": "https://pub-2da766ccb48c485895ae36b58be35142.r2.dev/entity-gallery/1e2f3a4b-5c6d-4e7f-8a9b-0c1d2e3f4a51/7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c01",
+      "createdAt": "2026-06-05T11:12:40.2201137",
+      "articlesCount": 1,
+      "relationshipsCount": 1,
+      "isIndexable": true
+    },
+    {
+      "id": "1e2f3a4b-5c6d-4e7f-8a9b-0c1d2e3f4a52",
+      "section": "شخصيات",
+      "icon": null,
+      "name": "الساحرة نوار",
+      "shortDescription": "عرّافة الصحراء",
+      "imageUrl": null,
+      "createdAt": "2026-06-05T11:20:03.9917721",
+      "articlesCount": 0,
+      "relationshipsCount": 1,
+      "isIndexable": false
+    },
+    {
+      "id": "1e2f3a4b-5c6d-4e7f-8a9b-0c1d2e3f4a53",
+      "section": "أماكن",
+      "icon": null,
+      "name": "الصحراء الحمراء",
+      "shortDescription": null,
+      "imageUrl": null,
+      "createdAt": "2026-06-11T08:45:19.0042318",
+      "articlesCount": 0,
+      "relationshipsCount": 0,
+      "isIndexable": false
+    }
+  ],
+  "totalPages": 1,
+  "totalItemsCount": 3,
+  "itemsFrom": 1,
+  "itemsTo": 3
+}

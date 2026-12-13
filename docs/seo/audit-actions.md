@@ -1,0 +1,155 @@
+# SEO audit actions (2026-12-13)
+
+This is the action list from the SEO audit of www.sardnovels.com run on 2026-12-13 with the claude-seo workflow. It
+gives only the actions, the public URLs that show each problem, and where each fix lives.
+
+The full audit, with traffic data, is kept privately. This file has no search-performance numbers or queries.
+
+Related documents in this folder:
+
+- `worker-and-routes.md`: how the SEO worker and the routes work;
+- `indexing-decisions.md`: which pages are indexed;
+- `spa-followups.md`: app-side follow-ups already planned;
+- `cloudflare-settings.md`: zone settings.
+
+**What already works.** The crawler fixes of 2026-12-13 are live and working: one-hop redirects, http to https, 404
+for bad slugs, `noindex` headers, self-canonicals, valid JSON-LD on every page type, and a sitemap with real
+`lastmod` dates.
+
+**Scores (claude-seo weighting):**
+
+| Area | Score |
+| --- | ---: |
+| Technical | 74 |
+| Content | 52 |
+| On-page | 60 |
+| Schema | 72 |
+| Performance | 58 |
+| AI search | 40 |
+| Images | 75 |
+| **Overall** | **61/100** |
+
+**Where each fix lives:**
+
+- **worker:** `cloudflare-worker/seo-worker.js`;
+- **shared helper:** `src/utils/seo.js`, imported by the worker and the app;
+- **SPA:** the React app, part of the redesign;
+- **backend:** the Sareed-novels-backend API;
+- **content:** moderation, copy, outreach;
+- **Cloudflare:** zone settings.
+
+**Order:**
+
+- Ship **P1-2 before any novel is renamed**, including renames meant to clean titles for SEO.
+- Title cleanup is a display-level change (P1-3), never a change to the stored title or slug.
+
+## P1 (next 1 to 2 weeks)
+
+### P1-1. Content moderation item
+
+Kept in the private audit; the owner decides.
+
+### P1-2. Redirect renamed novels (301 from the old slug)
+
+**Evidence:** these URLs answer 404 today:
+
+- `/novel/5a837-العالم-المظلم` (the novel is now `/novel/5a837-ثورة-في-العالم-المظلم`) and its chapters;
+- `/novel/5f086-كريزي-لاي-لاند` and four other old slugs of `/novel/5f086-كريزي-لاند`;
+- `/novel/8bbc9-يا-ليلة-اعيد`;
+- `/novel/833d0-حين-يCمعنا-القدر`.
+
+Cause: a rename writes a new slug, the API looks slugs up by exact match, and there is no slug history.
+
+Many titles carry a status («قيد التعديل», «جاري تعديل السرد», «مكتملة») that authors will edit. Each such edit
+breaks the novel's URL and all its chapter URLs.
+
+**Where the fix lives**
+
+- Backend: a slug history table, or resolve the 5-hex id prefix to the current slug.
+- Worker: a 301 to the current novel or chapter URL.
+- SPA: a client-side replace.
+
+**How to verify:** a Googlebot curl of an old slug gives one 301 to the current slug, and the same for a chapter
+under the old slug.
+
+### P1-3. Novel title tag and description
+
+**Evidence:** titles look like «شيخ في محراب قلبي ( مكتملة ) - سرد» and «ديجور الهوى/ كاملة - سرد»:
+
+- status noise inside the title;
+- no «رواية»;
+- no writer.
+
+The description is the first 160 characters of the summary.
+
+**Change:** a shared `novelTitle()` / `novelDescription()` in `src/utils/seo.js`, used by the worker and the app.
+
+- Title: «رواية {clean title}{ كاملة when completed} - {writer} | سرد», at most about 60 characters.
+- Description: «اقرأ رواية {title} بقلم {writer} على سرد: {N} فصلاً، {genre}… {first sentence}».
+- Show status, chapter count and the date of the latest chapter on the page.
+
+**Where the fix lives:** worker + shared helper.
+
+**How to verify:** a Googlebot curl of `/novel/af5bc-…` shows the new tags.
+
+### P1-4. Credit the real writer
+
+**Evidence:** `Book.author`, the byline and `og:title` name the uploading account, not the writer named in the
+summary:
+
+- novels whose summaries name another writer;
+- the classics, e.g. `/novel/50b54-إعلام-الموقعين-عن-رب-العالمين`, credited to the uploader.
+
+**Change**
+
+- A pen-name or original-author field on novels. When it is set, it is used in the byline, the title and
+  `Book.author`, and the uploader becomes `contributor`.
+- Or move the novels to the writers' own accounts, with their consent.
+- Let members set an Arabic display name.
+
+**Where the fix lives:** backend + worker + SPA + content.
+
+**How to verify:** a Googlebot curl shows the writer in the byline, `Book.author` and the title.
+
+## P2 (this month and the redesign)
+
+| # | Action | Evidence (public URLs) | Where | How to verify |
+| --- | --- | --- | --- | --- |
+| P2-1 | Serve the worker's HTML to AI search crawlers: add `OAI-SearchBot`, `ChatGPT-User`, `Claude-SearchBot`, `Claude-User`, `PerplexityBot`, `Perplexity-User` and `DuckAssistBot` to `CRAWLER`. Remove the Cloudflare rule that blocks PerplexityBot. Rewrite `public/llms.txt`: all 10 genres (comedy is missing), `/android`, `/about`, the most-read novels with one-line facts, and no `noindex` pages (`/leaderboard`, `/help` and `/metwekpeida` are listed today) | With those user agents, `/` and `/novel/…` return the 3.6 KB app shell; PerplexityBot gets `403 Your request was blocked.` | worker, Cloudflare (AI Crawl Control), `public/llms.txt` | curl with each user agent shows `X-Rendered-By: Cloudflare-Worker` |
+| P2-2 | Chapter descriptions: skip leading author notes (hashtags, voting requests, greetings, emoji-only lines), then «الفصل {n} من رواية {novel} بقلم {writer}: {first story sentence}». Test novel-first chapter titles | `/novel/51091-شهد-حياتي/chapter/d799fd33-bfe4-4dd5-b3a7-7d4f413af8ca`, `/novel/af5bc-…/chapter/a2dfa849-…`, `/novel/08ef5-جنون-العقلاء/chapter/3091d7e5-…` (descriptions are notes, not story) | worker + shared helper | Googlebot curl |
+| P2-3 | `noindex, follow`, and leave out of the sitemap, chapters with under about 150 letters of text and novels with no public chapter. A profile is indexable only if it has an indexable novel. The worker and the sitemap use the same rule | Chapter titled «.» with body «..»: `/novel/08ef5-جنون-العقلاء/chapter/2726c960-6fb8-4eb0-9356-7e48cb376f04`. Indexable novels with no chapters: `/novel/77cdf-lord`, `/novel/f5064-the-dead-never-forget`, `/novel/fc73a-نصف-قلب-في-عالم-أخر`, `/novel/3285c-الانانية-خرقاء-` | worker + backend (sitemap query or an `indexable` flag) | Googlebot curl shows `noindex`; the URLs are absent from `/sitemap.xml` |
+| P2-4 | Core Web Vitals in the redesign. Field data (whole site, mobile): LCP 3.2 s and INP 201 ms, both "needs improvement"; CLS 0. Serve covers from a custom domain instead of `pub-….r2.dev`; give the above-the-fold cover a preload and `fetchpriority="high"` with `srcset`; split the editor, reader and admin code out of the first bundle; fix long tasks on taps | PageSpeed on `/`, a novel and a chapter; the LCP element on novel pages is the r2.dev cover | SPA, Cloudflare (R2 custom domain) | PageSpeed field data: LCP 2.5 s or less, INP 200 ms or less |
+| P2-5 | Genre hubs. Title «روايات {genre} عربية: أحدث وأفضل الروايات للقراءة مجاناً \| سرد». A grammatical description («أفضل الروايات الرومانسية العربية…»). A unique intro of 120 to 200 words in `src/content/`, shared by the worker and the app. Cover thumbnails with alt text. The app's genre page gets `summary_large_image` and an `og:image` | `/genre/fantasy`, `/genre/romance`, … titles are 16 to 22 characters; descriptions are about 80 characters of boilerplate; the intro is one line | worker + shared helper + content + SPA | Googlebot curl |
+| P2-6 | Related novels («روايات مشابهة») and the writer's other works («من أعمال الكاتب», series first) on novel pages; «اقرأ أيضاً» on chapter pages | Only 1 of 129 novels is linked from another novel page; chapters link only within their own novel | worker + SPA (+ an optional backend endpoint) | Each novel gets 3 or more links from other novels |
+| P2-7 | Brand entity: an `Organization` block with logo and `sameAs` (Google Play listing and official social accounts; confirm the URLs, don't invent them). `SoftwareApplication` on `/android`. A real «عن سرد» page at `/about`: who runs Sard, how writers earn, moderation and copyright, contact. Ask the writers of the big novels to link to their Sard page | Home: `Organization` only nested in `WebSite`, no `sameAs`; `/android`: only `BreadcrumbList`; `/about`: no JSON-LD, repeats the home-page lists | worker + content + off-site | Rich Results Test |
+| P2-8 | Move the public-domain classics out of the fiction genres into a «كتب التراث» collection. Credit the historical author, with the uploader as `contributor`. Decide which stay indexable | Books on Islamic jurisprudence listed under `/genre/drama` (`/novel/50b54-…`, `/novel/b35ab-إغاثة-اللهفان`, `/novel/c5faf-…`); `/novel/c1183-كليلة-ودمنة` under fantasy | content + backend + worker | `/genre/drama` lists only fiction |
+| P2-9 | Redesign launch safety. The worker's HTML stays the same except for these items. Make the logo «سَرْد» a non-heading: today every app page has two `h1`. Don't launch during a Google core-update rollout, and add a Search Console note with the launch date | App render of `/`, a novel and a genre: two `h1` | SPA, process | `scripts/seo-check` compare passes; one `h1` per page |
+
+## P3 (backlog)
+
+| # | Action | Evidence | Where |
+| --- | --- | --- | --- |
+| P3-1 | A «ملاحظة/إعلان» chapter type, so announcements and teasers get `noindex, follow` and stay out of the sitemap. Keep the ones that earn search clicks | About 148 of 1,794 chapter titles are «اقتباس», «اعتذار», «تنويه», «مهم», «الرواية الجديدة نزلت» | backend + worker + authoring UI |
+| P3-2 | Indexable combination hubs with a quality gate (6 or more novels): completed novels per genre, two-genre combinations, a dialect hub once novels have a dialect field | Only the 10 single-genre pages exist; `?completed=` is a filtered view whose canonical is page 1 | backend + worker + sitemap |
+| P3-3 | Honest full-text and offline copy on novel pages: «اقرأها كاملة مجاناً… أو حمّلها للقراءة بدون إنترنت في تطبيق سرد» with the Play link | Novel pages have no app or offline call to action in the crawler HTML | worker + SPA |
+| P3-4 | Merge or `noindex` near-duplicate novels | `/novel/594f2-في-عالم-ٱخر-` and `/novel/5d095-في-عالم-ٱخر`; `/novel/c65a4-…`, `/novel/dd93b-…`, `/novel/87106-…` and the English copy `/novel/bcceb-ship-of-thought-pirate`; `/novel/53b92-البجعة-البيضاء` and `/novel/44abb-البجعة-البيضاء` | content (+ 301 via P1-2) |
+| P3-5 | Author pages: Arabic pen name, bio, links to the writer's own accounts (`Person.sameAs`), counts. The official account is an `Organization`, not a `Person` | Profiles are about 100 to 150 words; decorative-Unicode names; auto user names `sarduser…`; `/profile/sardnovels-official` is marked `Person` | SPA + worker + backend |
+| P3-6 | 301 the trailing-slash variants | `/genre/fantasy/`, `/android/`, `/novel/{slug}/` answer 200 with a canonical | worker |
+| P3-7 | A real 404 status for unknown paths (plan in `spa-followups.md` §1b) | `/this-page-does-not-exist`, `/ads.txt`, `/manifest.json`, `/llms-full.txt` answer 200 with the shell | build + `public/_redirects` |
+| P3-8 | Add an HSTS header (start with a short `max-age`) | No `Strict-Transport-Security` on responses | Cloudflare |
+| P3-9 | Cloudflare Crawler Hints (IndexNow) and Bing Webmaster Tools | Bing gets the worker's HTML; no IndexNow seen | Cloudflare |
+| P3-10 | Make robots.txt and the worker agree for PetalBot and Baiduspider (blocked in the managed robots block, rendered for by the worker) | `/robots.txt` | Cloudflare managed robots or the worker |
+| P3-11 | Image sitemap entries for covers; covers on home and genre crawler pages | Home and genre crawler HTML have no `<img>` | worker |
+| P3-12 | Schema details: `publisher` and `isAccessibleForFree` on `Book`, `dateModified` on `Chapter`, `BookSeries` once a series field exists | JSON-LD on novel and chapter pages | worker (+ backend series field) |
+
+## Re-check after shipping
+
+1. `node scripts/seo-check/check.mjs scripts/seo-check/urls.txt --compare scripts/seo-check/baseline-2026-12-13.json`
+   shows no regression. Changes in titles and descriptions are expected.
+2. Googlebot curl:
+   - an old slug gives one 301;
+   - `/novel/af5bc-…` shows the new title and the writer;
+   - the «.» chapter is `noindex`;
+   - the OAI-SearchBot user agent gets worker HTML.
+3. Rich Results Test on a novel, a chapter, a genre page, a profile, `/` and `/android`.
+4. PageSpeed field data 28 days after the redesign launch.

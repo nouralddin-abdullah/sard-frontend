@@ -1,5 +1,13 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
-// Reading fonts readers can pick (fontFamilyMap below); Tajawal and Noto Sans Arabic are loaded for the whole app.
+// Reading fonts readers can pick (fontFamilyMap below); Tajawal is loaded for the whole app. The default, «نسخ»
+// (saved as 'noto'), is Noto Naskh Arabic, the reading font (--font-reading, docs/design/web-design-system.md §5.2):
+// regular and bold, Arabic and Latin subsets only.
+import "@fontsource/noto-naskh-arabic/arabic-400.css";
+import "@fontsource/noto-naskh-arabic/latin-400.css";
+import "@fontsource/noto-naskh-arabic/arabic-700.css";
+import "@fontsource/noto-naskh-arabic/latin-700.css";
+// The chapter text's face, found early (design system §5.2): without it the text swaps font after the reader's code loads.
+import naskhArabic400 from "@fontsource/noto-naskh-arabic/files/noto-naskh-arabic-arabic-400-normal.woff2?url";
 import "@fontsource/amiri/400.css";
 import "@fontsource/amiri/700.css";
 import "@fontsource/cairo/400.css";
@@ -16,7 +24,6 @@ import { useGetNovelChapters } from '../../hooks/novel/useGetNovelChapters';
 import { useGetChapterById } from '../../hooks/novel/useGetChapterById';
 import { useGetNovelBySlug } from '../../hooks/novel/useGetNovelBySlug';
 import { useTrackReadingProgress } from '../../hooks/novel/useTrackReadingProgress';
-import { useToggleFollow } from '../../hooks/user/useToggleFollow';
 import { useGetNovelPrivilege } from '../../hooks/novel/useGetNovelPrivilege';
 import CommentPanel from '../../components/novel/CommentPanel';
 import ChapterParagraph from '../../components/novel/ChapterParagraph';
@@ -50,9 +57,6 @@ const ChapterReaderPage = () => {
   
   // Track reading progress (only for authenticated users)
   const trackProgressMutation = useTrackReadingProgress();
-  
-  // Toggle follow mutation
-  const toggleFollowMutation = useToggleFollow();
   
   const [showTOC, setShowTOC] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
@@ -218,6 +222,8 @@ const ChapterReaderPage = () => {
 
       return () => clearTimeout(trackTimer);
     }
+    // The mutation object is new on every render: listing it would restart the 3-second timer on each one.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chapterId, token, chapter]);
 
   // Close dropdown when clicking outside
@@ -317,19 +323,6 @@ const ChapterReaderPage = () => {
     window.open(shareUrl, '_blank', 'width=600,height=400');
   };
 
-  // Follow/Unfollow handler
-  const handleFollowToggle = () => {
-    if (!currentUser) {
-      alert('يرجى تسجيل الدخول أولاً');
-      return;
-    }
-    
-    toggleFollowMutation.mutate({
-      isFollowed: novel?.author?.isFollowing,
-      userId: novel.author.id
-    });
-  };
-
   // Theme styles
   const themeStyles = {
     dark: {
@@ -364,7 +357,7 @@ const ChapterReaderPage = () => {
 
   // Font family mapping
   const fontFamilyMap = {
-    'noto': 'Noto Sans Arabic, sans-serif',
+    'noto': 'var(--font-reading)', // Noto Naskh Arabic; it was Noto Sans Arabic, of which only ExtraBold was loaded
     'amiri': 'Amiri, serif',
     'tajawal': 'Tajawal, sans-serif',
     'cairo': 'Cairo, sans-serif',
@@ -375,6 +368,7 @@ const ChapterReaderPage = () => {
   return (
     <div className="relative" style={{ backgroundColor: currentTheme.bg }} dir="rtl">
       <Helmet>
+        <link rel="preload" as="font" type="font/woff2" href={naskhArabic400} crossOrigin="" />
         <title>{`${chapter?.title || 'الفصل'} - ${novel?.title || 'رواية'} | سرد`}</title>
         <meta 
           name="description" 
@@ -928,7 +922,7 @@ const ChapterReaderPage = () => {
                       : 'border-gray-600 text-white'
                   }`}
                 >
-                  <span className="noto-sans-arabic-medium text-[14px]">Noto Sans</span>
+                  <span className="text-[14px]" style={{ fontFamily: 'var(--font-reading)' }}>نسخ</span>
                 </button>
                 <button
                   onClick={() => setFontFamily('amiri')}

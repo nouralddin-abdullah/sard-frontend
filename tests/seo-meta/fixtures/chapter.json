@@ -1,0 +1,52 @@
+{
+  "id": "8d2e4f6a-1b3c-4d5e-8f90-a1b2c3d4e5f2",
+  "novelId": "3f9a2c71-8b4e-4d1a-9c6f-2e7b5a1d0c84",
+  "title": "الفصل الثاني: الصحراء الحمراء",
+  "author": {
+    "id": "5b7e9c1a-3d2f-4e8a-9b6c-1a2b3c4d5e6f",
+    "userName": "layla-noor",
+    "displayName": "ليلى نور",
+    "profilePhoto": "https://pub-2da766ccb48c485895ae36b58be35142.r2.dev/profile-images/5b7e9c1a-3d2f-4e8a-9b6c-1a2b3c4d5e6f/9f8e7d6c5b4a49382716a5b4c3d2e1f0.jpg"
+  },
+  "commentsCount": 1,
+  "totalCommentsCount": 1,
+  "publishedAt": "2026-06-10T09:00:00.0000000Z",
+  "nextChapterSlug": null,
+  "paragraphs": [
+    {
+      "id": "0b1c2d3e-4f5a-4b6c-8d7e-9f0a1b2c3d01",
+      "content": "<p>الفصل الثاني: الصحراء الحمراء</p>",
+      "orderIndex": 0,
+      "contentType": "text",
+      "caption": null,
+      "commentsCount": 0
+    },
+    {
+      "id": "0b1c2d3e-4f5a-4b6c-8d7e-9f0a1b2c3d02",
+      "content": "<p>كانت الرمال تحت قدمي سيف تلمع كالجمر، والريح تحمل معها همساتٍ لم يفهم منها شيئاً. ثلاثة أيامٍ مضت منذ غادر القرية، ولم يرَ أثراً لإنسان.</p>",
+      "orderIndex": 1,
+      "contentType": "text",
+      "caption": null,
+      "commentsCount": 1
+    },
+    {
+      "id": "0b1c2d3e-4f5a-4b6c-8d7e-9f0a1b2c3d03",
+      "content": "<p>رفع كفّه نحو الشمس. الختم ما زال هناك، <strong>أحمرَ كأنه نُقش الليلة الماضية</strong>، وكأن الصحراء نفسها تعرفه.</p>",
+      "orderIndex": 2,
+      "contentType": "text",
+      "caption": null,
+      "commentsCount": 0
+    },
+    {
+      "id": "0b1c2d3e-4f5a-4b6c-8d7e-9f0a1b2c3d04",
+      "content": "<p>عند الغروب لاحت في الأفق خيمةٌ سوداء وحيدة، يتصاعد منها دخانٌ أزرق.</p>",
+      "orderIndex": 3,
+      "contentType": "text",
+      "caption": null,
+      "commentsCount": 0
+    }
+  ],
+  "isLocked": false,
+  "lockMessage": null,
+  "unlocksAt": null
+}
