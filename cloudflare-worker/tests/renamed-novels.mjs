@@ -82,12 +82,55 @@ test("the novel list is read once and kept at the edge, not per request", async 
   } finally { api.restore(); }
 });
 
-test("people get the app at an old slug (the app resolves it); no API call is made for them", async () => {
+test("people get the app at an old slug, with no API call (the app's own lookup is still to do: spa-followups.md §5a)", async () => {
   const api = fakeApi(all);
   try {
     const response = await call(`/novel/${encodeURIComponent("5a837-العالم-المظلم")}`, { userAgent: BROWSER });
     assert.equal(response.status, 200);
     assert.equal(await response.text(), "React app");
     assert.deepEqual(api.apiRequests(), []);
+  } finally { api.restore(); }
+});
+
+test("the API failing on the way is not a 404: the request goes to the app; a real 404 stays a 404", async () => {
+  const old = `/novel/${encodeURIComponent("5a837-العالم-المظلم")}`;
+  const cases = [
+    // No novel list (no catalog).
+    [(path) => (path === "/api/novel" ? 0 : undefined), old, "app"],
+    [(path) => (path === "/api/novel" ? 503 : undefined), old, "app"],
+    // The current novel by id: no answer, a 5xx, a rate limit; a real 404 (e.g. a draft now).
+    [(path) => (path.startsWith("/api/novel/by-id/") ? 0 : undefined), old, "app"],
+    [(path) => (path.startsWith("/api/novel/by-id/") ? 502 : undefined), old, "app"],
+    [(path) => (path.startsWith("/api/novel/by-id/") ? 429 : undefined), old, "app"],
+    [(path) => (path.startsWith("/api/novel/by-id/") ? 404 : undefined), old, 404],
+    // The chapter check: a 5xx; a real 404.
+    [(path) => (path === `/api/novel/${revolution.id}/chapter/${chapterId}` ? 500 : undefined), `${old}/chapter/${chapterId}`, "app"],
+    [(path) => (path === `/api/novel/${revolution.id}/chapter/${chapterId}` ? 404 : undefined), `${old}/chapter/${chapterId}`, 404],
+  ];
+  for (const [fail, path, expected] of cases) {
+    const api = fakeApi(all, { fail });
+    try {
+      const response = await call(path);
+      if (expected === "app") {
+        assert.equal(response.status, 200, `${fail} ${path}`);
+        assert.equal(await response.text(), "React app", `${fail} ${path}`);
+      } else {
+        assert.equal(response.status, expected, `${fail} ${path}`);
+        assert.equal(response.headers.get("X-Robots-Tag"), "noindex");
+      }
+    } finally { api.restore(); }
+  }
+});
+
+test("an old slug's share image is the current novel's image, without a redirect; an unknown slug stays a 404", async () => {
+  const cover = `https://pub.r2.test/novel-covers/${revolution.id}/0123456789abcdef0123456789abcdef/512.webp`;
+  const api = fakeApi(all.map((n) => (n === revolution ? { ...n, coverImageUrl: cover } : n)));
+  try {
+    const response = await call(`/api/og/novel/${encodeURIComponent("5a837-العالم-المظلم")}?v=old`);
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get("Content-Type"), "image/jpeg");
+    assert.ok(api.requests.includes(`/novel-covers/${revolution.id}/0123456789abcdef0123456789abcdef/og.jpg`));
+    const unknown = await call("/api/og/novel/00000-unknown");
+    assert.equal(unknown.status, 404);
   } finally { api.restore(); }
 });

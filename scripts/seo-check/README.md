@@ -111,11 +111,10 @@ the worker under `wrangler dev` on 2026-12-13); anything else is a real regressi
 
 | URL | Expected |
 | --- | --- |
-| Every novel page | title `novelTitle` («رواية … - قراءة وتحميل \| سرد»), description `novelDescription`, og:title/description with them (og:title drops the status the author put in the title) |
-| Every chapter page | description `chapterDescription` («{chapter} من رواية … بقلم …: …»); og:description with it |
+| Every novel page | title `novelTitle` («رواية …[ كاملة] - قراءة وتحميل \| سرد»), description `novelDescription` (no writer), og:description with it; og:title the displayed title only (no status the author put in the title, no account name) |
+| Every chapter page | description `chapterDescription` («{chapter} من رواية …: …», no writer); og:description with it |
 | `/genre/*` (with `?page=N` and the trailing-slash variant) | title «روايات … عربية - اقرأ أونلاين \| سرد» («… عربية - صفحة N \| سرد»), description from `src/content/genre-pages.js` |
 | `/`, `/home`, `/home/` | JSON-LD type added: `Organization` |
-| `/android` | JSON-LD type added: `SoftwareApplication` |
 | `/?utm_source=seo-check` (local run only) | the home page: locally every path reaches the worker (see above) |
 | `/sitemap.xml` (against this baseline) | `/leaderboard` gone: a change of the first crawler fixes; the live sitemap has none either (the baseline's crawl still listed it) |
 

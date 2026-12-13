@@ -12,8 +12,9 @@ export const BROWSER = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/53
 /**
  * novels: [{ id, slug, title, status, summary, author: { userName, displayName }, genresList: [{ slug, name }],
  * chapters: [{ id, title, paragraphs, isLocked? }], isDraft?, bySlug? (false: the API can't find it by its slug) }].
+ * fail(path, search): a status to answer instead (0: the request fails with no answer), or nothing to answer normally.
  */
-export function fakeApi(novels) {
+export function fakeApi(novels, { fail = () => undefined } = {}) {
   const requests = [];
   const store = new Map();
   const cache = {
@@ -35,6 +36,9 @@ export function fakeApi(novels) {
     requests.push(decodeURIComponent(url.pathname) + url.search);
     if (url.origin !== API) return new Response("React app", { status: 200 });
     const path = decodeURIComponent(url.pathname);
+    const failure = fail(path, url.search);
+    if (failure === 0) throw new TypeError("fetch failed");
+    if (failure) return new Response("Failure", { status: failure });
     let m;
     if (path === "/api/novel") {
       return Response.json({ totalPages: 1, items: pub.map((n) => ({ id: n.id, slug: n.slug, title: n.title })) });

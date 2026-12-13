@@ -24,8 +24,11 @@ export const normalizeArabic = (text) =>
 const DECORATION =
   /\p{Extended_Pictographic}|\p{So}|\p{Regional_Indicator}|\p{Emoji_Modifier}|\p{Variation_Selector}|\u200D|\u20E3/gu;
 
-// Direction marks and zero-width characters that end up in pasted titles.
-const INVISIBLE = /[\u200B\u200C\u200E\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g;
+// Direction marks, zero-width characters and control characters (NUL, ESC, DEL, ...) that end up in pasted titles.
+// Tab, line feed, vertical tab, form feed and carriage return are left to the whitespace collapse that follows, so
+// words stay apart.
+// eslint-disable-next-line no-control-regex -- matching control characters is the point
+const INVISIBLE = /[\u0000-\u0008\u000E-\u001F\u007F\u200B\u200C\u200E\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g;
 
 /** Text without emoji, decorative symbols or invisible characters, spaces collapsed. */
 export const stripDecoration = (text) =>

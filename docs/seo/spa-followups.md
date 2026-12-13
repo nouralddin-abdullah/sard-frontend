@@ -58,7 +58,7 @@ shows). Align the app to the worker unless noted; move each value into `src/util
 | Novel JSON-LD | `Book` with `genre` as one joined string, `numberOfPages`, `aggregateRating` from `overallRating` with `reviewCount`, author URL not encoded, no `BreadcrumbList` | `Book` with `genre` as a list, `dateModified`, `aggregateRating` from `totalAverageScore` with `ratingCount` (only once rated), `BreadcrumbList` (genre > novel) | the worker's |
 | Novel keywords | `<meta name="keywords">` | none | drop it (ignored by Google) |
 | Chapter JSON-LD | `Article` (`headline`, `image`) | `Chapter` (`position`, `isAccessibleForFree`, `isPartOf` Book) + `BreadcrumbList` | `Chapter` |
-| Chapter description, og:description | «اقرأ {chapter} من رواية {novel} بقلم {author}. {content 120}...» and «اقرأ {chapter} من رواية {novel}» | `chapterDescription(...)` (since batch 2), same for og | `chapterDescription` from `seo.js` (§5c) |
+| Chapter description, og:description | «اقرأ {chapter} من رواية {novel} بقلم {author}. {content 120}...» and «اقرأ {chapter} من رواية {novel}» (the writer goes: §5c) | `chapterDescription(...)` (since batch 2), same for og | `chapterDescription` from `seo.js` (§5c) |
 | Chapter canonical | from the URL parameters (an upper-case id stays upper-case, the slug as typed) | the API's slug, lower-case id | the worker's |
 | Wiki `/novel/:id/wikipedia` title | «موسوعة الرواية: {first three names} \| سرد» | «موسوعة رواية {novel} \| سرد» | the worker's (it names the novel) |
 | Wiki description | «موسوعة الرواية على سرد: {names}.» | «موسوعة رواية {novel} على سرد: {names}. {first line}» | the worker's |
@@ -121,19 +121,19 @@ to the old one (and browsers keep a 301). The app has fresh data and only needs 
 
 | What | Helper (`src/utils/seo.js`) | Today in the app |
 | --- | --- | --- |
-| `<title>` | `novelTitle(novel)`: «رواية {title}[ كاملة] - قراءة وتحميل \| سرد» («كاملة» only when `status` is Completed; status noise stripped by `displayNovelTitle`; at most 60 characters) | «{title} - سرد \| منصة الروايات العربية» |
-| description, og/twitter description | `novelDescription(novel, { free })`, `free` = the chapter list is not empty and no chapter `isLocked` | `summary.substring(0, 160)` |
-| og:title | `${displayNovelTitle(novel.title)} - ${author.displayName}` | the title |
+| `<title>` | `novelTitle(novel)`: «رواية {title}[ كاملة] - قراءة وتحميل \| سرد» («كاملة» when the status or the author's title says complete, `isCompleteNovel`; status noise stripped by `displayNovelTitle`; no writer; never «رواية رواية»; at most 60 characters) | «{title} - سرد \| منصة الروايات العربية» |
+| description, og/twitter description | `novelDescription(novel, { free })` (no writer), `free` = the chapter list is not empty and no chapter `isLocked` | `summary.substring(0, 160)` |
+| og:title | `displayNovelTitle(novel.title)` (no account name: it is often the uploader's) | the title |
 | robots | `noindex, follow` when the novel has no published chapter (`chapterCount === 0` or an empty chapter list) | indexable |
-| visible text | a status line «الحالة: مكتملة / مستمرة» (`isCompletedNovel(status)`), and the download question and answer from `novelDownloadFaq(novel, { free })`: `question` as a heading, `answer` as a paragraph with `appLinkText` linked to `/android` | none |
-| links to other novels | «من أعمال الكاتب» (the author's other novels with chapters, newest first, up to 12) and «روايات مشابهة» (6 novels with chapters sharing a genre, the main genre first, not the author's own), as real `<a href>` links with `displayNovelTitle` as text. The worker picks the similar ones from `/api/seo/sitemap` + `/api/novel`; the app can use the same lists, or `GET /api/novel/{id}/recommendations?count=6` (exists, not checked against the worker's choice) | none |
+| visible text | a status line «الحالة: مكتملة / مستمرة» (`isCompleteNovel(novel)`), and the download question and answer from `novelDownloadFaq(novel, { free })`: `question` as a heading, `answer` as a paragraph with `appLinkText` linked to `/android` | none |
+| links to other novels | «روايات أخرى نشرها {account display name}» (the account's other novels with chapters, newest first, up to 12) and «روايات مشابهة» (6 novels with chapters sharing a genre, the main genre first, not the author's own), as real `<a href>` links with `displayNovelTitle` as text. The worker picks the similar ones from `/api/seo/sitemap` + `/api/novel`; the app can use the same lists, or `GET /api/novel/{id}/recommendations?count=6` (exists, not checked against the worker's choice) | none |
 
 No `FAQPage` JSON-LD: Google no longer shows FAQ rich results, and the visible text is what search and AI answers read.
 
 ### 5c. Chapter reader
 
 - description and og/twitter description: `chapterDescription({ novel, title, position, texts: chapterTexts(chapter.paragraphs), locked })`
-  («{chapter} من رواية {novel} بقلم {writer}: {the story's first words}», author's notes before the story skipped);
+  («{chapter} من رواية {novel}: {the story's first words}», author's notes before the story skipped, no writer);
   today «اقرأ {chapter} من رواية {novel} بقلم {author}. {content 120}...».
 - robots `noindex, follow` when `!chapter.isLocked && isThinChapter(chapterTexts(chapter.paragraphs))` (under
   `CHAPTER_MIN_LETTERS` = 50 letters in every paragraph kind: «.» with «..», empty test posts, title-only pages).
@@ -150,5 +150,5 @@ No `FAQPage` JSON-LD: Google no longer shows FAQ rich results, and the visible t
 
 - Home (`src/pages/home/page.jsx`): add `organizationJsonLd()` next to `websiteJsonLd()` (`PageMeta`'s `jsonLd` takes
   one object today: give it a list, or render two scripts). Same `@id` as the WebSite's publisher.
-- `/android`: add `androidAppJsonLd(ANDROID_BETA_PAGE.description)` (`SoftwareApplication`, free, Android, the Play
-  listing; no rating until the page shows a real one).
+- `/android`: no `SoftwareApplication` for now (Google needs a real rating or review for it, and Search Console reports
+  the block as an invalid app item without one).

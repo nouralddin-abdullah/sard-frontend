@@ -152,14 +152,12 @@ export const displayNovelTitle = (title) => {
     .replace(/[\s.…·•\-–—_~*،,:؛/|]+$/, "")
     .replace(/\s+/g, " ")
     .trim();
-  return countLetters(text) ? text : stored;
+  if (countLetters(text)) return text;
+  // Nothing but a status («( مكتملة )», «رواية (مكتملة)»): the stored title, tidied; novelPhrase then adds neither a
+  // second «رواية» nor a second «كاملة».
+  const tidy = stripDecoration(stored).replace(/\(\s+/g, "(").replace(/\s+\)/g, ")");
+  return countLetters(tidy) ? tidy : stored;
 };
-
-/** The writer's name for titles and descriptions: compatibility letters folded (𝓛𝓪𝔂𝓪𝓵𝓲 -> Layali), no decoration. */
-const writerName = (name) =>
-  stripDecoration(String(name ?? "").normalize("NFKC"))
-    .replace(/^[\s\-–—_.*~|/]+|[\s\-–—_.*~|/]+$/g, "")
-    .trim();
 
 /** True when the novel's status (the API's `status`) says it is complete. */
 export const isCompletedNovel = (status) => status === 1 || /^completed$/i.test(String(status ?? "").trim());
@@ -190,14 +188,33 @@ export const titleSaysComplete = (title) => {
  */
 export const isCompleteNovel = (novel) => isCompletedNovel(novel?.status) || titleSaysComplete(novel?.title);
 
+// «مكتملة»/«كاملة» as a word of the displayed title: what's left of a title that is only a status («( مكتملة )»).
+const COMPLETE_WORD = /(?:^|\s)(?:مكتمل|مكتمله|كامل|كامله)(?:\s|$)/;
+
+/**
+ * «رواية {title}» and whether to add «كاملة», for titles, descriptions and the download answer: never «رواية رواية»
+ * (a title that is only «رواية» and a status), never a second «كاملة» (a title that is only a status keeps it).
+ */
+const novelPhrase = (novel) => {
+  const name = displayNovelTitle(novel?.title);
+  const words = normalizeArabic(name.replace(/[()[\]"«»“”]/g, " "));
+  return {
+    name,
+    phrase: /^روايه(?:\s|$)/.test(words) ? name : `رواية ${name}`,
+    complete: isCompleteNovel(novel) && !COMPLETE_WORD.test(words),
+  };
+};
+
 /**
  * A novel page's title tag: «رواية {title}[ كاملة] - قراءة وتحميل | سرد», with «كاملة» only when the novel is
- * complete (its status, or «مكتملة» in its title). «قراءة وتحميل» is true: the novel is read on the site, and the Sard app downloads its chapters for offline
- * reading (never «pdf»: there are no PDF files). Too long: without «قراءة وتحميل», then the title cut.
+ * complete (its status, or «مكتملة» in its title). «قراءة وتحميل» is true: the novel is read on the site, and the Sard
+ * app downloads its chapters for offline reading (never «pdf»: there are no PDF files). No writer: people search for
+ * the novel's name, and the account shown is often the uploader's. Too long: without «قراءة وتحميل», then the title cut.
  * novel: the API's novel ({ title, status }).
  */
 export const novelTitle = (novel) => {
-  const core = `رواية ${displayNovelTitle(novel?.title)}${isCompleteNovel(novel) ? " كاملة" : ""}`;
+  const { phrase, complete } = novelPhrase(novel);
+  const core = `${phrase}${complete ? " كاملة" : ""}`;
   for (const title of [`${core} - قراءة وتحميل | ${SITE_NAME}`, `${core} | ${SITE_NAME}`]) {
     if (title.length <= TITLE_MAX) return title;
   }
@@ -205,15 +222,13 @@ export const novelTitle = (novel) => {
 };
 
 /**
- * A novel page's meta description: read it on Sard («كاملة» when complete, «مجاناً» when no chapter is locked), or
- * download it in the Sard app to read offline; then the summary, to about 160 characters.
- * novel: the API's novel ({ title, status, summary, author.displayName }); free: every published chapter is free.
+ * A novel page's meta description: one short sentence (read it on Sard, «كاملة» when complete, «مجاناً» when no chapter
+ * is locked, or download it in the app to read offline), then as much of the summary as fits in about 160 characters.
+ * No writer (see novelTitle). novel: the API's novel ({ title, status, summary }); free: every published chapter is free.
  */
 export const novelDescription = (novel, { free = false } = {}) => {
-  const writer = writerName(novel?.author?.displayName);
-  const lead =
-    `اقرأ رواية ${displayNovelTitle(novel?.title)}${isCompleteNovel(novel) ? " كاملة" : ""}` +
-    `${writer ? ` بقلم ${writer}` : ""}${free ? " مجاناً" : ""} على سرد، أو حمّلها في تطبيق سرد واقرأها بدون إنترنت.`;
+  const { phrase, complete } = novelPhrase(novel);
+  const lead = `اقرأ ${phrase}${complete ? " كاملة" : ""}${free ? " مجاناً" : ""} على سرد، أو حمّلها في التطبيق لتقرأها بدون إنترنت.`;
   return clip(`${lead} ${plainText(novel?.summary)}`, DESCRIPTION_MAX);
 };
 
@@ -226,12 +241,12 @@ export const ANDROID_APP_LINK_TEXT = "تطبيق سرد لأندرويد";
  * appLinkText: the words of the answer to link to /android.
  */
 export const novelDownloadFaq = (novel, { free = false } = {}) => {
-  const name = displayNovelTitle(novel?.title);
-  const read = isCompleteNovel(novel)
-    ? `قراءة رواية ${name} كاملة${free ? " مجاناً" : ""}`
-    : `قراءة رواية ${name}${free ? " مجاناً" : ""} ومتابعة فصولها الجديدة`;
+  const { phrase, complete } = novelPhrase(novel);
+  const read = complete
+    ? `قراءة ${phrase} كاملة${free ? " مجاناً" : ""}`
+    : `قراءة ${phrase}${free ? " مجاناً" : ""} ومتابعة فصولها الجديدة`;
   return {
-    question: `هل يمكن تحميل رواية ${name} pdf؟`,
+    question: `هل يمكن تحميل ${phrase} pdf؟`,
     answer: `لا يوفّر سرد ملفات pdf، لكن يمكنك ${read} على موقع سرد، وتحميلها في ${ANDROID_APP_LINK_TEXT} لتقرأها بدون إنترنت.`,
     appLinkText: ANDROID_APP_LINK_TEXT,
   };
@@ -291,17 +306,16 @@ const storyText = (texts, novelName) => {
 };
 
 /**
- * A chapter page's meta description: «{chapter} من رواية {novel} بقلم {writer}: {the story's first words}…», skipping
- * the author's notes before the story. A chapter titled with no letters («.») is «الفصل {position}». Locked, or with
- * no story text: «… على سرد.» and the novel's summary (or what the chapter says).
- * novel: the API's novel; title, position (1-based): the chapter's; texts: chapterTexts(chapter.paragraphs).
+ * A chapter page's meta description: «{chapter} من رواية {novel}: {the story's first words}…», skipping the author's
+ * notes before the story; no writer (see novelTitle), so more of the chapter's own text fits. A chapter titled with no
+ * letters («.») is «الفصل {position}». Locked, or with no story text: «… على سرد.» and the novel's summary (or what the
+ * chapter says). novel: the API's novel; title, position (1-based): the chapter's; texts: chapterTexts(chapter.paragraphs).
  */
 export const chapterDescription = ({ novel, title, position, texts = [], locked = false }) => {
-  const name = displayNovelTitle(novel?.title);
-  const writer = writerName(novel?.author?.displayName);
+  const { name, phrase } = novelPhrase(novel);
   const chapterName = stripDecoration(title);
   const label = countLetters(chapterName) ? chapterName : position ? `الفصل ${position}` : "فصل";
-  const lead = `${label} من رواية ${name}${writer ? ` بقلم ${writer}` : ""}`;
+  const lead = `${label} من ${phrase}`;
   const story = locked ? "" : storyText(texts, name);
   if (story) return clip(`${lead}: ${story}`, DESCRIPTION_MAX);
   const said = locked ? "" : texts.filter((text) => countLetters(text) >= 3).join(" ");

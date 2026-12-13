@@ -76,7 +76,7 @@ const HOME_LIST_SIZE = 12;
 const NOVEL_LIST_PAGE_SIZE = 1000; // the API's maximum for GET /api/novel
 const WIKI_LIST_SIZE = 100;
 const PROFILE_NOVELS = 50;
-const AUTHOR_NOVEL_LINKS = 12; // «من أعمال الكاتب» on a novel page
+const AUTHOR_NOVEL_LINKS = 12; // «روايات أخرى نشرها …» on a novel page
 const SIMILAR_NOVEL_LINKS = 6; // «روايات مشابهة»
 
 // Every public novel (novelCatalog) is kept at the edge under this address of the site's own host, which no route
@@ -116,7 +116,7 @@ export default {
 
     const og = url.pathname.match(/^\/api\/og\/novel\/([^/]+)$/);
     if (og) {
-      return withCache(url, ctx, OG_CACHE_SECONDS, () => renderOgImage(og[1], env));
+      return withCache(url, ctx, OG_CACHE_SECONDS, () => renderOgImage(og[1], env, ctx));
     }
 
     const isCrawler = CRAWLER.test(request.headers.get('user-agent') || '');
@@ -256,38 +256,63 @@ async function novelCatalog(env, ctx) {
   return catalog;
 }
 
+const MISSING = { missing: true };
+
 /**
- * A renamed novel. A rename gives the novel a new slug and the API forgets the old one, but a slug's first five
- * characters are its id's and never change (`<5 hex>-<title>`). When exactly one public novel has the requested slug's
- * prefix: one 301 to its current page (the same chapter's, for a chapter), query kept. The catalog only finds the id;
- * the current slug comes fresh from the API by id, so a catalog an hour old can't send anyone to a slug that was just
- * replaced; a chapter is checked with the API too. Anything else (no or several matches, a draft, the API's own slug, a
- * chapter the novel doesn't have): 404.
+ * The current novel behind a slug the API doesn't know: a renamed novel. A rename gives the novel a new slug and the
+ * API forgets the old one, but a slug's first five characters are its id's and never change (`<5 hex>-<title>`). The
+ * catalog only finds the id (exactly one public novel with that prefix); the novel itself comes fresh from the API by
+ * id, so a catalog an hour old can't lead to a slug that was just replaced.
+ * { novel } when found; MISSING when there is no such novel (no or several matches, a draft, the API's own slug: the
+ * caller's 404); null when the API failed (no catalog, or the call by id failed with no answer, a 5xx or another
+ * status that isn't 400/404), so the caller can fall back rather than answer a 404 for a novel that exists.
  */
-async function renamedNovel(rawSlug, chapterId, url, env, ctx) {
+async function novelForOldSlug(rawSlug, env, ctx) {
   const requested = safeDecode(rawSlug).trim();
   const prefix = requested.slice(0, 6).toLowerCase();
   if (!/^[0-9a-f]{5}-$/.test(prefix)) {
-    return notFound();
+    return MISSING;
   }
   const catalog = await novelCatalog(env, ctx);
-  const matches = (catalog?.novels || []).filter((n) => n.slug.slice(0, 6).toLowerCase() === prefix);
+  if (!catalog) {
+    return null;
+  }
+  const matches = catalog.novels.filter((n) => n.slug.slice(0, 6).toLowerCase() === prefix);
   if (matches.length !== 1) {
-    return notFound();
+    return MISSING;
   }
-  const [novel] = matches;
-  const current = await getJson(env, `/api/novel/by-id/${novel.id}`);
-  const slug = current.data?.slug;
-  if (!slug || current.data.isDraft || String(current.data.id).toLowerCase() !== novel.id || slug === requested) {
-    return notFound();
+  const [match] = matches;
+  const current = await getJson(env, `/api/novel/by-id/${match.id}`);
+  if (!current.data) {
+    return isMissing(current.status) ? MISSING : null;
   }
+  const novel = current.data;
+  if (!novel.slug || novel.isDraft || String(novel.id).toLowerCase() !== match.id || novel.slug === requested) {
+    return MISSING;
+  }
+  return { novel };
+}
 
-  let target = `${SITE}${novelPath(slug)}`;
+/**
+ * A renamed novel's old address (novelForOldSlug): one 301 to its current page (the same chapter's, for a chapter,
+ * checked with the API), query kept. No such novel or chapter: 404. The API failing on the way: null, so the request
+ * goes to the app (as when the API fails for any page) instead of telling crawlers a real page is gone.
+ */
+async function renamedNovel(rawSlug, chapterId, url, env, ctx) {
+  const found = await novelForOldSlug(rawSlug, env, ctx);
+  if (!found) {
+    return null;
+  }
+  if (found.missing) {
+    return notFound();
+  }
+  const { novel } = found;
+  let target = `${SITE}${novelPath(novel.slug)}`;
   if (chapterId) {
     const id = chapterId.toLowerCase();
-    const chapter = await getJson(env, `/api/novel/${novel.id}/chapter/${id}`);
+    const chapter = await getJson(env, `/api/novel/${String(novel.id).toLowerCase()}/chapter/${id}`);
     if (!chapter.data) {
-      return notFound();
+      return isMissing(chapter.status) ? notFound() : null;
     }
     target += `/chapter/${id}`;
   }
@@ -305,10 +330,10 @@ function fnv1a(text) {
 }
 
 /**
- * Links from a novel page to other novels with published chapters: the same author's other novels (newest first) and
- * a handful that share its genres, the main genre first. The similar ones are picked in an order seeded by the novel's
- * id, so the links spread over the whole genre instead of all pointing at the same few novels, and stay put between
- * renders.
+ * Links from a novel page to other novels with published chapters: the other novels the same account published (newest
+ * first; the account is often an uploader, so the page says «نشرها», not «الكاتب»), and a handful that share its
+ * genres, the main genre first. The similar ones are picked in an order seeded by the novel's id, so the links spread
+ * over the whole genre instead of all pointing at the same few novels, and stay put between renders.
  */
 function relatedNovels(catalog, novel) {
   const id = String(novel.id).toLowerCase();
@@ -804,7 +829,7 @@ async function renderNovel(slug, url, env, ctx) {
   const firstGenre = genres[0];
   const novelLinks = (heading, list) => (list.length
     ? `<section>
-      <h2>${heading}</h2>
+      <h2>${escapeHtml(heading)}</h2>
       <ul>
 ${list.map((n) => `        <li><a href="${novelPath(n.slug)}">${escapeHtml(displayNovelTitle(n.title))}</a></li>`).join('\n')}
       </ul>
@@ -817,8 +842,9 @@ ${list.map((n) => `        <li><a href="${novelPath(n.slug)}">${escapeHtml(displ
 
   return html({
     title: novelTitle(novel),
-    // Link previews show og:title and og:description under the image, which carries no text.
-    ogTitle: author ? `${shownTitle} - ${author}` : shownTitle,
+    // Link previews show og:title and og:description under the image, which carries no text. The novel's name only: the
+    // account shown is often the uploader's, not the writer's.
+    ogTitle: shownTitle,
     description: novelDescription(novel, { free }),
     url: pageUrl,
     image: { url: image, type: 'image/jpeg', width: 1200, height: 630, alt: `غلاف رواية ${novel.title}` },
@@ -848,7 +874,7 @@ ${list.map((n) => `        <li><a href="${novelPath(n.slug)}">${escapeHtml(displ
       <h2>${escapeHtml(faq.question)}</h2>
       <p>${faqAnswer}</p>
     </section>
-    ${novelLinks('من أعمال الكاتب', related.byAuthor)}
+    ${novelLinks(`روايات أخرى نشرها ${author || novel.author?.userName || ''}`.trim(), related.byAuthor)}
     ${novelLinks('روايات مشابهة', related.similar)}
   </main>`,
   });
@@ -1404,10 +1430,16 @@ function latest(values) {
 // cover, so a new cover is a new cache entry for Cloudflare and for Facebook/WhatsApp.
 const STANDARD_COVER = /\/novel-covers\/[0-9a-fA-F-]{36}\/([0-9a-f]{32})\/[1-9][0-9]{1,3}\.webp$/;
 
-async function renderOgImage(slug, env) {
-  const { status, data: novel } = await getJson(env, `/api/novel/${slug}`);
-  if (status === 404) {
-    return new Response('Novel not found', { status: 404 });
+async function renderOgImage(slug, env, ctx) {
+  const lookup = await getJson(env, `/api/novel/${slug}`);
+  let novel = lookup.data;
+  if (lookup.status === 404) {
+    // An old slug of a renamed novel (in links shared before the rename): the current novel's image, without a hop.
+    const found = await novelForOldSlug(slug, env, ctx);
+    if (found?.missing) {
+      return new Response('Novel not found', { status: 404 });
+    }
+    novel = found?.novel ?? null;
   }
   if (!novel) {
     // The API is down or failing: stand in with the default image, briefly (not for the week a real image gets).

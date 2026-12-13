@@ -45,7 +45,7 @@ test("displayed titles drop the status authors write into them, never anything e
     ["لا توجد إشارة | NO SIGNAL", "لا توجد إشارة | NO SIGNAL"],
     ["قلبي اختار الخطأ؟", "قلبي اختار الخطأ؟"],
     ["الحقيقه (غموض)", "الحقيقه (غموض)"],
-    ["( مكتملة )", "( مكتملة )"], // nothing would be left: the stored title
+    ["( مكتملة )", "(مكتملة)"], // nothing would be left: the stored title, tidied
     ["💫", "💫"],
   ];
   for (const [stored, shown] of cases) assert.equal(displayNovelTitle(stored), shown, stored);
@@ -73,17 +73,28 @@ test("novel title tags: «رواية … كاملة» only when complete, «قر
     const t = novelTitle(novel);
     assert.ok(t.length <= 60 && !/pdf/i.test(t) && t.startsWith("رواية "), t);
   }
+  // Never «رواية رواية» and never a second «كاملة»: a title that is only a status keeps the stored title.
+  assert.equal(novelTitle({ title: "رواية (مكتملة)", status: "Ongoing" }), "رواية (مكتملة) - قراءة وتحميل | سرد");
+  assert.equal(novelTitle({ title: "( مكتملة )", status: "Completed" }), "رواية (مكتملة) - قراءة وتحميل | سرد");
+  assert.equal(novelTitle({ title: "رواية حب", status: "Completed" }), "رواية حب كاملة - قراءة وتحميل | سرد");
+  assert.equal(novelDownloadFaq({ title: "رواية (مكتملة)", status: "Completed" }).question, "هل يمكن تحميل رواية (مكتملة) pdf؟");
+  // No writer in any title, description or answer (the account shown is often the uploader's).
+  const novel = { title: "قلب واحد", status: "Completed", author: { displayName: "كاتب هـ" }, summary: "حب." };
+  for (const text of [novelTitle(novel), novelDescription(novel, { free: true }), novelDownloadFaq(novel).answer,
+    chapterDescription({ novel, title: "فصل", position: 1, texts: ["نص الفصل الأول من القصة."] })]) {
+    assert.equal(/بقلم|كاتب هـ/.test(text), false, text);
+  }
 });
 
 test("novel descriptions name both intents honestly and stay within 160 characters", () => {
   const novel = { title: "مدينة الضباب (مكتملة)", status: "Completed", author: { displayName: "♡ 𝓛𝓪𝔂𝓪𝓵𝓲 ♡" }, summary: "<p>حكاية حب</p> في مدينة لا ينقشع عنها الضباب. ".repeat(6) };
   const free = novelDescription(novel, { free: true });
-  assert.ok(free.startsWith("اقرأ رواية مدينة الضباب كاملة بقلم Layali مجاناً على سرد، أو حمّلها في تطبيق سرد واقرأها بدون إنترنت. حكاية حب في مدينة"), free);
+  assert.ok(free.startsWith("اقرأ رواية مدينة الضباب كاملة مجاناً على سرد، أو حمّلها في التطبيق لتقرأها بدون إنترنت. حكاية حب في مدينة"), free);
   assert.ok(free.length <= 160 && free.endsWith("…"), free);
   assert.equal(free.includes("<p>"), false);
-  // Not free (a locked chapter) and not complete: neither word; no writer: no «بقلم».
+  // Not free (a locked chapter) and not complete: neither word.
   const plain = novelDescription({ title: "قلب واحد", status: "Ongoing", summary: "حب." });
-  assert.equal(plain, "اقرأ رواية قلب واحد على سرد، أو حمّلها في تطبيق سرد واقرأها بدون إنترنت. حب.");
+  assert.equal(plain, "اقرأ رواية قلب واحد على سرد، أو حمّلها في التطبيق لتقرأها بدون إنترنت. حب.");
 });
 
 test("the download question has an honest answer that matches the novel's status", () => {
@@ -102,16 +113,16 @@ test("chapter descriptions skip the author's notes and start with the story", ()
     "عدلت الابكوت واني امشي ببتسامه، اخذت نفس مرتاحه من هم ثقيل على كتوفي.", "..", "قاطع افكاري صوت بنيه مريضه."];
   assert.equal(
     chapterDescription({ novel, title: "Part 1", position: 2, texts }),
-    "Part 1 من رواية جنون العقلاء بقلم نورالدين: عدلت الابكوت واني امشي ببتسامه، اخذت نفس مرتاحه من هم ثقيل على كتوفي. قاطع افكاري صوت بنيه مريضه."
+    "Part 1 من رواية جنون العقلاء: عدلت الابكوت واني امشي ببتسامه، اخذت نفس مرتاحه من هم ثقيل على كتوفي. قاطع افكاري صوت بنيه مريضه."
   );
   // A long first paragraph is story even when it has a greeting in it.
   const greeting = `مرحبا يا سارة، قالها وهو يغلق الباب خلفه ${"ثم جلس صامتاً ينظر إلى النافذة طويلاً ".repeat(6)}`;
-  assert.ok(chapterDescription({ novel, title: "الفصل الأول", position: 1, texts: [greeting] }).startsWith("الفصل الأول من رواية جنون العقلاء بقلم نورالدين: مرحبا يا سارة"));
+  assert.ok(chapterDescription({ novel, title: "الفصل الأول", position: 1, texts: [greeting] }).startsWith("الفصل الأول من رواية جنون العقلاء: مرحبا يا سارة"));
   // A title without letters: the chapter's position.
-  assert.ok(chapterDescription({ novel, title: ".", position: 43, texts: [".."] }).startsWith("الفصل 43 من رواية جنون العقلاء بقلم نورالدين على سرد. ملخص الرواية."));
+  assert.ok(chapterDescription({ novel, title: ".", position: 43, texts: [".."] }).startsWith("الفصل 43 من رواية جنون العقلاء على سرد. ملخص الرواية."));
   // Only notes: what the chapter says. Locked: the novel's summary, nothing of the chapter.
-  assert.equal(chapterDescription({ novel, title: "إعلان", position: 1, texts: ["لا تنسوا التصويت"] }), "إعلان من رواية جنون العقلاء بقلم نورالدين على سرد. لا تنسوا التصويت");
-  assert.equal(chapterDescription({ novel, title: "الفصل 9", position: 9, texts: ["سر"], locked: true }), "الفصل 9 من رواية جنون العقلاء بقلم نورالدين على سرد. ملخص الرواية.");
+  assert.equal(chapterDescription({ novel, title: "إعلان", position: 1, texts: ["لا تنسوا التصويت"] }), "إعلان من رواية جنون العقلاء على سرد. لا تنسوا التصويت");
+  assert.equal(chapterDescription({ novel, title: "الفصل 9", position: 9, texts: ["سر"], locked: true }), "الفصل 9 من رواية جنون العقلاء على سرد. ملخص الرواية.");
   assert.ok(chapterDescription({ novel, title: "طويل", position: 1, texts: ["كلمة ".repeat(100)] }).length <= 160);
 });
 
@@ -141,7 +152,9 @@ test("a novel page has the new title and description, the download answer, and l
     assert.equal(response.status, 200);
     assert.equal(title(html), "رواية ثورة في العالم المظلم - قراءة وتحميل | سرد");
     assert.equal(meta(html, "description"), novelDescription(revolution, { free: true }));
-    assert.equal(meta(html, "og:title"), "ثورة في العالم المظلم - أوريل");
+    assert.equal(meta(html, "og:title"), "ثورة في العالم المظلم");
+    // The visible byline stays as the app shows it; titles, descriptions and the answer name no writer.
+    assert.equal(/بقلم أوريل/.test(meta(html, "description") + title(html)), false);
     assert.equal(canonical(html), `${SITE}${novelUrl(revolution)}`);
     assert.equal(response.headers.get("X-Robots-Tag"), "index, follow, max-image-preview:large");
     assert.ok(html.includes("<p>الحالة: مستمرة</p>"));
@@ -154,7 +167,8 @@ test("a novel page has the new title and description, the download answer, and l
     const section = (heading) => html.match(new RegExp(`<h2>${heading}</h2>\\s*<ul>([\\s\\S]*?)</ul>`))?.[1] ?? "";
     const links = (part) => [...part.matchAll(/href="([^"]+)"/g)].map((m) => decodeURIComponent(m[1]));
     // The same author's other novel (user names compared without case).
-    assert.deepEqual(links(section("من أعمال الكاتب")), [`/novel/${sameAuthor.slug}`]);
+    assert.deepEqual(links(section("روايات أخرى نشرها أوريل")), [`/novel/${sameAuthor.slug}`]);
+    assert.equal(html.includes("من أعمال الكاتب"), false);
     // Similar: the main genre (fantasy) first, then the other genres; never the author's own, a novel without chapters,
     // or one that shares no genre.
     assert.deepEqual(links(section("روايات مشابهة")), [`/novel/${fantasy.slug}`, `/novel/${mystery.slug}`]);
@@ -190,7 +204,7 @@ test("chapter pages: the description starts with the story; a chapter without te
     const page = await call(novelUrl(revolution, story.id));
     const html = await page.text();
     assert.equal(page.status, 200);
-    assert.equal(meta(html, "description"), "الفصل الأول من رواية ثورة في العالم المظلم بقلم أوريل: كان المطر يهطل على المدينة القديمة حين فتح سالم الباب للمرة الأخيرة، ولم يكن يعرف أن الرسالة التي في…");
+    assert.equal(meta(html, "description"), "الفصل الأول من رواية ثورة في العالم المظلم: كان المطر يهطل على المدينة القديمة حين فتح سالم الباب للمرة الأخيرة، ولم يكن يعرف أن الرسالة التي في جيبه ستغير كل…");
     assert.equal(page.headers.get("X-Robots-Tag"), "index, follow, max-image-preview:large");
     // Prev/next links stay.
     assert.ok(html.includes(`<a rel="next" href="${novelUrl(revolution)}/chapter/${thin.id}">`));
@@ -199,10 +213,33 @@ test("chapter pages: the description starts with the story; a chapter without te
     const emptyHtml = await empty.text();
     assert.equal(empty.status, 200);
     assert.equal(empty.headers.get("X-Robots-Tag"), "noindex, follow");
-    assert.ok(meta(emptyHtml, "description").startsWith("الفصل 2 من رواية ثورة في العالم المظلم بقلم أوريل على سرد."));
+    assert.ok(meta(emptyHtml, "description").startsWith("الفصل 2 من رواية ثورة في العالم المظلم على سرد."));
 
     const center = await call(novelUrl(revolution, centered.id));
     assert.equal(center.headers.get("X-Robots-Tag"), "index, follow, max-image-preview:large");
-    assert.ok(meta(await center.text(), "description").startsWith("الجزء الثاني من رواية ثورة في العالم المظلم بقلم أوريل: في صباح اليوم التالي"));
+    assert.ok(meta(await center.text(), "description").startsWith("الجزء الثاني من رواية ثورة في العالم المظلم: في صباح اليوم التالي"));
+  } finally { api.restore(); }
+});
+
+test("the chapter body (PR #53) and chapterTexts read the same paragraphs, so the description and the thin rule match the page", async () => {
+  const id = "9a9a9a9a-0000-4000-8000-000000000001";
+  const paragraphs = [
+    { orderIndex: 3, contentType: "image", content: "https://img.test/map.webp", caption: "خريطة المملكة القديمة" },
+    { orderIndex: 0, contentType: "center", content: "<p>الجزء الأول</p>" },
+    { orderIndex: 1, contentType: "text", content: "<p>كان الليل طويلاً <strong>والمدينة</strong> صامتة.</p>" },
+    { orderIndex: 2, contentType: "break", content: "***" },
+    { orderIndex: 4, contentType: "quote", content: "<p>&quot;لا تثق بأحد&quot; قالت العرّافة.</p>" },
+    { orderIndex: 5, contentType: "text", content: "" },
+  ];
+  const novel = { ...NOVELS.fantasy, chapters: [{ id, title: "البداية", paragraphs }] };
+  const api = fakeApi([novel]);
+  try {
+    const html = await (await call(novelUrl(novel, id))).text();
+    const article = html.match(/<article>([\s\S]*?)<\/article>/)[1];
+    // The chapter's paragraphs (the «من رواية …» line has links, so it isn't matched).
+    const body = [...article.matchAll(/<p>([^<]*)<\/p>/g)].map((m) => m[1])
+      .map((p) => p.replace(/&quot;/g, '"').replace(/&amp;/g, "&").replace(/\s+/g, " ").trim());
+    assert.deepEqual(body, chapterTexts(paragraphs));
+    assert.deepEqual(body, ["الجزء الأول", "كان الليل طويلاً والمدينة صامتة.", "خريطة المملكة القديمة", '"لا تثق بأحد" قالت العرّافة.']);
   } finally { api.restore(); }
 });

@@ -48,13 +48,13 @@ for bad slugs, `noindex` headers, self-canonicals, valid JSON-LD on every page t
 | Item | Done | Still open |
 | --- | --- | --- |
 | P1-2 | Worker: an old slug (and its chapters) is one 301 to the current page for crawlers, found by the slug's id prefix (`worker-and-routes.md`) | People: the app's lookup (`spa-followups.md` §5a); optionally a backend prefix endpoint |
-| P1-3 | `novelTitle` / `novelDescription` / `displayNovelTitle` in `src/utils/seo.js`, used by the worker; «قراءة وتحميل» in the title, the download question and answer on the page, a status line | The app's novel page (§5b). Novels whose title says «مكتملة»/«كاملة» but whose `status` is Ongoing lose that word: their status should be set to Completed |
+| P1-3 | `novelTitle` / `novelDescription` / `displayNovelTitle` in `src/utils/seo.js`, used by the worker; «كاملة» when the status or the author's title says complete; «قراءة وتحميل» in the title; no writer in titles, descriptions or the answer (people search the novel's name, and the account shown is often the uploader); the download question and answer on the page, a status line | The app's novel page (§5b) |
 | P2-1 | AI search and answer crawlers in `CRAWLER`; `public/llms.txt` rewritten | The Cloudflare rule for PerplexityBot (`cloudflare-settings.md` §3, the lead applies it) |
 | P2-2 | `chapterDescription` (author's notes skipped) | Novel-first chapter titles (not changed); the app (§5c) |
 | P2-3 | `noindex, follow` for novels without chapters and chapters under 50 letters (`indexing-decisions.md`) | Thin chapters out of the sitemap (backend); the profile rule |
 | P2-5 | Genre titles, descriptions and intros (`src/content/genre-pages.js`), shared with the app's titles | Longer intros with novel links, cover thumbnails, the app's intro and tags (§5d) |
-| P2-6 | «من أعمال الكاتب» and «روايات مشابهة» on the worker's novel pages; chapter prev/next already existed | «اقرأ أيضاً» on chapter pages; the app (§5b) |
-| P2-7 | `Organization` (logo, `sameAs` the Google Play listing) on `/`, `SoftwareApplication` on `/android` | Official social accounts once the site links them; the «عن سرد» page; the app (§5e) |
+| P2-6 | «روايات أخرى نشرها {account}» and «روايات مشابهة» on the worker's novel pages; chapter prev/next already existed | «اقرأ أيضاً» on chapter pages; the app (§5b) |
+| P2-7 | `Organization` (logo, `sameAs` the Google Play listing) on `/` | `SoftwareApplication` on `/android` once the page shows a real rating (without one Search Console reports an invalid app item); official social accounts once the site links them; the «عن سرد» page; the app (§5e) |
 
 ## P1 (next 1 to 2 weeks)
 
@@ -154,6 +154,7 @@ summary:
 | P3-10 | Make robots.txt and the worker agree for PetalBot and Baiduspider (blocked in the managed robots block, rendered for by the worker) | `/robots.txt` | Cloudflare managed robots or the worker |
 | P3-11 | Image sitemap entries for covers; covers on home and genre crawler pages | Home and genre crawler HTML have no `<img>` | worker |
 | P3-12 | Schema details: `publisher` and `isAccessibleForFree` on `Book`, `dateModified` on `Chapter`, `BookSeries` once a series field exists | JSON-LD on novel and chapter pages | worker (+ backend series field) |
+| P3-13 | A work-type field chosen by the uploader («رواية» or «كتاب»), with titles, descriptions and the download question following it («كتاب {title}» instead of «رواية {title}»). Uploaders post more than novels, so a fixed list of works would go stale | Classical non-fiction such as «إعلام الموقعين», «البخلاء» or «رحلة ابن بطوطة» is titled «رواية …» | backend + worker + shared helper + authoring UI |
 
 ## Re-check after shipping
 
