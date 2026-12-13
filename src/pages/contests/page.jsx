@@ -1,6 +1,5 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import Header from '../../components/common/Header';
 import { Trophy, Calendar, ChevronLeft, Sparkles } from 'lucide-react';
 
 // Contest data - can be moved to API later
@@ -69,7 +68,6 @@ const getStatusBadge = (status) => {
 const ContestsPage = () => {
   return (
     <div className="min-h-screen bg-[#1E1E1E]" dir="rtl">
-      <Header />
 
       {/* Hero Section */}
       <div className="bg-gradient-to-br from-[#2C2C2C] to-[#1E1E1E] py-16 px-4">
@@ -88,7 +86,7 @@ const ContestsPage = () => {
       </div>
 
       {/* Contests Grid */}
-      <main className="max-w-6xl mx-auto px-4 py-12">
+      <div className="max-w-6xl mx-auto px-4 py-12">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {contests.map((contest) => {
             const statusBadge = getStatusBadge(contest.status);
@@ -173,7 +171,7 @@ const ContestsPage = () => {
             </p>
           </div>
         )}
-      </main>
+      </div>
 
       {/* Footer Spacer for Mobile Nav */}
       <div className="h-20 md:h-0" />

@@ -1,7 +1,6 @@
 import { useState, useEffect } from "react";
 import { useParams, Link, useNavigate } from "react-router-dom";
 import { Loader2, MoreVertical, Trash2 } from "lucide-react";
-import Header from "../../components/common/Header";
 import StarRating from "../../components/common/StarRating";
 import GenreBadge from "../../components/common/GenreBadge";
 import UpdateReadingListModal from "../../components/profile/UpdateReadingListModal";
@@ -21,7 +20,6 @@ import { clip } from "../../utils/seo";
 const ReadingListPage = () => {
   const { username, listId } = useParams();
   const navigate = useNavigate();
-  const [selectedNovel, setSelectedNovel] = useState(null);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [openMenuNovelId, setOpenMenuNovelId] = useState(null);
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
@@ -136,7 +134,6 @@ const ReadingListPage = () => {
   if (isLoading) {
     return (
       <div className="min-h-screen" style={{ backgroundColor: "#2C2C2C" }}>
-        <Header />
         <div className="flex items-center justify-center min-h-[60vh]">
           <Loader2 className="h-12 w-12 animate-spin text-white" />
         </div>
@@ -149,7 +146,6 @@ const ReadingListPage = () => {
     return (
       <div className="min-h-screen" style={{ backgroundColor: "#2C2C2C" }}>
         <PageMeta title="قائمة القراءة | سرد" robots="noindex" />
-        <Header />
         <div className="flex items-center justify-center min-h-[60vh]">
           <p className="text-white noto-sans-arabic-medium text-xl">
             حدث خطأ في تحميل القائمة
@@ -163,7 +159,6 @@ const ReadingListPage = () => {
     return (
       <div className="min-h-screen" style={{ backgroundColor: "#2C2C2C" }}>
         <PageMeta title="القائمة غير موجودة | سرد" robots="noindex" />
-        <Header />
         <div className="flex items-center justify-center min-h-[60vh]">
           <p className="text-white noto-sans-arabic-medium text-xl">
             القائمة غير موجودة
@@ -180,7 +175,6 @@ const ReadingListPage = () => {
         description={clip(listData.description) || `قائمة قراءة «${listData.name}» على سرد.`}
         path={`/reading-list/${listId}`}
       />
-      <Header />
 
       {/* Return to Profile Button - Only show if username is in URL */}
       {username && (

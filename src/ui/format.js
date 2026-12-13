@@ -34,16 +34,31 @@ const toNumber = (value) => {
   return Number.isFinite(number) ? number : 0;
 };
 
+/** A number to write, or null when there is none (null, undefined, "", not a number): written as nothing, not «0». */
+const present = (value) => {
+  if (value === null || value === undefined || value === "") return null;
+  const number = Number(value);
+  return Number.isFinite(number) ? number + 0 : null; // + 0 turns -0 into 0 (Intl would write «-0»)
+};
+
+// Below zero, a true minus sign «−» (U+2212), as the app writes a balance: «−150».
+const MINUS = "\u2212";
+const signed = (number, write) => (number < 0 ? `${MINUS}${write(-number)}` : write(number));
+
 /** Counts from here on are written compactly. */
 export const COMPACT_FROM = 1000;
 
-/** A whole number, grouped: «1,250». */
-export const formatNumber = (value) => numbers.format(toNumber(value));
+/** A whole number, grouped: «1,250», «−150». Nothing for a missing value. */
+export const formatNumber = (value) => {
+  const number = present(value);
+  return number === null ? "" : signed(number, (n) => numbers.format(n));
+};
 
-/** A count that can grow large: «999», then «1.2 ألف», «1.25 مليون». */
+/** A count that can grow large: «999», then «1.2 ألف», «1.25 مليون». Nothing for a missing value. */
 export const formatCompact = (value) => {
-  const number = toNumber(value);
-  return Math.abs(number) < COMPACT_FROM ? numbers.format(number) : compacts.format(number);
+  const number = present(value);
+  if (number === null) return "";
+  return signed(number, (n) => (n < COMPACT_FROM ? numbers.format(n) : compacts.format(n)));
 };
 
 /** A review score with one decimal: «4.5», «4.0». */
@@ -57,6 +72,15 @@ export const formatDate = (value) => {
   let time = NaN;
   if (value instanceof Date) time = value.getTime();
   else if (typeof value === "number") time = value;
-  else if (value) time = Date.parse(toUtcIso(value) ?? "");
-  return Number.isFinite(time) ? dates.format(time) : "";
+  // .NET's default date ("0001-01-01T00:00:00") is how the API says "no date".
+  else if (value && !String(value).startsWith("0001-01-01")) time = Date.parse(toUtcIso(value) ?? "");
+  if (!Number.isFinite(time)) return "";
+  try {
+    return dates.format(time);
+  } catch {
+    return ""; // beyond the range a Date can hold
+  }
 };
+
+/** formatDate for inside a sentence: no-break spaces, so the day, month and year stay on one line (the app's). */
+export const formatDateInline = (value) => formatDate(value).replace(/ /g, "\u00A0");

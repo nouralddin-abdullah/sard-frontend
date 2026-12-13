@@ -2,9 +2,15 @@ import { useCallback, useId, useLayoutEffect, useRef, useState } from "react";
 import { cx } from "../utils/cx";
 import Anchor from "./Anchor";
 import CountBadge from "./CountBadge";
+import { formatNumber } from "./format";
 import { rovingIndex } from "./keys";
 import { scrollBehavior } from "./useMediaQuery";
 import { edgeFade, useScrollEdges } from "./useScrollEdges";
+
+const hasCount = (item) => item.count !== undefined && item.count !== null;
+// The count badge is decorative, so a tab with a count is named with it: «الفصول، 14» (the visible label comes first).
+const tabName = (item) =>
+  hasCount(item) && typeof item.label === "string" ? `${item.label}، ${formatNumber(item.count)}` : undefined;
 
 const TAB =
   "relative inline-flex h-12 shrink-0 items-center gap-2 whitespace-nowrap px-4 text-title-sm state-layer focus-visible:-outline-offset-2";
@@ -91,8 +97,10 @@ const Tabs = ({ label, items, value, onChange, children, className }) => {
         className={selected ? "font-extrabold text-on-surface" : "font-medium text-on-surface-variant"}
       >
         {item.label}
+        {/* A label that isn't plain text can't go in aria-label (tabName): its count is read from here. */}
+        {hasCount(item) && !tabName(item) && <span className="sr-only">، {formatNumber(item.count)}</span>}
       </span>
-      {item.count !== undefined && item.count !== null && <CountBadge count={item.count} tone="neutral" />}
+      {hasCount(item) && <CountBadge count={item.count} tone="neutral" />}
     </>
   );
 
@@ -123,6 +131,7 @@ const Tabs = ({ label, items, value, onChange, children, className }) => {
                   tabs.current[index] = element;
                 }}
                 href={item.href}
+                aria-label={tabName(item)}
                 aria-current={selected ? "page" : undefined}
                 className={TAB}
               >
@@ -151,6 +160,7 @@ const Tabs = ({ label, items, value, onChange, children, className }) => {
               type="button"
               role="tab"
               id={tabId(item)}
+              aria-label={tabName(item)}
               aria-selected={selected}
               aria-controls={selected && children ? panelId : undefined}
               tabIndex={selected || (selectedIndex === -1 && index === 0) ? 0 : -1}

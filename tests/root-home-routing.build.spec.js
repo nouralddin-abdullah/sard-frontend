@@ -99,13 +99,16 @@ test("legacy client routes replace history, render Home, and preserve queries", 
 test("desktop and mobile Home links always target root with exact active state", async ({ page, context, baseURL }) => {
   await signIn(context, baseURL);
   await page.goto("/about");
+  // Desktop: the header's link (the bottom nav is hidden from 1024). Phone: the bottom nav's (the header's links are
+  // hidden below 1024). The current page is marked with aria-current (the shell of Phase 0C).
   const home = page.getByRole("link", { name: "الرئيسية", exact: true });
   await expect(home).toHaveAttribute("href", "/");
+  await expect(home).not.toHaveAttribute("aria-current", "page");
 
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(home).toHaveAttribute("href", "/");
-  await expect(home.locator("p")).not.toHaveClass(/text-\[#4A9EFF\]/);
+  await expect(home).not.toHaveAttribute("aria-current", "page");
   await home.click();
   await expect(page).toHaveURL(/\/$/);
-  await expect(home.locator("p")).toHaveClass(/text-\[#4A9EFF\]/);
+  await expect(home).toHaveAttribute("aria-current", "page");
 });

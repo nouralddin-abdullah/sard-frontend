@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 // A fixed zone east of UTC, so an API date late in the UTC day lands on the next local day. Set before format.js
 // builds its Intl formatters, hence the dynamic import.
 process.env.TZ = "Asia/Riyadh";
-const { formatCompact, formatDate, formatNumber, formatScore } = await import("./format.js");
+const { formatCompact, formatDate, formatDateInline, formatNumber, formatScore } = await import("./format.js");
 
 const NBSP = "\u00A0";
 
@@ -16,9 +16,21 @@ test("formatNumber groups with Western digits", () => {
   assert.equal(formatNumber(987), "987");
   assert.equal(formatNumber(1234567), "1,234,567");
   assert.equal(formatNumber("42"), "42");
-  assert.equal(formatNumber(null), "0");
-  assert.equal(formatNumber(undefined), "0");
-  assert.equal(formatNumber(Number.NaN), "0");
+});
+
+test("a missing number is written as nothing, never as a false «0»", () => {
+  for (const value of [null, undefined, "", Number.NaN, "abc", Infinity]) {
+    assert.equal(formatNumber(value), "", String(value));
+    assert.equal(formatCompact(value), "", String(value));
+  }
+});
+
+test("negatives take a true minus sign «−»", () => {
+  assert.equal(formatNumber(-150), "\u2212150");
+  assert.equal(formatNumber(-1250), "\u22121,250");
+  assert.equal(formatCompact(-1200), `\u22121.2${NBSP}ألف`);
+  assert.equal(formatCompact(-5), "\u22125");
+  assert.equal(formatNumber(-0), "0");
 });
 
 test("formatCompact writes «ألف» from 1,000, with three significant digits as the app does", () => {
@@ -32,7 +44,6 @@ test("formatCompact writes «ألف» from 1,000, with three significant digits 
   assert.equal(formatCompact(123456), `123${NBSP}ألف`);
   assert.equal(formatCompact(1250000), `1.25${NBSP}مليون`);
   assert.equal(formatCompact(0), "0");
-  assert.equal(formatCompact(null), "0");
 });
 
 test("formatCompact never writes the old «الف» and keeps the unit with its number", () => {
@@ -60,4 +71,13 @@ test("formatDate writes the day, the month's name and the year", () => {
   assert.equal(formatDate(null), "");
   assert.equal(formatDate(""), "");
   assert.equal(formatDate("not a date"), "");
+  // .NET's empty date is "no date"; a timestamp beyond what a Date holds doesn't throw.
+  assert.equal(formatDate("0001-01-01T00:00:00"), "");
+  assert.equal(formatDate(1e20), "");
+  assert.equal(formatDate(Number.NaN), "");
+});
+
+test("formatDateInline keeps the date on one line", () => {
+  assert.equal(formatDateInline(new Date(2025, 11, 25, 12)), `25${NBSP}ديسمبر${NBSP}2025`);
+  assert.equal(formatDateInline(null), "");
 });

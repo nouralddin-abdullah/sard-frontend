@@ -1,7 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { Gift, BookOpen, UserPlus, Megaphone, MessageCircle, X, ThumbsUp, Heart, Loader2, Flag } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
-import Header from "../../components/common/Header";
 import { useGetNotifications } from "../../hooks/notification/useGetNotifications";
 import { useMarkNotificationRead } from "../../hooks/notification/useMarkNotificationRead";
 import { useMarkAllNotificationsRead } from "../../hooks/notification/useMarkAllNotificationsRead";
@@ -174,9 +173,8 @@ const NotificationsPage = () => {
 
   return (
     <>
-      <Header />
       <div className="bg-zinc-800 min-h-screen">
-        <main className="container mx-auto px-4 py-8 max-w-3xl">
+        <div className="container mx-auto px-4 py-8 max-w-3xl">
           {/* Header */}
           <div className="flex items-center justify-between mb-6">
             <h1 className="text-white text-3xl font-bold noto-sans-arabic-bold">
@@ -278,7 +276,7 @@ const NotificationsPage = () => {
               )}
             </div>
           )}
-        </main>
+        </div>
       </div>
 
       <ReportModal target={reportTarget} onClose={() => setReportTarget(null)} />

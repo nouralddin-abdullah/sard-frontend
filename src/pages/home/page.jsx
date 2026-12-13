@@ -3,7 +3,6 @@ import { Link } from "react-router-dom";
 import { Swiper, SwiperSlide } from "swiper/react";
 import { Navigation, Pagination, Autoplay, EffectCoverflow, EffectCards } from "swiper/modules";
 import { TrendingUp, Clock, Eye, Star, Sparkles, Crown, BookOpen } from "lucide-react";
-import Header from "../../components/common/Header";
 import AddNovelToReadingListModal from "../../components/novel/AddNovelToReadingListModal";
 import AuthRequiredModal from "../../components/common/AuthRequiredModal";
 import GenreShowcase from "../../components/home/GenreShowcase";
@@ -146,9 +145,8 @@ const HomePage = () => {
   return (
     <div className="min-h-screen bg-[#1C1C1C]">
         <PageMeta title={HOME_TITLE} description={HOME_DESCRIPTION} path={HOME_PATH} jsonLd={websiteJsonLd()} />
-        <Header />
 
-        <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-20">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-20">
           {/* This Week's Featured Read & More to Discover */}
           <section>
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
@@ -686,7 +684,7 @@ const HomePage = () => {
                 </section>
               );
             })}
-        </main>
+        </div>
 
         {/* Genre Showcase Section */}
         <GenreShowcase />

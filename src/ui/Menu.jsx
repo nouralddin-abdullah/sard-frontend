@@ -5,7 +5,8 @@ import { MenuContext } from "./menu-context";
 import Sheet from "./Sheet";
 import useMediaQuery, { WIDE, supportsPopover } from "./useMediaQuery";
 
-const ITEMS = '[role="menuitem"]';
+// menuitemradio: a choice that stays in the menu (the theme row of the account menu, ThemeControl variant="menu").
+const ITEMS = '[role="menuitem"], [role="menuitemradio"]';
 
 const itemsOf = (menu) => [...(menu?.querySelectorAll(ITEMS) ?? [])];
 const focusItem = (menu, which) => {
@@ -34,7 +35,17 @@ const Menu = ({ label, trigger, children, placement = "bottom-end", className })
   const id = useId();
   const wide = useMediaQuery(WIDE);
   const popover = wide && supportsPopover;
-  const [open, setOpen] = useState(false);
+  // Open in which form: a menu opened as a sheet doesn't count as open once a resize makes it a popover (and back), so
+  // aria-expanded never claims a menu that isn't shown.
+  const mode = popover ? "popover" : "sheet";
+  const [openAs, setOpenAs] = useState(null);
+  const [lastMode, setLastMode] = useState(mode);
+  if (lastMode !== mode) {
+    // The form changed (a resize across 768): the menu closes rather than reappearing in the other form later.
+    setLastMode(mode);
+    setOpenAs(null);
+  }
+  const open = openAs === mode;
   const triggerRef = useRef(null);
   const menuRef = useRef(null);
   const focusOnOpen = useRef("first");
@@ -47,13 +58,13 @@ const Menu = ({ label, trigger, children, placement = "bottom-end", className })
     let stop = null;
     const onToggle = (event) => {
       if (event.newState === "open") {
-        setOpen(true);
+        setOpenAs("popover");
         stop?.();
         stop = anchor(triggerRef.current, menu, { placement });
         focusItem(menu, focusOnOpen.current);
         focusOnOpen.current = "first";
       } else {
-        setOpen(false);
+        setOpenAs(null);
         stop?.();
         stop = null;
       }
@@ -73,7 +84,7 @@ const Menu = ({ label, trigger, children, placement = "bottom-end", className })
         if (restoreFocus) triggerRef.current?.focus();
       } else {
         // The Sheet gives focus back to the trigger when it closes.
-        setOpen(false);
+        setOpenAs(null);
       }
     },
     [popover]
@@ -86,7 +97,7 @@ const Menu = ({ label, trigger, children, placement = "bottom-end", className })
       if (menu?.matches(":popover-open")) focusItem(menu, which);
       else menu?.showPopover();
     } else {
-      setOpen(true);
+      setOpenAs("sheet");
     }
   };
 
@@ -127,8 +138,10 @@ const Menu = ({ label, trigger, children, placement = "bottom-end", className })
         }
         return undefined;
       case "Tab":
-        // Close and let Tab go on from the trigger (the sheet keeps Tab inside itself instead).
-        if (popover) close();
+        // Tab closes the menu (APG). As a popover, Tab then goes on from the trigger; as a sheet, focus goes back to
+        // the trigger (the sheet's own trap would otherwise keep Tab inside it).
+        if (!popover) event.preventDefault();
+        close();
         return undefined;
       default:
         return undefined;
@@ -165,7 +178,7 @@ const Menu = ({ label, trigger, children, placement = "bottom-end", className })
       {popover ? (
         list
       ) : (
-        <Sheet open={open} onClose={() => setOpen(false)} title={label} initialFocus={ITEMS} bodyClassName="pb-2">
+        <Sheet open={open} onClose={() => setOpenAs(null)} title={label} initialFocus={ITEMS}>
           {list}
         </Sheet>
       )}

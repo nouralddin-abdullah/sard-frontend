@@ -20,7 +20,13 @@ import { fileURLToPath } from "node:url";
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 
 /** Files that follow the design system: a folder ending in "/**" means everything under it. */
-const MIGRATED = ["src/ui/**"];
+const MIGRATED = [
+  "src/ui/**",
+  // Phase 0C: the shell (src/ui/layout is under src/ui) and the app files around it.
+  "src/App.jsx",
+  "src/components/common/AppRouter.jsx",
+  "src/utils/routes.jsx",
+];
 
 /** Where italic is part of the content (the chapter reader and editor, §6). None migrated yet. */
 const ITALIC_ALLOWED = [];

@@ -32,7 +32,7 @@ const NovelCover = ({
   return (
     <div
       className={cx(
-        "@container relative isolate overflow-hidden bg-surface-container-highest image-frame",
+        "relative isolate overflow-hidden bg-surface-container-highest image-frame",
         fill ? "size-full" : "aspect-[2/3]",
         rounded,
         className

@@ -8,7 +8,6 @@ import MyNovels from "../../components/profile/MyNovels";
 import Library from "../../components/profile/Library";
 import BadgesList from "../../components/profile/BadgesList";
 import PointsWallet from "../../components/profile/PointsWallet";
-import Header from "../../components/common/Header";
 import profilePicture from "../../assets/profilePicture.webp";
 import { useGetUserByUsername } from "../../hooks/user/useGetUserByUsername";
 import { useGetLoggedInUser } from "../../hooks/user/useGetLoggedInUser";
@@ -171,7 +170,6 @@ const ProfilePage = () => {
   if (isPending) {
     return (
       <>
-        <Header />
         <div className="bg-zinc-800 min-h-screen">
           {/* Loading Banner */}
           <div className="w-full h-80 bg-zinc-700 animate-pulse flex justify-center items-center">
@@ -204,7 +202,6 @@ const ProfilePage = () => {
   return (
     <>
       {profileMeta}
-      <Header />
       <div className="bg-zinc-800 min-h-screen">
         {/* profile image, username */}
         <div

@@ -602,11 +602,76 @@
       "author": "الكاتب",
       "readingNow": "تقرأ الآن",
       "locked": "فصل مقفل",
-      "views": "{{count}} قراءة",
+      "views_zero": "لا قراءات",
+      "views_one": "قراءة واحدة",
+      "views_two": "قراءتان",
+      "views_few": "{{formatted}} قراءات",
+      "views_many": "{{formatted}} قراءة",
+      "views_other": "{{formatted}} قراءة",
       "status": {
         "Ongoing": "مستمرة",
         "Completed": "مكتملة",
         "Hiatus": "متوقفة"
+      }
+    },
+    "shell": {
+      "skipToContent": "تخطَّ إلى المحتوى",
+      "home": "سرد، الصفحة الرئيسية",
+      "mainNav": "التنقل الرئيسي",
+      "nav": {
+        "home": "الرئيسية",
+        "discover": "اكتشف",
+        "library": "المكتبة",
+        "leaderboard": "المتصدرون",
+        "contests": "المسابقات",
+        "notifications": "الإشعارات",
+        "notificationsUnread": "الإشعارات، {{count}} غير مقروءة"
+      },
+      "studio": "استوديو الكتابة",
+      "backToSard": "العودة إلى سرد",
+      "back": "رجوع",
+      "signIn": "دخول",
+      "signInLong": "تسجيل الدخول",
+      "register": "إنشاء حساب",
+      "theme": "المظهر",
+      "account": {
+        "trigger": "قائمة الحساب",
+        "triggerUnread": "قائمة الحساب، {{count}} إشعارات غير مقروءة",
+        "menu": "حسابي",
+        "lists": "قوائمي",
+        "wallet": "المحفظة",
+        "settings": "الإعدادات",
+        "help": "مركز المساعدة",
+        "signOut": "تسجيل الخروج"
+      },
+      "contests": {
+        "menu": "المسابقات",
+        "upcoming": "قادمة",
+        "running": "جارية",
+        "completed": "منتهية",
+        "judgingCriteria": "معايير التحكيم",
+        "winningRules": "قواعد الفوز",
+        "importantNotes": "ملاحظات هامة",
+        "none": "لا توجد مسابقات حاليًا",
+        "loading": "جارٍ تحميل المسابقات…",
+        "error": "تعذّر تحميل المسابقات"
+      },
+      "search": {
+        "suggestions": "اقتراحات البحث",
+        "loading": "جارٍ البحث…",
+        "empty": "لا توجد نتائج",
+        "all": "عرض كل النتائج لـ «{{query}}»"
+      },
+      "footer": {
+        "tagline": "منصة الروايات العربية",
+        "genres": "التصنيفات",
+        "sard": "سرد",
+        "writers": "للكتّاب",
+        "about": "عن سرد",
+        "authorsBenefits": "مزايا المؤلفين",
+        "earnings": "الأرباح",
+        "wiki": "موسوعتي",
+        "copyright": "© 2025 منصة الروايات العربية. جميع الحقوق محفوظة."
       }
     }
   }

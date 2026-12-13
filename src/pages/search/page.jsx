@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { useSearchParams, Link } from "react-router-dom";
 import { Search, SlidersHorizontal, X, Eye, Star } from "lucide-react";
-import Header from "../../components/common/Header";
 import GenreBadge from "../../components/common/GenreBadge";
 import FollowToggle from "../../components/common/FollowToggle";
 import { DEFAULT_AVATAR_SVG } from "../../components/common/SafeImage";
@@ -159,9 +158,8 @@ const SearchPage = () => {
         description="ابحث في روايات سرد وكتّابها."
         robots="noindex, follow"
       />
-      <Header />
 
-        <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
           {/* Search Input Field - Visible on all screen sizes */}
           <form onSubmit={handleSearch} className="mb-6">
             <div className="relative">
@@ -706,7 +704,7 @@ const SearchPage = () => {
               )}
             </div>
           </div>
-        </main>
+        </div>
       </div>
   );
 };

@@ -3,7 +3,6 @@ import { ChevronRight, ThumbsUp, ThumbsDown, Clock, Eye } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import Header from "../../components/common/Header";
 import PageMeta from "../../components/common/PageMeta";
 import { clip } from "../../utils/seo";
 
@@ -11,81 +10,82 @@ import { clip } from "../../utils/seo";
 // app's own index.html instead of the article.
 const ARTICLE_FILES = import.meta.glob("../../docs/**/*.md", { query: "?raw", import: "default" });
 
+// Article metadata mapping
+const articlesMetadata = {
+  "create-account": { 
+    title: "كيفية إنشاء حساب جديد", 
+    category: "البداية",
+    file: "getting-started/create-account.md",
+    views: "15.2K"
+  },
+  "setup-profile": { 
+    title: "إعداد ملفك الشخصي", 
+    category: "البداية",
+    file: "getting-started/setup-profile.md",
+    views: "12.8K"
+  },
+  "recharge-points": { 
+    title: "كيفية شحن النقاط", 
+    category: "المحفظة والنقاط",
+    file: "wallet/recharge-points.md",
+    views: "28.5K"
+  },
+  "use-points": { 
+    title: "استخدام النقاط لفتح الفصول المميزة", 
+    category: "المحفظة والنقاط",
+    file: "wallet/use-points.md",
+    views: "24.1K"
+  },
+  "change-password": { 
+    title: "تغيير كلمة المرور", 
+    category: "الحساب والأمان",
+    file: "security/change-password.md",
+    views: "18.7K"
+  },
+  "rich-text-editor": { 
+    title: "استخدام محرر النصوص المتقدم", 
+    category: "الكتابة والنشر",
+    file: "writing/rich-text-editor.md",
+    views: "22.3K"
+  },
+  "create-reading-lists": { 
+    title: "إنشاء قوائم قراءة جديدة", 
+    category: "قوائم القراءة والمكتبة",
+    file: "reading/create-reading-lists.md",
+    views: "16.4K"
+  },
+  "add-to-lists": { 
+    title: "إضافة روايات إلى قوائمك", 
+    category: "قوائم القراءة والمكتبة",
+    file: "reading/add-to-lists.md",
+    views: "19.2K"
+  },
+  "follow-lists": { 
+    title: "متابعة قوائم القراءة", 
+    category: "قوائم القراءة والمكتبة",
+    file: "reading/follow-lists.md",
+    views: "11.5K"
+  },
+  "manage-library": { 
+    title: "إدارة المكتبة الشخصية", 
+    category: "قوائم القراءة والمكتبة",
+    file: "reading/manage-library.md",
+    views: "14.8K"
+  },
+  "bookmarks": { 
+    title: "استخدام الإشارات المرجعية", 
+    category: "قوائم القراءة والمكتبة",
+    file: "reading/bookmarks.md",
+    views: "13.1K"
+  }
+};
+
 const HelpArticlePage = () => {
   const { articleId } = useParams();
   const [article, setArticle] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  // Article metadata mapping
-  const articlesMetadata = {
-    "create-account": { 
-      title: "كيفية إنشاء حساب جديد", 
-      category: "البداية",
-      file: "getting-started/create-account.md",
-      views: "15.2K"
-    },
-    "setup-profile": { 
-      title: "إعداد ملفك الشخصي", 
-      category: "البداية",
-      file: "getting-started/setup-profile.md",
-      views: "12.8K"
-    },
-    "recharge-points": { 
-      title: "كيفية شحن النقاط", 
-      category: "المحفظة والنقاط",
-      file: "wallet/recharge-points.md",
-      views: "28.5K"
-    },
-    "use-points": { 
-      title: "استخدام النقاط لفتح الفصول المميزة", 
-      category: "المحفظة والنقاط",
-      file: "wallet/use-points.md",
-      views: "24.1K"
-    },
-    "change-password": { 
-      title: "تغيير كلمة المرور", 
-      category: "الحساب والأمان",
-      file: "security/change-password.md",
-      views: "18.7K"
-    },
-    "rich-text-editor": { 
-      title: "استخدام محرر النصوص المتقدم", 
-      category: "الكتابة والنشر",
-      file: "writing/rich-text-editor.md",
-      views: "22.3K"
-    },
-    "create-reading-lists": { 
-      title: "إنشاء قوائم قراءة جديدة", 
-      category: "قوائم القراءة والمكتبة",
-      file: "reading/create-reading-lists.md",
-      views: "16.4K"
-    },
-    "add-to-lists": { 
-      title: "إضافة روايات إلى قوائمك", 
-      category: "قوائم القراءة والمكتبة",
-      file: "reading/add-to-lists.md",
-      views: "19.2K"
-    },
-    "follow-lists": { 
-      title: "متابعة قوائم القراءة", 
-      category: "قوائم القراءة والمكتبة",
-      file: "reading/follow-lists.md",
-      views: "11.5K"
-    },
-    "manage-library": { 
-      title: "إدارة المكتبة الشخصية", 
-      category: "قوائم القراءة والمكتبة",
-      file: "reading/manage-library.md",
-      views: "14.8K"
-    },
-    "bookmarks": { 
-      title: "استخدام الإشارات المرجعية", 
-      category: "قوائم القراءة والمكتبة",
-      file: "reading/bookmarks.md",
-      views: "13.1K"
-    }
-  };
 
   useEffect(() => {
     const loadArticle = async () => {
@@ -161,7 +161,6 @@ const HelpArticlePage = () => {
   if (loading) {
     return (
       <>
-        <Header />
         <div className="bg-[#36393f] min-h-screen flex items-center justify-center">
           <div className="text-center">
             <div className="w-16 h-16 border-4 border-[#5865f2] border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
@@ -176,7 +175,6 @@ const HelpArticlePage = () => {
     return (
       <>
         <PageMeta title="مركز المساعدة | سرد" robots="noindex" />
-        <Header />
         <div className="bg-[#36393f] min-h-screen flex items-center justify-center">
           <div className="text-center">
             <div className="w-24 h-24 rounded-full bg-[#2f3136] flex items-center justify-center mx-auto mb-6">
@@ -211,7 +209,6 @@ const HelpArticlePage = () => {
         path={`/help/article/${articleId}`}
         type="article"
       />
-      <Header />
       <div className="bg-[#36393f] min-h-screen">
         <div className="max-w-4xl mx-auto px-6 py-12">
           {/* Breadcrumb */}
@@ -261,66 +258,66 @@ const HelpArticlePage = () => {
             <ReactMarkdown
               remarkPlugins={[remarkGfm]}
               components={{
-                h1: ({node, ...props}) => (
+                h1: ({node: _node, ...props}) => (
                   <h1 className="text-white text-4xl font-bold mt-10 mb-6 noto-sans-arabic-bold" {...props} />
                 ),
-                h2: ({node, ...props}) => (
+                h2: ({node: _node, ...props}) => (
                   <h2 className="text-white text-3xl font-bold mt-8 mb-5 noto-sans-arabic-bold" {...props} />
                 ),
-                h3: ({node, ...props}) => (
+                h3: ({node: _node, ...props}) => (
                   <h3 className="text-white text-2xl font-bold mt-6 mb-4 noto-sans-arabic-bold" {...props} />
                 ),
-                h4: ({node, ...props}) => (
+                h4: ({node: _node, ...props}) => (
                   <h4 className="text-white text-xl font-bold mt-5 mb-3 noto-sans-arabic-bold" {...props} />
                 ),
-                p: ({node, ...props}) => (
+                p: ({node: _node, ...props}) => (
                   <p className="text-[#dcddde] mb-4 leading-relaxed text-base noto-sans-arabic-regular" {...props} />
                 ),
-                ul: ({node, ...props}) => (
+                ul: ({node: _node, ...props}) => (
                   <ul className="mr-6 mb-4 list-disc space-y-2" {...props} />
                 ),
-                ol: ({node, ...props}) => (
+                ol: ({node: _node, ...props}) => (
                   <ol className="mr-6 mb-4 list-decimal space-y-2" {...props} />
                 ),
-                li: ({node, ...props}) => (
+                li: ({node: _node, ...props}) => (
                   <li className="text-[#dcddde] noto-sans-arabic-regular" {...props} />
                 ),
-                strong: ({node, ...props}) => (
+                strong: ({node: _node, ...props}) => (
                   <strong className="text-white font-bold noto-sans-arabic-bold" {...props} />
                 ),
-                em: ({node, ...props}) => (
+                em: ({node: _node, ...props}) => (
                   <em className="text-[#00b0f4] italic" {...props} />
                 ),
-                code: ({node, inline, ...props}) => 
+                code: ({node: _node, inline, ...props}) => 
                   inline ? (
                     <code className="bg-[#36393f] text-[#00b0f4] px-2 py-1 rounded text-sm font-mono" {...props} />
                   ) : (
                     <code className="block bg-[#36393f] text-[#dcddde] p-4 rounded-lg mb-4 overflow-x-auto font-mono text-sm" {...props} />
                   ),
-                pre: ({node, ...props}) => (
+                pre: ({node: _node, ...props}) => (
                   <pre className="bg-[#36393f] p-4 rounded-lg mb-4 overflow-x-auto" {...props} />
                 ),
-                blockquote: ({node, ...props}) => (
+                blockquote: ({node: _node, ...props}) => (
                   <blockquote className="border-r-4 border-[#5865f2] bg-[#36393f] pr-4 py-2 my-4 italic text-[#b9bbbe]" {...props} />
                 ),
-                table: ({node, ...props}) => (
+                table: ({node: _node, ...props}) => (
                   <div className="overflow-x-auto mb-4">
                     <table className="w-full border-collapse bg-[#36393f] rounded-lg overflow-hidden" {...props} />
                   </div>
                 ),
-                thead: ({node, ...props}) => (
+                thead: ({node: _node, ...props}) => (
                   <thead className="bg-[#2f3136]" {...props} />
                 ),
-                th: ({node, ...props}) => (
+                th: ({node: _node, ...props}) => (
                   <th className="border border-[#4A4A4A] px-4 py-3 text-right text-white font-bold noto-sans-arabic-bold" {...props} />
                 ),
-                td: ({node, ...props}) => (
+                td: ({node: _node, ...props}) => (
                   <td className="border border-[#4A4A4A] px-4 py-3 text-[#dcddde] noto-sans-arabic-regular" {...props} />
                 ),
-                hr: ({node, ...props}) => (
+                hr: ({node: _node, ...props}) => (
                   <hr className="border-t-2 border-[#4A4A4A] my-8" {...props} />
                 ),
-                a: ({node, ...props}) => (
+                a: ({node: _node, ...props}) => (
                   <a className="text-[#00b0f4] hover:underline" {...props} />
                 ),
               }}

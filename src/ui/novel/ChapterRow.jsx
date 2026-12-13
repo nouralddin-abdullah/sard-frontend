@@ -47,7 +47,7 @@ const ChapterRow = ({
           <span className="inline-flex items-center gap-1">
             <Icon icon={Eye} size={16} />
             <span aria-hidden="true">{formatCompact(views)}</span>
-            <span className="sr-only">{t("ui.novel.views", { count: formatCompact(views) })}</span>
+            <span className="sr-only">{t("ui.novel.views", { count: views, formatted: formatCompact(views) })}</span>
           </span>
         )}
         {date && (dateTime ? <time dateTime={dateTime}>{date}</time> : <span>{date}</span>)}

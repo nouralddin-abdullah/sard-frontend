@@ -2,7 +2,6 @@ import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Camera, Loader2, Save, ArrowRight, User, Link as LinkIcon, Lock, Ban, Trash2 } from "lucide-react";
-import Header from "../../components/common/Header";
 import BlockedUsers from "../../components/profile/BlockedUsers";
 import { useGetLoggedInUser } from "../../hooks/user/useGetLoggedInUser";
 import { useUpdateMe } from "../../hooks/user/useUpdateMe";
@@ -278,7 +277,6 @@ const SettingsPage = () => {
   if (isPending) {
     return (
       <>
-        <Header />
         <div className="min-h-screen bg-[#1C1C1C] flex justify-center items-center">
           <Loader2 className="h-12 w-12 animate-spin text-white" />
         </div>
@@ -288,7 +286,6 @@ const SettingsPage = () => {
 
   return (
     <>
-      <Header />
       <div className="min-h-screen bg-[#1C1C1C]">
         <div className="max-w-7xl mx-auto">
           {/* Header */}
@@ -335,7 +332,7 @@ const SettingsPage = () => {
             </aside>
 
             {/* Main Content Area */}
-            <main className="flex-1 px-4 md:px-8 py-6 bg-[#1C1C1C]">
+            <div className="flex-1 px-4 md:px-8 py-6 bg-[#1C1C1C]">
               <div className="max-w-3xl">
                 {/* Account Section */}
                 {activeSection === "account" && (
@@ -746,7 +743,7 @@ const SettingsPage = () => {
                 {/* Blocked Users Section */}
                 {activeSection === "blocked" && <BlockedUsers />}
               </div>
-            </main>
+            </div>
           </div>
         </div>
       </div>

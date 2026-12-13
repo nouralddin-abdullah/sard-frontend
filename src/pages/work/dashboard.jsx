@@ -1,5 +1,4 @@
 import { useMemo, useState } from "react";
-import Header from "../../components/common/Header";
 import WorkDashboardHeader from "../../components/work/WorkDashboardHeader";
 import WorkFilters from "../../components/work/WorkFilters";
 import WorkSkeletonGrid from "../../components/work/WorkSkeletonGrid";
@@ -87,8 +86,7 @@ const WorkDashboardPage = () => {
   return (
     <ProtectedRoute>
     <>
-      <Header />
-      <main className="min-h-screen bg-[#2C2C2C] py-12 px-4 md:px-8 lg:px-16 space-y-10 text-white" dir="rtl">
+      <div className="min-h-screen bg-[#2C2C2C] py-12 px-4 md:px-8 lg:px-16 space-y-10 text-white" dir="rtl">
       <WorkDashboardHeader
         totalWorks={works.length}
         ongoingCount={ongoingCount}
@@ -135,7 +133,7 @@ const WorkDashboardPage = () => {
           isFetchingNextPage={isFetchingNextPage}
         />
       )}
-    </main>
+    </div>
     </>
     </ProtectedRoute>
   );

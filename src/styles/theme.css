@@ -373,12 +373,14 @@
   color: var(--on-surface);
   overflow: hidden;
   translate: 0 100%;
-  transition: translate 250ms cubic-bezier(0.33, 1, 0.68, 1), overlay 250ms allow-discrete, display 250ms allow-discrete;
+  /* Closing takes 150ms; opening 250ms (sheet) or 200ms (dialog), set on [open] below (§11.9, §13). */
+  transition: translate 150ms cubic-bezier(0.33, 1, 0.68, 1), overlay 150ms allow-discrete, display 150ms allow-discrete;
 }
 .sard-sheet[open] {
   display: flex;
   flex-direction: column;
   translate: 0 0;
+  transition: translate 250ms cubic-bezier(0.33, 1, 0.68, 1), overlay 250ms allow-discrete, display 250ms allow-discrete;
 }
 @starting-style {
   .sard-sheet[open] { translate: 0 100%; }
@@ -386,9 +388,12 @@
 .sard-sheet::backdrop {
   background-color: var(--scrim, rgb(0 0 0 / 0.5));
   opacity: 0;
+  transition: opacity 150ms cubic-bezier(0.33, 1, 0.68, 1), overlay 150ms allow-discrete, display 150ms allow-discrete;
+}
+.sard-sheet[open]::backdrop {
+  opacity: 1;
   transition: opacity 200ms cubic-bezier(0.33, 1, 0.68, 1), overlay 200ms allow-discrete, display 200ms allow-discrete;
 }
-.sard-sheet[open]::backdrop { opacity: 1; }
 @starting-style {
   .sard-sheet[open]::backdrop { opacity: 0; }
 }
@@ -401,10 +406,15 @@
     translate: none;
     opacity: 0;
     scale: 0.98;
+    transition: opacity 150ms cubic-bezier(0.33, 1, 0.68, 1), scale 150ms cubic-bezier(0.33, 1, 0.68, 1),
+      overlay 150ms allow-discrete, display 150ms allow-discrete;
+  }
+  .sard-sheet[open] {
+    opacity: 1;
+    scale: 1;
     transition: opacity 200ms cubic-bezier(0.33, 1, 0.68, 1), scale 200ms cubic-bezier(0.33, 1, 0.68, 1),
       overlay 200ms allow-discrete, display 200ms allow-discrete;
   }
-  .sard-sheet[open] { opacity: 1; scale: 1; }
   @starting-style {
     .sard-sheet[open] { opacity: 0; scale: 0.98; }
   }
@@ -420,10 +430,15 @@
   translate: none;
   opacity: 0;
   scale: 0.98;
+  transition: opacity 150ms cubic-bezier(0.33, 1, 0.68, 1), scale 150ms cubic-bezier(0.33, 1, 0.68, 1),
+    overlay 150ms allow-discrete, display 150ms allow-discrete;
+}
+.sard-sheet[data-centered][open] {
+  opacity: 1;
+  scale: 1;
   transition: opacity 200ms cubic-bezier(0.33, 1, 0.68, 1), scale 200ms cubic-bezier(0.33, 1, 0.68, 1),
     overlay 200ms allow-discrete, display 200ms allow-discrete;
 }
-.sard-sheet[data-centered][open] { opacity: 1; scale: 1; }
 @starting-style {
   .sard-sheet[data-centered][open] { opacity: 0; scale: 0.98; }
 }

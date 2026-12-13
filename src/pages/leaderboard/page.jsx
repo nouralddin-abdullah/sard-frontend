@@ -1,6 +1,5 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import Header from '../../components/common/Header';
 import { Trophy } from 'lucide-react';
 import { useGetGlobalLeaderboard } from '../../hooks/gift/useGetGlobalLeaderboard';
 import PageMeta from '../../components/common/PageMeta';
@@ -121,9 +120,8 @@ const LeaderboardPage = () => {
         description="أكثر أعضاء سرد دعماً للكتّاب بالهدايا: المتصدرون على مر الزمان وهذا الأسبوع."
         path="/leaderboard"
       />
-      <Header />
       
-      <main className="px-4 sm:px-10 lg:px-20 py-10">
+      <div className="px-4 sm:px-10 lg:px-20 py-10">
         <div className="max-w-7xl mx-auto">
           {/* Page Heading */}
           <div className="flex items-center gap-4 mb-8">
@@ -152,7 +150,7 @@ const LeaderboardPage = () => {
             />
           </div>
         </div>
-      </main>
+      </div>
     </div>
   );
 };

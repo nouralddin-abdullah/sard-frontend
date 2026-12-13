@@ -1,7 +1,6 @@
 import React from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Home, ArrowRight, Search } from "lucide-react";
-import Header from "./Header";
 
 const NotFoundPage = ({
   title = "الصفحة غير موجودة",
@@ -15,8 +14,7 @@ const NotFoundPage = ({
 
   return (
     <>
-      <Header />
-      <main className="min-h-screen bg-[#2C2C2C] flex items-center justify-center px-4" dir="rtl">
+      <div className="min-h-screen bg-[#2C2C2C] flex items-center justify-center px-4" dir="rtl">
         <div className="text-center max-w-md">
           {/* 404 Illustration */}
           <div className="mb-8">
@@ -70,7 +68,7 @@ const NotFoundPage = ({
             {customAction}
           </div>
         </div>
-      </main>
+      </div>
     </>
   );
 };

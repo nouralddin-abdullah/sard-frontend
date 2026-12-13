@@ -2,10 +2,9 @@ import { useState, useEffect } from 'react';
 import { Link, useParams, useNavigate } from 'react-router-dom';
 import { Plus, Trash2, MoreVertical, ChevronUp, ChevronDown, Pencil, Save, X, Bold, Italic, Underline, Upload, Image as ImageIcon, ChevronLeft, ChevronRight } from 'lucide-react';
 import { toast } from 'sonner';
-import { useEditor, EditorContent } from '@tiptap/react';
+import { EditorContent } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import TiptapUnderline from '@tiptap/extension-underline';
-import Header from '../../components/common/Header';
 import AddAttributeModal from '../../components/novel/AddAttributeModal';
 import AddArticleModal from '../../components/novel/AddArticleModal';
 import AddRelationshipModal from '../../components/novel/AddRelationshipModal';
@@ -29,7 +28,6 @@ import { useDeleteEntity } from '../../hooks/entity/useDeleteEntity';
 // Article Card Component with Inline Editor
 const ArticleCard = ({ 
   article, 
-  index, 
   isExpanded, 
   onExpand, 
   onCollapse, 
@@ -291,6 +289,8 @@ const EntityEditPage = () => {
         setOriginalEntityData(transformedData);
       }
     }
+    // Runs on new API data only: depending on localEntityData would re-merge on every keystroke (Phase 5C rewrites this).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [entityData, hasDetailsChanged, hasAttributesChanged]);
 
   // Detect changes in entity details
@@ -305,6 +305,8 @@ const EntityEditPage = () => {
       localEntityData.section !== originalEntityData.section;
 
     setHasDetailsChanged(detailsChanged);
+    // The fields it compares, on purpose (Phase 5C rewrites this page).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [localEntityData?.name, localEntityData?.role, localEntityData?.shortDescription, localEntityData?.description, localEntityData?.section, originalEntityData]);
 
   // Detect changes in custom attributes
@@ -313,6 +315,8 @@ const EntityEditPage = () => {
 
     const attributesChanged = JSON.stringify(localEntityData.customAttributes) !== JSON.stringify(originalEntityData.customAttributes);
     setHasAttributesChanged(attributesChanged);
+    // The field it compares, on purpose (Phase 5C rewrites this page).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [localEntityData?.customAttributes, originalEntityData]);
 
   const handleAddAttribute = (newAttribute) => {
@@ -852,7 +856,6 @@ const EntityEditPage = () => {
   if (isLoading) {
     return (
       <div className="min-h-screen" style={{ backgroundColor: '#2C2C2C' }} dir="rtl">
-        <Header />
         <div className="container mx-auto px-4 py-8">
           <div className="text-center text-white noto-sans-arabic-bold">جاري التحميل...</div>
         </div>
@@ -863,7 +866,6 @@ const EntityEditPage = () => {
   if (error) {
     return (
       <div className="min-h-screen" style={{ backgroundColor: '#2C2C2C' }} dir="rtl">
-        <Header />
         <div className="container mx-auto px-4 py-8">
           <div className="text-center text-red-500">خطأ في تحميل البيانات: {error.message}</div>
         </div>
@@ -877,7 +879,6 @@ const EntityEditPage = () => {
 
   return (
     <div className="min-h-screen" style={{ backgroundColor: '#2C2C2C' }} dir="rtl">
-      <Header />
 
       <div className="container mx-auto px-4 py-8">
         {/* Header Section with Image */}
@@ -1068,7 +1069,7 @@ const EntityEditPage = () => {
                             const newItems = e.target.value
                               .split('\n')
                               .map(line => line.trim())
-                              .map(line => line.replace(/^[\*\-•]\s*/, ''));
+                              .map(line => line.replace(/^[*\-•]\s*/, ''));
                             // Only filter out completely empty lines at the end
                             
                             setLocalEntityData(prev => ({

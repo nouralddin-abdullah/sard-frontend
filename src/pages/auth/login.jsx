@@ -2,7 +2,6 @@ import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import LoginForm from "../../components/auth/LoginForm";
 import GoogleAuthButton from "../../components/auth/GoogleAuthButton";
-import { LegalLinks } from "../../components/common/SiteFooter";
 
 export default function LoginPage() {
   const { t } = useTranslation();
@@ -76,12 +75,6 @@ export default function LoginPage() {
               </Link>
             </p>
           </div>
-        </div>
-
-        {/* Footer: the legal pages and the copyright line */}
-        <div className="text-center mt-6 space-y-3">
-          <LegalLinks />
-          <p className="text-gray-500 text-[13px]">© 2025 سَرْد - جميع الحقوق محفوظة</p>
         </div>
       </div>
     </div>

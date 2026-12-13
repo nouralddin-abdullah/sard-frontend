@@ -4,22 +4,54 @@
 /* Sard web tokens, Tailwind mapping, base styles and utilities (docs/design/web-design-system.md §4). */
 @import "./styles/theme.css";
 
-/* Legacy pages, until each is rewritten on the tokens (remove this block in Phase 7, or scope it to the routes marked
-   `legacy` once they are). theme.css gives body text a 1.6 line height and balanced or pretty line breaks, and keeps a
-   scrollbar gutter on pages that don't scroll; the legacy pages were laid out with Tailwind's 1.5, ordinary breaks and
-   no gutter, so they keep those. (With the gutter, headless Chromium, which hides scrollbars, reports scrollWidth 10px
-   under clientWidth: the android-beta spec's `toBe(0)` sideways checks then need `<= 0`.) Same layer as theme.css's
-   base, so utilities such as `leading-*` or `text-balance` still win. */
+/* Legacy pages, until each is rewritten on the tokens. theme.css gives body text a 1.6 line height and balanced or pretty
+   line breaks, and keeps a scrollbar gutter on pages that don't scroll; the legacy pages were laid out with Tailwind's
+   1.5, ordinary breaks and no gutter, so they keep those. Scoped to the page area of routes still marked `legacy` in
+   src/utils/routes.jsx (the layouts put data-legacy on their <main>, the bare layout on its wrapper), so the new shell
+   and every migrated page get the real base; remove this block when the last page drops the flag (Phase 7). (With the
+   gutter, headless Chromium, which hides scrollbars, reports scrollWidth 10px under clientWidth: the android-beta
+   spec's `toBe(0)` sideways checks then need `<= 0`.) Same layer as theme.css's base, so utilities such as `leading-*`
+   or `text-balance` still win. */
 @layer base {
-  :root {
+  :root:has([data-legacy]) {
     scrollbar-gutter: auto;
   }
-  body {
+  [data-legacy] {
     line-height: 1.5;
   }
-  :where(h1, h2, h3, p, li, blockquote) {
+  [data-legacy] :where(h1, h2, h3, p, li, blockquote) {
     text-wrap: wrap;
   }
+}
+
+/* The shell (src/ui/layout, docs/design/web-design-system.md §11.1, §11.2). index.html asks for viewport-fit=cover, so
+   the page may run under a notch or the home indicator: the body keeps the left and right safe areas (the insets are
+   physical, so these are too), which keeps every legacy page out from under a landscape notch, and the fixed bars add
+   the insets themselves (safe-inline; the bottom nav also adds the bottom one). Anchors and focused elements stop below
+   the sticky header and above the bottom nav. */
+@layer base {
+  body {
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
+  }
+  :root:has([data-site-header]) {
+    scroll-padding-top: 3.5rem;
+  }
+  @media (min-width: 64rem) {
+    :root:has([data-site-header]) {
+      scroll-padding-top: 4rem;
+    }
+  }
+  @media (max-width: 63.999rem) {
+    :root:has([data-bottom-nav]) {
+      scroll-padding-bottom: calc(4rem + env(safe-area-inset-bottom));
+    }
+  }
+}
+
+@utility safe-inline {
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
 }
 
 /* Global Image Error Handling */
@@ -94,21 +126,6 @@ img::before {
 
 :root:has(#site-banner) {
   --site-banner-offset: var(--site-banner-height);
-}
-
-/* Mobile Navigation Spacer - Prevents content from being hidden behind the legacy bottom nav (MobileNavigation). It
-   goes in Phase 0C, when the new shell pads <main> above its own bottom nav (DS §11.2). */
-@media (max-width: 768px) {
-  main,
-  .main-content,
-  [role="main"] {
-    padding-bottom: 80px;
-  }
-  
-  /* For pages that use min-h-screen, ensure content is still accessible */
-  .min-h-screen {
-    padding-bottom: 80px;
-  }
 }
 
 /* Dynamic viewport height fallback for older browsers */

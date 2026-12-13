@@ -154,6 +154,110 @@ test.describe("/__ui with motion", () => {
 });
 
 // ---------------------------------------------------------------------------------------------------------------------
+// Fixes from the Phase 0B review (made in Phase 0C).
+
+test.describe("0B review fixes on a desktop", () => {
+  test.use(contextOptions({ width: 1440, height: 900, theme: "light" }));
+
+  test("a menu still shows, beside its trigger, when the positioning library fails to load", async ({ page, baseURL }) => {
+    const guard = await openUi(page, baseURL);
+    // The dev server serves the library as a pre-bundled dependency; a build as a chunk named after it.
+    await page.route(/floating-ui|@floating-ui_dom/, (route) => route.abort("failed"));
+    const trigger = page.getByRole("button", { name: "خيارات التعليق" });
+    const menu = page.getByRole("menu", { name: "خيارات التعليق" });
+    await trigger.click();
+    await expect(menu).toBeVisible();
+    await expect(menu).toHaveAttribute("data-placed", "");
+    await expect(menu).toHaveCSS("opacity", "1");
+    const box = await menu.boundingBox();
+    const triggerBox = await trigger.boundingBox();
+    expect(box.y).toBeGreaterThanOrEqual(triggerBox.y + triggerBox.height + 7);
+    expect(box.x).toBeGreaterThanOrEqual(7);
+    expect(box.x + box.width).toBeLessThanOrEqual(1440 - 7);
+    await page.keyboard.press("Escape");
+    await expect(trigger).toBeFocused();
+    // The failed download is forgotten: once the library can load, menus are placed by it again.
+    await page.unroute(/floating-ui|@floating-ui_dom/);
+    await trigger.click();
+    await expect(menu).toBeVisible();
+    await page.keyboard.press("Escape");
+    // The aborted request is the test's own doing.
+    const unrelated = (error) => !/floating-ui|Failed to fetch dynamically imported module|Failed to load resource/i.test(error);
+    expect(guard.errors.filter(unrelated)).toEqual([]);
+  });
+
+  test("an icon button's tooltip never shows over the menu it opened", async ({ page, baseURL }) => {
+    const guard = await openUi(page, baseURL);
+    const trigger = page.getByRole("button", { name: "خيارات التعليق" });
+    const menu = page.getByRole("menu", { name: "خيارات التعليق" });
+    const tip = page.locator('[popover="manual"]:popover-open');
+    // By keyboard: focus shows the tooltip; opening the menu hides it.
+    await trigger.focus();
+    await page.keyboard.press("Shift+Tab");
+    await page.keyboard.press("Tab");
+    await expect(tip).toHaveText("خيارات التعليق");
+    await page.keyboard.press("Enter");
+    await expect(menu).toBeVisible();
+    await expect(tip).toHaveCount(0);
+    // By mouse: hovering the trigger of an open menu shows no tooltip.
+    await trigger.hover();
+    await page.waitForTimeout(700);
+    await expect(tip).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    expectClean(guard);
+  });
+
+  test("the text area scrolls under its label's strip, never behind the label", async ({ page, baseURL }) => {
+    const guard = await openUi(page, baseURL);
+    const field = page.getByLabel("نبذة عنك");
+    await field.fill(Array.from({ length: 30 }, (_, i) => `سطر ${i + 1} من النبذة`).join("\n"));
+    await field.evaluate((element) => {
+      element.style.setProperty("max-height", "160px");
+      element.scrollTop = 80;
+    });
+    const label = await page.locator("label", { hasText: "نبذة عنك" }).boundingBox();
+    const area = await field.boundingBox();
+    expect(area.y).toBeGreaterThanOrEqual(label.y + label.height - 0.5);
+    // A press on the strip above the text still focuses the field.
+    await field.blur();
+    const strip = field.locator("xpath=..");
+    await strip.scrollIntoViewIfNeeded();
+    const box = await strip.boundingBox();
+    await page.mouse.click(box.x + 20, box.y + 4);
+    await expect(field).toBeFocused();
+    await screenshot(page, "ui-textarea-scrolled-1440-light", { locator: field.locator("xpath=.."), margin: 16 });
+    expectClean(guard);
+  });
+
+  test("a disabled checked box keeps a visible mark in light", async ({ page, baseURL }) => {
+    const guard = await openUi(page, baseURL);
+    const box = page.getByRole("checkbox", { name: "معطّل" });
+    await expect(box).toBeDisabled();
+    await expect(box).toBeChecked();
+    // on-surface at 38% under a surface-coloured check (not a white check on a 12% grey).
+    const fill = await box.evaluate((element) => getComputedStyle(element).backgroundColor);
+    expect(fill).toMatch(/0\.38\)$|oklab|color-mix|rgba\(18, 18, 18, 0\.38\)/);
+    const mark = await box.evaluate((element) => getComputedStyle(element.nextElementSibling).color);
+    expect(mark).toBe("rgb(255, 255, 255)");
+    await screenshot(page, "ui-checkbox-disabled-1440-light", { locator: box.locator("xpath=../.."), margin: 12 });
+    expectClean(guard);
+  });
+
+  test("a menu opened as a sheet doesn't stay «expanded» after a resize makes it a popover", async ({ page, baseURL }) => {
+    const guard = await openUi(page, baseURL);
+    await page.setViewportSize({ width: 600, height: 900 });
+    const trigger = page.getByRole("button", { name: "خيارات التعليق" });
+    await trigger.click();
+    await expect(page.getByRole("dialog", { name: "خيارات التعليق" })).toBeVisible();
+    await expect(trigger).toHaveAttribute("aria-expanded", "true");
+    await page.setViewportSize({ width: 1024, height: 900 });
+    await expect(trigger).toHaveAttribute("aria-expanded", "false");
+    await expect(page.getByRole("dialog", { name: "خيارات التعليق" })).toHaveCount(0);
+    expectClean(guard);
+  });
+});
+
+// ---------------------------------------------------------------------------------------------------------------------
 // Keyboard paths (C10 and Phase 0B's extra checks), on the site theme and inside each reader theme.
 
 for (const reader of ["", ...READER_THEMES]) {
@@ -313,10 +417,12 @@ for (const reader of ["", ...READER_THEMES]) {
     }) => {
       const guard = await openUi(page, baseURL, reader);
       const tablist = page.getByRole("tablist", { name: "أقسام الرواية" });
-      const tab = (name) => tablist.getByRole("tab", { name, exact: true });
+      // A tab with a count is named «الفصول، 14» (the badge itself is decorative).
+      const tab = (name) => tablist.getByRole("tab", { name: new RegExp(`^${name}(،|$)`) });
       const panel = page.getByRole("tabpanel");
 
       await tab("الفصول").focus();
+      await expect(tablist.getByRole("tab", { name: "الفصول، 14", exact: true })).toHaveCount(1);
       await expect(tab("الفصول")).toHaveAttribute("aria-selected", "true");
       await page.keyboard.press("ArrowLeft");
       await expect(tab("المراجعات")).toBeFocused();
@@ -487,6 +593,13 @@ for (const reader of ["", ...READER_THEMES]) {
       await screenshot(page, `ui-menu-sheet-390${reader ? `-reader-${reader}` : ""}`, { fullPage: false });
 
       await page.keyboard.press("Escape");
+      await expect(sheet).toBeHidden();
+      await expect(trigger).toBeFocused();
+
+      // Tab closes it too (APG) and gives focus back to the trigger; it never leaves the open dialog for the page.
+      await trigger.click();
+      await expect(items.first()).toBeFocused();
+      await page.keyboard.press("Tab");
       await expect(sheet).toBeHidden();
       await expect(trigger).toBeFocused();
 

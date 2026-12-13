@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
-import Header from '../../components/common/Header';
+import { Link } from 'react-router-dom';
 import JoinCompetitionModal from '../../components/common/JoinCompetitionModal';
 import { useGetCompetition, CompetitionStatus } from '../../hooks/competition/useGetCompetition';
 import { useGetCompetitionNovels } from '../../hooks/competition/useGetCompetitionNovels';
@@ -35,26 +34,9 @@ const formatDateRange = (startDate, endDate) => {
   if (!startDate || !endDate) return '';
   const start = new Date(startDate);
   const end = new Date(endDate);
-  const formatOptions = { year: 'numeric', month: '2-digit', day: '2-digit' };
   const startStr = start.toLocaleDateString('en-CA').replace(/-/g, '/');
   const endStr = end.toLocaleDateString('en-CA').replace(/-/g, '/');
   return `${startStr} ~ ${endStr}`;
-};
-
-// Get status color and label
-const getStatusInfo = (status) => {
-  switch (status) {
-    case CompetitionStatus.UPCOMING:
-      return { color: 'bg-yellow-500', label: 'قريباً' };
-    case CompetitionStatus.PARTICIPATION:
-      return { color: 'bg-green-500', label: 'المشاركة مفتوحة' };
-    case CompetitionStatus.JUDGING:
-      return { color: 'bg-blue-500', label: 'قيد التحكيم' };
-    case CompetitionStatus.COMPLETED:
-      return { color: 'bg-purple-500', label: 'انتهت' };
-    default:
-      return { color: 'bg-gray-500', label: status };
-  }
 };
 
 // Import contest theme images
@@ -142,7 +124,6 @@ const ImSpecialContestPage = () => {
   if (isLoading) {
     return (
       <div className="min-h-screen bg-[#0a0a0a] text-white font-sans" dir="rtl">
-        <Header />
         <div className="flex flex-col items-center justify-center min-h-[60vh] gap-4">
           <Loader2 className="w-12 h-12 animate-spin text-white/50" />
           <p className="text-gray-500 noto-sans-arabic-medium">جاري تحميل المسابقة...</p>
@@ -155,7 +136,6 @@ const ImSpecialContestPage = () => {
   if (isError) {
     return (
       <div className="min-h-screen bg-[#0a0a0a] text-white font-sans" dir="rtl">
-        <Header />
         <div className="flex flex-col items-center justify-center min-h-[60vh] gap-4">
           <AlertCircle className="w-12 h-12 text-red-600" />
           <p className="text-gray-500 noto-sans-arabic-medium">حدث خطأ في تحميل المسابقة</p>
@@ -165,9 +145,6 @@ const ImSpecialContestPage = () => {
     );
   }
 
-  // Get status info
-  const statusInfo = getStatusInfo(competition?.status);
-
   return (
     <div className="min-h-screen bg-[#0a0a0a] text-white font-sans" dir="rtl">
       <PageMeta
@@ -175,7 +152,6 @@ const ImSpecialContestPage = () => {
         description={clip(competition?.description) || "مسابقة الكتابة «أنا مميز» على سرد: الشروط والجوائز والروايات المشاركة."}
         path="/contests/im-special"
       />
-      <Header />
       
       {/* Hero Section */}
       <header className="relative w-full overflow-hidden min-h-[500px] md:min-h-[600px]">
@@ -248,7 +224,7 @@ const ImSpecialContestPage = () => {
         </div>
       </header>
 
-      <main className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-20">
+      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-20">
         
         {/* Awards Section */}
         <section className="relative">
@@ -736,7 +712,7 @@ const ImSpecialContestPage = () => {
           )}
         </section>
 
-      </main>
+      </div>
 
       {/* Floating Join Button */}
       {competition?.canJoin && (

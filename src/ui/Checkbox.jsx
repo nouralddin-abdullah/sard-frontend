@@ -32,20 +32,20 @@ const Checkbox = ({ label, description, indeterminate = false, disabled = false,
           }}
           type="checkbox"
           disabled={disabled}
-          className="peer size-5 shrink-0 cursor-[inherit] appearance-none rounded-[4px] border-2 border-outline-strong bg-transparent checked:border-accent checked:bg-accent indeterminate:border-accent indeterminate:bg-accent disabled:border-on-surface/12 disabled:checked:bg-on-surface/12 disabled:indeterminate:bg-on-surface/12"
+          className="peer size-5 shrink-0 cursor-[inherit] appearance-none rounded-[4px] border-2 border-outline-strong bg-transparent checked:border-accent checked:bg-accent indeterminate:border-accent indeterminate:bg-accent disabled:border-on-surface/12 disabled:checked:border-transparent disabled:checked:bg-on-surface/38 disabled:indeterminate:border-transparent disabled:indeterminate:bg-on-surface/38"
           {...props}
         />
         <Icon
           icon={Check}
           size={14}
           strokeWidth={2.5}
-          className="pointer-events-none absolute inset-0 m-auto hidden text-on-accent peer-checked:block peer-indeterminate:hidden"
+          className="pointer-events-none absolute inset-0 m-auto hidden text-on-accent peer-checked:block peer-indeterminate:hidden peer-disabled:text-surface"
         />
         <Icon
           icon={Minus}
           size={14}
           strokeWidth={2.5}
-          className="pointer-events-none absolute inset-0 m-auto hidden text-on-accent peer-indeterminate:block"
+          className="pointer-events-none absolute inset-0 m-auto hidden text-on-accent peer-indeterminate:block peer-disabled:text-surface"
         />
       </span>
       <span className="flex min-w-0 flex-col">

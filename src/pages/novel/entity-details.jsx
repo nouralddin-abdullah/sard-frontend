@@ -1,7 +1,6 @@
 import React, { useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import { ArrowRight, Pen, ChevronLeft, ChevronRight, X } from "lucide-react";
-import Header from "../../components/common/Header";
 import { useGetEntity } from "../../hooks/entity/useGetEntity";
 import PageMeta from "../../components/common/PageMeta";
 import { clip } from "../../utils/seo";
@@ -77,7 +76,6 @@ const EntityDetailsPage = () => {
   if (isLoading) {
     return (
       <>
-        <Header />
         <div className="bg-[#2C2C2C] min-h-screen flex items-center justify-center" dir="rtl">
           <div className="text-white text-xl noto-sans-arabic-medium">جاري التحميل...</div>
         </div>
@@ -90,7 +88,6 @@ const EntityDetailsPage = () => {
     return (
       <>
         {entityMeta}
-        <Header />
         <div className="bg-[#2C2C2C] min-h-screen flex items-center justify-center" dir="rtl">
           <div className="text-red-500 text-xl noto-sans-arabic-medium">
             حدث خطأ أثناء تحميل البيانات: {error.message}
@@ -104,7 +101,6 @@ const EntityDetailsPage = () => {
   if (!transformedData) {
     return (
       <>
-        <Header />
         <div className="bg-[#2C2C2C] min-h-screen flex items-center justify-center" dir="rtl">
           <div className="text-white text-xl noto-sans-arabic-medium">لا توجد بيانات</div>
         </div>
@@ -115,7 +111,6 @@ const EntityDetailsPage = () => {
   return (
     <>
       {entityMeta}
-      <Header />
       <div className="bg-[#2C2C2C] min-h-screen" dir="rtl">
         {/* Hero Banner */}
         <div className="relative w-full h-[50vh] min-h-[400px] md:h-[60vh]">

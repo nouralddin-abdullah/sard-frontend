@@ -1,7 +1,6 @@
 import React from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, BookOpen, Sparkles, Users, TrendingUp, Heart, MessageCircle, Smile, Search, Compass, Swords, Wand2, Rocket, Zap, Drama, Laugh, Ghost } from "lucide-react";
-import Header from "../../components/common/Header";
 import { useGetRankings } from "../../hooks/novel/useGetRankings";
 import { useGetGenresList } from "../../hooks/genre/useGetGenreList";
 import { translateGenre } from "../../utils/translate-genre";
@@ -11,7 +10,6 @@ import landing3Image from "../../assets/Landing-3.webp";
 import picture1Image from "../../assets/Picture1.webp";
 import NovelCover from "../../components/common/NovelCover";
 import PageMeta from "../../components/common/PageMeta";
-import SiteFooter from "../../components/common/SiteFooter";
 import { LANDING_DESCRIPTION, SITE_TITLE } from "../../utils/seo";
 import { ABOUT_PATH, HOME_PATH } from "../../utils/site-routes";
 
@@ -29,6 +27,15 @@ const GENRE_ICONS = {
   adventure: Compass,
 };
 
+const searchPhrases = [
+  "رواية رومانسية",
+  "قصة خيال علمي",
+  "مغامرات مثيرة",
+  "رواية غموض",
+  "قصة فانتازيا",
+  "أكشن وإثارة"
+];
+
 const LandingPage = () => {
   const { data: trendingData, isLoading } = useGetRankings("Trending", 8);
   const { data: genres, isLoading: genresLoading } = useGetGenresList();
@@ -37,14 +44,6 @@ const LandingPage = () => {
   const [typingText, setTypingText] = React.useState("");
   const [currentSearchIndex, setCurrentSearchIndex] = React.useState(0);
   
-  const searchPhrases = [
-    "رواية رومانسية",
-    "قصة خيال علمي",
-    "مغامرات مثيرة",
-    "رواية غموض",
-    "قصة فانتازيا",
-    "أكشن وإثارة"
-  ];
 
   React.useEffect(() => {
     let currentPhrase = searchPhrases[currentSearchIndex];
@@ -93,7 +92,6 @@ const LandingPage = () => {
   return (
     <>
       <PageMeta title={SITE_TITLE} description={LANDING_DESCRIPTION} path={ABOUT_PATH} />
-      <Header />
       <div className="min-h-screen bg-[#1C1C1C]">
         {/* Hero Section with S Image on Left and Text on Right */}
         <section className="relative py-20 px-6 overflow-hidden">
@@ -426,7 +424,6 @@ const LandingPage = () => {
         </section>
 
         {/* Footer: the legal pages and the copyright line */}
-        <SiteFooter />
       </div>
     </>
   );

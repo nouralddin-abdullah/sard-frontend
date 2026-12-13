@@ -36,8 +36,10 @@ const pageList = (page, total) => {
 const Pagination = ({ page, totalPages, param = "page", className }) => {
   const { t } = useTranslation();
   const { pathname, search } = useLocation();
-  if (!totalPages || totalPages <= 1) return null;
-  const current = Math.min(Math.max(1, page), totalPages);
+  if (!Number.isFinite(totalPages) || totalPages <= 1) return null;
+  // A bad ?page (letters, empty) counts as page 1, never as NaN in the links.
+  const requested = Math.trunc(Number(page));
+  const current = Number.isFinite(requested) ? Math.min(Math.max(1, requested), totalPages) : 1;
 
   const hrefFor = (n) => {
     const params = new URLSearchParams(search);
