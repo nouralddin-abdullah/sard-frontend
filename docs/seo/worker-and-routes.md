@@ -1,0 +1,258 @@
+# SEO worker and routes
+
+How www.sardnovels.com answers search engines and people today (2026-12-13), written before the web UI redesign so
+the redesign keeps it working. Sources: `cloudflare-worker/seo-worker.js`, `cloudflare-worker/wrangler.toml`,
+`cloudflare-worker/DEPLOYMENT.md`, `src/utils/routes.jsx`, `src/utils/seo.js`, `src/utils/site-routes.js`,
+`src/components/common/PageMeta.jsx`, the pages' react-helmet-async tags, `public/_redirects`, `public/robots.txt`, and
+a crawl of the live site with `scripts/seo-check/check.mjs` (result: `scripts/seo-check/baseline-2026-12-13.json`).
+
+## How a request is answered
+
+The React app (Vite SPA) is served by Cloudflare for every path; unknown paths get `index.html` with status 200 (the
+app's own not-found page then sets `noindex`). The SEO worker `sard-seo-worker` sits in front of the app on the routes
+in `wrangler.toml` only. On those routes it does, in order:
+
+1. **Legacy redirects, for everyone** (before crawler detection and caching): `/home` and `/home/` -> 301
+   `https://www.sardnovels.com/`, `/about/` -> 301 `https://www.sardnovels.com/about`, query string kept
+   (`canonicalRedirectTarget` in `src/utils/site-routes.js`). `public/_redirects` has the same three rules as a fallback,
+   and the app's `CanonicalRedirect` replaces the URL client-side.
+2. **Sitemap, for everyone**: `/sitemap.xml` (and `/sitemap-N.xml` once there are more than 50,000 URLs).
+3. **Share images, for everyone**: `/api/og/novel/{slug}`.
+4. **Crawlers** (user agent matches the `CRAWLER` regex: Googlebot and Google's inspection tool, GoogleOther,
+   Storebot-Google, Bingbot, Yandex, Baidu, DuckDuckBot, Applebot, PetalBot, and the link-preview bots of X/Twitter,
+   Facebook, LinkedIn, Pinterest, Slack, WhatsApp, Telegram, Discord, Embedly, ...) **and GET**: server-rendered HTML
+   for the page types below, cached at the edge for an hour (five minutes when part of the API failed, marked
+   `X-Sard-Partial: 1`). If the renderer can't get its main data (returns null) or throws, the request falls through
+   to the app.
+5. **Everyone else**: passed through to the app unchanged.
+
+Routes (`wrangler.toml`; a pattern without `*` matches that exact URL with no query string):
+
+| Route | Crawlers get | People get |
+| --- | --- | --- |
+| `www.sardnovels.com/` | Home HTML | the app |
+| `www.sardnovels.com/home*` | 301 to `/` (only `/home`, `/home/`; other `/home...` paths: the app) | same 301 |
+| `www.sardnovels.com/about*` | Landing HTML at `/about`; 301 for `/about/` | the app; 301 for `/about/` |
+| `www.sardnovels.com/genre/*` | genre pages | the app |
+| `www.sardnovels.com/profile/*` | member profiles | the app |
+| `www.sardnovels.com/novel/*` | novels, chapters, novel wikis | the app |
+| `www.sardnovels.com/api/og/*` | share image (JPEG) | same |
+| `www.sardnovels.com/sitemap*` | sitemap XML | same |
+| `www.sardnovels.com/privacy*`, `/terms*`, `/guidelines*` | the legal pages, full text | the app |
+| `www.sardnovels.com/android*` | the Android app page | the app |
+
+Everything else (`/?any-query`, `/leaderboard`, `/search`, `/help`, `/delete-account`, `/register`, ...) is the app's
+`index.html` shell for crawlers too: title `سرد - منصة القراءة والكتابة العربية`, the default description, `robots
+index, follow`, no canonical, no links; the real title, canonical and tags appear only after JavaScript runs.
+
+Host and protocol (crawl of 2026-12-13): `https://sardnovels.com/*` -> 301 to `https://www.sardnovels.com/*` (one hop);
+`http://sardnovels.com/` -> 301 `https://sardnovels.com/` -> 301 `https://www.sardnovels.com/` (two hops);
+`http://www.sardnovels.com/*` -> 301 to https for people, but **200 for crawlers on the worker's routes** (the worker
+renders on http too; the canonical points to https).
+
+## What the worker emits
+
+Every crawler page uses one template (`html()` in the worker): `<html lang="ar" dir="rtl">`, `<title>`, meta
+description, meta robots (default `index, follow, max-image-preview:large`, mirrored in the `X-Robots-Tag` header),
+an absolute `rel=canonical` on `https://www.sardnovels.com`, `og:title/description/image (+type, width, height,
+alt)/url/type`, `og:locale ar_AR`, `og:site_name سرد`, `fb:app_id`, `twitter:card summary_large_image` with title,
+description and image, JSON-LD blocks, and the header `X-Rendered-By: Cloudflare-Worker`. The body has a site header
+(links to `/` and `/leaderboard`, plus a breadcrumb trail), the page's content, and a footer linking the 10 genres,
+`/android`, the three legal pages and `/`. No `hreflang` (the site is Arabic only).
+
+| Page | URL | Title | Canonical | JSON-LD | Notes |
+| --- | --- | --- | --- | --- | --- |
+| Home | `/` | `HOME_TITLE` (`src/utils/seo.js`) | `https://www.sardnovels.com/` | `WebSite` with `SearchAction` -> `/search?q={search_term_string}` | h1 «اكتشف الروايات العربية على سرد»; trending, newest and all-time lists (12 each) linking `/novel/{slug}` and `/genre/{slug}`; the genre list |
+| Landing | `/about` | `SITE_TITLE` | `/about` | none | trending and newest lists, genres |
+| Genre | `/genre/{slug}` and `?page=N` | `genrePageTitle` («روايات {genre} \| سرد», «... - صفحة N \| سرد») | page 1: `/genre/{slug}`; page N: `/genre/{slug}?page=N`; with `sorting` (other than `popular`) or `completed`: page 1 | `CollectionPage` (`ItemList`), `BreadcrumbList` | slug must match `^[a-z0-9-]{1,64}$`; unknown genre or page past the last: 404; empty genre: `noindex, follow`; `rel=prev/next` and a numbered pager `?page=N` |
+| Profile | `/profile/{username}` | `profileTitle` («روايات {name} \| سرد» for authors, «{name} \| سرد») | `/profile/{current username}` | `ProfilePage` (`Person`), `BreadcrumbList` | an old user name 301s to the current one; members without a published novel: `noindex, follow`; og:type `profile` |
+| Novel | `/novel/{slug}` | «{title} - سرد»; og:title «{title} - {author}» | `/novel/{API slug}` (encoded) | `Book` (with `AggregateRating` once rated), `BreadcrumbList` (genre > novel) | summary (160 characters) as description; og:image `/api/og/novel/{slug}?v={cover version}`; links: author (`rel=author`), genres, wiki (`/novel/{novelId}/wikipedia`, up to 10 entries), every chapter |
+| Chapter | `/novel/{slug}/chapter/{uuid}` | «{chapter} - {novel} \| سرد» | `/novel/{API slug}/chapter/{lower-case uuid}` | `Chapter` (position, `isAccessibleForFree`, `isPartOf` Book), `BreadcrumbList` | full text (locked chapters: the lock message); description = first 160 characters of the text; `article:published_time`; prev/next chapter links (`rel=prev/next`) and the novel |
+| Novel wiki | `/novel/{novelId}/wikipedia` | «موسوعة رواية {novel} \| سرد» | same URL | `CollectionPage`, `BreadcrumbList` | novelId must be a GUID of a public novel (drafts, deleted, unknown: 404); `noindex, follow` until one entry is worth indexing (`src/utils/wiki-pages.js`) |
+| Wiki entry | `/novel/{novelId}/wikipedia/{entityId}` | «{name} - موسوعة رواية {novel} \| سرد» | same URL | `Article`, `BreadcrumbList` | the entry must belong to that novel; thin entries (under 150 letters of own text): `noindex, follow` |
+| Legal | `/privacy`, `/terms`, `/guidelines` | from `src/utils/legal-pages.js` | the path without slash | `BreadcrumbList` | the whole text, built from `src/content/legal/*.ar.md` by `build-legal-pages.mjs` |
+| Android app | `/android` | from `src/content/android-beta-page.js` | `/android` | `BreadcrumbList` | Google Play links, screenshots, FAQ; its own share image |
+| Not found | (any 404 above) | «الصفحة غير موجودة - سرد» | none | none | status 404, `noindex` (meta and header) |
+
+Trailing slashes: `/novel/{slug}/`, `/novel/.../chapter/{uuid}/`, `/genre/{slug}/`, `/profile/{name}/`, the wiki pages,
+`/privacy/` (and the other legal pages) and `/android/` answer 200 with the canonical without the slash (no
+redirect). Only `/home/` and `/about/` redirect.
+
+Data comes from the public API (`API_URL`, GET only): `/api/novel/{slug}`, `/api/novel/{id}/chapter[/{chapterId}]`,
+`/api/novels/{id}/entities[/{entityId}]`, `/api/genre`, `/api/genre/{slug}/novels`, `/api/User/{name}`,
+`/api/myworks/user/{id}`, `/api/rankings/site-wide/{Trending|NewArrivals|AllTime}`, `/api/seo/sitemap`, `/api/novel`.
+
+## Sitemap
+
+`/sitemap.xml` lists, from `/api/seo/sitemap` and `/api/genre`: home (`lastmod` = newest novel change, priority 1.0),
+`/about`, `/leaderboard`, the three legal pages, `/android`, the genres that have novels (`lastmod` = their newest
+novel), every public novel and its chapters, each novel's wiki and its entries (only those the API lists as having
+real content), and the profile of every author with a public novel. All URLs are absolute on
+`https://www.sardnovels.com`, slugs percent-encoded. Past 50,000 URLs it becomes a sitemap index of `/sitemap-N.xml`;
+below that `/sitemap-N.xml` is 404. If the API can't be read the sitemap answers 503 with `Retry-After: 600`. Cached for
+an hour. On 2026-12-13 it had 1,996 URLs: 1,794 chapters, 129 novels, 54 profiles, 10 genres, 2 wiki pages and the 7
+fixed pages.
+
+robots.txt (`public/robots.txt`) allows everything except `/api/` (but allows `/api/og/`) and `/admin/`, and declares
+the sitemap. Live, Cloudflare's managed robots.txt is put in front of it: a `Content-Signal` line in an extra
+`User-agent: *` group and `Disallow: /` groups for AI and some other crawlers (including Google-Extended and
+GoogleOther, not Googlebot).
+
+## URLs and parameters the worker and the app link to or assume
+
+- `/novel/{slug}`: slug = `<5 hex>-<title with dashes>` as stored by the API, Arabic and punctuation kept (`"`, `(`,
+  `)`, Arabic digits, double dashes), percent-encoded in links. The worker renders whatever slug the API resolves and
+  makes the API's slug canonical.
+- `/novel/{slug}/chapter/{chapterId}`: chapter GUID, lower-case in links and canonicals (the worker accepts any case).
+- `/novel/{novelId}/wikipedia` and `/novel/{novelId}/wikipedia/{entityId}`: GUIDs (the novel's id, not its slug).
+- `/genre/{slug}`: English slugs `romance, action, fantasy, science-fiction, mystery, thriller, drama, comedy, horror,
+  adventure` (`src/utils/genreSections.js`); `?page=N` is its own page; `?sorting=` and `?completed=` are filtered
+  views (canonical: page 1).
+- `/profile/{username}`: `?tab=about-me|my-works|reading-lists|points` (app only; canonical without it); shared posts
+  link `/profile/{username}?post={postId}` (the app ignores `post` and opens the profile).
+- `/search?q=`: the `SearchAction` target in the home page's JSON-LD; the app marks search pages `noindex, follow`.
+- `/api/og/novel/{slug}?v={version}`: the version changes with the cover.
+- Internal links in crawler HTML (crawl of 2026-12-13): home links `/genre/{slug}`, `/novel/{slug}`, `/android`,
+  `/leaderboard`, the legal pages; novels link their chapters, genres, author and the shared header/footer; chapters
+  link the novel, prev/next chapters and the author; genre pages link novels and the other genres.
+
+## What the app itself renders (react-helmet-async)
+
+`index.html` holds default tags marked `data-rh` (description, robots `index, follow`, OG and Twitter defaults, the
+default title) and deliberately no canonical. Pages replace them with `PageMeta` (`src/components/common/PageMeta.jsx`:
+title, description, robots, canonical, og:*, twitter:*, JSON-LD) or their own `<Helmet>`:
+
+| Route | Tags | Canonical | Crawler HTML from the worker |
+| --- | --- | --- | --- |
+| `/` | PageMeta, `WebSite` JSON-LD | `/` | yes |
+| `/about` | PageMeta | `/about` | yes |
+| `/novel/:novelSlug` | Helmet («{title} - سرد \| منصة الروايات العربية»), `Book` JSON-LD | from the URL's slug | yes |
+| `/novel/:novelSlug/chapter/:chapterId` | Helmet, `Article` JSON-LD | from the URL's slug and id | yes |
+| `/novel/:novelId/wikipedia`, `.../:entityId` | PageMeta | yes | yes |
+| `/genre/:genreSlug` | Helmet (same title helpers as the worker) | yes, `?page=N` | yes |
+| `/profile/:username` | PageMeta (same title helper as the worker) | yes | yes |
+| `/privacy`, `/terms`, `/guidelines` | PageMeta | yes | yes |
+| `/android` | PageMeta | yes | yes |
+| `/leaderboard`, `/help`, `/help/article/:id`, `/delete-account`, `/contests/*` | PageMeta | yes | no (shell) |
+| `/authorsbenefits`, `/earnings`, `/metwekpeida` | Helmet | yes | no (shell) |
+| `/search`, `/library`, `/reading-list/:id`, `/profile/:u/list/:id`, `/novel/:slug/supporters`, `*` (not found) | `noindex` | no | no (shell) |
+| `/login`, `/register`, `/forgot-password`, `/change-password`, `/auth/*`, `/settings`, `/notifications`, `/dashboard/*`, `/novel/:slug/leaderboard`, `/novel/create` | none (index.html defaults) | no | no (shell; `/novel/create` falls under the worker's novel route and is looked up as a slug) |
+
+The worker imports the app's modules: `src/utils/seo.js`, `site-routes.js`, `legal-pages.js`, `android-beta.js`,
+`genreSections.js`, `translate-genre.js`, `wiki-pages.js`, `chapter-date.js`, `date.js`, and
+`src/content/android-beta-page.js` and `src/content/legal/*.ar.md`. Moving or renaming them breaks the worker's build.
+
+## What the web redesign must not break
+
+URLs and redirects
+
+- [ ] Every URL pattern above keeps answering 200 at the same address: `/`, `/about`, `/android`, `/novel/{slug}`,
+      `/novel/{slug}/chapter/{uuid}`, `/novel/{novelId}/wikipedia[/{entityId}]`, `/genre/{slug}` (+ `?page=N`),
+      `/profile/{username}`, `/privacy`, `/terms`, `/guidelines`, `/delete-account`, `/leaderboard`, `/search`,
+      `/help`, `/help/article/{id}`, `/login`, `/register`, `/forgot-password`, `/authorsbenefits`, `/earnings`,
+      `/metwekpeida`, `/contests/*`, `/library`, `/reading-list/{id}`, `/profile/{username}/list/{id}`,
+      `/novel/{slug}/supporters`, `/novel/{slug}/leaderboard`.
+- [ ] Any URL that must change gets a permanent (301) redirect in one hop to its equivalent page, server-side
+      (worker or `_redirects`), for every user agent, with the query string kept. Never to the home page as a
+      catch-all, never a 302, never a chain.
+- [ ] `/home`, `/home/` -> `/` and `/about/` -> `/about` stay 301 in one hop.
+- [ ] `/explore` (an old URL that search engines still list, with no route today) gets a 301 when it is touched.
+- [ ] Canonical host `https://www.sardnovels.com`, no trailing slash on page URLs; `sardnovels.com` keeps redirecting
+      to `www`.
+
+Route parameters and slugs
+
+- [ ] Novel slugs are used exactly as the API stores them (`<5 hex>-<title-dashes>`): no re-slugging, no transliteration,
+      no lower-casing, no stripping of punctuation or Arabic digits, no new slug format. Links encode them as today
+      (`encodeURIComponent`).
+- [ ] Chapter URLs keep the novel slug plus the chapter GUID (lower-case); no chapter numbers or chapter slugs instead.
+- [ ] Wiki URLs keep the novel's GUID (not its slug) and `wikipedia` as the path word.
+- [ ] Genre slugs stay the 10 English slugs; `?page=N` stays the pagination parameter (1-based), `sorting` and
+      `completed` stay filter parameters whose views canonicalize to page 1.
+- [ ] Profile URLs stay `/profile/{username}`; `?tab=` values and `?post=` keep working (or are ignored), never 404.
+- [ ] `/search?q=` stays the search URL (it is the `SearchAction` target).
+
+The SEO worker
+
+- [ ] `wrangler.toml` routes and the worker's path regexes still match every public page; a new public page type gets
+      a route and a renderer (or a deliberate decision that the app shell is enough).
+- [ ] The modules the worker imports keep their paths and exports, and titles/descriptions stay in the shared helpers
+      (`src/utils/seo.js`, `legal-pages.js`, `android-beta.js`) so the app and the worker agree.
+- [ ] Crawler HTML keeps its title, description, canonical, robots, OG/Twitter tags, JSON-LD types (`WebSite`,
+      `Book`, `Chapter`, `CollectionPage`, `ProfilePage`, `Article`, `BreadcrumbList`), `<h1>`, and its internal links
+      (home and genre lists, novel -> chapters, chapter -> prev/next/novel, footer genres and legal pages). The
+      redesign is a UI change: the crawler HTML should not change at all unless on purpose.
+- [ ] `/sitemap.xml` keeps listing the same URL types, absolute on `https://www.sardnovels.com`.
+- [ ] `/api/og/novel/{slug}` keeps serving share images (link previews on WhatsApp, X, Facebook).
+- [ ] robots.txt keeps `Allow: /api/og/`, the sitemap line, and no new `Disallow` for public paths (check for a leftover
+      staging robots: `public/robots-dev.txt` must not ship as `robots.txt`).
+
+The app's own tags (what people, and Google's JavaScript rendering, get)
+
+- [ ] Every indexable page keeps setting its own `<title>`, description, canonical and OG/Twitter tags through
+      react-helmet-async: `/`, `/about`, `/android`, novels, chapters, genres (incl. `?page=N`), profiles, wikis and
+      entries, legal pages, `/leaderboard`, `/help` and its articles, `/delete-account`, `/contests/*`,
+      `/authorsbenefits`, `/earnings`, `/metwekpeida`. Same values as the worker where the worker renders the page.
+- [ ] `index.html` keeps its `data-rh` defaults and gets no hard-coded canonical or `og:url`.
+- [ ] `HelmetProvider` stays at the root; pages still render their tags when loaded directly (not only after
+      client-side navigation).
+- [ ] Not-found pages keep `noindex` (the global one, and add it where missing); unknown paths are 200 from the shell,
+      so the `noindex` tag is all that keeps them out of the index.
+- [ ] `lang="ar" dir="rtl"` on `<html>`.
+
+How to check
+
+```bash
+node scripts/seo-check/check.mjs scripts/seo-check/urls.txt --compare scripts/seo-check/baseline-2026-12-13.json
+node scripts/seo-check/check.mjs scripts/seo-check/urls.txt --base https://<preview-host> --ua chrome --out /tmp/preview.json
+```
+
+The first must report no regression after the redesign ships (novel and chapter pages change when authors edit them:
+read those before treating them as bugs). Then check the app's own tags in a browser on the pages listed above, as
+`CLAUDE.md` asks.
+
+## SEO problems noticed (not fixed; for a later improvement phase)
+
+1. **http on www answers 200 to crawlers.** `http://www.sardnovels.com/` and other worker routes (e.g.
+   `http://www.sardnovels.com/genre/fantasy`) render the crawler page over http instead of redirecting; people get a
+   301. The canonical points to https, so the damage is small. Fix: Cloudflare "Always Use HTTPS", or a 301 in the
+   worker when `url.protocol === 'http:'`.
+2. **Two-hop redirect** from `http://sardnovels.com/` (http -> https on the bare host -> www). One 301 straight to
+   `https://www.sardnovels.com/` is better.
+3. **Indexable pages with no crawler HTML.** `/leaderboard` is in the sitemap and linked from every crawler page, but
+   crawlers get the empty shell (default title, no canonical, no content); the same for `/help`, `/help/article/*`,
+   `/delete-account`, `/authorsbenefits`, `/earnings`, `/metwekpeida`, `/contests/*`. They depend on Google rendering
+   JavaScript. Either render them in the worker or drop `/leaderboard` from the sitemap.
+4. **Home with any query string** (`/?utm_source=...`, `/?ref=...`) misses the worker's exact `/` route, so crawlers
+   get the shell without a canonical.
+5. **Soft 404s.** Unknown paths answer 200 with the shell; `noindex` appears only after JavaScript. The app's
+   "novel not found" view (`NotFoundPage` in `src/pages/novel/page.jsx`) sets no `noindex` at all (crawlers get the
+   worker's real 404, but anything that bypasses the worker does not).
+6. **Auth and private pages are indexable**: `/login`, `/register`, `/forgot-password`, `/change-password`, `/auth/*`,
+   `/settings`, `/notifications`, `/dashboard/*`, `/novel/{slug}/leaderboard` set no tags, so they inherit
+   `index.html`'s `robots index, follow` and default title; `/login` and `/register` do appear in search results.
+   Give them `noindex` (and their own titles).
+7. **`/explore`** has no route (the app shows "page not found" with 200) but still appears in search results: 301 it
+   to `/` or `/search`.
+8. **App and worker disagree on some tags.** Novel title: app «{title} - سرد | منصة الروايات العربية», worker «{title} -
+   سرد». Chapter JSON-LD: app `Article`, worker `Chapter`. Wiki titles: app «موسوعة الرواية: {names} | سرد», worker
+   «موسوعة رواية {novel} | سرد»; entries likewise. Novel and chapter canonicals in the app come from the URL's
+   parameters (an upper-case chapter id stays upper-case) while the worker uses the API's slug and the lower-case id. Move these to shared helpers as genre and profile already are.
+9. **Weak chapter descriptions**: the first 160 characters of the chapter, which can be an author's note, hashtags
+   or an announcement rather than the story (seen on chapters in the baseline crawl). A description built from the novel and chapter title plus the opening
+   sentence would read better in results.
+10. **Novel titles** are only «{title} - سرد»: no «رواية», no author, though the og:title has the author. Worth testing
+    «رواية {title} - {author} | سرد».
+11. **Trailing-slash duplicates** answer 200 with a canonical instead of a 301 (novels, chapters, genres, profiles,
+    wikis, legal pages, `/android`).
+12. **The Android page** has only `BreadcrumbList`; a `MobileApplication` (`SoftwareApplication`) block would describe
+    the app. The landing page `/about` has no JSON-LD.
+13. **robots.txt** is now two files merged by Cloudflare: its managed block (an extra `User-agent: *` group with
+    `Content-Signal`) before the site's rules. Google merges groups for the same agent, so the rules still apply, but
+    the source of truth is split; `Crawl-delay` is ignored by Google.
+14. **Edge cache time differs from the worker's**: the home page was served with `Cache-Control: public,
+    max-age=14400` while the worker sets 3600 (a Cloudflare cache rule or Browser Cache TTL overrides it).
+15. **The genre page in the app** sets `twitter:card summary` and no `og:image` (the worker sends
+    `summary_large_image` and the default image).
+16. **Chapters dominate the sitemap** (about 90% of its URLs); watch Search Console's Pages report for chapters in
+    "Crawled - currently not indexed".
