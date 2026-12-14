@@ -568,7 +568,8 @@ test.describe("reader behaviour, phone", () => {
 
     await page.goto(readerPath(BOOK, BLOCKS));
     await expect(page.locator("h1")).toHaveText(BLOCKS.title);
-    await page.locator("section").getByRole("button", { name: /تعليقات/ }).click();
+    // None of its own (its paragraphs have some): the end card asks for the first one.
+    await page.locator("section").getByRole("button", { name: "اكتب أول تعليق" }).click();
     const empty = page.getByRole("dialog", { name: /تعليقات/ });
     await expect(empty.getByText("لا توجد تعليقات بعد")).toBeVisible();
     await expect(empty.getByText("كن أول من يشارك رأيه.")).toBeVisible();
@@ -804,6 +805,8 @@ test.describe("review fixes, phone", () => {
     await bottomBar(page).locator('a[rel="next"]').click();
     await expect(page.locator("h1")).toHaveText(BLOCKS.title);
     const blocksUrl = page.url();
+    // Read part of the way down: no step of a sheet moves the page.
+    await page.evaluate(() => window.scrollTo(0, 500));
 
     // Back with the chapter list, the settings or the comments open: it closes, the chapter and its address stay.
     for (const [open, sheet] of [
@@ -813,10 +816,12 @@ test.describe("review fixes, phone", () => {
     ]) {
       await open();
       await expect(sheet).toBeVisible();
+      const scrolled = await page.evaluate(() => window.scrollY);
       await page.goBack();
       await expect(sheet).toBeHidden();
       await expect(page.locator("h1")).toHaveText(BLOCKS.title);
       expect(page.url()).toBe(blocksUrl);
+      expect(await page.evaluate(() => window.scrollY), "Back doesn't scroll the page").toBe(scrolled);
     }
 
     // Closed with × or Escape, the sheet takes its step off: the next Back goes to the chapter before. (Wait for that

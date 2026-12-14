@@ -44,6 +44,19 @@ const useBackClosesPanels = (panel, closeAll, reopen) => {
     if (mark) arrive(mark);
   }, []);
 
+  // Going back and forth between the chapter's entry and a sheet's must not scroll the page: with the browser's
+  // automatic restoration, taking a sheet's entry off would scroll back to where the page was when the sheet opened (a
+  // paragraph a link scrolled to afterwards jumps away). The setting belongs to the current entry, and entries pushed
+  // from it take it: on the chapter's entries it changes nothing else (a new chapter's page starts at the top anyway,
+  // ScrollToTop), and the page the reader leaves to gets the browser's own back when the reader closes.
+  useEffect(() => {
+    if (!("scrollRestoration" in window.history)) return undefined;
+    window.history.scrollRestoration = "manual";
+    return () => {
+      window.history.scrollRestoration = "auto";
+    };
+  }, []);
+
   useEffect(() => {
     const onPop = () => {
       if (leaving.current) {
