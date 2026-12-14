@@ -1,286 +1,253 @@
-import React, { useState, useEffect } from 'react';
-import { X, BookOpen, Check, Loader2, AlertCircle, Trophy } from 'lucide-react';
-import { useGetEligibleNovels } from '../../hooks/competition/useGetEligibleNovels';
-import { useJoinCompetition } from '../../hooks/competition/useJoinCompetition';
-import NovelCover from "../common/NovelCover";
+import { useEffect, useId, useRef, useState } from "react";
+import { BookOpen, CircleCheck, Users } from "lucide-react";
+import { useTranslation } from "react-i18next";
+import { useGetEligibleNovels } from "../../hooks/competition/useGetEligibleNovels";
+import { useJoinCompetition } from "../../hooks/competition/useJoinCompetition";
+import { joinSheetView } from "../../pages/contests/competition/competition-state";
+import Button from "../../ui/Button";
+import EmptyState from "../../ui/EmptyState";
+import ErrorState from "../../ui/ErrorState";
+import { formatNumber } from "../../ui/format";
+import Pill from "../../ui/Pill";
+import Sheet from "../../ui/Sheet";
+import Skeleton from "../../ui/Skeleton";
+import SkeletonRegion from "../../ui/SkeletonRegion";
+import NovelCover from "../../ui/novel/NovelCover";
+import { COVER_SIZES } from "../../ui/novel/cover-sizes";
+import { cx } from "../../utils/cx";
 
+/** A novel she can join with: a radio row (the whole row is its label), its cover, title and published chapters. */
+const NovelChoice = ({ novel, name, checked, onChange, disabled }) => {
+  const { t } = useTranslation();
+  const chapters = Number(novel.chapterCount) || 0;
+  return (
+    <label
+      className={cx(
+        "relative flex min-h-16 items-center gap-3 rounded-input px-3 py-2 state-layer",
+        checked ? "bg-surface-container-high" : "",
+        disabled ? "cursor-default" : "cursor-pointer"
+      )}
+    >
+      <span className="relative inline-flex size-5 shrink-0 items-center justify-center">
+        <input
+          type="radio"
+          name={name}
+          value={novel.id}
+          checked={checked}
+          disabled={disabled}
+          onChange={onChange}
+          className="peer size-5 shrink-0 cursor-[inherit] appearance-none rounded-full border-2 border-outline-strong bg-transparent checked:border-on-surface disabled:border-on-surface/12"
+        />
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute hidden size-2.5 rounded-full bg-on-surface peer-checked:block peer-disabled:bg-on-surface/38"
+        />
+      </span>
+      <NovelCover src={novel.coverImageUrl} title={novel.title} alt="" sizes={COVER_SIZES.ranked} className="w-12 shrink-0" />
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="line-clamp-2 text-title-sm text-on-surface">{novel.title}</span>
+        <span className="text-body-sm text-on-surface-variant">
+          {t("contest.sheet.chapters", { count: chapters, formatted: formatNumber(chapters) })}
+        </span>
+      </span>
+    </label>
+  );
+};
+
+/** Her rows while the eligible novels load: the cover and two lines, as NovelChoice lays them out. */
+const ChoicesSkeleton = () => {
+  const { t } = useTranslation();
+  return (
+    <SkeletonRegion label={t("contest.sheet.loading")} className="flex flex-col gap-1 py-2">
+      {[0, 1, 2].map((index) => (
+        <span key={index} className="flex min-h-16 items-center gap-3 px-3 py-2">
+          <Skeleton variant="avatar" className="size-5" />
+          <Skeleton variant="cover" className="w-12 shrink-0" />
+          <span className="flex flex-1 flex-col">
+            <Skeleton variant="text" className="w-2/3 text-title-sm" />
+            <Skeleton variant="text" className="w-1/3 text-body-sm" />
+          </span>
+        </span>
+      ))}
+    </SkeletonRegion>
+  );
+};
+
+/**
+ * «الانضمام للمسابقة» (docs/design/page-inventory.md §2: JoinCompetitionModal as a Sheet): a bottom sheet on phones, a
+ * dialog from 768. Her novels that meet the competition's rules (GET .../my-eligible-novels) as radio rows, those
+ * already in it listed apart, then «انضم للمسابقة» (POST .../join). A refusal shows the API's Arabic message in an alert
+ * above the buttons («المشاركة في هذه المسابقة غير مفتوحة الآن»…); success says so in the sheet.
+ *
+ * Joining runs once per press: a synchronous ref guards it (two presses in one frame, before React re-renders the
+ * button as busy, send one request), released when the request settles, whatever its outcome.
+ */
 const JoinCompetitionModal = ({ isOpen, onClose, competitionId, competitionName }) => {
-  const [selectedNovelId, setSelectedNovelId] = useState(null);
-  const [successMessage, setSuccessMessage] = useState(null);
-
-  const { 
-    data: novels, 
-    isLoading, 
-    isError, 
-    error 
-  } = useGetEligibleNovels(competitionId, {
-    enabled: isOpen && !!competitionId,
+  const { t } = useTranslation();
+  const name = useId();
+  const [selected, setSelected] = useState(null);
+  const [joined, setJoined] = useState(false);
+  const submitting = useRef(false);
+  const novels = useGetEligibleNovels(competitionId, { enabled: Boolean(isOpen && competitionId) });
+  const join = useJoinCompetition();
+  const { view, eligible, participating } = joinSheetView({
+    novels: novels.data,
+    isLoading: novels.isPending,
+    error: novels.error,
   });
 
-  const joinMutation = useJoinCompetition();
-
-  // Reset state when modal opens/closes
+  // Each opening starts fresh: no choice and no earlier success (state derived during render, React re-renders at once,
+  // before painting); an earlier refusal is cleared as the sheet closes.
+  const [openedFor, setOpenedFor] = useState(isOpen);
+  if (isOpen !== openedFor) {
+    setOpenedFor(isOpen);
+    if (isOpen) {
+      setSelected(null);
+      setJoined(false);
+    }
+  }
+  const { reset } = join;
   useEffect(() => {
-    if (!isOpen) {
-      setSelectedNovelId(null);
-      setSuccessMessage(null);
-      joinMutation.reset();
+    if (!isOpen) reset();
+  }, [isOpen, reset]);
+
+  const choice = eligible.some((novel) => novel.id === selected) ? selected : null;
+
+  // The sheet opens on its title while her novels load; once they are there, the first one takes the focus (unless
+  // she has moved it), as when a sheet opens on a form.
+  const list = useRef(null);
+  const choosingNow = isOpen && !joined && view === "choose";
+  useEffect(() => {
+    if (!choosingNow) return;
+    const first = list.current?.querySelector('input[type="radio"]');
+    const dialog = list.current?.closest("dialog");
+    if (first && dialog && document.activeElement?.matches?.("h2[tabindex='-1']") && dialog.contains(document.activeElement)) {
+      first.focus();
     }
-  }, [isOpen]);
+  }, [choosingNow]);
 
-  const handleJoin = async () => {
-    if (!selectedNovelId) return;
-
+  const submit = async () => {
+    if (submitting.current || !choice) return;
+    submitting.current = true;
     try {
-      await joinMutation.mutateAsync({
-        competitionId,
-        novelId: selectedNovelId,
-      });
-      setSuccessMessage('تم الانضمام للمسابقة بنجاح!');
-    } catch (err) {
-      // Error is handled by mutation
+      await join.mutateAsync({ competitionId, novelId: choice });
+      setJoined(true);
+    } catch {
+      // The refusal is shown from join.error, above the buttons.
+    } finally {
+      submitting.current = false;
     }
   };
 
-  const handleClose = () => {
-    onClose();
-  };
+  const busy = join.isPending;
+  const choosing = !joined && view === "choose";
 
-  if (!isOpen) return null;
-
-  // Get eligible novels (not already participating)
-  const eligibleNovels = novels?.filter(n => !n.isAlreadyParticipating) || [];
-  const participatingNovels = novels?.filter(n => n.isAlreadyParticipating) || [];
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4" dir="rtl">
-      {/* Backdrop */}
-      <div 
-        className="absolute inset-0 bg-black/80 backdrop-blur-sm"
-        onClick={handleClose}
+  let body;
+  if (joined) {
+    body = (
+      <EmptyState
+        role="status"
+        icon={CircleCheck}
+        title={t("contest.sheet.joined")}
+        description={t("contest.sheet.joinedMessage")}
       />
-
-      {/* Modal */}
-      <div className="relative w-full max-w-lg bg-[#111111] border border-white/10 rounded-2xl shadow-2xl overflow-hidden">
-        {/* Header */}
-        <div className="flex items-center justify-between p-6 border-b border-white/5">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-full bg-amber-500/10 flex items-center justify-center">
-              <Trophy className="w-5 h-5 text-amber-500" />
-            </div>
-            <div>
-              <h2 className="text-xl font-bold text-white noto-sans-arabic-bold">
-                الانضمام للمسابقة
-              </h2>
-              <p className="text-sm text-gray-500 noto-sans-arabic-medium">
-                {competitionName}
-              </p>
-            </div>
+    );
+  } else if (view === "loading") {
+    body = <ChoicesSkeleton />;
+  } else if (view === "error") {
+    body = (
+      <ErrorState
+        error={novels.error}
+        message={t("contest.sheet.loadFailed")}
+        onRetry={() => novels.refetch()}
+        retrying={novels.isFetching}
+      />
+    );
+  } else if (view === "none") {
+    body = <EmptyState icon={BookOpen} title={t("contest.sheet.none")} description={t("contest.sheet.noneMessage")} />;
+  } else if (view === "allJoined") {
+    body = (
+      <EmptyState icon={Users} title={t("contest.sheet.allJoined")} description={t("contest.sheet.allJoinedMessage")} />
+    );
+  } else {
+    body = (
+      <div className="flex flex-col gap-4 pb-2">
+        <fieldset ref={list} disabled={busy} className="min-w-0">
+          <legend className="mb-2 text-body-md text-on-surface-variant">{t("contest.sheet.choose")}</legend>
+          <div className="flex flex-col gap-1">
+            {eligible.map((novel) => (
+              <NovelChoice
+                key={novel.id}
+                novel={novel}
+                name={name}
+                checked={choice === novel.id}
+                disabled={busy}
+                onChange={() => {
+                  setSelected(novel.id);
+                  if (join.isError) join.reset();
+                }}
+              />
+            ))}
           </div>
-          <button aria-label="إغلاق"
-            onClick={handleClose}
-            className="w-8 h-8 rounded-full bg-white/5 hover:bg-white/10 flex items-center justify-center transition-colors"
-          >
-            <X className="w-4 h-4 text-gray-400" />
-          </button>
-        </div>
-
-        {/* Content */}
-        <div className="p-6 max-h-[60vh] overflow-y-auto">
-          {/* Success State */}
-          {successMessage && (
-            <div className="flex flex-col items-center justify-center py-8 text-center">
-              <div className="w-16 h-16 rounded-full bg-green-500/10 flex items-center justify-center mb-4">
-                <Check className="w-8 h-8 text-green-500" />
-              </div>
-              <h3 className="text-xl font-bold text-white mb-2 noto-sans-arabic-bold">
-                {successMessage}
-              </h3>
-              <p className="text-gray-500 noto-sans-arabic-medium">
-                نتمنى لك حظاً موفقاً في المسابقة
-              </p>
-              <button
-                onClick={handleClose}
-                className="mt-6 px-6 py-3 bg-white text-black rounded-full font-bold noto-sans-arabic-bold hover:bg-white/90 transition-colors"
-              >
-                إغلاق
-              </button>
-            </div>
-          )}
-
-          {/* Loading State */}
-          {isLoading && !successMessage && (
-            <div className="flex flex-col items-center justify-center py-12">
-              <Loader2 className="w-10 h-10 animate-spin text-white/50 mb-4" />
-              <p className="text-gray-500 noto-sans-arabic-medium">
-                جاري تحميل رواياتك المؤهلة...
-              </p>
-            </div>
-          )}
-
-          {/* Error State */}
-          {isError && !successMessage && (
-            <div className="flex flex-col items-center justify-center py-12 text-center">
-              <div className="w-16 h-16 rounded-full bg-red-500/10 flex items-center justify-center mb-4">
-                <AlertCircle className="w-8 h-8 text-red-500" />
-              </div>
-              <h3 className="text-lg font-bold text-white mb-2 noto-sans-arabic-bold">
-                حدث خطأ
-              </h3>
-              <p className="text-gray-500 noto-sans-arabic-medium">
-                {error?.message || 'فشل في تحميل الروايات المؤهلة'}
-              </p>
-            </div>
-          )}
-
-          {/* No Novels State */}
-          {!isLoading && !isError && !successMessage && eligibleNovels.length === 0 && participatingNovels.length === 0 && (
-            <div className="flex flex-col items-center justify-center py-12 text-center">
-              <div className="w-16 h-16 rounded-full bg-white/5 flex items-center justify-center mb-4">
-                <BookOpen className="w-8 h-8 text-gray-500" />
-              </div>
-              <h3 className="text-lg font-bold text-white mb-2 noto-sans-arabic-bold">
-                لا توجد روايات مؤهلة
-              </h3>
-              <p className="text-gray-500 noto-sans-arabic-medium max-w-sm">
-                لا تملك روايات تستوفي شروط المشاركة في هذه المسابقة. تأكد من أن روايتك تحقق المتطلبات المطلوبة.
-              </p>
-            </div>
-          )}
-
-          {/* All Novels Already Participating */}
-          {!isLoading && !isError && !successMessage && eligibleNovels.length === 0 && participatingNovels.length > 0 && (
-            <div className="flex flex-col items-center justify-center py-12 text-center">
-              <div className="w-16 h-16 rounded-full bg-amber-500/10 flex items-center justify-center mb-4">
-                <Check className="w-8 h-8 text-amber-500" />
-              </div>
-              <h3 className="text-lg font-bold text-white mb-2 noto-sans-arabic-bold">
-                أنت مشارك بالفعل
-              </h3>
-              <p className="text-gray-500 noto-sans-arabic-medium max-w-sm">
-                جميع رواياتك المؤهلة مشاركة بالفعل في هذه المسابقة.
-              </p>
-            </div>
-          )}
-
-          {/* Novels List */}
-          {!isLoading && !isError && !successMessage && eligibleNovels.length > 0 && (
-            <div className="space-y-4">
-              <p className="text-sm text-gray-500 noto-sans-arabic-medium mb-4">
-                اختر الرواية التي تريد المشاركة بها:
-              </p>
-
-              {/* Eligible Novels */}
-              <div className="space-y-3">
-                {eligibleNovels.map((novel) => (
-                  <button
-                    key={novel.id}
-                    onClick={() => setSelectedNovelId(novel.id)}
-                    className={`w-full flex items-center gap-4 p-4 rounded-xl border transition-all ${
-                      selectedNovelId === novel.id
-                        ? 'bg-white/10 border-white/30'
-                        : 'bg-white/5 border-white/5 hover:border-white/15'
-                    }`}
-                  >
-                    {/* Cover Image */}
-                    <NovelCover src={novel.coverImageUrl} title={novel.title} className="w-14 flex-shrink-0" sizes="56px" />
-
-                    {/* Novel Info */}
-                    <div className="flex-1 text-right">
-                      <h4 className="font-bold text-white noto-sans-arabic-bold line-clamp-1">
-                        {novel.title}
-                      </h4>
-                      <p className="text-sm text-gray-500 noto-sans-arabic-medium mt-1">
-                        {novel.chapterCount} فصل
-                      </p>
-                    </div>
-
-                    {/* Selection Indicator */}
-                    <div className={`w-6 h-6 rounded-full border-2 flex items-center justify-center transition-colors ${
-                      selectedNovelId === novel.id
-                        ? 'bg-white border-white'
-                        : 'border-gray-600'
-                    }`}>
-                      {selectedNovelId === novel.id && (
-                        <Check className="w-4 h-4 text-black" />
-                      )}
-                    </div>
-                  </button>
-                ))}
-              </div>
-
-              {/* Already Participating Novels */}
-              {participatingNovels.length > 0 && (
-                <div className="mt-6 pt-6 border-t border-white/5">
-                  <p className="text-xs text-gray-600 noto-sans-arabic-medium mb-3">
-                    روايات مشاركة بالفعل:
-                  </p>
-                  <div className="space-y-2">
-                    {participatingNovels.map((novel) => (
-                      <div
-                        key={novel.id}
-                        className="flex items-center gap-3 p-3 rounded-lg bg-white/5 opacity-50"
-                      >
-                        <NovelCover src={novel.coverImageUrl} title={novel.title} rounded="rounded" className="w-10 flex-shrink-0" sizes="40px" />
-                        <div className="flex-1">
-                          <h4 className="text-sm font-medium text-gray-400 noto-sans-arabic-medium line-clamp-1">
-                            {novel.title}
-                          </h4>
-                        </div>
-                        <span className="text-xs text-green-500 noto-sans-arabic-medium">
-                          مشارك
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
-        </div>
-
-        {/* Footer */}
-        {!isLoading && !isError && !successMessage && eligibleNovels.length > 0 && (
-          <div className="p-6 border-t border-white/5 bg-black/50">
-            {/* Mutation Error */}
-            {joinMutation.isError && (
-              <div className="mb-4 p-3 rounded-lg bg-red-500/10 border border-red-500/20">
-                <p className="text-sm text-red-400 noto-sans-arabic-medium">
-                  {joinMutation.error?.message || 'فشل في الانضمام للمسابقة'}
-                </p>
-              </div>
-            )}
-
-            <div className="flex gap-3">
-              <button
-                onClick={handleClose}
-                className="flex-1 px-6 py-3 bg-white/5 text-white rounded-full font-bold noto-sans-arabic-bold hover:bg-white/10 transition-colors border border-white/10"
-              >
-                إلغاء
-              </button>
-              <button
-                onClick={handleJoin}
-                disabled={!selectedNovelId || joinMutation.isPending}
-                className={`flex-1 px-6 py-3 rounded-full font-bold noto-sans-arabic-bold transition-all flex items-center justify-center gap-2 ${
-                  selectedNovelId && !joinMutation.isPending
-                    ? 'bg-white text-black hover:bg-white/90'
-                    : 'bg-white/10 text-gray-500 cursor-not-allowed'
-                }`}
-              >
-                {joinMutation.isPending ? (
-                  <>
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    جاري الانضمام...
-                  </>
-                ) : (
-                  'انضم للمسابقة'
-                )}
-              </button>
-            </div>
-          </div>
+        </fieldset>
+        {participating.length > 0 && (
+          <section aria-labelledby={`${name}-in`} className="flex flex-col gap-1">
+            <h3 id={`${name}-in`} className="text-body-md text-on-surface-variant">
+              {t("contest.sheet.alreadyIn")}
+            </h3>
+            <ul className="flex flex-col gap-1">
+              {participating.map((novel) => (
+                <li key={novel.id} className="flex min-h-14 items-center gap-3 px-3 py-2">
+                  <NovelCover src={novel.coverImageUrl} title={novel.title} alt="" sizes={COVER_SIZES.ranked} className="w-10 shrink-0" />
+                  <span className="min-w-0 flex-1 truncate text-body-md text-on-surface">{novel.title}</span>
+                  <Pill icon={CircleCheck}>{t("contest.sheet.participating")}</Pill>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+        {join.isError && (
+          <p role="alert" className="rounded-input bg-error-container p-3 text-body-md text-on-error-container">
+            {join.error?.message}
+          </p>
         )}
       </div>
-    </div>
+    );
+  }
+
+  const footer = joined ? (
+    <Button variant="primary" onClick={onClose}>
+      {t("ui.close")}
+    </Button>
+  ) : choosing ? (
+    <>
+      <Button variant="text" onClick={onClose} disabled={busy}>
+        {t("ui.cancel")}
+      </Button>
+      <Button variant="primary" onClick={submit} loading={busy} disabled={!choice && !busy}>
+        {t("contest.sheet.submit")}
+      </Button>
+    </>
+  ) : null;
+
+  return (
+    <Sheet
+      open={Boolean(isOpen)}
+      onClose={onClose}
+      title={t("contest.sheet.title")}
+      describedBy={`${name}-competition`}
+      dismissible={!busy}
+      closeOnBackdrop={!busy && !choice}
+      footer={footer}
+    >
+      <p id={`${name}-competition`} className="-mt-1 mb-3 text-body-md text-on-surface-variant">
+        {competitionName}
+      </p>
+      {body}
+      {choosing && !choice && !join.isError && (
+        <p className="pb-2 text-body-sm text-on-surface-variant">{t("contest.sheet.chooseFirst")}</p>
+      )}
+    </Sheet>
   );
 };
 

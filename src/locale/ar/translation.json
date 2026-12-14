@@ -812,6 +812,147 @@
     "emptyWeekly": "لا داعمين هذا الأسبوع بعد",
     "emptyMessage": "حين يُهدي القرّاء كتّابهم المفضلين، يظهر هنا أكثرهم دعمًا."
   },
+  "contest": {
+    "status": {
+      "Upcoming": "قريبًا",
+      "Participation": "المشاركة مفتوحة",
+      "Judging": "قيد التحكيم",
+      "Completed": "انتهت"
+    },
+    "participants_zero": "لا مشاركين بعد",
+    "participants_one": "مشارك واحد",
+    "participants_two": "مشاركان",
+    "participants_few": "{{formatted}} مشاركين",
+    "participants_many": "{{formatted}} مشاركًا",
+    "participants_other": "{{formatted}} مشارك",
+    "winUpTo": "اربح حتى {{amount}}",
+    "join": "شارك الآن",
+    "joinFirst": "كن أول مشارك!",
+    "joinWithNovel": "شارك بروايتك",
+    "details": "المزيد من التفاصيل",
+    "joinState": {
+      "soon": "باب المشاركة يُفتح في {{date}}.",
+      "soonNoDate": "باب المشاركة سيفتح قريباً.",
+      "paused": "المشاركة في هذه المسابقة غير مفتوحة الآن.",
+      "judging": "انتهت فترة المشاركة، والمشاركات قيد التحكيم. تُعلن النتائج في {{date}}.",
+      "judgingNoDate": "انتهت فترة المشاركة، والمشاركات قيد التحكيم.",
+      "ended": "انتهت المسابقة، وأُعلنت نتائجها.",
+      "endedNoWinners": "انتهت المسابقة."
+    },
+    "schedule": {
+      "title": "المواعيد",
+      "participation": "فترة المشاركة",
+      "judging": "فترة التحكيم",
+      "results": "إعلان النتائج",
+      "now": "الآن",
+      "range": "{{start}} – {{end}}"
+    },
+    "prizes": {
+      "title": "الجوائز",
+      "place1": "المركز الأول",
+      "place2": "المركز الثاني",
+      "place3": "المركز الثالث",
+      "total": "إجمالي الجوائز: {{amount}}"
+    },
+    "rules": {
+      "title": "شروط المشاركة",
+      "minChapters_zero": "{{formatted}} فصل منشور على الأقل",
+      "minChapters_one": "فصل منشور واحد على الأقل",
+      "minChapters_two": "فصلان منشوران على الأقل",
+      "minChapters_few": "{{formatted}} فصول منشورة على الأقل",
+      "minChapters_many": "{{formatted}} فصلًا منشورًا على الأقل",
+      "minChapters_other": "{{formatted}} فصل منشور على الأقل",
+      "maxAge_zero": "عمر الرواية لا يتجاوز {{formatted}} يوم",
+      "maxAge_one": "عمر الرواية لا يتجاوز يومًا واحدًا",
+      "maxAge_two": "عمر الرواية لا يتجاوز يومين",
+      "maxAge_few": "عمر الرواية لا يتجاوز {{formatted}} أيام",
+      "maxAge_many": "عمر الرواية لا يتجاوز {{formatted}} يومًا",
+      "maxAge_other": "عمر الرواية لا يتجاوز {{formatted}} يوم"
+    },
+    "pages": {
+      "title": "قواعد المسابقات",
+      "judgingCriteria": "معايير التحكيم",
+      "judgingCriteriaText": "متطلبات التأهل",
+      "winningRules": "قواعد الفوز",
+      "winningRulesText": "كيف يتم الاختيار",
+      "importantNotes": "ملاحظات هامة",
+      "importantNotesText": "الشروط والأحكام"
+    },
+    "themes": {
+      "title": "أفكار المسابقة",
+      "number": "الفكرة {{number}}"
+    },
+    "mine": {
+      "title": "مشاركاتي في هذه المسابقة",
+      "joinedOn": "انضممت في {{date}}",
+      "rank": "الترتيب",
+      "points": "النقاط",
+      "views": "المشاهدات",
+      "noRank": "لم يُحدَّد بعد",
+      "viewsNote": "* المشاهدات تُحسب من تاريخ انضمامك للمسابقة"
+    },
+    "entries": {
+      "title": "المشاركات",
+      "total_zero": "لا مشاركات",
+      "total_one": "مشاركة واحدة",
+      "total_two": "مشاركتان",
+      "total_few": "{{formatted}} مشاركات",
+      "total_many": "{{formatted}} مشاركة",
+      "total_other": "{{formatted}} مشاركة",
+      "sortLabel": "ترتيب المشاركات",
+      "sort": {
+        "top": "الأكثر نقاطاً",
+        "newest": "الأحدث"
+      },
+      "listTop": "المشاركات، الأكثر نقاطاً أولاً",
+      "listNewest": "المشاركات، الأحدث أولاً",
+      "empty": "لا مشاركات بعد",
+      "emptyMessage": "حين يشارك الكتّاب برواياتهم تظهر هنا.",
+      "views_zero": "لا مشاهدات",
+      "views_one": "مشاهدة واحدة",
+      "views_two": "مشاهدتان",
+      "views_few": "{{formatted}} مشاهدات",
+      "views_many": "{{formatted}} مشاهدة",
+      "views_other": "{{formatted}} مشاهدة",
+      "viewsLabel": "مشاهدات المسابقة: {{views}}",
+      "pointsLabel": "النقاط: {{points}}"
+    },
+    "winners": {
+      "title": "الفائزون",
+      "prize": "الجائزة: {{amount}}",
+      "list": "الفائزون في المسابقة"
+    },
+    "notFound": {
+      "title": "المسابقة غير موجودة",
+      "message": "ربما حُذفت أو تغيّر رابطها.",
+      "pageTitle": "المسابقة غير موجودة | سرد",
+      "discover": "تصفّح الروايات"
+    },
+    "poster": "صورة مسابقة {{name}}",
+    "sheet": {
+      "title": "الانضمام للمسابقة",
+      "loading": "جارٍ تحميل رواياتك المؤهلة…",
+      "choose": "اختر الرواية التي تريد المشاركة بها",
+      "chapters_zero": "لا فصول منشورة",
+      "chapters_one": "فصل منشور واحد",
+      "chapters_two": "فصلان منشوران",
+      "chapters_few": "{{formatted}} فصول منشورة",
+      "chapters_many": "{{formatted}} فصلًا منشورًا",
+      "chapters_other": "{{formatted}} فصل منشور",
+      "alreadyIn": "روايات مشاركة بالفعل",
+      "participating": "مشاركة",
+      "none": "لا توجد روايات مؤهلة",
+      "noneMessage": "لا تملك روايات تستوفي شروط المشاركة في هذه المسابقة. تأكد من أن روايتك تحقق المتطلبات المطلوبة.",
+      "allJoined": "أنت مشارك بالفعل",
+      "allJoinedMessage": "جميع رواياتك المؤهلة مشاركة بالفعل في هذه المسابقة.",
+      "loadFailed": "تعذّر تحميل رواياتك المؤهلة",
+      "submit": "انضم للمسابقة",
+      "chooseFirst": "اختر رواية لتنضم بها.",
+      "joined": "تم الانضمام للمسابقة بنجاح!",
+      "joinedMessage": "نتمنى لك حظاً موفقاً في المسابقة",
+      "signIn": "للمشاركة في المسابقة"
+    }
+  },
   "supporters": {
     "home": "سرد",
     "breadcrumb": "الداعمون",

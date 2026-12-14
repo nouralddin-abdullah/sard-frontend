@@ -1,66 +1,44 @@
-import { useQuery } from "@tanstack/react-query";
-import Cookies from "js-cookie";
+import { useInfiniteQuery } from "@tanstack/react-query";
 import { BASE_URL } from "../../constants/base-url";
-import { TOKEN_KEY } from "../../constants/token-key";
+import { apiError } from "../../utils/api-error";
+
+const OFFLINE = "حدث خطأ في الاتصال. تحقق من اتصالك بالإنترنت.";
 
 /**
- * Fetches novels participating in a competition
- * @param {string} competitionId - Competition ID
- * @param {Object} params - Query parameters
- * @param {string} params.sortBy - Sort by 'top' (points) or 'newest' (joinedAt)
- * @param {number} params.pageNumber - Page number (1-based)
- * @param {number} params.pageSize - Items per page
- * @returns {Promise<Object>} Paginated list of competition novels
+ * GET /api/competition/{competitionId}/novels?sortBy&pageNumber&pageSize: the novels taking part (CompetitionParticipantDto:
+ * the novel, its author, joinedAt, competitionViews, totalPoints, currentRank), a PagedResult. `sortBy` is "top" (most
+ * points first) or "newest" (latest joined first). Public: no token is sent.
  */
-const fetchCompetitionNovels = async (competitionId, { sortBy = 'top', pageNumber = 1, pageSize = 20 } = {}) => {
-  const accessToken = Cookies.get(TOKEN_KEY);
-  
-  const headers = {
-    "Content-Type": "application/json",
-  };
-  
-  if (accessToken) {
-    headers.Authorization = `Bearer ${accessToken}`;
+const fetchCompetitionNovels = async (competitionId, { sortBy, pageNumber, pageSize }) => {
+  const params = new URLSearchParams({ sortBy, pageNumber: String(pageNumber), pageSize: String(pageSize) });
+  let response;
+  try {
+    response = await fetch(`${BASE_URL}/api/competition/${competitionId}/novels?${params}`);
+  } catch {
+    throw new Error(OFFLINE);
   }
-  
-  const params = new URLSearchParams({
-    sortBy,
-    pageNumber: pageNumber.toString(),
-    pageSize: pageSize.toString(),
-  });
-  
-  const response = await fetch(
-    `${BASE_URL}/api/competition/${competitionId}/novels?${params}`,
-    {
-      headers,
-      credentials: "include",
-    }
-  );
-
-  if (!response.ok) {
-    throw new Error("فشل في جلب المشاركات");
-  }
-
+  if (!response.ok) throw await apiError(response, "تعذّر تحميل المشاركات");
   return response.json();
 };
 
-/**
- * Hook to get novels participating in a competition
- * @param {string} competitionId - Competition ID
- * @param {Object} options - Query options
- * @param {string} options.sortBy - Sort by 'top' or 'newest'
- * @param {number} options.pageNumber - Page number
- * @param {number} options.pageSize - Items per page
- * @returns {Object} Query result with competition novels
- */
-export const useGetCompetitionNovels = (competitionId, { sortBy = 'top', pageNumber = 1, pageSize = 20 } = {}) => {
-  return useQuery({
-    queryKey: ["competition-novels", competitionId, sortBy, pageNumber, pageSize],
-    queryFn: () => fetchCompetitionNovels(competitionId, { sortBy, pageNumber, pageSize }),
-    enabled: !!competitionId,
-    staleTime: 1000 * 60 * 2, // 2 minutes cache
-    keepPreviousData: true, // Keep previous data while fetching new page
-  });
+/** The next page's number, or undefined when the last one has been read. */
+export const nextEntriesPage = (lastPage, pages) => {
+  const totalPages = Number(lastPage?.totalPages) || 0;
+  return pages.length < totalPages ? pages.length + 1 : undefined;
 };
+
+/**
+ * A competition's entries, page by page (`pageSize` each), for «عرض المزيد». One query per order, so switching between
+ * the two keeps what each has loaded.
+ */
+export const useGetCompetitionNovels = (competitionId, { sortBy = "top", pageSize = 20 } = {}) =>
+  useInfiniteQuery({
+    queryKey: ["competition-novels", competitionId, sortBy, pageSize],
+    queryFn: ({ pageParam }) => fetchCompetitionNovels(competitionId, { sortBy, pageNumber: pageParam, pageSize }),
+    initialPageParam: 1,
+    getNextPageParam: nextEntriesPage,
+    enabled: Boolean(competitionId),
+    staleTime: 1000 * 60 * 2, // 2 minutes
+  });
 
 export default useGetCompetitionNovels;
