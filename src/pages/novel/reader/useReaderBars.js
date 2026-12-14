@@ -29,8 +29,14 @@ const useReaderBars = ({ focusMode, paused, barsRef }) => {
   }, [focusMode, paused]);
 
   useEffect(() => {
-    let last = window.scrollY;
-    let frame = 0;
+    // Where the page starts is read in the next frame, where the browser lays the page out anyway. Read here, right
+    // after the chapter is committed, it would force the first layout of the whole text into React's task (measured:
+    // one 237 ms task at 4x CPU instead of two shorter ones).
+    let last = 0;
+    let frame = requestAnimationFrame(() => {
+      frame = 0;
+      last = window.scrollY;
+    });
     const onScroll = () => {
       if (frame) return;
       frame = requestAnimationFrame(() => {
