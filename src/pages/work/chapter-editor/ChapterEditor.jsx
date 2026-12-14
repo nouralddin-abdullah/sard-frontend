@@ -15,7 +15,7 @@ import { useUploadChapterImage } from "../../../hooks/work/useUploadChapterImage
 import ConfirmDialog from "../../../ui/ConfirmDialog";
 import FieldMessage from "../../../ui/FieldMessage";
 import { errorMessage, isOffline } from "../../../ui/error-message";
-import { EditorState } from "@tiptap/pm/state";
+import { EditorState, TextSelection } from "@tiptap/pm/state";
 import { formatDayTime, formatNumber } from "../../../ui/format";
 import { cx } from "../../../utils/cx";
 import { paragraphsToEditorHtml } from "../../../utils/chapter-paragraphs";
@@ -31,6 +31,7 @@ import SaveState from "./SaveState";
 import ScheduleSheet from "./ScheduleSheet";
 import {
   TITLE_MAX,
+  asSentence,
   chapterComments,
   chapterCounts,
   chapterState,
@@ -40,6 +41,8 @@ import {
   failureOutcome,
   hasUnsaved,
   plainText,
+  revisionAfterWrite,
+  savedElsewhere,
   successKey,
   writeRequest,
 } from "./chapter-draft";
@@ -105,7 +108,6 @@ const ChapterEditor = ({ work, initial, onCreated }) => {
   const remove = useDeleteChapter();
   const upload = useUploadChapterImage();
   const [write, writing] = useSingleFlight();
-  const [uploadOnce, uploading] = useSingleFlight();
 
   const [initialHtml] = useState(() => htmlOf(initial));
   const [server, setServer] = useState(() => serverOf(initial));
@@ -132,6 +134,9 @@ const ChapterEditor = ({ work, initial, onCreated }) => {
   const dirty = hasUnsaved({ textChanged: textDirty, title, savedTitle: baseline.title });
   const leave = useLeaveGuard(hasUnsaved({ textChanged: textDirty, title, savedTitle: baseline.title, asides: asides.length }));
 
+  // When the last write's answer was taken in: a read of the chapter from before it says nothing newer (it would put
+  // back the status or schedule the write just changed).
+  const lastWriteAt = useRef(0);
   // Read by the effects and the listeners, which must see the latest without re-running.
   const live = useRef({});
   live.current = { dirty, asides, writing, server, chapterId };
@@ -179,14 +184,17 @@ const ChapterEditor = ({ work, initial, onCreated }) => {
     return { title: titleRef.current?.value ?? title, blocks: blocksOf(shown.state.doc), html: cleanContent(shown.getHTML()) };
   };
 
-  // The chapter read again (after a save, a window coming back into focus): the same text brings its status, schedule
-  // and comment counts as Sard has them now; a newer one (saved in the app or another tab) is shown when she has
-  // nothing unsaved, and otherwise waits: her next save meets the 409 and the conflict dialog. An older answer is
-  // never shown over what this page has saved.
+  // The chapter read again (after a write, a window coming back into focus): the same text brings its status, schedule
+  // and comment counts as Sard has them now; a newer one (saved in the app or another tab: a write without her text
+  // answers the chapter's current revision and so reveals it) is shown when she has nothing unsaved, and otherwise
+  // waits, her copy still at the revision it was loaded at: her next save meets the 409 and the conflict dialog. An
+  // older answer is never shown over what this page has saved. Looked at again when a write ends (an answer that came
+  // during one waited).
   useEffect(() => {
     const data = chapterQuery.data;
     const { server: known, dirty: changed, asides: aside, writing: busy, chapterId: id } = live.current;
     if (!data || !id || String(data.id) !== String(id) || busy) return;
+    if (chapterQuery.dataUpdatedAt <= lastWriteAt.current) return;
     const theirs = Number.isInteger(data.revision) ? data.revision : null;
     const ours = known.revision;
     if (theirs !== null && ours !== null && theirs < ours) return;
@@ -203,7 +211,7 @@ const ChapterEditor = ({ work, initial, onCreated }) => {
       publishAt: data.publishAt ?? null,
       paragraphs: Array.isArray(data.paragraphs) ? data.paragraphs : current.paragraphs,
     }));
-  }, [chapterQuery.data, loadCopy, t]);
+  }, [chapterQuery.data, chapterQuery.dataUpdatedAt, writing, loadCopy, t]);
 
   // The title field grows with a long title where the browser has no field-sizing (Firefox, Safari).
   useLayoutEffect(() => {
@@ -233,8 +241,8 @@ const ChapterEditor = ({ work, initial, onCreated }) => {
       when: formatDayTime(publishAt),
     });
 
-  const failed = (error, intent, publishAt) => {
-    const outcome = failureOutcome(error, intent, isOffline(error));
+  const failed = (error, intent, publishAt, hadText = false) => {
+    const outcome = failureOutcome(error, intent, { offline: isOffline(error), hadText });
     if (outcome.kind === "conflict") {
       setDialog({ type: "conflict" });
       return;
@@ -249,16 +257,19 @@ const ChapterEditor = ({ work, initial, onCreated }) => {
       return;
     }
     if (outcome.kind === "publishedMeanwhile") {
-      // Its schedule published it a moment before: read it again.
+      // Its schedule published it a moment before (ScheduleRequiresDraft): read it again, so the page shows it out.
       chapterQuery.refetch();
-      toast.info(t("studio.editor.scheduleRemovedAfterPublish"));
-      return;
+      if (!outcome.textUnsaved) {
+        toast.info(t(intent === "unschedule" ? "studio.editor.scheduleRemovedAfterPublish" : "studio.editor.scheduleChangedAfterPublish"));
+        return;
+      }
+      // Her text went with the time and wasn't saved either: the banner says so, with the API's words.
     }
     setProblem({
       intent,
       publishAt,
       title: t(`studio.editor.failed.${intent}`),
-      message: errorMessage(error) ?? t("studio.editor.failedReason"),
+      message: asSentence(errorMessage(error) ?? t("studio.editor.failedReason")),
       retry: outcome.retry,
     });
   };
@@ -298,6 +309,7 @@ const ChapterEditor = ({ work, initial, onCreated }) => {
         if (request.method === "POST") {
           const created = await create.mutateAsync({ workId, payload: request.body });
           if (!created?.id) throw new Error(t("studio.editor.createFailed"));
+          lastWriteAt.current = Date.now();
           queryClient.setQueryData(["my-works", workId, "chapters", created.id], created);
           setChapterId(created.id);
           setServer(serverOf({ ...created, title: sentTitle }));
@@ -318,9 +330,12 @@ const ChapterEditor = ({ work, initial, onCreated }) => {
           }
         }
         const answer = await update.mutateAsync({ workId, chapterId, payload: request.body });
+        lastWriteAt.current = Date.now();
         setServer((current) => ({
           ...current,
-          revision: Number.isInteger(answer?.revision) ? answer.revision : current.revision,
+          // Only a save of her text moves her copy's revision. Without the text the server checks none and answers the
+          // chapter's revision as it is now: newer, if it was saved elsewhere meanwhile, than the text she has here.
+          revision: revisionAfterWrite(request.body, answer, current.revision),
           status: typeof answer?.status === "string" ? answer.status : (request.body.status ?? current.status),
           publishAt:
             answer && "publishAt" in answer
@@ -336,8 +351,11 @@ const ChapterEditor = ({ work, initial, onCreated }) => {
         }
         setDialog(null);
         toast.success(successMessage(intent, before, answer, publishAt));
+        // Saved elsewhere meanwhile (the answer says so): read it again. Clean, the newer copy is shown; with changes,
+        // hers stays at its revision and her next save meets the conflict.
+        if (savedElsewhere(request.body, answer, before.revision)) chapterQuery.refetch();
       } catch (error) {
-        failed(error, intent, publishAt);
+        failed(error, intent, publishAt, "content" in request.body);
       } finally {
         setActiveIntent(null);
       }
@@ -414,10 +432,19 @@ const ChapterEditor = ({ work, initial, onCreated }) => {
 
   // ----- pictures
 
-  const addPictures = (files) => {
-    if (!files.length) return;
-    const started = uploadOnce(async () => {
-      for (const file of files) {
+  // Pictures go up one at a time, in the order she gave them: one added while another is on its way waits its turn
+  // (and she is told), never dropped. The ref decides at once (a second paste in the same moment waits too).
+  const pictureQueue = useRef([]);
+  const uploadingRef = useRef(false);
+  const [uploading, setUploading] = useState(false);
+
+  const uploadQueued = async () => {
+    if (uploadingRef.current) return;
+    uploadingRef.current = true;
+    setUploading(true);
+    try {
+      while (pictureQueue.current.length > 0) {
+        const file = pictureQueue.current.shift();
         if (!PICTURE_TYPES.includes(file.type)) {
           toast.error(t("studio.editor.pictureType"));
           continue;
@@ -429,19 +456,31 @@ const ChapterEditor = ({ work, initial, onCreated }) => {
         try {
           const url = await upload.mutateAsync({ novelId: workId, file });
           const shown = editorRef.current;
-          if (!shown || shown.isDestroyed) return true;
-          // Where her cursor is, after what is selected (a selection is never replaced by the picture).
-          const { selection } = shown.state;
-          let chain = shown.chain().focus();
-          if (!selection.empty && selection.$to.parent.inlineContent) chain = chain.setTextSelection(selection.to);
-          chain.insertChapterImage({ src: url }).run();
+          if (!shown || shown.isDestroyed) return;
+          // Where her cursor is now: after a selected picture or run of words, never in their place.
+          shown.chain().focus().insertChapterImage({ src: url }).run();
         } catch (error) {
           toast.error(errorMessage(error) ?? t("studio.editor.pictureFailed"));
         }
       }
-      return true;
-    });
-    if (started === undefined) toast.info(t("studio.editor.uploadBusy"));
+    } finally {
+      uploadingRef.current = false;
+      setUploading(false);
+    }
+  };
+
+  /** Pictures picked, pasted or dropped (`at`: where they were dropped, which becomes the cursor). */
+  const addPictures = (files, at) => {
+    if (!files.length) return;
+    const shown = editorRef.current;
+    if (shown && !shown.isDestroyed && Number.isInteger(at)) {
+      const { state } = shown;
+      const place = TextSelection.near(state.doc.resolve(Math.max(0, Math.min(at, state.doc.content.size))));
+      shown.view.dispatch(state.tr.setSelection(place));
+    }
+    if (uploadingRef.current) toast.info(t("studio.editor.uploadBusy"));
+    pictureQueue.current.push(...files);
+    uploadQueued();
   };
 
   // ----- dialogs
@@ -511,7 +550,7 @@ const ChapterEditor = ({ work, initial, onCreated }) => {
         />
         {problem && (
           <div className="bg-surface">
-            <div className={cx(COLUMN, "py-2")}>
+            <div className={cx(COLUMN, "py-1")}>
               <ProblemBanner
                 problem={problem}
                 onRetry={() => send(problem.intent, { publishAt: problem.publishAt })}

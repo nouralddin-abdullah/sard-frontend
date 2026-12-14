@@ -212,17 +212,35 @@ export const scheduleProblem = (value, now = Date.now()) => {
  * What a failed write means for the editor (the API's codes, backend #75, #77, #80, #88):
  * - "conflict": 409 ChapterChanged, saved elsewhere since it was loaded; nothing was saved (the conflict dialog);
  * - "gone": 404 ChapterNotFound, deleted elsewhere; her text stays and becomes a new chapter's on the next save;
- * - "publishedMeanwhile": removing a schedule the scheduler has just used (ScheduleRequiresDraft): read it again;
+ * - "publishedMeanwhile": a schedule set, moved or removed on a chapter its schedule has just published
+ *   (ScheduleRequiresDraft): read it again, as the app does; `textUnsaved` when her text went with it (and so wasn't
+ *   saved either, which the page says);
  * - "problem": anything else, said under the toolbar with the API's words; `retry` where sending again can help (no
  *   answer, too many requests, the server's own failure), never for a refusal.
+ * `offline`: the browser says it is offline; `hadText`: the body carried her text.
  */
-export const failureOutcome = (error, intent, offline = false) => {
+export const failureOutcome = (error, intent, { offline = false, hadText = false } = {}) => {
   const status = error?.status;
   if (status === 409 && error?.code === "ChapterChanged") return { kind: "conflict" };
   if (status === 404 && error?.code === "ChapterNotFound") return { kind: "gone" };
-  if (intent === "unschedule" && error?.code === "ScheduleRequiresDraft") return { kind: "publishedMeanwhile" };
+  if ((intent === "schedule" || intent === "unschedule") && error?.code === "ScheduleRequiresDraft") {
+    return { kind: "publishedMeanwhile", textUnsaved: hadText };
+  }
   return { kind: "problem", retry: offline || !status || status === 429 || status >= 500 };
 };
+
+/**
+ * Her copy's revision after a write (#75, #77, #88): the answer's when the body carried her text (that text is now the
+ * chapter's, at that revision). A write without her text (a status, a schedule) is checked against no revision, and
+ * its answer is the chapter's revision as it is now: taking it would make an older copy look current, and her next
+ * save would overwrite text saved elsewhere without the 409. So hers stays.
+ */
+export const revisionAfterWrite = (body, answer, current) =>
+  body && "content" in body && Number.isInteger(answer?.revision) ? answer.revision : current;
+
+/** Whether a write without her text found the chapter saved elsewhere since her copy (its answer's revision is newer). */
+export const savedElsewhere = (body, answer, current) =>
+  Boolean(body) && !("content" in body) && Number.isInteger(answer?.revision) && Number.isInteger(current) && answer.revision > current;
 
 /**
  * The words that say a write went through (studio.editor.*): by what she did and what the chapter was before it ("new",
@@ -263,4 +281,10 @@ export const nextSession = (session, chapterId) => {
   if (session.chapterId === chapterId) return session;
   const continues = chapterId !== null && chapterId === session.created;
   return { chapterId, created: continues ? session.created : null, n: continues ? session.n : session.n + 1 };
+};
+
+/** A message ended as a sentence (the API's validation messages have no full stop), so the next one reads apart. */
+export const asSentence = (message) => {
+  const text = String(message ?? "").trim();
+  return !text || /[.!؟?…:]$/.test(text) ? text : `${text}.`;
 };

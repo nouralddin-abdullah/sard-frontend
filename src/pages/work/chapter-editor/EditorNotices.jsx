@@ -1,33 +1,51 @@
+import { useState } from "react";
 import { CircleAlert, Copy, History, RotateCw, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import Button from "../../../ui/Button";
 import Icon from "../../../ui/Icon";
 import IconButton from "../../../ui/IconButton";
 import { formatNumber } from "../../../ui/format";
+import { cx } from "../../../utils/cx";
 
 /**
  * A write that didn't go through, or a chapter that can't be sent as it is (docs/design/web-design-system.md §11.12,
  * the inline error banner): what didn't happen, why (the API's Arabic words, or the rule), and that her text is still
  * here. It sits under the sticky toolbar, so it stays in view however far down she writes, until the next write
- * succeeds or she hides it. «إعادة المحاولة» where trying again can help (no connection, the server's failure).
+ * succeeds or she hides it. One line, so that with a phone's keyboard up the text keeps the screen: a press on the line
+ * shows all of it (and again folds it). «إعادة المحاولة» where trying again can help (no connection, the server's
+ * failure).
  */
 export const ProblemBanner = ({ problem, onRetry, onDismiss }) => {
   const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  const [shown, setShown] = useState(problem);
+  if (shown !== problem) {
+    // Another problem: folded again.
+    setShown(problem);
+    setOpen(false);
+  }
   if (!problem) return null;
   return (
-    <div role="alert" className="flex items-start gap-2 rounded-input bg-error-container p-3 text-body-md text-on-error-container">
-      <Icon icon={CircleAlert} size={20} className="mt-0.5" />
-      <div className="min-w-0 flex-1">
-        <p className="font-bold">{problem.title}</p>
-        <p>{problem.message}</p>
-        <p>{t("studio.editor.textKept")}</p>
-        {problem.retry && (
-          <Button variant="text" size="compact" icon={RotateCw} onClick={onRetry} className="-ms-3 mt-1">
-            {t("ui.retry")}
-          </Button>
-        )}
-      </div>
-      <IconButton icon={X} size="compact" label={t("studio.editor.dismiss")} onClick={onDismiss} className="-my-1 -me-1" />
+    <div role="alert" className="flex items-start gap-1 rounded-input bg-error-container ps-3 text-body-md text-on-error-container">
+      <Icon icon={CircleAlert} size={20} className="mt-3 shrink-0" />
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen((value) => !value)}
+        className="min-h-12 min-w-0 flex-1 rounded-input px-1 py-3 text-start outline-offset-[-2px]"
+      >
+        <span className={cx("block", !open && "truncate")}>
+          <span className="font-bold">{problem.title}:</span> {problem.message} {t("studio.editor.textKept")}
+        </span>
+      </button>
+      {problem.retry && (
+        <span className="shrink-0 py-1">
+          <IconButton icon={RotateCw} size="compact" label={t("ui.retry")} onClick={onRetry} />
+        </span>
+      )}
+      <span className="shrink-0 py-1 pe-1">
+        <IconButton icon={X} size="compact" label={t("studio.editor.dismiss")} onClick={onDismiss} />
+      </span>
     </div>
   );
 };

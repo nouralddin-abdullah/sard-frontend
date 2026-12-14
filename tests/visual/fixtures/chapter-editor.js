@@ -221,10 +221,12 @@ export const chapterEditorApi = async (page, state = editorState()) => {
       if (!chapter) return refusal(route, "gone");
       const name = refused("conflict", "textTooLong", "server", "gone", "publishAtInPast", "scheduleRequiresDraft");
       if (name) return refusal(route, name);
-      if (dryRun) return json(route, state.dryRun ?? { paragraphsRemoved: 0, commentsDeleted: 0, removed: [] });
+      // As the backend (#75): the revision is checked only with the text, by the dry run too; a write without the text
+      // answers the chapter's revision as it is now.
       if ("content" in body && body.baseRevision !== undefined && body.baseRevision !== chapter.revision) {
         return json(route, { code: "ChapterChanged", message: MESSAGES.conflict, revision: chapter.revision }, 409);
       }
+      if (dryRun) return json(route, state.dryRun ?? { paragraphsRemoved: 0, commentsDeleted: 0, removed: [] });
       if ("content" in body) {
         chapter.revision += 1;
         chapter.title = body.title;

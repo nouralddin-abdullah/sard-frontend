@@ -3,6 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   CONTENT_MAX,
+  asSentence,
   TEXT_MAX,
   chapterComments,
   chapterCounts,
@@ -18,6 +19,8 @@ import {
   nextSession,
   paragraphExcerpt,
   plainText,
+  revisionAfterWrite,
+  savedElsewhere,
   scheduleProblem,
   successKey,
   suggestedSchedule,
@@ -38,7 +41,7 @@ test("countWords: the backend's examples (ChapterWords.cs, README #77)", () => {
 });
 
 test("visibleText: whitespace runs (line breaks, no-break spaces) are one space, none at the ends", () => {
-  assert.equal(visibleText("  سطر\nسطر  آخر  "), "سطر سطر آخر");
+  assert.equal(visibleText("  سطر\nسطر\u00a0 آخر  "), "سطر سطر آخر");
   assert.equal(visibleText(undefined), "");
 });
 
@@ -215,15 +218,32 @@ test("schedule: the picker's local value, the suggestion, and the API's rule (a 
 test("failureOutcome: a conflict, a chapter deleted elsewhere, a schedule used meanwhile, or a problem to say", () => {
   assert.deepEqual(failureOutcome({ status: 409, code: "ChapterChanged" }, "save"), { kind: "conflict" });
   assert.deepEqual(failureOutcome({ status: 404, code: "ChapterNotFound" }, "publish"), { kind: "gone" });
-  assert.deepEqual(failureOutcome({ status: 400, code: "ScheduleRequiresDraft" }, "unschedule"), { kind: "publishedMeanwhile" });
-  // The same code on a schedule (the chapter is published) is a refusal to say, not to retry.
-  assert.deepEqual(failureOutcome({ status: 400, code: "ScheduleRequiresDraft" }, "schedule"), { kind: "problem", retry: false });
+  // Its schedule published it meanwhile: read again, on removing the time and on moving it (as the app does).
+  assert.deepEqual(failureOutcome({ status: 400, code: "ScheduleRequiresDraft" }, "unschedule"), { kind: "publishedMeanwhile", textUnsaved: false });
+  assert.deepEqual(failureOutcome({ status: 400, code: "ScheduleRequiresDraft" }, "schedule"), { kind: "publishedMeanwhile", textUnsaved: false });
+  assert.deepEqual(
+    failureOutcome({ status: 400, code: "ScheduleRequiresDraft" }, "schedule", { hadText: true }),
+    { kind: "publishedMeanwhile", textUnsaved: true },
+    "her text went with the time: not saved either"
+  );
   assert.deepEqual(failureOutcome({ status: 400, code: "ValidationFailed" }, "save"), { kind: "problem", retry: false });
   assert.deepEqual(failureOutcome({ status: 403, code: "NotOwner" }, "save"), { kind: "problem", retry: false });
   assert.deepEqual(failureOutcome({ status: 500 }, "save"), { kind: "problem", retry: true });
   assert.deepEqual(failureOutcome({ status: 429 }, "save"), { kind: "problem", retry: true });
   assert.deepEqual(failureOutcome(new Error("offline"), "save"), { kind: "problem", retry: true }, "no answer at all");
-  assert.deepEqual(failureOutcome({ status: 400 }, "save", true), { kind: "problem", retry: true }, "the browser is offline");
+  assert.deepEqual(failureOutcome({ status: 400 }, "save", { offline: true }), { kind: "problem", retry: true }, "the browser is offline");
+});
+
+test("revisionAfterWrite / savedElsewhere: only her text moves her copy's revision; a newer one without it says the chapter changed", () => {
+  const text = { title: "t", content: "<p>x</p>", baseRevision: 7 };
+  assert.equal(revisionAfterWrite(text, { revision: 8 }, 7), 8, "her text saved: its revision");
+  assert.equal(revisionAfterWrite({ status: "Draft" }, { revision: 8 }, 7), 7, "a status alone: hers stays (the phone's text is at 8)");
+  assert.equal(revisionAfterWrite({ publishAt: null }, { revision: 9 }, 7), 7);
+  assert.equal(revisionAfterWrite(text, {}, 7), 7, "an answer without a revision");
+  assert.equal(savedElsewhere({ status: "Published" }, { revision: 8 }, 7), true);
+  assert.equal(savedElsewhere({ status: "Published" }, { revision: 7 }, 7), false, "nothing saved elsewhere");
+  assert.equal(savedElsewhere(text, { revision: 8 }, 7), false, "her own save moved it");
+  assert.equal(savedElsewhere({ publishAt: "T" }, { revision: 8 }, null), false, "no revision to compare");
 });
 
 test("successKey: by what she did and what the chapter was", () => {
@@ -258,4 +278,11 @@ test("nextSession: a created chapter's address goes on in the same editor; any o
   assert.deepEqual(nextSession(start, "c9"), { chapterId: "c9", created: null, n: 1 }, "another chapter");
   // Deleted elsewhere and saved again: the old address becomes the new chapter's.
   assert.deepEqual(nextSession({ chapterId: "c1", created: "c3", n: 2 }, "c3"), { chapterId: "c3", created: "c3", n: 2 });
+});
+
+test("asSentence: the API's message ends with a full stop, once", () => {
+  assert.equal(asSentence("يجب ألا يتجاوز نص الفصل 100000 حرف"), "يجب ألا يتجاوز نص الفصل 100000 حرف.");
+  assert.equal(asSentence("حدث خطأ غير متوقع. حاول مرة أخرى بعد قليل."), "حدث خطأ غير متوقع. حاول مرة أخرى بعد قليل.");
+  assert.equal(asSentence("هل أنت متأكد؟"), "هل أنت متأكد؟");
+  assert.equal(asSentence("  "), "");
 });

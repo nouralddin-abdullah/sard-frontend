@@ -175,6 +175,8 @@ const EditorToolbar = ({ editor, uploading, onPicture, saveState, onSave, focusR
   const fade = edgeFade(useScrollEdges(scroller));
   const buttons = useRef([]);
   const fileInput = useRef(null);
+  // The file picker is open: a second press (a double click) doesn't open another, so one press picks once.
+  const picking = useRef(false);
   const [current, setCurrent] = useState(0);
 
   if (focusRef) {
@@ -184,6 +186,10 @@ const EditorToolbar = ({ editor, uploading, onPicture, saveState, onSave, focusR
   const press = (tool) => {
     if (!editor) return;
     if (tool.id === "picture") {
+      if (picking.current) return;
+      picking.current = true;
+      // Closed without a choice: the window gets its focus back (the input's cancel event where there is one).
+      window.addEventListener("focus", () => setTimeout(() => (picking.current = false), 500), { once: true });
       fileInput.current?.click();
       return;
     }
@@ -253,9 +259,13 @@ const EditorToolbar = ({ editor, uploading, onPicture, saveState, onSave, focusR
             aria-hidden="true"
             className="hidden"
             onChange={(event) => {
+              picking.current = false;
               const files = Array.from(event.target.files ?? []);
               event.target.value = "";
               if (files.length) onPicture(files);
+            }}
+            onCancel={() => {
+              picking.current = false;
             }}
           />
         </div>

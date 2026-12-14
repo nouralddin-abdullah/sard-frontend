@@ -1,10 +1,11 @@
 import { useEffect, useRef } from "react";
+import { DOMParser as SchemaParser } from "@tiptap/pm/model";
 import { EditorContent, Extension, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import Underline from "@tiptap/extension-underline";
 import Placeholder from "@tiptap/extension-placeholder";
 import { ChapterImage, ParagraphKind, SceneBreak } from "../../../components/editor/chapter-extensions";
-import { pastedHtml } from "../../../components/editor/paste";
+import { clipboardHasWords, pastedHtml, plainTextParagraphs } from "../../../components/editor/paste";
 import { parseHtml } from "../../../utils/safe-html";
 
 const imageFilesOf = (dataTransfer) =>
@@ -15,18 +16,23 @@ const imageFilesOf = (dataTransfer) =>
  * v1 as the app's editor writes it (backend #74): Enter starts a new paragraph (each paragraph is what readers comment
  * on), Shift+Enter breaks the line inside one; a paragraph can be centered or a quote; scene breaks and pictures with
  * captions are blocks of their own. Marks: bold, italic, underline, strikethrough. Nothing else exists in the schema,
- * so whatever is pasted from Word, Google Docs or a page keeps only that (headings, lists and tables become paragraphs,
- * links their text, colours and fonts go; pastedHtml drops pictures that aren't Sard's).
+ * so whatever is pasted from Word, Google Docs or a page keeps only that (headings, lists and table cells become
+ * paragraphs, links their text, colours and fonts go; pastedHtml drops pictures that aren't Sard's). Plain text is read
+ * as the format reads it: a blank line ends a paragraph, a single line break stays in it. A picture pasted as a file is
+ * uploaded (`onFiles`), and words that come with it are pasted too; one dropped goes where it was dropped.
  *
  * Uncontrolled: `initialContent` is the chapter as loaded; the page loads another copy with editor commands
  * (ChapterEditor) and reads the document from `onDocChange`. `onReady(editor)` gives the page the editor.
- * `onFiles(files)` gets pictures pasted or dropped as files; `onPicturesDropped(count)` says pasted pictures went;
+ * `onFiles(files, at)` gets pictures pasted or dropped as files (`at`: the drop's position); `onPicturesDropped(count)`
+ * says pasted pictures went;
  * `onToolbar` is Alt+F10 (to the toolbar, as editors do). Ctrl/⌘+S is the page's (ChapterEditor).
  */
 const ChapterTextEditor = ({ initialContent, placeholder, label, describedBy, onReady, onDocChange, onFiles, onPicturesDropped, onToolbar }) => {
   // The page's latest handlers, read when an event comes (the editor is created once).
   const handlers = useRef({});
   handlers.current = { onReady, onDocChange, onFiles, onPicturesDropped, onToolbar };
+  // A paste whose picture goes up from its own file: its HTML's copy of that picture isn't "a picture not pasted".
+  const withFiles = useRef(false);
 
   const editor = useEditor({
     extensions: [
@@ -69,25 +75,51 @@ const ChapterTextEditor = ({ initialContent, placeholder, label, describedBy, on
         "aria-label": label,
         ...(describedBy ? { "aria-describedby": describedBy } : {}),
       },
-      handlePaste: (_view, event) => {
-        const files = imageFilesOf(event.clipboardData);
-        if (!files.length) return false;
-        event.preventDefault();
-        handlers.current.onFiles?.(files);
-        return true;
+      handleDOMEvents: {
+        // Before ProseMirror reads the clipboard: picture files are uploaded; the words beside them (an Office app puts
+        // a picture of the selection next to its text) are pasted by ProseMirror as usual. Only a picture: nothing else.
+        paste: (_view, event) => {
+          const data = event.clipboardData;
+          const files = imageFilesOf(data);
+          if (!files.length) return false;
+          handlers.current.onFiles?.(files);
+          if (!clipboardHasWords({ html: data.getData("text/html"), plain: data.getData("text/plain") }, parseHtml)) {
+            event.preventDefault();
+            return true;
+          }
+          withFiles.current = true;
+          queueMicrotask(() => {
+            withFiles.current = false;
+          });
+          return false;
+        },
       },
-      handleDrop: (_view, event, _slice, moved) => {
+      handleDrop: (view, event, _slice, moved) => {
         if (moved) return false;
         const files = imageFilesOf(event.dataTransfer);
         if (!files.length) return false;
         event.preventDefault();
-        handlers.current.onFiles?.(files);
+        handlers.current.onFiles?.(files, view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos);
         return true;
       },
       transformPastedHTML: (html) => {
         const { html: kept, dropped } = pastedHtml(html, parseHtml);
-        if (dropped > 0) handlers.current.onPicturesDropped?.(dropped);
+        if (dropped > 0 && !withFiles.current) handlers.current.onPicturesDropped?.(dropped);
         return kept;
+      },
+      // Plain text as format v1 reads it (ProseMirror's own would make every line a paragraph, and so every line of a
+      // poem a paragraph readers comment on separately).
+      clipboardTextParser: (text, $context, _plain, view) => {
+        const holder = document.createElement("div");
+        for (const lines of plainTextParagraphs(text)) {
+          const paragraph = document.createElement("p");
+          lines.forEach((line, index) => {
+            if (index > 0) paragraph.appendChild(document.createElement("br"));
+            paragraph.appendChild(document.createTextNode(line));
+          });
+          holder.appendChild(paragraph);
+        }
+        return SchemaParser.fromSchema(view.state.schema).parseSlice(holder, { preserveWhitespace: true, context: $context });
       },
     },
     // Only the live editor's changes: in development React's StrictMode makes a second editor it never shows.

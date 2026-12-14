@@ -3,10 +3,12 @@ import { setSession } from "./visual/fixtures/api.js";
 import { CREATED_ID, DRAFT_ID, UPLOADED_URL, chapterEditorApi, editorState } from "./visual/fixtures/chapter-editor.js";
 import { WORK_ID, solidPng, studioApi, studioState } from "./visual/fixtures/studio.js";
 import { VARIANTS, contextOptions, preparePage } from "./visual/harness.js";
+import { COVER_BUCKET_ORIGIN } from "../src/utils/cover-image.js";
 
 // Pasting into the chapter editor (docs/design/page-inventory.md Phase 5B): what comes from Word, Google Docs, a web page
 // or plain text keeps only what chapter format v1 has (backend #74: paragraphs, centered and quoted ones, bold,
-// italic, underline, strikethrough, line breaks, scene breaks; pictures only when they are Sard's own), and a paste is
+// italic, underline, strikethrough, line breaks, scene breaks; table cells as paragraphs; pictures only when they are
+// on Sard's own storage), plain text follows the format's rule (a blank line ends a paragraph), and a paste is
 // an edit like any other: the save right after it sends it, with no keystroke in between, and leaving asks first. The
 // API is mocked (tests/visual/fixtures): nothing reaches it. The paste is a real Ctrl+V of what the clipboard holds.
 
@@ -41,7 +43,10 @@ const WEB_PAGE =
   "<ul><li>عنصر أول</li><li>عنصر ثانٍ</li></ul>" +
   "<hr>" +
   '<p><img src="https://example.com/photo.jpg" alt="صورة"></p>' +
-  '<p><img src="https://images.test/chapter-images/5a000000/kept.webp"></p>' +
+  `<p><img src="${COVER_BUCKET_ORIGIN}/chapter-images/5a000000/kept.webp"></p>` +
+  // Not Sard's storage, though its path says chapter-images: dropped like any other page's picture.
+  '<p><img src="https://elsewhere.example/chapter-images/5a000000/copied.webp"></p>' +
+  "<table><tr><td>خلية</td><td>أخرى</td></tr></table>" +
   "<script>window.pasted = true</script>";
 
 const signIn = async (context, baseURL) => {
@@ -103,7 +108,7 @@ for (const variant of [VARIANTS[2], VARIANTS[0]]) {
       expect(guard.errors).toEqual([]);
     });
 
-    test("plain text: each line a paragraph", async ({ page, context, baseURL }) => {
+    test("plain text as format v1 reads it: a blank line ends a paragraph, a single line break stays in it", async ({ page, context, baseURL }) => {
       const { guard, state } = await prepare(page, context, baseURL);
       await page.goto(NEW);
       await expect(editor(page)).toBeVisible({ timeout: 20000 });
@@ -112,7 +117,7 @@ for (const variant of [VARIANTS[2], VARIANTS[0]]) {
       await page.keyboard.press("ControlOrMeta+v");
       await page.getByRole("button", { name: "حفظ المسودة" }).click();
       await expect(toast(page, "حُفظ الفصل كمسودة")).toBeVisible();
-      expect(posted(state)[0].body.content).toBe("<p>سطر أول</p><p>سطر ثانٍ</p><p>فقرة ثالثة</p>");
+      expect(posted(state)[0].body.content).toBe("<p>سطر أول<br>سطر ثانٍ</p><p>فقرة ثالثة</p>");
       expect(guard.errors).toEqual([]);
     });
   });
@@ -181,7 +186,8 @@ test.describe("pasting formatted text (1440)", () => {
         '<p data-kind="quote">اقتباس من صفحة ويب</p>' +
         "<p>عنصر أول</p><p>عنصر ثانٍ</p>" +
         '<hr class="sard-scene-break">' +
-        '<p data-kind="image"><img src="https://images.test/chapter-images/5a000000/kept.webp"></p>'
+        `<p data-kind="image"><img src="${COVER_BUCKET_ORIGIN}/chapter-images/5a000000/kept.webp"></p>` +
+        "<p>خلية</p><p>أخرى</p>"
     );
     expect(await page.evaluate(() => window.pasted)).toBeUndefined();
     expect(guard.errors).toEqual([]);

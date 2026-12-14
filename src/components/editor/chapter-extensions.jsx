@@ -7,6 +7,20 @@ import { cx } from "../../utils/cx";
 import { safeImageSrc } from "../../utils/chapter-paragraphs";
 import { BLOCK_KINDS, pastedKind } from "./paste";
 
+/**
+ * Inserts `content` (a block and the empty paragraph after it, to type in) where the cursor is, never in place of
+ * anything: after a selected picture or scene break (clicked, or reached with the arrows), and after the end of a
+ * selected run of words (the words stay).
+ */
+const insertBlockAtCursor = (chain, state, content) => {
+  const { selection } = state;
+  if (selection.node) return chain().insertContentAt(selection.to, content).run();
+  if (!selection.empty && selection.$to.parent.inlineContent) {
+    return chain().setTextSelection(selection.to).insertContent(content).run();
+  }
+  return chain().insertContent(content).run();
+};
+
 // Tiptap extensions for chapter format v1 (backend #74), so the web editor reads and writes what the app's editor does:
 // a paragraph's kind (text, center, quote), scene breaks and pictures with captions. What getHTML() gives is what the
 // server stores, written the way it reads it back, so loading and saving an unchanged chapter changes nothing.
@@ -84,10 +98,8 @@ export const SceneBreak = Node.create({
     return {
       insertSceneBreak:
         () =>
-        ({ chain }) =>
-          chain()
-            .insertContent([{ type: this.name }, { type: "paragraph" }])
-            .run(),
+        ({ chain, state }) =>
+          insertBlockAtCursor(chain, state, [{ type: this.name }, { type: "paragraph" }]),
     };
   },
 });
@@ -107,7 +119,8 @@ const pictureFromParagraph = (element, requireKind) => {
 /**
  * A picture in the editor, as the reader shows it (as wide as the text at most, rounded and framed), with its caption
  * as a field under it and a delete button on it. Selected (clicked, or reached with the arrows) it gets the accent
- * ring.
+ * ring. The caption is part of the chapter as she types it (each change goes into the document, so the save state, a
+ * save and the leave guard see it at once); leaving the field or Enter tidies its spaces, as the server stores it.
  */
 const ChapterImageView = ({ node, updateAttributes, deleteNode, selected, editor }) => {
   const { t } = useTranslation();
@@ -122,8 +135,9 @@ const ChapterImageView = ({ node, updateAttributes, deleteNode, selected, editor
     setCaption(node.attrs.caption ?? "");
   }, [node.attrs.caption]);
 
-  const commitCaption = (value) => {
-    const next = value.replace(/\s+/g, " ").trim() || null;
+  /** Puts the caption into the document: as typed (`tidy` false), or with its spaces tidied (leaving the field). */
+  const commitCaption = (value, tidy = true) => {
+    const next = (tidy ? value.replace(/\s+/g, " ").trim() : value) || null;
     if (next !== (latest.current.node.attrs.caption ?? null)) latest.current.updateAttributes({ caption: next });
   };
 
@@ -160,7 +174,10 @@ const ChapterImageView = ({ node, updateAttributes, deleteNode, selected, editor
           maxLength={300}
           placeholder={t("studio.editor.captionPlaceholder")}
           aria-label={t("studio.editor.captionLabel")}
-          onChange={(event) => setCaption(event.target.value)}
+          onChange={(event) => {
+            setCaption(event.target.value);
+            commitCaption(event.target.value, false);
+          }}
           onBlur={(event) => commitCaption(event.target.value)}
           onKeyDown={(event) => {
             if (event.key === "Enter") {
@@ -239,12 +256,10 @@ export const ChapterImage = Node.create({
     return {
       insertChapterImage:
         ({ src, caption = null }) =>
-        ({ chain }) => {
+        ({ chain, state }) => {
           const safe = safeImageSrc(src);
           if (!safe) return false;
-          return chain()
-            .insertContent([{ type: this.name, attrs: { src: safe, caption } }, { type: "paragraph" }])
-            .run();
+          return insertBlockAtCursor(chain, state, [{ type: this.name, attrs: { src: safe, caption } }, { type: "paragraph" }]);
         },
     };
   },
