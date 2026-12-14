@@ -10,10 +10,12 @@ import { toUtcIso } from "../../utils/date.js";
  * early-access subscription; the follower's profile; the followed list). A novel's slug is frozen in that link when it
  * is written and changes when the novel is renamed, so when the API gives the novel's current slug (novelSlug: gifts,
  * subscriptions, reviews, review likes, new chapters) the link uses it: the same novel and chapter, without the
- * renamed-slug lookup. A notification without a link opens the notifications page, as the server's own fallback does.
+ * renamed-slug lookup. A notification without a link of this site opens the notifications page, as the server's own
+ * fallback does.
  */
 export const notificationHref = (notification) => {
-  const url = typeof notification?.actionUrl === "string" && notification.actionUrl.startsWith("/")
+  // A path on this site only: "//host" and "/\host" (which browsers read as "//host") would leave it.
+  const url = typeof notification?.actionUrl === "string" && /^\/(?![/\\])/.test(notification.actionUrl)
     ? notification.actionUrl
     : "/notifications";
   const slug = notification?.novelSlug;
@@ -39,6 +41,23 @@ export const splitActor = (notification) => {
     return { name, rest: message.slice(name.length) };
   }
   return { name: null, rest: message };
+};
+
+/**
+ * The notifications of every loaded page, each once, in order. The API pages by offset, so a notification that comes
+ * in before «عرض المزيد» pushes the last one of page 1 onto page 2; it is shown once (its first place).
+ */
+export const uniqueNotifications = (pages) => {
+  const seen = new Set();
+  const out = [];
+  for (const page of pages ?? []) {
+    for (const item of page?.notifications ?? []) {
+      if (!item?.id || seen.has(item.id)) continue;
+      seen.add(item.id);
+      out.push(item);
+    }
+  }
+  return out;
 };
 
 const DAY = 24 * 60 * 60 * 1000;

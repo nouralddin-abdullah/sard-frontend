@@ -2,6 +2,8 @@
  * Date formatting utilities for frontend applications
  * Handles ISO datetime strings like: 2025-08-03T17:12:14.7334858
  */
+// ui/format.js imports toUtcIso from here; the cycle is safe, as neither module uses the other while it loads.
+import { formatDateInline as formatDay } from "../ui/format.js";
 
 // Helper function to ensure UTC date strings are properly formatted
 const ensureUTC = (dateString) => {
@@ -76,19 +78,46 @@ export const formatTime24Hour = (dateString) => {
 };
 
 // Relative time functions
-export const getTimeAgo = (dateString) => {
+
+// How Arabic counts each unit (with Western digits, as the site writes numbers): 1 «دقيقة», 2 «دقيقتين» (after «منذ»),
+// 3–10 «5 دقائق», 11–99 «40 دقيقة» / «11 يومًا», 100 and up «100 دقيقة». Intl.PluralRules("ar") names these groups
+// one, two, few, many and other.
+const UNITS = {
+  minute: { one: "دقيقة", two: "دقيقتين", few: "دقائق", many: "دقيقة", other: "دقيقة" },
+  hour: { one: "ساعة", two: "ساعتين", few: "ساعات", many: "ساعة", other: "ساعة" },
+  day: { one: "يوم", two: "يومين", few: "أيام", many: "يومًا", other: "يوم" },
+  week: { one: "أسبوع", two: "أسبوعين", few: "أسابيع", many: "أسبوعًا", other: "أسبوع" },
+  month: { one: "شهر", two: "شهرين", few: "أشهر", many: "شهرًا", other: "شهر" },
+};
+const pluralRules = new Intl.PluralRules("ar");
+
+/** «منذ دقيقة», «منذ دقيقتين», «منذ 5 دقائق», «منذ 40 دقيقة»: `count` of `unit` ago, in correct Arabic agreement. */
+export const agoText = (count, unit) => {
+  const words = UNITS[unit];
+  const group = pluralRules.select(count);
+  if (group === "one") return `منذ ${words.one}`;
+  if (group === "two") return `منذ ${words.two}`;
+  return `منذ ${count} ${words[group] ?? words.other}`;
+};
+
+/**
+ * How long ago a date was: «الآن», «منذ 5 دقائق», «منذ 14 ساعة», «منذ 3 أيام», «منذ أسبوعين», «منذ 11 شهرًا»; from a
+ * year back, the day itself («9 نوفمبر 2025», ui/format.js, with no-break spaces: it often ends a sentence such as «آخر
+ * قراءة …», and the day and the month must not part). The API's dates are UTC with or without the "Z". `now`
+ * (a timestamp) is for tests.
+ */
+export const getTimeAgo = (dateString, now = Date.now()) => {
   // Handle undefined or null dates
   if (!dateString) return "غير محدد";
   
   // Backend stores dates as UTC without 'Z' suffix, so we need to append it
-  const utcDateString = dateString.endsWith('Z') ? dateString : dateString + 'Z';
-  const date = new Date(utcDateString);
+  const utcDateString = toUtcIso(dateString);
+  const date = new Date(utcDateString ?? NaN);
   
   // Check if date is invalid
   if (isNaN(date.getTime())) return "غير محدد";
   
-  const now = new Date();
-  const diffMs = now - date;
+  const diffMs = now - date.getTime();
   const diffSecs = Math.floor(diffMs / 1000);
   const diffMins = Math.floor(diffSecs / 60);
   const diffHours = Math.floor(diffMins / 60);
@@ -97,23 +126,14 @@ export const getTimeAgo = (dateString) => {
   const diffMonths = Math.floor(diffDays / 30);
 
   if (diffSecs < 60) return "الآن";
-  if (diffMins === 1) return "منذ دقيقة";
-  if (diffMins === 2) return "منذ دقيقتين";
-  if (diffMins < 60) return `منذ ${diffMins} دقائق`;
-  if (diffHours === 1) return "منذ ساعة";
-  if (diffHours === 2) return "منذ ساعتين";
-  if (diffHours < 24) return `منذ ${diffHours} ساعات`;
-  if (diffDays === 1) return "منذ يوم";
-  if (diffDays === 2) return "منذ يومين";
-  if (diffDays < 7) return `منذ ${diffDays} أيام`;
-  if (diffWeeks === 1) return "منذ أسبوع";
-  if (diffWeeks === 2) return "منذ أسبوعين";
-  if (diffWeeks < 4) return `منذ ${diffWeeks} أسابيع`;
-  if (diffMonths === 1) return "منذ شهر";
-  if (diffMonths === 2) return "منذ شهرين";
-  if (diffMonths < 12) return `منذ ${diffMonths} شهور`;
+  if (diffMins < 60) return agoText(diffMins, "minute");
+  if (diffHours < 24) return agoText(diffHours, "hour");
+  if (diffDays < 7) return agoText(diffDays, "day");
+  if (diffWeeks < 4) return agoText(diffWeeks, "week");
+  if (diffMonths < 12) return agoText(Math.max(1, diffMonths), "month");
 
-  return formatDateShort(utcDateString);
+  // A year or more: the date, in Arabic («9 نوفمبر 2025»), not "Nov 9, 2025".
+  return formatDay(utcDateString);
 };
 
 export const isToday = (dateString) => {

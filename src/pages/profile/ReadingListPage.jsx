@@ -1,5 +1,5 @@
 import { Suspense, lazy, useEffect, useId, useMemo, useRef, useState } from "react";
-import { ArrowLeft, BookMarked, Compass } from "lucide-react";
+import { ArrowLeft, BookMarked, Compass, House, LibraryBig, Lock } from "lucide-react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -66,7 +66,9 @@ const ListSkeleton = () => (
  * who follows or adds is asked to sign in. Opened from a profile, «العودة إلى الملف الشخصي» leads back, as before.
  *
  * The same requests as before (GET, POST follow, DELETE unfollow, DELETE the list, DELETE a novel from it). A 404 (no
- * such list, or its owner blocked the viewer) is «القائمة غير موجودة»; another failure is an error with a retry.
+ * such list, or its owner blocked the viewer) or a 400 (an id that can't be one) is «القائمة غير موجودة»; a 403 is
+ * someone else's private list, «هذه القائمة خاصة», with the way home and to the library (no retry: it can't help);
+ * another failure is an error with a retry. A list on screen stays when a refetch after it fails.
  */
 const ReadingListPage = () => {
   const { t } = useTranslation();
@@ -169,17 +171,47 @@ const ReadingListPage = () => {
     </div>
   );
 
+  // What the answer says when there is no list to show: a 404 (no such list, or its owner blocked her) or a 400 (an id
+  // that can't be one) is «not found»; a 403 is a private list of someone else's (ReadingListPrivate); anything else is
+  // a failure worth retrying. A list already on screen stays when a later refetch fails.
+  const status = error?.response?.status;
+  let state = "failed";
+  if (list) state = "list";
+  else if (isLoading) state = "loading";
+  else if (status === 403) state = "private";
+  else if (!error || status === 404 || status === 400) state = "missing";
+
   let content;
-  if (isLoading) {
+  if (state === "loading") {
     content = <ListSkeleton />;
-  } else if (error && error.response?.status !== 404) {
+  } else if (state === "failed") {
     content = (
       <>
         <PageHeader title={t("readingLists.pageTitle")} />
         <ErrorState error={error} message={t("readingLists.loadFailed")} onRetry={() => refetch()} retrying={isFetching} />
       </>
     );
-  } else if (!list) {
+  } else if (state === "private") {
+    content = (
+      <>
+        <PageHeader title={t("readingLists.privateTitle")} />
+        <EmptyState
+          icon={Lock}
+          title={t("readingLists.privateHint")}
+          action={
+            <div className="flex flex-wrap justify-center gap-2">
+              <Button href="/" size="compact" icon={House}>
+                {t("readingLists.home")}
+              </Button>
+              <Button href="/library" variant="tonal" size="compact" icon={LibraryBig}>
+                {t("readingLists.library")}
+              </Button>
+            </div>
+          }
+        />
+      </>
+    );
+  } else if (state === "missing") {
     content = (
       <>
         <PageHeader title={t("readingLists.notFound")} />
@@ -248,15 +280,15 @@ const ReadingListPage = () => {
   }
 
   // One PageMeta for every state (the tags change in place as the list loads); noindex, follow in each.
-  const found = !isLoading && !error && list;
-  const missing = !isLoading && !list && (!error || error.response?.status === 404);
-  const meta = found
-    ? {
-        title: `${list.name} - قائمة قراءة | سرد`,
-        description: clip(list.description) || `قائمة قراءة «${list.name}» على سرد.`,
-        path: `/reading-list/${listId}`,
-      }
-    : { title: missing ? "القائمة غير موجودة | سرد" : "قائمة القراءة | سرد" };
+  const TITLES = { missing: "القائمة غير موجودة | سرد", private: "قائمة خاصة | سرد" };
+  const meta =
+    state === "list"
+      ? {
+          title: `${list.name} - قائمة قراءة | سرد`,
+          description: clip(list.description) || `قائمة قراءة «${list.name}» على سرد.`,
+          path: `/reading-list/${listId}`,
+        }
+      : { title: TITLES[state] ?? "قائمة القراءة | سرد" };
 
   return (
     <Container width="content" className="flex flex-col gap-6 pt-6 lg:gap-8 lg:pt-8">

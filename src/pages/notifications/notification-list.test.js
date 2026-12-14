@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { groupNotifications, groupOf, monthHeading, notificationHref, splitActor } from "./notification-list.js";
+import { groupNotifications, groupOf, monthHeading, notificationHref, splitActor, uniqueNotifications } from "./notification-list.js";
 
 const SLUG = "7a1c0-ظل-الأمير";
 const NEW_SLUG = "7a1c0-ظل-الأمير-الأخير";
@@ -37,6 +37,19 @@ test("a missing or outside link opens the notifications page", () => {
   assert.equal(notificationHref({ type: "NewFollower", actionUrl: null }), "/notifications");
   assert.equal(notificationHref({ type: "NewFollower", actionUrl: "https://example.com/x" }), "/notifications");
   assert.equal(notificationHref(null), "/notifications");
+});
+
+test("a link that would leave the site («//host», «/\\host») opens the notifications page instead", () => {
+  assert.equal(notificationHref({ type: "NewFollower", actionUrl: "//evil.example/phish" }), "/notifications");
+  assert.equal(notificationHref({ type: "NewFollower", actionUrl: "/\\evil.example/phish" }), "/notifications");
+  assert.equal(notificationHref({ type: "NewFollower", actionUrl: "/profile/noor_reads" }), "/profile/noor_reads");
+});
+
+test("a notification pushed from page 1 onto page 2 is listed once, at its first place", () => {
+  const n = (id) => ({ id, message: id });
+  const pages = [{ notifications: [n("a"), n("b"), n("c")] }, { notifications: [n("c"), n("d")] }, null, { notifications: null }];
+  assert.deepEqual(uniqueNotifications(pages).map((item) => item.id), ["a", "b", "c", "d"]);
+  assert.deepEqual(uniqueNotifications(undefined), []);
 });
 
 test("the actor's name is split off when the sentence starts with it", () => {

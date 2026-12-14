@@ -33,7 +33,8 @@ export const LIBRARY = HOME_NOVELS.slice(0, 24).map((novel, index) => {
     lastReadChapterNumber: number,
     lastReadChapterTitle: index === 2 ? "الفصل الثالث عشر: حين انطفأت المشاعل في الممر الشمالي وعاد الحرّاس" : `الفصل ${number}: ليلة في الصحراء`,
     progressPercentage: Number(((number / total) * 100).toFixed(2)),
-    lastReadAt: agoNoZ(index * 7 * HOUR + 40 * 60e3),
+    // The last one was read more than a year ago: its time is a date, in Arabic.
+    lastReadAt: agoNoZ(index === 23 ? 400 * DAY : index * 7 * HOUR + 40 * 60e3),
     notifyNewChapters: index !== 1,
     lastChapterPublishedAt: index % 4 === 0 ? ago(index * 3 * HOUR + HOUR) : ago(30 * DAY),
     newChaptersCount: index === 0 ? 1 : index === 4 ? 3 : index === 8 ? 12 : 0,
@@ -44,6 +45,8 @@ export const LIBRARY = HOME_NOVELS.slice(0, 24).map((novel, index) => {
 export const LIST_ID = "7a1c2e3f-0000-4000-8000-000000000001";
 export const OTHER_LIST_ID = "7a1c2e3f-0000-4000-8000-000000000009";
 export const EMPTY_LIST_ID = "7a1c2e3f-0000-4000-8000-000000000002";
+/** Someone else's private list: the API answers 403 ReadingListPrivate (guests too). */
+export const PRIVATE_LIST_ID = "7a1c2e3f-0000-4000-8000-000000000003";
 
 const inList = (novel, index) => ({
   novelId: novel.id,
@@ -93,6 +96,7 @@ export const LISTS = {
     isOwner: false,
   }),
   [EMPTY_LIST_ID]: list(EMPTY_LIST_ID, { name: "للقراءة لاحقًا", description: null, isPublic: false, novelsCount: 0, followersCount: 0, novels: [] }),
+  [PRIVATE_LIST_ID]: list(PRIVATE_LIST_ID, { ...OTHER_OWNER, name: "قائمة سرّية", isPublic: false, isOwner: false }),
 };
 
 const novel = HOME_NOVELS[0];
@@ -227,7 +231,8 @@ export const NOTIFICATION_TYPES = [
 export const NOTIFICATIONS = [
   ...NOTIFICATION_TYPES.map((entry) => entry.item),
   ...Array.from({ length: 12 }, (_, index) =>
-    base(100 + index, "NewFollower", 60 * 24 * (70 + index * 9), {
+    // The last two came more than a year ago: their times are dates, in Arabic.
+    base(100 + index, "NewFollower", 60 * 24 * (index >= 10 ? 380 + index * 20 : 70 + index * 9), {
       actorDisplayName: `قارئ ${index + 1}`,
       message: `قارئ ${index + 1} بدأ بمتابعتك`,
       actionUrl: `/profile/reader${index + 1}`,
@@ -286,6 +291,15 @@ export const memberApi = async (page, state = memberState()) => {
         itemsTo: (number - 1) * size + items.length,
       });
     }
+    // Her new-chapter notifications for one novel (#33): 204; refuse "notify" (500) or "notInLibrary" (404).
+    if (method === "PATCH" && (m = path.match(/^\/api\/library\/novel\/([^/]+)$/))) {
+      const body = request.postDataJSON();
+      write(`PATCH ${path} ${JSON.stringify(body)}`);
+      if (state.refuse.has("notInLibrary")) return json(route, { code: "NotInLibrary", message: "هذه الرواية ليست في مكتبتك." }, 404);
+      if (state.refuse.has("notify")) return json(route, { code: "ServerError", message: "Server error" }, 500);
+      state.library = state.library.map((item) => (item.novelId === m[1] ? { ...item, notifyNewChapters: body.notifyNewChapters } : item));
+      return route.fulfill({ status: 204 });
+    }
     if (method === "DELETE" && (m = path.match(/^\/api\/library\/novel\/([^/]+)$/))) {
       write(`DELETE ${path}`);
       if (state.refuse.has("removeFromLibrary")) return json(route, { code: "ServerError", message: "حدث خطأ في الخادم." }, 500);
@@ -298,6 +312,10 @@ export const memberApi = async (page, state = memberState()) => {
       const list = state.lists[m[1]];
       if (method === "GET") {
         if (state.fail.has("list")) return json(route, {}, 503);
+        // As GetReadingListDetailQueryHandler: a private list is 403 to anyone but its owner.
+        if (list && !list.isPublic && !list.isOwner) {
+          return json(route, { code: "ReadingListPrivate", message: "هذه القائمة خاصة" }, 403);
+        }
         return list ? json(route, list) : json(route, { code: "ReadingListNotFound", message: "القائمة غير موجودة" }, 404);
       }
       if (method === "PATCH") {
@@ -337,11 +355,31 @@ export const memberApi = async (page, state = memberState()) => {
       return json(route, { success: true, message: "Novel added to reading list successfully" });
     }
 
+    // An id that can't be one: production answers 400 ValidationFailed (GET /api/readinglist/abc).
+    if (method === "GET" && (m = path.match(/^\/api\/readinglist\/([^/]+)$/)) && !["my-lists", "followed"].includes(m[1])) {
+      return json(route, { code: "ValidationFailed", message: "The value 'abc' is not valid." }, 400);
+    }
+
     // Notifications.
     if (method === "GET" && path === "/api/notifications") {
       const { number, size } = pageOf(url, 20);
       if (state.fail.has("notifications") || (number > 1 && state.failNext.has("notifications"))) return json(route, {}, 503);
       const all = url.searchParams.get("unreadOnly") === "true" ? state.notifications.filter((item) => !item.isRead) : state.notifications;
+      // `arrival`: a notification that comes in once page 1 was served, so page 2 (by offset) repeats page 1's last.
+      if (number === 1 && state.arrival) {
+        const arrival = state.arrival;
+        state.arrival = null;
+        const body = all.slice(0, size);
+        state.notifications = [arrival, ...state.notifications];
+        return json(route, {
+          notifications: body,
+          totalCount: all.length,
+          unreadCount: all.filter((item) => !item.isRead).length,
+          pageNumber: 1,
+          pageSize: size,
+          totalPages: Math.ceil(all.length / size),
+        });
+      }
       return json(route, {
         notifications: all.slice((number - 1) * size, number * size),
         totalCount: all.length,
@@ -356,6 +394,8 @@ export const memberApi = async (page, state = memberState()) => {
     }
     if (method === "PATCH" && (m = path.match(/^\/api\/notifications\/([^/]+)\/read$/)) && m[1] !== "read-all") {
       write(`PATCH ${path}`);
+      // `readDelay` (ms): the answer comes after the opened page has replaced the list.
+      if (state.readDelay) await new Promise((resolve) => setTimeout(resolve, state.readDelay));
       if (state.refuse.has("read")) return json(route, { code: "ServerError", message: "Server error" }, 500);
       state.notifications = state.notifications.map((item) => (item.id === m[1] ? { ...item, isRead: true } : item));
       return route.fulfill({ status: 204 });

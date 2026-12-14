@@ -16,7 +16,7 @@ import LibraryActions from "./LibraryActions";
  * bar), and the page's one primary button, «أكمل القراءة», to the chapter she stopped at. The same «⋮» as her library
  * rows, at the card's top end.
  */
-const ContinueCard = ({ item, onAddToList, onRemove }) => {
+const ContinueCard = ({ item, onAddToList, onToggleNotifications, onRemove }) => {
   const { t } = useTranslation();
   const headingId = useId();
   const percent = percentOf(item);
@@ -71,7 +71,7 @@ const ContinueCard = ({ item, onAddToList, onRemove }) => {
           </div>
         </div>
         <div className="absolute end-1 top-1 lg:end-2 lg:top-2">
-          <LibraryActions item={item} onAddToList={onAddToList} onRemove={onRemove} />
+          <LibraryActions item={item} onAddToList={onAddToList} onToggleNotifications={onToggleNotifications} onRemove={onRemove} />
         </div>
       </Card>
     </section>

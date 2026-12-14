@@ -7,6 +7,7 @@ import PageMeta from "../../components/common/PageMeta";
 import { TOKEN_KEY } from "../../constants/token-key";
 import { useGetReadingHistoryPages } from "../../hooks/novel/useGetReadingHistory";
 import { useRemoveFromLibrary } from "../../hooks/novel/useRemoveFromLibrary";
+import { useSetNewChapterNotifications } from "../../hooks/novel/useSetNewChapterNotifications";
 import { useGetLoggedInUser } from "../../hooks/user/useGetLoggedInUser";
 import Button from "../../ui/Button";
 import ConfirmDialog from "../../ui/ConfirmDialog";
@@ -64,14 +65,15 @@ const LibrarySkeleton = () => (
  * The member's library (docs/design/page-inventory.md Phase 3A): the h1 «مكتبتي», «أكمل القراءة» (the novel she read
  * last), then every novel she is reading with her progress, newest first, 20 a page with «عرض المزيد» (the same
  * requests as before: GET /api/library/reading-progress). Each novel's «⋮» continues, opens the novel, adds it to a
- * reading list (the add-to-list sheet, which also makes a new list) or removes it from the library (confirmed; DELETE
- * /api/library/novel/{id}). A skeleton while it loads, the error with a retry (never an empty library for a failure),
+ * reading list (the add-to-list sheet, which also makes a new list), turns its new-chapter notifications off or on
+ * (PATCH /api/library/novel/{id}) or removes it from the library (confirmed; DELETE /api/library/novel/{id}). A skeleton while it loads, the error with a retry (never an empty library for a failure),
  * and an empty state with a way to discover novels.
  */
 const Library = () => {
   const { t } = useTranslation();
   const query = useGetReadingHistoryPages(PAGE_SIZE);
   const removeFromLibrary = useRemoveFromLibrary();
+  const setNotifications = useSetNewChapterNotifications();
   // The novel a sheet is about stays set while the sheet closes, so it closes with its animation and its words.
   const [adding, setAdding] = useState(null);
   const [addOpen, setAddOpen] = useState(false);
@@ -87,17 +89,53 @@ const Library = () => {
   };
   const listHeadingId = useId();
   const listHeading = useRef(null);
-  // After a removal its row (and the «⋮» that had focus) is gone: focus goes to the list's heading, not to the page's
-  // top. An effect, so it runs once the confirm (a child, whose effect runs first) has closed and the page is no longer
-  // inert.
+  const emptyState = useRef(null);
+  // After a removal its row (and the «⋮» that had focus) is gone: focus goes to the list's heading, or to the empty
+  // state's heading when that was the last novel, not to the page's top. An effect, so it runs once the confirm (a
+  // child, whose effect runs first) has closed and the page is no longer inert.
   const focusHeading = useRef(false);
   useEffect(() => {
     if (removeOpen || !focusHeading.current) return;
     focusHeading.current = false;
     // After the dialog's close event, which puts focus back on the trigger when it is still there.
-    const timer = setTimeout(() => listHeading.current?.focus(), 0);
+    const timer = setTimeout(() => {
+      const heading = listHeading.current?.isConnected ? listHeading.current : emptyState.current?.querySelector("h2");
+      if (!heading) return;
+      if (!heading.hasAttribute("tabindex")) heading.tabIndex = -1;
+      heading.focus();
+    }, 0);
     return () => clearTimeout(timer);
   }, [removeOpen]);
+
+  // Her new-chapter notifications for one novel, as the app's switch: it flips at once, and back with the reason if the
+  // server refuses (useSetNewChapterNotifications). Each flip says how it went once the server has answered; a second
+  // flip of the same novel before then is sent after the first, and only the last one speaks.
+  const flips = useRef(new Map());
+  const applyNotifications = (item, notify) => {
+    const turn = (flips.current.get(item.novelId) ?? 0) + 1;
+    flips.current.set(item.novelId, turn);
+    setNotifications.mutate({
+      novelId: item.novelId,
+      notify,
+      previous: !notify,
+      report: (error) => {
+        if (flips.current.get(item.novelId) !== turn) return;
+        if (!error) {
+          toast.success(t(notify ? "library.unmutedToast" : "library.mutedToast", { title: item.title }));
+          return;
+        }
+        const message = errorMessage(error) ?? t(notify ? "library.unmuteFailed" : "library.muteFailed");
+        // Not in her library any more: nothing to retry (the library loads again without it).
+        toast.error(
+          message,
+          error.code === "NotInLibrary"
+            ? undefined
+            : { action: { label: t("ui.retry"), onClick: () => applyNotifications(item, notify) } }
+        );
+      },
+    });
+  };
+  const toggleNotifications = (item) => applyNotifications(item, item.notifyNewChapters === false);
 
   const items = useMemo(() => uniqueEntries(query.data?.pages), [query.data]);
   const first = continueFirst(items);
@@ -132,21 +170,24 @@ const Library = () => {
     );
   } else if (items.length === 0) {
     body = (
-      <EmptyState
-        icon={BookOpen}
-        title={t("library.empty")}
-        description={t("library.emptyHint")}
-        action={
-          <Button href="/search" size="compact" icon={Compass}>
-            {t("library.discover")}
-          </Button>
-        }
-      />
+      <div ref={emptyState}>
+        <EmptyState
+          icon={BookOpen}
+          titleAs="h2"
+          title={t("library.empty")}
+          description={t("library.emptyHint")}
+          action={
+            <Button href="/search" size="compact" icon={Compass}>
+              {t("library.discover")}
+            </Button>
+          }
+        />
+      </div>
     );
   } else {
     body = (
       <div className="flex flex-col gap-7 lg:gap-10">
-        {first && <ContinueCard item={first} onAddToList={askToAdd} onRemove={askToRemove} />}
+        {first && <ContinueCard item={first} onAddToList={askToAdd} onToggleNotifications={toggleNotifications} onRemove={askToRemove} />}
         <section aria-labelledby={listHeadingId}>
           <div className="mb-1 flex flex-wrap items-baseline gap-x-3">
             <h2
@@ -163,7 +204,7 @@ const Library = () => {
             {items.map((item, index) => (
               <li key={item.novelId}>
                 {index > 0 && <span aria-hidden="true" className="ms-19 block h-px bg-outline-variant" />}
-                <LibraryRow item={item} onAddToList={askToAdd} onRemove={askToRemove} />
+                <LibraryRow item={item} onAddToList={askToAdd} onToggleNotifications={toggleNotifications} onRemove={askToRemove} />
               </li>
             ))}
           </ul>
