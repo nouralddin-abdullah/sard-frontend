@@ -531,14 +531,15 @@ test.describe("chapters and early access against mocks (1440)", () => {
 
   test("early access on: a new price is saved at once; moving the start forward asks first", async ({ page, context, baseURL }) => {
     await signIn(context, baseURL);
-    const { guard, state } = await prepare(page, baseURL, {}, { tab: "early-access" });
+    const { guard, state } = await prepare(page, baseURL, { delay: 500 }, { tab: "early-access" });
     await open(page, EDIT(WORK_ID));
     await expect(page.getByText("200 نقطة")).toBeVisible();
     await expect(page.getByText("4 مشتركين")).toBeVisible();
     const save = page.getByRole("button", { name: "حفظ التعديلات" });
     await expect(save).toBeDisabled();
     await page.getByLabel("سعر الاشتراك بالنقاط").fill("300");
-    await save.click();
+    // One request for a double press.
+    await save.dblclick();
     await expect(toast(page, "حُفظت إعدادات الوصول المبكر")).toBeVisible();
     expect(writesOf(state, `PATCH /api/novel/${WORK_ID}/privilege`)).toEqual([
       `PATCH /api/novel/${WORK_ID}/privilege {"newSubscriptionCost":300}`,
