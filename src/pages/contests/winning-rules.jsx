@@ -38,7 +38,7 @@ const WinningRulesPage = () => {
     <div className="min-h-screen bg-[#1E1E1E] text-white font-sans" dir="rtl">
       <PageMeta title="قواعد الفوز - المسابقات | سرد" description="قواعد الفوز في مسابقات الكتابة على سرد: إرشادات المحتوى، وحظر الانتحال، وآلية تحديد الفائزين، والتوقيع الحصري." path="/contests/winning-rules" />
       {/* Back Button Header */}
-      <div className="sticky top-0 z-50 bg-[#1E1E1E]/95 backdrop-blur-sm border-b border-[#3C3C3C]">
+      <div className="sticky top-14 lg:top-16 z-20 bg-[#1E1E1E]/95 backdrop-blur-sm border-b border-[#3C3C3C]">
         <div className="max-w-[960px] mx-auto px-4 md:px-10 py-4">
           <button 
             onClick={() => navigate(-1)}

@@ -17,6 +17,7 @@ const ConfirmModal = ({
 
   return createPortal(
     <div 
+      data-legacy=""
       className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/70 backdrop-blur-sm"
       onClick={onClose}
     >

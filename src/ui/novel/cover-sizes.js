@@ -8,4 +8,9 @@ export const COVER_SIZES = {
   row: "64px",
   ranked: "48px",
   hero: "(min-width:1024px) 240px, 144px",
+  /** The home's «مميزة اليوم» cards (w-28, md:w-32, lg:w-36). */
+  featured: "(min-width:1024px) 144px, (min-width:768px) 128px, 112px",
+  /** «مختارات لك»: the tall cover of a group, and the small ones. */
+  picksLarge: "(min-width:1024px) 300px, 50vw",
+  picksSmall: "(min-width:1024px) 140px, 25vw",
 };

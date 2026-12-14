@@ -12,10 +12,10 @@ const getGenres = async () => {
   const accessToken = Cookies.get(TOKEN_KEY);
 
   try {
+    // Only with a token: an `Authorization: undefined` header (what fetch sends for an undefined value) made every
+    // guest's request wait for a CORS preflight first.
     const response = await fetch(`${BASE_URL}/api/genre`, {
-      headers: {
-        Authorization: accessToken ? `Bearer ${accessToken}` : undefined,
-      },
+      headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : undefined,
     });
 
     if (!response.ok) throw new Error("Error loading Genres");

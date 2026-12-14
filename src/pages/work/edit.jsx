@@ -18,7 +18,6 @@ import {
   Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
-import Header from "../../components/common/Header";
 import Button from "../../components/ui/button";
 import Select from "../../components/ui/select";
 import { Modal } from "../../components/ui/modal";
@@ -537,7 +536,6 @@ const EditWorkPage = () => {
 
   return (
     <>
-      <Header />
       <div dir="rtl" className="min-h-screen px-4 py-12" style={{ backgroundColor: '#2C2C2C' }}>
       <div className="mx-auto flex w-full max-w-6xl flex-col gap-8">
         <header className="flex flex-col gap-6 rounded-2xl border px-8 py-10" style={{ borderColor: '#5A5A5A', backgroundColor: '#3C3C3C' }}>

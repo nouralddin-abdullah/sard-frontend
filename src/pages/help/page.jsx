@@ -15,7 +15,6 @@ import {
   HelpCircle
 } from "lucide-react";
 import { Link } from "react-router-dom";
-import Header from "../../components/common/Header";
 import PageMeta from "../../components/common/PageMeta";
 
 const HelpCenterPage = () => {
@@ -122,7 +121,6 @@ const HelpCenterPage = () => {
     
     return (
       <>
-        <Header />
         <div className="bg-[#1e1f22] min-h-screen">
           {/* Category Hero */}
           <div className={`bg-gradient-to-br ${category.gradient} relative overflow-hidden`}>
@@ -192,7 +190,6 @@ const HelpCenterPage = () => {
         description="إجابات عن أسئلتك حول سرد: إنشاء الحساب، القراءة وقوائم القراءة، الكتابة والنشر، المحفظة والنقاط، وحل المشكلات."
         path="/help"
       />
-      <Header />
       <div className="bg-[#1e1f22] min-h-screen">
         {/* Hero Section */}
         <div className="relative overflow-hidden">

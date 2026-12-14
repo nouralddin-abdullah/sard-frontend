@@ -4,7 +4,6 @@ import { Helmet } from "react-helmet-async";
 import { ArrowRight } from "lucide-react";
 import { useNovelDetails } from "../../hooks/novel/useNovelDetails";
 import { useGetTopSupporters } from "../../hooks/novel/useGetTopSupporters";
-import Header from "../../components/common/Header";
 
 // Material Symbols Icons as React components
 const WorkspacePremiumIcon = () => (
@@ -50,7 +49,6 @@ const NovelSupportersPage = () => {
   if (novelLoading) {
     return (
       <>
-        <Header />
         <div className="min-h-screen bg-[#1A1A1A] flex items-center justify-center">
           <p className="text-white text-2xl noto-sans-arabic-extrabold">جاري التحميل...</p>
         </div>
@@ -73,10 +71,9 @@ const NovelSupportersPage = () => {
         <meta name="robots" content="noindex, follow" />
       </Helmet>
 
-      <Header />
 
       <div className="min-h-screen bg-[#1A1A1A] py-10" dir="rtl">
-        <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           {/* Header Section */}
           <div className="mb-8">
             <Link
@@ -196,7 +193,7 @@ const NovelSupportersPage = () => {
               )}
             </>
           )}
-        </main>
+        </div>
       </div>
     </>
   );

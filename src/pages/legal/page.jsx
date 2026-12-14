@@ -2,9 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import Header from "../../components/common/Header";
 import PageMeta from "../../components/common/PageMeta";
-import SiteFooter from "../../components/common/SiteFooter";
 import { LEGAL_PAGES, legalDisplayText, sitePath } from "../../utils/legal-pages";
 import privacyPolicy from "../../content/legal/privacy-policy.ar.md?raw";
 import termsOfService from "../../content/legal/terms-of-service.ar.md?raw";
@@ -129,16 +127,14 @@ const LegalPage = ({ pageKey }) => {
   return (
     <>
       <PageMeta title={page.title} description={page.description} path={page.path} />
-      <Header />
       <div className="min-h-screen bg-[#1C1C1C]">
-        <main>
+        <div>
           <article className="max-w-3xl mx-auto px-4 sm:px-6 pt-8 pb-2 md:pt-12 md:pb-12 text-base md:text-[17px] leading-8 text-gray-300 break-words [&_li>ol]:mt-2 [&_li>ol]:mb-0 [&_li>ul]:mt-2 [&_li>ul]:mb-0">
             <ReactMarkdown remarkPlugins={[remarkGfm]} components={MARKDOWN_COMPONENTS}>
               {legalDisplayText(TEXTS[page.key])}
             </ReactMarkdown>
           </article>
-        </main>
-        <SiteFooter />
+        </div>
       </div>
     </>
   );

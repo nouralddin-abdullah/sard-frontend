@@ -1,5 +1,4 @@
 import React, { useState, useEffect } from "react";
-import { useTranslation } from "react-i18next";
 import { Link, useParams } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
 
@@ -19,7 +18,6 @@ import { useGetLoggedInUser } from "../../hooks/user/useGetLoggedInUser";
 import { translateGenre } from "../../utils/translate-genre";
 
 // Components
-import Header from "../../components/common/Header";
 import NotFoundPage from "../../components/common/NotFoundPage";
 import NovelHeroSection from "../../components/novel/NovelHeroSection";
 import NovelChaptersTab from "../../components/novel/NovelChaptersTab";
@@ -37,7 +35,6 @@ import UnlockPrivilegeModal from "../../components/novel/UnlockPrivilegeModal";
 import { coverThumbnailUrl, encodeImageUrl, novelShareImageUrl } from "../../utils/cover-image";
 
 const NovelPage = () => {
-  const { t } = useTranslation();
   const { novelSlug } = useParams();
 
   // Data fetching hooks
@@ -132,10 +129,9 @@ const NovelPage = () => {
   if (novelLoading) {
     return (
       <>
-        <Header />
-        <main className="min-h-screen bg-[#2C2C2C] flex items-center justify-center" dir="rtl">
+        <div className="min-h-screen bg-[#2C2C2C] flex items-center justify-center" dir="rtl">
           <p className="text-white text-2xl noto-sans-arabic-extrabold">جاري التحميل...</p>
-        </main>
+        </div>
       </>
     );
   }
@@ -225,9 +221,8 @@ const NovelPage = () => {
         </script>
       </Helmet>
 
-      <Header />
 
-      <main className="min-h-screen bg-[#2C2C2C]" dir="rtl">
+      <div className="min-h-screen bg-[#2C2C2C]" dir="rtl">
         <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-8">
           {/* Hero Section */}
           <NovelHeroSection
@@ -331,7 +326,7 @@ const NovelPage = () => {
             </div>
           </div>
         </div>
-      </main>
+      </div>
 
       {/* Modals */}
       <ReviewModal

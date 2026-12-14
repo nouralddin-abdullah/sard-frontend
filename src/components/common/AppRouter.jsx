@@ -1,72 +1,75 @@
-import React, { Suspense } from "react";
-import { Route, Routes, useLocation } from "react-router-dom";
-import { CircleAlert, RotateCw, WifiOff } from "lucide-react";
+import { useLayoutEffect } from "react";
+import { Route, Routes, matchRoutes, useLocation } from "react-router-dom";
 import routes from "../../utils/routes";
+import AuthLayout from "../../ui/layout/AuthLayout";
+import BareLayout from "../../ui/layout/BareLayout";
+import ReaderLayout from "../../ui/layout/ReaderLayout";
+import StandardLayout from "../../ui/layout/StandardLayout";
+import StudioLayout from "../../ui/layout/StudioLayout";
+import { loadShell } from "../../ui/layout/load-shell";
+import { useShell } from "../../ui/layout/shell-state";
+import useForcedTheme from "../../ui/theme/useForcedTheme";
 
-// Shown only while a page's code downloads (pages are lazy, see utils/routes). The page surface, so there is no flash;
-// navigations between pages keep the current page on screen instead (React Router uses transitions).
-const PageLoading = () => <div className="min-h-screen bg-surface" aria-busy="true" />;
+// The layout shells (docs/design/web-design-system.md §12). Each route in utils/routes names one; the pages are grouped
+// under it as a React Router layout route, so the shell stays on screen while a page's lazy chunk loads (the loading
+// placeholder and the error boundary sit inside each layout's <main>, see ui/layout/PageOutlet).
+const LAYOUTS = {
+  standard: StandardLayout,
+  reader: ReaderLayout,
+  auth: AuthLayout,
+  studio: StudioLayout,
+  bare: BareLayout,
+};
 
-// A page that fails to load or render shows this instead of a blank screen. Going to another page clears it, without
-// remounting pages on ordinary navigations.
-class PageErrorBoundary extends React.Component {
-  state = { failed: false, failedPath: null };
+const MATCHABLE = routes.map((route) => ({ path: route.url, layout: route.layout, legacy: route.legacy }));
 
-  static getDerivedStateFromError() {
-    return { failed: true };
-  }
+/** The route the URL shows (its layout and legacy flag), by React Router's own ranking. */
+const currentRoute = (location) => {
+  const matches = matchRoutes(MATCHABLE, location);
+  return matches ? matches[matches.length - 1].route : null;
+};
 
-  static getDerivedStateFromProps(props, state) {
-    if (state.failed && state.failedPath !== null && props.pathname !== state.failedPath) {
-      return { failed: false, failedPath: null };
-    }
-    return null;
-  }
-
-  componentDidCatch(error) {
-    console.error("Page failed to load:", error);
-    this.setState({ failedPath: this.props.pathname });
-  }
-
-  render() {
-    if (!this.state.failed) return this.props.children;
-    // The error state of docs/design/web-design-system.md §11.12: icon circle, title, hint and a tonal retry button.
-    const Icon = typeof navigator !== "undefined" && navigator.onLine === false ? WifiOff : CircleAlert;
-    return (
-      <div className="flex min-h-screen flex-col items-center justify-center bg-surface px-4 text-center">
-        <div className="flex size-16 items-center justify-center rounded-full bg-surface-container-high">
-          <Icon size={28} strokeWidth={1.55} aria-hidden="true" className="shrink-0 text-on-surface-variant" />
-        </div>
-        <div role="alert" className="mt-4 max-w-80">
-          <p className="text-title-sm text-on-surface">تعذّر تحميل الصفحة</p>
-          <p className="mt-1 text-body-sm text-on-surface-variant">تحقّق من اتصالك بالإنترنت ثم أعد المحاولة.</p>
-        </div>
-        <button
-          type="button"
-          onClick={() => window.location.reload()}
-          className="relative mt-4 inline-flex h-10 items-center justify-center gap-2 rounded-full bg-surface-container-high px-5 text-label-lg text-on-surface state-layer"
-        >
-          <RotateCw size={20} strokeWidth={1.55} aria-hidden="true" className="shrink-0" />
-          إعادة المحاولة
-        </button>
-      </div>
-    );
-  }
+// The layouts whose header, footer and bottom nav come from the shell's chunk (ui/layout/lazy-shell.jsx). On a first
+// load of one of them, start that chunk now, with the entry, so it downloads alongside the page's code; the chapter
+// reader (and the bare pages) never download it.
+const SHELL_LAYOUTS = new Set(["standard", "auth", "studio"]);
+if (typeof window !== "undefined" && SHELL_LAYOUTS.has(currentRoute(window.location)?.layout ?? "standard")) {
+  loadShell().catch(() => {
+    // Nothing to do here: the lazy parts ask for the chunk themselves, and if it still can't load they fall back to a
+    // minimal header instead of failing the page (lazy-shell.jsx).
+  });
 }
 
 const AppRouter = () => {
-  const { pathname } = useLocation();
+  const location = useLocation();
+  const route = currentRoute(location);
+  const layout = route?.layout ?? "standard";
+  const legacy = route?.legacy === true;
+
+  // A page not yet on the tokens stays dark in a light preview (DS §2.2). Keyed on the flag, not the page, so moving
+  // between two legacy pages never flips the theme.
+  useForcedTheme("dark", legacy);
+
+  // For what sits outside the routes: the toaster (above the bottom nav) and the skip link (only where there is a main).
+  useLayoutEffect(() => {
+    useShell.setState({ layout, legacy });
+  }, [layout, legacy]);
 
   return (
-    <PageErrorBoundary pathname={pathname}>
-      <Suspense fallback={<PageLoading />}>
-        <Routes>
-          {routes.map((route) => (
-            <Route key={route.url} element={route.component} path={route.url} />
-          ))}
-        </Routes>
-      </Suspense>
-    </PageErrorBoundary>
+    <Routes>
+      {Object.keys(LAYOUTS).map((name) => {
+        const Layout = LAYOUTS[name];
+        return (
+          <Route key={name} element={<Layout legacy={legacy} />}>
+            {routes
+              .filter((item) => item.layout === name)
+              .map((item) => (
+                <Route key={item.url} path={item.url} element={item.component} />
+              ))}
+          </Route>
+        );
+      })}
+    </Routes>
   );
 };
 

@@ -44,6 +44,8 @@ const Tooltip = ({ label, children }) => {
     timer.current = window.setTimeout(() => {
       const element = tip.current;
       if (!element || !trigger.current?.isConnected || element.matches(":popover-open")) return;
+      // Not over the menu or sheet this button has open: its name is already the menu's.
+      if (trigger.current.getAttribute("aria-expanded") === "true") return;
       try {
         element.showPopover();
       } catch {
@@ -54,6 +56,17 @@ const Tooltip = ({ label, children }) => {
   }, []);
 
   useEffect(() => hide, [hide]);
+
+  // A button that opens a menu: hide the tooltip the moment the menu opens (by keyboard, the tooltip of the focus is up).
+  useEffect(() => {
+    const element = trigger.current;
+    if (!enabled || !element || typeof MutationObserver !== "function") return undefined;
+    const observer = new MutationObserver(() => {
+      if (element.getAttribute("aria-expanded") === "true") hide();
+    });
+    observer.observe(element, { attributes: true, attributeFilter: ["aria-expanded"] });
+    return () => observer.disconnect();
+  }, [enabled, hide]);
 
   if (!enabled) return children;
 

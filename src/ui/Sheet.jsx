@@ -6,9 +6,21 @@ import IconButton from "./IconButton";
 
 const FIELDS = 'input:not([type="hidden"]):not([disabled]), select:not([disabled]), textarea:not([disabled])';
 const TABBABLE =
-  'a[href], button:not([disabled]), input:not([type="hidden"]):not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+  'a[href], button:not([disabled]), input:not([type="hidden"]):not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]';
 
 const visible = (element) => element.getClientRects().length > 0 && getComputedStyle(element).visibility !== "hidden";
+// What Tab reaches: shown, and in the tab order (a menu's items, tabindex -1, are moved between with the arrows).
+const tabbable = (element) => element.tabIndex >= 0 && visible(element);
+
+/** Closes the dialog; without close() (the fallback above) it drops `open` and sends the close event itself. */
+const closeDialog = (element) => {
+  if (!element?.hasAttribute("open")) return;
+  if (typeof element.close === "function") element.close();
+  else {
+    element.removeAttribute("open");
+    element.dispatchEvent(new Event("close"));
+  }
+};
 
 /**
  * The one sheet and dialog (docs/design/web-design-system.md §11.9), on a native <dialog> opened with showModal(), so
@@ -17,9 +29,11 @@ const visible = (element) => element.getClientRects().length > 0 && getComputedS
  * (`size` sm 480, md 560, lg 720; footer buttons inline at the end, the primary last). `centered` keeps it a dialog at
  * every width (ConfirmDialog).
  *
- * Behaviour: Escape and × close it; a backdrop click closes it unless `closeOnBackdrop` is false (a form with unsaved
- * input, a confirm). Focus goes to `initialFocus` (a selector), else the first field, else the title; Tab stays inside;
- * on close focus returns to what had it before. The page behind doesn't scroll (html:has() in theme.css).
+ * Behaviour: Escape and × close it (Escape not while `dismissible` is false); a backdrop click closes it unless
+ * `closeOnBackdrop` is false (a form with unsaved input, a confirm). Focus goes to `initialFocus` (a selector), else the
+ * first field, else the title; Tab stays inside (it skips what is out of the tab order); on close focus returns to what
+ * had it before. The page behind doesn't scroll (html:has() in theme.css). Without showModal() it opens as a plain
+ * dialog.
  *
  *   <Sheet open={open} onClose={() => setOpen(false)} title="إضافة إلى قائمة" footer={<Button fullWidth>حفظ</Button>}>…</Sheet>
  */
@@ -32,6 +46,7 @@ const Sheet = ({
   size = "md",
   centered = false,
   closeOnBackdrop = true,
+  dismissible = true,
   showClose = true,
   initialFocus,
   role,
@@ -56,7 +71,7 @@ const Sheet = ({
     isOpen.current = open;
     const element = dialog.current;
     if (!element) return;
-    if (open && !element.open) {
+    if (open && !element.hasAttribute("open")) {
       returnFocus.current = document.activeElement;
       const target =
         (initialFocus && element.querySelector(initialFocus)) ||
@@ -65,11 +80,13 @@ const Sheet = ({
       // showModal() focuses the element with `autofocus`: mark the target so focus lands there directly (and the
       // close button's tooltip never flashes), then call focus() too for browsers that pick otherwise.
       target?.setAttribute("autofocus", "");
-      element.showModal();
+      // Without showModal (very old browsers) it opens as a plain dialog: not modal, but shown, closable and focused.
+      if (typeof element.showModal === "function") element.showModal();
+      else element.setAttribute("open", "");
       target?.removeAttribute("autofocus");
       target?.focus();
-    } else if (!open && element.open) {
-      element.close();
+    } else if (!open && element.hasAttribute("open")) {
+      closeDialog(element);
     }
   }, [open, initialFocus]);
 
@@ -85,12 +102,12 @@ const Sheet = ({
     }
   };
 
-  const close = () => dialog.current?.close();
+  const close = () => closeDialog(dialog.current);
 
   // A modal dialog makes the page inert, but Tab can still leave it for the browser's own UI: keep it inside.
   const onKeyDown = (event) => {
     if (event.key !== "Tab") return;
-    const items = [...dialog.current.querySelectorAll(TABBABLE)].filter(visible);
+    const items = [...dialog.current.querySelectorAll(TABBABLE)].filter(tabbable);
     if (items.length === 0) {
       event.preventDefault();
       return;
@@ -114,6 +131,10 @@ const Sheet = ({
       data-size={size === "md" ? undefined : size}
       data-centered={centered ? "" : undefined}
       onClose={onNativeClose}
+      // Escape fires `cancel`; a dialog that must stay open for now (a confirm while its action runs) ignores it.
+      onCancel={(event) => {
+        if (!dismissible) event.preventDefault();
+      }}
       onKeyDown={onKeyDown}
       // Only a press that starts and ends on the backdrop closes it (a drag out of a field must not).
       onPointerDown={(event) => {
@@ -153,7 +174,8 @@ const Sheet = ({
           className={cx(
             "min-h-0 flex-1 overflow-y-auto overscroll-contain",
             centered ? "px-6" : "px-4 md:px-6",
-            footer ? "pb-2" : centered ? "pb-6" : "pb-4 md:pb-6",
+            // A bottom sheet without a footer keeps its last row above the home indicator (viewport-fit=cover).
+            footer ? "pb-2" : centered ? "pb-6" : "pb-[calc(16px+env(safe-area-inset-bottom))] md:pb-6",
             bodyClassName
           )}
         >

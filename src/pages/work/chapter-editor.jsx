@@ -16,7 +16,6 @@ import {
   Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
-import Header from "../../components/common/Header";
 import Button from "../../components/ui/button";
 import { Modal } from "../../components/ui/modal";
 import RichTextEditor from "../../components/common/RichTextEditor";
@@ -492,11 +491,10 @@ const ChapterEditorPage = () => {
 
   return (
     <>
-      <Header />
       <div dir="rtl" className="min-h-screen text-white" style={{ backgroundColor: '#2C2C2C' }}>
       <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 md:gap-8 px-3 md:px-6 py-6 md:py-10">
         
-        <main className="mx-auto w-full max-w-5xl">
+        <div className="mx-auto w-full max-w-5xl">
           {/* Header with Return and Save buttons - directly above the editor container */}
           <header className="flex flex-wrap items-center justify-between gap-3 md:gap-4 mb-4 md:mb-8">
             <Button
@@ -669,7 +667,7 @@ const ChapterEditorPage = () => {
               </div>
             )}
           </section>
-        </main>
+        </div>
       </div>
 
       {/* Delete Modal */}

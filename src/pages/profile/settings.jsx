@@ -1,18 +1,20 @@
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { Camera, Loader2, Save, ArrowRight, User, Link as LinkIcon, Lock, Ban, Trash2 } from "lucide-react";
-import Header from "../../components/common/Header";
+import { Camera, Loader2, Save, ArrowRight, User, Link as LinkIcon, Lock, Ban, Trash2, Settings } from "lucide-react";
+import Cookies from "js-cookie";
 import BlockedUsers from "../../components/profile/BlockedUsers";
 import { useGetLoggedInUser } from "../../hooks/user/useGetLoggedInUser";
 import { useUpdateMe } from "../../hooks/user/useUpdateMe";
 import { useUpdatePassword } from "../../hooks/user/useUpdatePassword";
 import { toast } from "sonner";
+import { TOKEN_KEY } from "../../constants/token-key";
+import GuestEmptyState from "../../ui/layout/GuestEmptyState";
 
 // Must match the API's ChangePasswordValidator.
 const MIN_NEW_PASSWORD_LENGTH = 8;
 
-const SettingsPage = () => {
+const SettingsForm = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { data: userData, isPending } = useGetLoggedInUser();
@@ -278,7 +280,6 @@ const SettingsPage = () => {
   if (isPending) {
     return (
       <>
-        <Header />
         <div className="min-h-screen bg-[#1C1C1C] flex justify-center items-center">
           <Loader2 className="h-12 w-12 animate-spin text-white" />
         </div>
@@ -288,7 +289,6 @@ const SettingsPage = () => {
 
   return (
     <>
-      <Header />
       <div className="min-h-screen bg-[#1C1C1C]">
         <div className="max-w-7xl mx-auto">
           {/* Header */}
@@ -335,7 +335,7 @@ const SettingsPage = () => {
             </aside>
 
             {/* Main Content Area */}
-            <main className="flex-1 px-4 md:px-8 py-6 bg-[#1C1C1C]">
+            <div className="flex-1 px-4 md:px-8 py-6 bg-[#1C1C1C]">
               <div className="max-w-3xl">
                 {/* Account Section */}
                 {activeSection === "account" && (
@@ -746,11 +746,27 @@ const SettingsPage = () => {
                 {/* Blocked Users Section */}
                 {activeSection === "blocked" && <BlockedUsers />}
               </div>
-            </main>
+            </div>
           </div>
         </div>
       </div>
     </>
+  );
+};
+
+// A guest has nothing to set: the sign-in state, instead of a spinner that never ends (the member query never runs
+// without a token).
+const SettingsPage = () => {
+  const { t } = useTranslation();
+  if (Cookies.get(TOKEN_KEY)) return <SettingsForm />;
+  return (
+    <GuestEmptyState
+      path="/settings"
+      icon={Settings}
+      title={t("ui.shell.account.settings")}
+      message={t("ui.shell.guest.settings.message")}
+      description={t("ui.shell.guest.settings.description")}
+    />
   );
 };
 

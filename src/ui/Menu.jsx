@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { cx } from "../utils/cx";
-import { anchor } from "./floating";
+import { anchor, preloadFloating } from "./floating";
 import { MenuContext } from "./menu-context";
 import Sheet from "./Sheet";
 import useMediaQuery, { WIDE, supportsPopover } from "./useMediaQuery";
 
-const ITEMS = '[role="menuitem"]';
+// menuitemradio: a choice that stays in the menu (the theme row of the account menu, ThemeControl variant="menu").
+const ITEMS = '[role="menuitem"], [role="menuitemradio"]';
 
 const itemsOf = (menu) => [...(menu?.querySelectorAll(ITEMS) ?? [])];
 const focusItem = (menu, which) => {
@@ -19,8 +20,9 @@ const focusItem = (menu, which) => {
  * 768 (or without the Popover API) the same items open in a Sheet as an action sheet.
  *
  * Keyboard: the trigger opens it with Enter, Space or a click (ArrowDown/ArrowUp open it on the first/last item); inside,
- * ArrowDown/ArrowUp move with wrap, Home/End jump, Escape closes and puts focus back on the trigger, Tab closes and moves
- * on from the trigger.
+ * ArrowDown/ArrowUp move with wrap, Home/End jump, Escape closes and puts focus back on the trigger. As a popover, Tab
+ * closes it and moves on from the trigger (APG); as a sheet, the items are in the tab order too and Tab stays inside the
+ * sheet, like any other sheet (its trap wraps, × included).
  *
  * `trigger` renders the button and must spread the props it gets (ref, aria-*, handlers) onto it:
  *
@@ -34,7 +36,17 @@ const Menu = ({ label, trigger, children, placement = "bottom-end", className })
   const id = useId();
   const wide = useMediaQuery(WIDE);
   const popover = wide && supportsPopover;
-  const [open, setOpen] = useState(false);
+  // Open in which form: a menu opened as a sheet doesn't count as open once a resize makes it a popover (and back), so
+  // aria-expanded never claims a menu that isn't shown.
+  const mode = popover ? "popover" : "sheet";
+  const [openAs, setOpenAs] = useState(null);
+  const [lastMode, setLastMode] = useState(mode);
+  if (lastMode !== mode) {
+    // The form changed (a resize across 768): the menu closes rather than reappearing in the other form later.
+    setLastMode(mode);
+    setOpenAs(null);
+  }
+  const open = openAs === mode;
   const triggerRef = useRef(null);
   const menuRef = useRef(null);
   const focusOnOpen = useRef("first");
@@ -47,13 +59,13 @@ const Menu = ({ label, trigger, children, placement = "bottom-end", className })
     let stop = null;
     const onToggle = (event) => {
       if (event.newState === "open") {
-        setOpen(true);
+        setOpenAs("popover");
         stop?.();
         stop = anchor(triggerRef.current, menu, { placement });
         focusItem(menu, focusOnOpen.current);
         focusOnOpen.current = "first";
       } else {
-        setOpen(false);
+        setOpenAs(null);
         stop?.();
         stop = null;
       }
@@ -73,7 +85,7 @@ const Menu = ({ label, trigger, children, placement = "bottom-end", className })
         if (restoreFocus) triggerRef.current?.focus();
       } else {
         // The Sheet gives focus back to the trigger when it closes.
-        setOpen(false);
+        setOpenAs(null);
       }
     },
     [popover]
@@ -86,7 +98,7 @@ const Menu = ({ label, trigger, children, placement = "bottom-end", className })
       if (menu?.matches(":popover-open")) focusItem(menu, which);
       else menu?.showPopover();
     } else {
-      setOpen(true);
+      setOpenAs("sheet");
     }
   };
 
@@ -96,6 +108,9 @@ const Menu = ({ label, trigger, children, placement = "bottom-end", className })
     "aria-expanded": open,
     "aria-controls": id,
     ...(popover ? { popoverTarget: id } : { onClick: () => openOn("first") }),
+    // The positioning library loads on first use: start it as soon as the trigger is approached.
+    onPointerEnter: popover ? preloadFloating : undefined,
+    onFocus: popover ? preloadFloating : undefined,
     onKeyDown: (event) => {
       if (event.key === "ArrowDown" || event.key === "ArrowUp") {
         event.preventDefault();
@@ -127,7 +142,8 @@ const Menu = ({ label, trigger, children, placement = "bottom-end", className })
         }
         return undefined;
       case "Tab":
-        // Close and let Tab go on from the trigger (the sheet keeps Tab inside itself instead).
+        // As a popover, Tab closes the menu (APG) and goes on from the trigger. As a sheet it moves through the items
+        // (in the tab order there, MenuItem) and the sheet's trap keeps it inside.
         if (popover) close();
         return undefined;
       default:
@@ -135,7 +151,8 @@ const Menu = ({ label, trigger, children, placement = "bottom-end", className })
     }
   };
 
-  const context = useMemo(() => ({ close }), [close]);
+  // `sheet`: the items join the tab order (an action sheet is a dialog of buttons; Tab stays inside it).
+  const context = useMemo(() => ({ close, sheet: !popover }), [close, popover]);
   const list = (
     <div
       ref={menuRef}
@@ -165,7 +182,7 @@ const Menu = ({ label, trigger, children, placement = "bottom-end", className })
       {popover ? (
         list
       ) : (
-        <Sheet open={open} onClose={() => setOpen(false)} title={label} initialFocus={ITEMS} bodyClassName="pb-2">
+        <Sheet open={open} onClose={() => setOpenAs(null)} title={label} initialFocus={ITEMS}>
           {list}
         </Sheet>
       )}

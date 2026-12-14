@@ -31,14 +31,16 @@ export const contextOptions = ({ width, height, theme }) => {
   };
 };
 
+// Every image is this flat 40×60 grey PNG (2:3, like a cover). Not a 1×1 pixel: chosen from a srcset by width, a 1px
+// image has a naturalWidth of 0 (1 / density), which NovelCover reads as a broken image once it is cached (Phase 1A).
 const PIXEL = Buffer.from(
-  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkaGj4DwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+  "iVBORw0KGgoAAAANSUhEUgAAACgAAAA8CAIAAACb22+3AAAANElEQVR42u3NMQkAAAwDsCqu/7MyxiAxkPRIxGKxWCwWi8VisVgsFovFYrFYLBaLxWLxp3iP1hZ1/MZHSAAAAABJRU5ErkJggg==",
   "base64"
 );
 
 /**
  * Serves every request that is not for the app itself: GET API calls from tests/visual/fixtures (anything else to the
- * API, or a GET without a fixture, gets a 501 and is listed in `unmocked`), images as a 1x1 PNG, and anything else is
+ * API, or a GET without a fixture, gets a 501 and is listed in `unmocked`), images as a small grey PNG, and anything else is
  * aborted and listed in `blocked`. Nothing leaves the machine; the production API is never called.
  */
 export const guardNetwork = async (page, baseURL) => {
@@ -121,6 +123,12 @@ export const settle = async (page) => {
   });
   await page.waitForTimeout(300);
 };
+
+/**
+ * Paints the sections that skip rendering until they come near the viewport (content-visibility: auto, the home's
+ * lower blocks), so a full-page screenshot shows them. Call it before settle(). A person scrolling sees them anyway.
+ */
+export const revealDeferred = (page) => page.addStyleTag({ content: "* { content-visibility: visible !important; }" });
 
 /** Resolves when the element's (and its descendants') transitions and animations have finished. */
 export const animationsDone = (locator) =>

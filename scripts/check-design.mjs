@@ -20,7 +20,24 @@ import { fileURLToPath } from "node:url";
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 
 /** Files that follow the design system: a folder ending in "/**" means everything under it. */
-const MIGRATED = ["src/ui/**"];
+const MIGRATED = [
+  "src/ui/**",
+  // Phase 0C: the shell (src/ui/layout is under src/ui) and the app files around it.
+  "src/App.jsx",
+  "src/components/common/AppRouter.jsx",
+  "src/utils/routes.jsx",
+  // Phase 1A: the home page and the sheets it opens (sign-in, add to a reading list, new reading list).
+  "src/pages/home/**",
+  "src/components/common/AuthRequiredModal.jsx",
+  "src/components/novel/AddNovelToReadingListModal.jsx",
+  "src/components/profile/CreateReadingListModal.jsx",
+  // Phase 1A-b: index.html's early script (no markup, but held to the same rules if it ever has any).
+  "src/early/**",
+  // Phase 6B (writer pages): «مميزات الكتّاب», «نظام الأرباح» and the pieces they share.
+  "src/pages/authorsbenefits/**",
+  "src/pages/earnings/**",
+  "src/pages/writers/**",
+];
 
 /** Where italic is part of the content (the chapter reader and editor, §6). None migrated yet. */
 const ITALIC_ALLOWED = [];

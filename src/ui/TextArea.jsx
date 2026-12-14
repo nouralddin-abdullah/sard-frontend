@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { cx } from "../utils/cx";
 import FieldMessage from "./FieldMessage";
 import { FLOATING_LABEL, fieldBox } from "./field-styles";
@@ -31,12 +31,27 @@ const TextArea = ({
   const length = value !== undefined ? String(value ?? "").length : ownLength;
   const count = showCount && maxLength ? `${length}/${maxLength}` : null;
   const hasMessage = Boolean(error || helper || count);
+  const field = useRef(null);
 
   return (
     <div className={className}>
-      <div className={fieldBox({ error, disabled })}>
+      {/* With a label, the box keeps the label's strip above the textarea (pt-7 on the box, not on the textarea), so
+          text scrolled up inside the textarea disappears under the strip instead of running behind the label. */}
+      <div
+        className={cx(fieldBox({ error, disabled }), label && "pt-7")}
+        // A press on the label's strip goes to the textarea, as it did when the strip was part of it.
+        onPointerDown={(event) => {
+          if (event.target !== event.currentTarget || disabled) return;
+          event.preventDefault();
+          field.current?.focus();
+        }}
+      >
         <textarea
-          ref={ref}
+          ref={(element) => {
+            field.current = element;
+            if (typeof ref === "function") ref(element);
+            else if (ref) ref.current = element;
+          }}
           id={inputId}
           rows={rows}
           placeholder=" "
@@ -51,9 +66,10 @@ const TextArea = ({
             onChange?.(event);
           }}
           className={cx(
-            "peer block max-h-[50dvh] min-h-30 w-full min-w-0 resize-y bg-transparent px-4 pb-3 text-body-lg text-on-surface outline-hidden disabled:text-on-surface/38",
+            "peer block w-full min-w-0 resize-y bg-transparent px-4 pb-3 text-body-lg text-on-surface outline-hidden disabled:text-on-surface/38",
             "supports-[field-sizing:content]:resize-none supports-[field-sizing:content]:[field-sizing:content]",
-            label ? "pt-7" : "pt-3"
+            // The box stays 120 to 50dvh tall in both cases (the label's strip is 28).
+            label ? "max-h-[calc(50dvh-1.75rem)] min-h-23 pt-0" : "max-h-[50dvh] min-h-30 pt-3"
           )}
           {...props}
         />

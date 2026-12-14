@@ -1,7 +1,6 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { useParams, Link } from "react-router-dom";
 import { Plus, Pencil } from "lucide-react";
-import Header from "../../components/common/Header";
 import CreateCategoryModal from "../../components/novel/CreateCategoryModal";
 import CreateEntityModal from "../../components/novel/CreateEntityModal";
 import { useGetCategories } from "../../hooks/entity/useGetCategories";
@@ -38,7 +37,7 @@ const NovelWikipediaPage = () => {
   const { data: sectionsResponse, isLoading: sectionsLoading } = useGetCategories(novelId);
 
   // Extract sections array and isOwner from response
-  const sectionsData = sectionsResponse?.sections || [];
+  const sectionsData = useMemo(() => sectionsResponse?.sections || [], [sectionsResponse]);
   const isOwner = sectionsResponse?.isOwner || false;
 
   // Fetch entities based on selected section
@@ -97,7 +96,6 @@ const NovelWikipediaPage = () => {
   if (sectionsLoading) {
     return (
       <>
-        <Header />
         <div className="bg-[#2C2C2C] min-h-screen" dir="rtl">
           <div className="max-w-7xl mx-auto px-4 py-8">
             <div className="text-center text-white">جاري التحميل...</div>
@@ -110,7 +108,6 @@ const NovelWikipediaPage = () => {
   return (
     <>
       {wikiMeta}
-      <Header />
       <div className="bg-[#2C2C2C] min-h-screen" dir="rtl">
         <div className="max-w-7xl mx-auto px-4 py-8">
           <div className="flex flex-col md:flex-row gap-8">

@@ -1,6 +1,6 @@
 {
   "_about": "Head tags of each route in tests/seo-meta/harness.js as react-helmet-async leaves them, with the API mocked by tests/seo-meta/fixtures. Compared by tests/seo-meta.build.spec.js; rewritten only by UPDATE_SEO_GOLDEN=1.",
-  "_capturedFrom": "commit 1bdbad0 (the design docs commit, before the redesign changed any page), vite build + vite preview; then genre, genre-page-2 from the working tree of claude/beautiful-goodall-m3r4zp (SEO batch 2026-12-13: genre titles and descriptions from src/content/genre-pages.js)",
+  "_capturedFrom": "commit 1bdbad0 (the design docs commit, before the redesign changed any page), vite build + vite preview; then genre, genre-page-2 from the working tree of claude/beautiful-goodall-m3r4zp (SEO batch 2026-12-13: genre titles and descriptions from src/content/genre-pages.js); then authorsbenefits, earnings from Phase 6B writer pages (working tree); then authorsbenefits, earnings from the working tree",
   "about": {
     "canonical": "https://www.sardnovels.com/about",
     "description": "سرد منصة عربية لقراءة الروايات وكتابتها: روايات أصلية يكتبها كتّاب عرب في الفانتازيا والرومانسية والغموض والأكشن والخيال العلمي، تُنشر فصلاً بعد فصل.",
@@ -75,24 +75,100 @@
   },
   "authorsbenefits": {
     "canonical": "https://www.sardnovels.com/authorsbenefits",
-    "description": "اكتشف مميزات الكتابة في سرد - نظام الهدايا، المسابقات، حقوق النشر والمزيد. انضم لأكثر من 400,000 كاتب عربي.",
+    "description": "اكتب روايتك وانشرها فصلًا بفصل على سرد: قرّاء على الموقع والتطبيق، وتعليقات على كل فقرة، وأرباح من الهدايا والوصول المبكر. انضم لأكثر من 400,000 كاتب عربي.",
     "h1": {
-      "logo": [
-        "سَرْد"
-      ],
-      "page": []
+      "logo": [],
+      "page": [
+        "اكتب روايتك، وانشرها لقرّاء ينتظرون فصلك التالي"
+      ]
     },
     "html": {
       "dir": "rtl",
       "lang": "ar"
     },
-    "jsonLd": [],
-    "og": {},
+    "jsonLd": [
+      {
+        "@context": "https://schema.org",
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "نعم. إنشاء الحساب ونشر الروايات والفصول مجاني. وما يرسله لك القرّاء من هدايا واشتراكات في الوصول المبكر يصل إلى محفظتك كاملًا بالنقاط، ولا يُقتطع منه إلا 10% حين تسحبه مالًا."
+            },
+            "name": "هل النشر على سرد مجاني؟"
+          },
+          {
+            "@type": "Question",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "أنت. ما تكتبه في سرد ملكك، وتمنحنا ترخيصًا غير حصري في حدود ما يلزم لعرضه على الموقع والتطبيق، ينتهي حين تحذف روايتك أو حسابك. ولن نبيع أعمالك أو ننشرها خارج سرد لأغراض تجارية دون موافقتك."
+            },
+            "name": "من يملك روايتي؟"
+          },
+          {
+            "@type": "Question",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "لا. يظهر فصلك للقرّاء فور نشره، على أن يلتزم بشروط الاستخدام وإرشادات المجتمع، ويحق لسرد إخفاء ما يخالفها أو حذفه."
+            },
+            "name": "هل تُراجَع روايتي قبل نشرها؟"
+          },
+          {
+            "@type": "Question",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "نعم، من تطبيق سرد لأندرويد على Google Play: تنشئ روايتك، وتكتب فصولك وتنشرها أو تجدول نشرها، وتُحفظ مسودّتك على هاتفك حتى دون اتصال. ويمكنك الكتابة أيضًا من المتصفح على أي جهاز."
+            },
+            "name": "هل أستطيع الكتابة من هاتفي؟"
+          },
+          {
+            "@type": "Question",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "من مصدرين: الهدايا التي يرسلها القرّاء لروايتك، واشتراكاتهم في الوصول المبكر. تصل النقاط إلى محفظتك كاملة، وتصبح قابلة للسحب بعد 30 يومًا من كسبها، والحد الأدنى للسحب 1000 نقطة. التفاصيل في صفحة «نظام الأرباح»."
+            },
+            "name": "كيف أربح من رواياتي؟"
+          },
+          {
+            "@type": "Question",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "حين تنشر 11 فصلًا على الأقل، فالفصول العشرة الأولى تبقى مجانية للجميع دائمًا. يقفل التفعيل أحدث فصولك، حتى 20 فصلًا منها، وتختار سعر الاشتراك من 100 إلى 2000 نقطة."
+            },
+            "name": "متى يمكنني تفعيل الوصول المبكر؟"
+          },
+          {
+            "@type": "Question",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "نعم، بشرط أن تحصل على إذن مؤلفها الأصلي أو صاحب الحقوق فيها، وأن تذكر اسمه. ولا يجوز أن تنسب عمل غيرك إلى نفسك."
+            },
+            "name": "هل يمكنني نشر ترجمة أو رواية لكاتب آخر؟"
+          }
+        ]
+      }
+    ],
+    "og": {
+      "og:description": "اكتب روايتك وانشرها فصلًا بفصل على سرد: قرّاء على الموقع والتطبيق، وتعليقات على كل فقرة، وأرباح من الهدايا والوصول المبكر. انضم لأكثر من 400,000 كاتب عربي.",
+      "og:image": "https://www.sardnovels.com/og-default.jpg",
+      "og:locale": "ar_AR",
+      "og:site_name": "سرد",
+      "og:title": "مميزات الكتّاب في سرد: اكتب روايتك وانشرها واربح من قرّائك",
+      "og:type": "website",
+      "og:url": "https://www.sardnovels.com/authorsbenefits"
+    },
     "otherHelmetTags": {},
     "path": "/authorsbenefits",
     "robots": null,
-    "title": "مميزات الكتّاب في سرد | انضم لمجتمع الكتاب العرب",
-    "twitter": {}
+    "title": "مميزات الكتّاب في سرد: اكتب روايتك وانشرها واربح من قرّائك",
+    "twitter": {
+      "twitter:card": "summary_large_image",
+      "twitter:description": "اكتب روايتك وانشرها فصلًا بفصل على سرد: قرّاء على الموقع والتطبيق، وتعليقات على كل فقرة، وأرباح من الهدايا والوصول المبكر. انضم لأكثر من 400,000 كاتب عربي.",
+      "twitter:image": "https://www.sardnovels.com/og-default.jpg",
+      "twitter:title": "مميزات الكتّاب في سرد: اكتب روايتك وانشرها واربح من قرّائك"
+    }
   },
   "chapter": {
     "canonical": "https://www.sardnovels.com/novel/3f9a2-ظل-الأمير-الأخير/chapter/8d2e4f6a-1b3c-4d5e-8f90-a1b2c3d4e5f2",
@@ -332,11 +408,9 @@
   },
   "earnings": {
     "canonical": "https://www.sardnovels.com/earnings",
-    "description": "حوّل كلماتك إلى مصدر دخل. نظام مبتكر يمكّن الكتّاب من تحقيق الربح مباشرة من دعم قرائهم على سرد",
+    "description": "حوّل كلماتك إلى مصدر دخل: هدايا القرّاء واشتراكاتهم في الوصول المبكر تصلك كاملة، وتسحب أرباحك بفودافون كاش أو إنستاباي أو باي بال ابتداءً من 1000 نقطة.",
     "h1": {
-      "logo": [
-        "سرد"
-      ],
+      "logo": [],
       "page": [
         "حوّل كلماتك إلى مصدر دخل"
       ]
@@ -345,13 +419,97 @@
       "dir": "rtl",
       "lang": "ar"
     },
-    "jsonLd": [],
-    "og": {},
+    "jsonLd": [
+      {
+        "@context": "https://schema.org",
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "لا. تصل قيمة الهدية أو الاشتراك كاملة إلى محفظتك بالنقاط. ويُقتطع 10% فقط حين تسحب أرباحك مالًا."
+            },
+            "name": "هل يأخذ سرد نسبة من الهدايا والاشتراكات؟"
+          },
+          {
+            "@type": "Question",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "كل 10 نقاط بجنيه مصري واحد، ثم يُقتطع 10%، فتستلم 90 جنيهًا عن كل 1000 نقطة."
+            },
+            "name": "كم تساوي النقاط عند السحب؟"
+          },
+          {
+            "@type": "Question",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "1000 نقطة من أرباحك القابلة للسحب."
+            },
+            "name": "ما الحد الأدنى للسحب؟"
+          },
+          {
+            "@type": "Question",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "لأن عملية الشراء التي جاءت منها النقاط قد تُسترد خلال هذه المدة، وقد تُلغى عندها الأرباح المعلّقة التي جاءت منها. بعد 30 يومًا من كسبها تصبح قابلة للسحب."
+            },
+            "name": "لماذا تبقى الأرباح معلّقة 30 يومًا؟"
+          },
+          {
+            "@type": "Question",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "لا. تُسحب الأرباح وحدها: الهدايا واشتراكات الوصول المبكر التي تصلك من القرّاء. أما النقاط المشتراة من الموقع أو من Google Play فتُستخدم داخل سرد فقط."
+            },
+            "name": "هل أستطيع سحب النقاط التي اشتريتها؟"
+          },
+          {
+            "@type": "Question",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "من «المحفظة» في ملفك الشخصي على الموقع: تختار عدد النقاط وطريقة الاستلام (فودافون كاش أو إنستاباي أو باي بال) وتكتب بيانات الاستلام. تراجع إدارة سرد كل طلب خلال 12 إلى 24 ساعة، وتحوّل المبلغ بعد الموافقة عليه."
+            },
+            "name": "كيف أطلب السحب، ومتى يصلني المال؟"
+          },
+          {
+            "@type": "Question",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "لا للهدايا: يمكن للقرّاء إهداء روايتك من أول فصل. أما الوصول المبكر فيحتاج 11 فصلًا منشورًا على الأقل."
+            },
+            "name": "هل أحتاج إلى عدد معيّن من الفصول لأبدأ الربح؟"
+          },
+          {
+            "@type": "Question",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "أنت مسؤول عن أي ضرائب تترتب على أرباحك وفق قانون بلدك."
+            },
+            "name": "من يدفع الضرائب على أرباحي؟"
+          }
+        ]
+      }
+    ],
+    "og": {
+      "og:description": "حوّل كلماتك إلى مصدر دخل: هدايا القرّاء واشتراكاتهم في الوصول المبكر تصلك كاملة، وتسحب أرباحك بفودافون كاش أو إنستاباي أو باي بال ابتداءً من 1000 نقطة.",
+      "og:image": "https://www.sardnovels.com/og-default.jpg",
+      "og:locale": "ar_AR",
+      "og:site_name": "سرد",
+      "og:title": "الربح من كتابة الروايات على سرد | نظام أرباح الكتّاب",
+      "og:type": "website",
+      "og:url": "https://www.sardnovels.com/earnings"
+    },
     "otherHelmetTags": {},
     "path": "/earnings",
     "robots": null,
-    "title": "نظام الأرباح للكتّاب - سرد",
-    "twitter": {}
+    "title": "الربح من كتابة الروايات على سرد | نظام أرباح الكتّاب",
+    "twitter": {
+      "twitter:card": "summary_large_image",
+      "twitter:description": "حوّل كلماتك إلى مصدر دخل: هدايا القرّاء واشتراكاتهم في الوصول المبكر تصلك كاملة، وتسحب أرباحك بفودافون كاش أو إنستاباي أو باي بال ابتداءً من 1000 نقطة.",
+      "twitter:image": "https://www.sardnovels.com/og-default.jpg",
+      "twitter:title": "الربح من كتابة الروايات على سرد | نظام أرباح الكتّاب"
+    }
   },
   "genre": {
     "canonical": "https://www.sardnovels.com/genre/fantasy",

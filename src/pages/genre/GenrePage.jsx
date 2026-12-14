@@ -14,7 +14,6 @@ import {
   BookOpen,
   Filter
 } from "lucide-react";
-import Header from "../../components/common/Header";
 import NovelCard from "../../components/novel/NovelCard";
 import NovelCardSkeleton from "../../components/novel/NovelCardSkeleton";
 import { useGetGenreNovels } from "../../hooks/genre/useGetGenreNovels";
@@ -119,7 +118,6 @@ const GenrePage = () => {
           <title>{t("genrePage.meta.notFoundTitle")}</title>
           <meta name="robots" content="noindex" />
         </Helmet>
-        <Header />
         <div className="flex items-center justify-center h-[60vh]">
           <div className="text-center">
             <h1 className="text-3xl font-bold text-white mb-4 noto-sans-arabic-extrabold">
@@ -153,9 +151,8 @@ const GenrePage = () => {
         <meta name="twitter:title" content={metaTitle} />
         <meta name="twitter:description" content={metaDescription} />
       </Helmet>
-      <Header />
 
-      <main className="max-w-7xl mx-auto px-4 py-8 md:mt-20">
+      <div className="max-w-7xl mx-auto px-4 py-8 md:mt-20">
         {/* Genre Header */}
         <div className="mb-8 bg-gradient-to-r from-[#3A3A3A] to-[#2A2A2A] rounded-2xl p-8 relative overflow-hidden">
           <div className="absolute inset-0 opacity-10">
@@ -374,7 +371,7 @@ const GenrePage = () => {
             )}
           </>
         )}
-      </main>
+      </div>
 
       {/* Footer Spacing */}
       <div className="h-20" />

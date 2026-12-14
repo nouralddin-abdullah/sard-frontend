@@ -7,7 +7,8 @@ import { MenuContext } from "./menu-context";
 /**
  * One item of a Menu (docs/design/web-design-system.md §11.10): 48 tall, label-lg, a 20 icon at the start. An item
  * that goes somewhere is an <a href>; the others are buttons calling `onSelect`. `destructive` is error-coloured (and
- * the action behind it confirms). Choosing an item closes the menu; after a button, focus goes back to the trigger.
+ * the action behind it confirms). Choosing an item closes the menu; after a button, focus goes back to the trigger. In
+ * a popover the items are out of the tab order (the arrows move); in the action sheet they are in it.
  */
 const MenuItem = ({
   icon,
@@ -45,7 +46,7 @@ const MenuItem = ({
       <Anchor
         href={href}
         role="menuitem"
-        tabIndex={-1}
+        tabIndex={menu?.sheet ? 0 : -1}
         aria-disabled={disabled || undefined}
         onClick={choose}
         className={classNames}
@@ -58,7 +59,7 @@ const MenuItem = ({
     <button
       type="button"
       role="menuitem"
-      tabIndex={-1}
+      tabIndex={menu?.sheet ? 0 : -1}
       aria-disabled={disabled || undefined}
       onClick={choose}
       className={classNames}

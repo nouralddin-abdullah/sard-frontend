@@ -1,7 +1,8 @@
 import React, { useMemo, useState } from "react";
-import { Gift, BookOpen, UserPlus, Megaphone, MessageCircle, X, ThumbsUp, Heart, Loader2, Flag } from "lucide-react";
+import { Bell, Gift, BookOpen, UserPlus, Megaphone, MessageCircle, X, ThumbsUp, Heart, Loader2, Flag } from "lucide-react";
+import Cookies from "js-cookie";
+import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router-dom";
-import Header from "../../components/common/Header";
 import { useGetNotifications } from "../../hooks/notification/useGetNotifications";
 import { useMarkNotificationRead } from "../../hooks/notification/useMarkNotificationRead";
 import { useMarkAllNotificationsRead } from "../../hooks/notification/useMarkAllNotificationsRead";
@@ -9,6 +10,8 @@ import { getTimeAgo } from "../../utils/date";
 import { toast } from "sonner";
 import NovelCover from "../../components/common/NovelCover";
 import ReportModal from "../../components/common/ReportModal";
+import { TOKEN_KEY } from "../../constants/token-key";
+import GuestEmptyState from "../../ui/layout/GuestEmptyState";
 
 // Map notification types to icons
 const getNotificationIcon = (type) => {
@@ -123,7 +126,7 @@ const NotificationItem = ({ notification, onMarkRead, onReport }) => {
   );
 };
 
-const NotificationsPage = () => {
+const NotificationsList = () => {
   const { data, isLoading, isError, fetchNextPage, hasNextPage, isFetchingNextPage } = useGetNotifications();
   const markNotificationRead = useMarkNotificationRead();
   const markAllNotificationsRead = useMarkAllNotificationsRead();
@@ -174,9 +177,8 @@ const NotificationsPage = () => {
 
   return (
     <>
-      <Header />
       <div className="bg-zinc-800 min-h-screen">
-        <main className="container mx-auto px-4 py-8 max-w-3xl">
+        <div className="container mx-auto px-4 py-8 max-w-3xl">
           {/* Header */}
           <div className="flex items-center justify-between mb-6">
             <h1 className="text-white text-3xl font-bold noto-sans-arabic-bold">
@@ -278,11 +280,27 @@ const NotificationsPage = () => {
               )}
             </div>
           )}
-        </main>
+        </div>
       </div>
 
       <ReportModal target={reportTarget} onClose={() => setReportTarget(null)} />
     </>
+  );
+};
+
+// A guest has no notifications to load: the sign-in state, and no requests (they would answer 401). The bottom nav's
+// bell leads here for everyone (docs/design/web-design-system.md §11.2).
+const NotificationsPage = () => {
+  const { t } = useTranslation();
+  if (Cookies.get(TOKEN_KEY)) return <NotificationsList />;
+  return (
+    <GuestEmptyState
+      path="/notifications"
+      icon={Bell}
+      title={t("ui.shell.nav.notifications")}
+      message={t("ui.shell.guest.notifications.message")}
+      description={t("ui.shell.guest.notifications.description")}
+    />
   );
 };
 

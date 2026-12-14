@@ -38,6 +38,7 @@
   --on-accent: #FFFFFF;
   --scrim: rgb(0 0 0 / 0.6);
   --floating-shadow: 0 8px 24px rgb(0 0 0 / 0.45);
+  --cover-wash: 0.12;                   /* web: a cover's blurred wash behind text (on-surface-variant >= 4.5:1) */
 }
 
 [data-theme="light"] {
@@ -67,6 +68,7 @@
   --on-accent: #FFFFFF;
   --scrim: rgb(0 0 0 / 0.4);
   --floating-shadow: 0 4px 16px rgb(0 0 0 / 0.08), 0 1px 3px rgb(0 0 0 / 0.06);
+  --cover-wash: 0.1;                    /* web: 0.12 would leave 4.41:1 over a black cover */
 }
 
 /* 3. Reader page themes: on the reader root only (§6). Tones are the app's
@@ -260,7 +262,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
+  /* ::backdrop too: a sheet's scrim faded in over 200ms here (Phase 1A). */
+  *, *::before, *::after, *::backdrop {
     animation-duration: 1ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 1ms !important;
@@ -340,6 +343,10 @@
   &:where([dir="rtl"] *, [dir="rtl"]) {
     mask-image: linear-gradient(to left, transparent 0, #000 var(--fade-start, 0px), #000 calc(100% - var(--fade-end, 0px)), transparent 100%);
   }
+  /* While the keyboard is in the row, no fade: a focus ring at the edge stays whole (Phase 1A-b, L4). */
+  &:has(:focus-visible) {
+    mask-image: none;
+  }
 }
 
 @utility skeleton {
@@ -373,12 +380,14 @@
   color: var(--on-surface);
   overflow: hidden;
   translate: 0 100%;
-  transition: translate 250ms cubic-bezier(0.33, 1, 0.68, 1), overlay 250ms allow-discrete, display 250ms allow-discrete;
+  /* Closing takes 150ms; opening 250ms (sheet) or 200ms (dialog), set on [open] below (§11.9, §13). */
+  transition: translate 150ms cubic-bezier(0.33, 1, 0.68, 1), overlay 150ms allow-discrete, display 150ms allow-discrete;
 }
 .sard-sheet[open] {
   display: flex;
   flex-direction: column;
   translate: 0 0;
+  transition: translate 250ms cubic-bezier(0.33, 1, 0.68, 1), overlay 250ms allow-discrete, display 250ms allow-discrete;
 }
 @starting-style {
   .sard-sheet[open] { translate: 0 100%; }
@@ -386,9 +395,12 @@
 .sard-sheet::backdrop {
   background-color: var(--scrim, rgb(0 0 0 / 0.5));
   opacity: 0;
+  transition: opacity 150ms cubic-bezier(0.33, 1, 0.68, 1), overlay 150ms allow-discrete, display 150ms allow-discrete;
+}
+.sard-sheet[open]::backdrop {
+  opacity: 1;
   transition: opacity 200ms cubic-bezier(0.33, 1, 0.68, 1), overlay 200ms allow-discrete, display 200ms allow-discrete;
 }
-.sard-sheet[open]::backdrop { opacity: 1; }
 @starting-style {
   .sard-sheet[open]::backdrop { opacity: 0; }
 }
@@ -401,10 +413,15 @@
     translate: none;
     opacity: 0;
     scale: 0.98;
+    transition: opacity 150ms cubic-bezier(0.33, 1, 0.68, 1), scale 150ms cubic-bezier(0.33, 1, 0.68, 1),
+      overlay 150ms allow-discrete, display 150ms allow-discrete;
+  }
+  .sard-sheet[open] {
+    opacity: 1;
+    scale: 1;
     transition: opacity 200ms cubic-bezier(0.33, 1, 0.68, 1), scale 200ms cubic-bezier(0.33, 1, 0.68, 1),
       overlay 200ms allow-discrete, display 200ms allow-discrete;
   }
-  .sard-sheet[open] { opacity: 1; scale: 1; }
   @starting-style {
     .sard-sheet[open] { opacity: 0; scale: 0.98; }
   }
@@ -420,10 +437,15 @@
   translate: none;
   opacity: 0;
   scale: 0.98;
+  transition: opacity 150ms cubic-bezier(0.33, 1, 0.68, 1), scale 150ms cubic-bezier(0.33, 1, 0.68, 1),
+    overlay 150ms allow-discrete, display 150ms allow-discrete;
+}
+.sard-sheet[data-centered][open] {
+  opacity: 1;
+  scale: 1;
   transition: opacity 200ms cubic-bezier(0.33, 1, 0.68, 1), scale 200ms cubic-bezier(0.33, 1, 0.68, 1),
     overlay 200ms allow-discrete, display 200ms allow-discrete;
 }
-.sard-sheet[data-centered][open] { opacity: 1; scale: 1; }
 @starting-style {
   .sard-sheet[data-centered][open] { opacity: 0; scale: 0.98; }
 }

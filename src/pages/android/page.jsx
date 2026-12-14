@@ -10,9 +10,7 @@ import {
   Smartphone,
   WifiOff,
 } from "lucide-react";
-import Header from "../../components/common/Header";
 import PageMeta from "../../components/common/PageMeta";
-import SiteFooter from "../../components/common/SiteFooter";
 import { ANDROID_BETA_PAGE as PAGE } from "../../content/android-beta-page";
 import { ANDROID_PLAY_LINK_LABEL, ANDROID_PLAY_URL } from "../../utils/android-beta";
 
@@ -147,9 +145,8 @@ const AndroidBetaPage = () => {
   return (
     <>
       <PageMeta title={PAGE.title} description={PAGE.description} path={PAGE.path} image={PAGE.shareImage.url} />
-      <Header />
       <div className="min-h-screen bg-[#1C1C1C]">
-        <main>
+        <div>
           <section className="relative overflow-hidden">
             <div
               aria-hidden="true"
@@ -234,8 +231,7 @@ const AndroidBetaPage = () => {
               ))}
             </div>
           </section>
-        </main>
-        <SiteFooter />
+        </div>
       </div>
     </>
   );

@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="dark light" />
     <meta name="theme-color" content="#121212" />
     <!-- The theme before the first paint (docs/design/web-design-system.md §2.3), ahead of the stylesheets Vite adds:
@@ -26,6 +26,14 @@
         if (c) c.setAttribute("content", t === "light" ? "#FFFFFF" : "#121212");
       })();
     </script>
+    <!-- Every page asks the API and most show covers: open both connections while the app's code downloads. -->
+    <link rel="preconnect" href="https://api-sareed.runasp.net" crossorigin />
+    <link rel="preconnect" href="https://pub-2da766ccb48c485895ae36b58be35142.r2.dev" />
+    <!-- Before the app's code arrives: on pages with the site's shell, fetch the shell's code alongside the entry; on the
+         home, fetch its own code, ask for the two lists its first screen is made from, and for a guest preload the
+         largest cover of that screen (the LCP image). Built from src/early/entry.js by vite.config.js, which puts it in
+         place of the marker (with the chunk lists in a build; empty in dev). Only hints: the app does it all again. -->
+    <script>/*sard:early*/</script>
     <link rel="icon" href="/favicon.ico" sizes="48x48" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />

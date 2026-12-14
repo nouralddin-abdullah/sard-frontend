@@ -3,7 +3,6 @@ import { Link, useNavigate } from "react-router-dom";
 import { Trans, useTranslation } from "react-i18next";
 import { useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, CheckCircle2, EyeOff, Loader2, LogIn, Trash2 } from "lucide-react";
-import Header from "../../components/common/Header";
 import PageMeta from "../../components/common/PageMeta";
 import GoogleAuthButton from "../../components/auth/GoogleAuthButton";
 import { useGetWalletBalance } from "../../hooks/wallet/useGetWalletBalance";
@@ -124,8 +123,7 @@ const DeleteAccountPage = () => {
     return (
       <>
         {meta}
-        <Header />
-        <main className="min-h-screen bg-[#1C1C1C] px-4 py-16">
+        <div className="min-h-screen bg-[#1C1C1C] px-4 py-16">
           <div className="max-w-xl mx-auto text-center rounded-xl border border-gray-800 bg-[#2C2C2C] p-8" role="status">
             <CheckCircle2 className="mx-auto w-14 h-14 text-green-400 mb-4" aria-hidden="true" />
             <h1 className="text-2xl text-white noto-sans-arabic-extrabold mb-3">{t("deleteAccount.done.title")}</h1>
@@ -137,7 +135,7 @@ const DeleteAccountPage = () => {
               {t("deleteAccount.done.home")}
             </Link>
           </div>
-        </main>
+        </div>
       </>
     );
   }
@@ -145,8 +143,7 @@ const DeleteAccountPage = () => {
   return (
     <>
       {meta}
-      <Header />
-      <main className="min-h-screen bg-[#1C1C1C]">
+      <div className="min-h-screen bg-[#1C1C1C]">
         <div className="max-w-3xl mx-auto px-4 sm:px-6 py-8 md:py-12 space-y-6">
           <div>
             <h1 className="text-2xl md:text-3xl text-white noto-sans-arabic-extrabold mb-3">{t("deleteAccount.title")}</h1>
@@ -282,7 +279,7 @@ const DeleteAccountPage = () => {
             />
           </p>
         </div>
-      </main>
+      </div>
     </>
   );
 };
