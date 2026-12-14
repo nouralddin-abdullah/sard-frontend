@@ -1,427 +1,252 @@
-import React, { useState } from "react";
-import { useParams, Link } from "react-router-dom";
-import { ArrowRight, Pen, ChevronLeft, ChevronRight, X } from "lucide-react";
-import { useGetEntity } from "../../hooks/entity/useGetEntity";
+import { useId } from "react";
+import { useParams } from "react-router-dom";
+import { useTranslation } from "react-i18next";
+import { ArrowLeft, FileText, SquarePen } from "lucide-react";
 import PageMeta from "../../components/common/PageMeta";
+import { ICON_COMPONENTS } from "../../constants/category-icons";
+import { useGetEntity } from "../../hooks/entity/useGetEntity";
+import Anchor from "../../ui/Anchor";
+import Breadcrumbs from "../../ui/Breadcrumbs";
+import Button from "../../ui/Button";
+import Container from "../../ui/Container";
+import Icon from "../../ui/Icon";
+import Pill from "../../ui/Pill";
+import SectionHeader from "../../ui/SectionHeader";
+import { cx } from "../../utils/cx";
 import { clip } from "../../utils/seo";
 import { hasRealWikiName, isIndexableWikiEntity } from "../../utils/wiki-pages";
-import { safeArticleHtml } from "../../utils/safe-html";
+import ArticleBody, { ENTRY_PROSE } from "./wiki/ArticleBody";
+import EntryAttributes from "./wiki/EntryAttributes";
+import EntryGallery from "./wiki/EntryGallery";
+import EntryPicture from "./wiki/EntryPicture";
+import EntryRelationships from "./wiki/EntryRelationships";
+import { useWikiNovel } from "./wiki/useWikiNovel";
+import { EntryLoadError, EntryNotFound, EntryPageSkeleton, WikiNovelNotFound } from "./wiki/WikiStates";
+import {
+  attributeRows,
+  descriptionParagraphs,
+  entryArticles,
+  entryEditPath,
+  entryPath,
+  galleryImages,
+  relationshipRows,
+  sameId,
+  sectionIconId,
+  wikiBreadcrumbs,
+  wikiPath,
+} from "./wiki/wiki";
 
+const isMissing = (error) => error?.status === 404 || error?.status === 400;
+
+/**
+ * Back to the wiki, at the end of the entry: a text link with the mirrored back arrow (a text button's look), whose label
+ * (it names the novel) wraps on a phone instead of widening the page.
+ */
+const BackLink = ({ href, children }) => (
+  <Anchor
+    href={href}
+    className="relative -ms-3 inline-flex min-h-12 max-w-full items-center gap-2 self-start rounded-input px-3 py-2 text-label-lg text-on-surface state-layer"
+  >
+    <Icon icon={ArrowLeft} size={20} mirror />
+    <span className="min-w-0 break-words">{children}</span>
+  </Anchor>
+);
+
+/** A section of the entry: its h2 (the section header's type and spacing), then its content. */
+const EntrySection = ({ title, children }) => {
+  const headingId = useId();
+  return (
+    <section aria-labelledby={headingId} className="min-w-0">
+      <SectionHeader id={headingId} title={title} />
+      {children}
+    </section>
+  );
+};
+
+/**
+ * One entry, loaded: the trail سرد › {novel} › موسوعة الرواية › {name}; its picture (144 centered on a phone, 240 at
+ * the start from lg, sticky; the page's main image, eager) beside the header: the section, the h1 (the name), the role,
+ * the short description and, for the novel's author, «تعديل المدخل» (the editor, Phase 5C). Then the attributes (a
+ * definition list in a card), the description, the articles (the author's HTML, sanitised as before, in the text
+ * type), the gallery (larger on a click or Enter) and the relationships (linked rows). An entry with nothing of that
+ * says so. Without a picture the column is the text's alone, at most max-w-text (720) wide. Long words and addresses in
+ * the author's text break rather than widen the page.
+ */
+const EntryView = ({ novelId, entityId, novel, entity, name }) => {
+  const { t } = useTranslation();
+  const paragraphs = descriptionParagraphs(entity.description);
+  const attributes = attributeRows(entity.attributes);
+  const articles = entryArticles(entity.articles);
+  const gallery = galleryImages(entity.galleryImages);
+  const relationships = relationshipRows(entity.relationships);
+  const hasBody = paragraphs.length + attributes.length + articles.length + gallery.length + relationships.length > 0;
+  const picture = String(entity.imageUrl ?? "").trim() || null;
+  const section = String(entity.section ?? "").trim();
+  const sectionIcon = ICON_COMPONENTS[sectionIconId({ name: section, icon: entity.icon })];
+  const role = String(entity.role ?? "").trim();
+  const summary = String(entity.shortDescription ?? "").trim();
+  const isOwner = Boolean(entity.isOwner);
+  const novelTitle = String(novel?.title ?? "").trim();
+
+  return (
+    <Container width="content" className="pt-6 lg:pt-8">
+      <Breadcrumbs
+        items={wikiBreadcrumbs({ novel, novelId, entry: name, home: t("wiki.home"), wiki: t("wiki.breadcrumb") })}
+      />
+      <div
+        className={cx(
+          "mt-6 flex flex-col gap-7 lg:mt-8",
+          picture && "lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:items-start lg:gap-x-10"
+        )}
+      >
+        {picture && (
+          <div className="flex justify-center lg:sticky lg:top-24">
+            <div className="w-36 lg:w-60">
+              <EntryPicture src={picture} alt={name} priority width={240} height={320} />
+            </div>
+          </div>
+        )}
+
+        <div className={cx("flex min-w-0 flex-col gap-7 lg:gap-8", !picture && "max-w-text")}>
+          <header
+            className={cx(
+              "flex flex-col gap-3",
+              picture ? "items-center text-center lg:items-start lg:text-start" : "items-start"
+            )}
+          >
+            {section && (
+              <Pill icon={sectionIcon} className="max-w-full">
+                <span className="min-w-0 truncate">{section}</span>
+              </Pill>
+            )}
+            <h1 className="max-w-full break-words text-headline-sm text-on-surface lg:text-headline-lg">{name}</h1>
+            {role && (
+              <p className="max-w-full break-words text-title-sm text-on-surface-variant">{t("wiki.entry.role", { role })}</p>
+            )}
+            {summary && <p className="max-w-full break-words text-body-lg text-on-surface-variant">{summary}</p>}
+            {isOwner && (
+              <Button
+                href={entryEditPath(novelId, entityId)}
+                variant="tonal"
+                size="compact"
+                icon={SquarePen}
+                className="mt-1"
+              >
+                {t("wiki.entry.edit")}
+              </Button>
+            )}
+          </header>
+
+          {attributes.length > 0 && <EntryAttributes rows={attributes} />}
+
+          {paragraphs.length > 0 && (
+            <EntrySection title={t("wiki.entry.about")}>
+              <div className={ENTRY_PROSE}>
+                {paragraphs.map((paragraph, index) => (
+                  <p key={index} className="whitespace-pre-line">
+                    {paragraph}
+                  </p>
+                ))}
+              </div>
+            </EntrySection>
+          )}
+
+          {articles.map((article) =>
+            article.title ? (
+              <EntrySection key={article.id} title={article.title}>
+                <ArticleBody html={article.content} />
+              </EntrySection>
+            ) : (
+              <ArticleBody key={article.id} html={article.content} titled={false} />
+            )
+          )}
+
+          {gallery.length > 0 && (
+            <EntrySection title={t("wiki.entry.gallery")}>
+              <EntryGallery images={gallery} name={name} />
+            </EntrySection>
+          )}
+
+          {relationships.length > 0 && (
+            <EntrySection title={t("wiki.entry.relationships")}>
+              <EntryRelationships novelId={novelId} rows={relationships} label={t("wiki.entry.relationships")} />
+            </EntrySection>
+          )}
+
+          {!hasBody && (
+            <div className="flex max-w-text items-start gap-3 rounded-card bg-surface-container p-4 lg:p-5">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-surface-container-high">
+                <Icon icon={FileText} size={20} className="text-on-surface-variant" />
+              </span>
+              <span className="flex min-w-0 flex-col gap-1 pt-0.5">
+                <span className="text-title-sm text-on-surface">{t("wiki.entry.thin")}</span>
+                <span className="text-body-md text-on-surface-variant">
+                  {isOwner ? t("wiki.entry.thinOwnerMessage") : t("wiki.entry.thinMessage")}
+                </span>
+              </span>
+            </div>
+          )}
+
+          <BackLink href={wikiPath(novelId)}>
+            {novelTitle ? t("wiki.back", { title: novelTitle }) : t("wiki.backNoNovel")}
+          </BackLink>
+        </div>
+      </div>
+    </Container>
+  );
+};
+
+/**
+ * A wiki entry (docs/design/page-inventory.md Phase 2B). The novel's name for the trail comes with the entry (or from
+ * a novel the app already holds; useWikiNovel), never from a request of its own, which would count a novel view.
+ * States: loading (a skeleton), the novel not found (when the API says so: noindex), the entry not found (or an entry
+ * of another novel, as the SEO worker treats it: noindex), a failure (the reason and a retry), and the entry. The head
+ * tags are as before the redesign (the canonical's ids in lower case, as the worker writes them).
+ */
 const EntityDetailsPage = () => {
+  const { t } = useTranslation();
   const { novelId, entityId } = useParams();
 
   // API hook
-  const { data: entityData, isLoading, error } = useGetEntity(novelId, entityId);
-
-  // Image zoom modal state
-  const [imageZoomModalOpen, setImageZoomModalOpen] = useState(false);
-  const [currentImageIndex, setCurrentImageIndex] = useState(0);
-
-  // Transform API data
-  const transformedData = entityData ? {
-    imageUrl: entityData.imageUrl,
-    name: entityData.name,
-    role: entityData.role,
-    subtitle: entityData.shortDescription,
-    isOwner: entityData.isOwner,
-    biography: entityData.description ? entityData.description.split('\r\n\r\n').filter(p => p.trim()) : [],
-    articles: entityData.articles || [],
-    relationships: (entityData.relationships || []).map(rel => ({
-      id: rel.id,
-      name: rel.targetEntityName,
-      role: rel.reverseLabel,
-      imageUrl: rel.targetEntityImage,
-      targetEntityId: rel.targetEntityId
-    })),
-    keyTraits: entityData.attributes || {},
-    gallery: (entityData.galleryImages || []).map(img => ({
-      imageUrl: img.imageUrl,
-      caption: img.caption
-    }))
-  } : null;
+  const { data: entityData, isLoading, error, refetch, isFetching } = useGetEntity(novelId, entityId);
+  // The API finds an entry by its own id alone: one of another novel doesn't belong under this novel's address.
+  const otherNovel = Boolean(entityData?.novelId) && !sameId(entityData.novelId, novelId);
+  // The novel the entry's answer names (not when the entry is another novel's), else one already in the app.
+  const { novel, missing: novelMissing } = useWikiNovel(novelId, otherNovel ? undefined : entityData);
 
   // Page meta, as the SEO worker renders this entry for crawlers: entries without real content are noindex.
   const entityName = hasRealWikiName(entityData?.name) ? entityData.name.trim() : "مدخل بلا اسم";
-  const entityMeta = entityData ? (
-    <PageMeta
-      title={`${entityName} - موسوعة الرواية | سرد`}
-      description={clip(entityData.shortDescription || entityData.description || `${entityName} في موسوعة الرواية على سرد.`)}
-      path={`/novel/${novelId}/wikipedia/${entityId}`}
-      robots={isIndexableWikiEntity(entityData) ? undefined : "noindex, follow"}
-      image={entityData.imageUrl || undefined}
-      type="article"
-    />
-  ) : (
-    <PageMeta title="موسوعة الرواية | سرد" robots={error ? "noindex" : undefined} />
-  );
+  const entityMeta =
+    entityData && !otherNovel ? (
+      <PageMeta
+        title={`${entityName} - موسوعة الرواية | سرد`}
+        description={clip(entityData.shortDescription || entityData.description || `${entityName} في موسوعة الرواية على سرد.`)}
+        path={entryPath(novelId, entityId)}
+        robots={isIndexableWikiEntity(entityData) ? undefined : "noindex, follow"}
+        image={entityData.imageUrl || undefined}
+        type="article"
+      />
+    ) : (
+      <PageMeta title="موسوعة الرواية | سرد" robots={error || otherNovel ? "noindex" : undefined} />
+    );
 
-  const openImageZoomModal = (index) => {
-    setCurrentImageIndex(index);
-    setImageZoomModalOpen(true);
-  };
+  if (novelMissing) return <WikiNovelNotFound />;
 
-  const closeImageZoomModal = () => {
-    setImageZoomModalOpen(false);
-  };
-
-  const navigateToPreviousImage = () => {
-    setCurrentImageIndex((prev) => (prev > 0 ? prev - 1 : transformedData.gallery.length - 1));
-  };
-
-  const navigateToNextImage = () => {
-    setCurrentImageIndex((prev) => (prev < transformedData.gallery.length - 1 ? prev + 1 : 0));
-  };
-
-  // Loading state
+  let body;
   if (isLoading) {
-    return (
-      <>
-        <div className="bg-[#2C2C2C] min-h-screen flex items-center justify-center" dir="rtl">
-          <div className="text-white text-xl noto-sans-arabic-medium">جاري التحميل...</div>
-        </div>
-      </>
-    );
-  }
-
-  // Error state
-  if (error) {
-    return (
-      <>
-        {entityMeta}
-        <div className="bg-[#2C2C2C] min-h-screen flex items-center justify-center" dir="rtl">
-          <div className="text-red-500 text-xl noto-sans-arabic-medium">
-            حدث خطأ أثناء تحميل البيانات: {error.message}
-          </div>
-        </div>
-      </>
-    );
-  }
-
-  // No data state
-  if (!transformedData) {
-    return (
-      <>
-        <div className="bg-[#2C2C2C] min-h-screen flex items-center justify-center" dir="rtl">
-          <div className="text-white text-xl noto-sans-arabic-medium">لا توجد بيانات</div>
-        </div>
-      </>
-    );
+    body = <EntryPageSkeleton />;
+  } else if (isMissing(error) || otherNovel || (!error && !entityData)) {
+    body = <EntryNotFound wikiHref={wikiPath(novelId)} backLabel={t("wiki.backNoNovel")} />;
+  } else if (error) {
+    body = <EntryLoadError error={error} onRetry={() => refetch()} retrying={isFetching} />;
+  } else {
+    body = <EntryView novelId={novelId} entityId={entityId} novel={novel} entity={entityData} name={entityName} />;
   }
 
   return (
     <>
       {entityMeta}
-      <div className="bg-[#2C2C2C] min-h-screen" dir="rtl">
-        {/* Hero Banner */}
-        <div className="relative w-full h-[50vh] min-h-[400px] md:h-[60vh]">
-          <div
-            className="absolute inset-0 bg-cover bg-center"
-            style={{
-              backgroundImage: `url(${transformedData.imageUrl})`
-            }}
-          />
-          <div className="absolute inset-0 bg-gradient-to-t from-[#2C2C2C] via-[#2C2C2C]/70 to-transparent" />
-          {/* Extra solid bar to cover any sub-pixel gap on mobile */}
-          <div className="absolute bottom-0 left-0 right-0 h-[2px] bg-[#2C2C2C] md:hidden" />
-          
-          {/* Edit Button - Only show to owner */}
-          {transformedData.isOwner && (
-            <div className="absolute top-6 left-6 z-10">
-              <Link
-                to={`/novel/${novelId}/wikipedia/${entityId}/edit`}
-                className="flex items-center gap-2 px-4 py-2 bg-[#2C2C2C]/80 backdrop-blur-sm hover:bg-[#3C3C3C] border border-[#5A5A5A] rounded-lg transition-colors text-white noto-sans-arabic-medium"
-              >
-                <Pen size={18} />
-                <span>تعديل</span>
-              </Link>
-            </div>
-          )}
-
-          <div className="relative container mx-auto px-4 h-full flex items-end pb-12 md:pb-16">
-            <div className="text-white">
-              <p className="text-sm font-bold text-[#0077FF] tracking-widest uppercase noto-sans-arabic-bold mb-2">
-                {transformedData.role}
-              </p>
-              <h1 className="text-4xl md:text-6xl font-bold tracking-tight noto-sans-arabic-extrabold mb-4">
-                {transformedData.name}
-              </h1>
-              <p className="text-lg md:text-2xl text-[#B8B8B8] max-w-2xl noto-sans-arabic-medium">
-                {transformedData.subtitle}
-              </p>
-            </div>
-          </div>
-        </div>
-
-        {/* Main Content */}
-        <div className="container mx-auto px-4 py-8 md:py-16 -mt-1 md:mt-0">
-          {/* Mobile-only Key Traits - Shown after short description */}
-          {Object.keys(transformedData.keyTraits).length > 0 && (
-            <div className="lg:hidden bg-[#3C3C3C] p-6 rounded-xl border border-[#5A5A5A] mb-8">
-              <h3 className="text-xl font-bold text-white border-b border-[#5A5A5A] pb-3 noto-sans-arabic-extrabold">
-                السمات الرئيسية
-              </h3>
-              <div className="space-y-4 mt-4">
-                {Object.entries(transformedData.keyTraits).map(([key, value], index) => {
-                  const isList = Array.isArray(value);
-                  
-                  return (
-                    <div key={index} className={isList ? "flex flex-col" : "flex justify-between"}>
-                      <span className={`text-[#B8B8B8] font-medium noto-sans-arabic-medium ${isList ? 'mb-2' : ''}`}>
-                        {key}
-                      </span>
-                      {isList ? (
-                        <ul className="list-disc list-inside text-white space-y-1 pl-1 noto-sans-arabic-regular">
-                          {value.map((item, itemIndex) => (
-                            <li key={itemIndex}>{item}</li>
-                          ))}
-                        </ul>
-                      ) : (
-                        <span className="text-white noto-sans-arabic-bold">
-                          {value}
-                        </span>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 md:gap-12">
-            {/* Left Column - Content */}
-            <div className="lg:col-span-2 space-y-8 md:space-y-12">
-              {/* Biography Section */}
-              {transformedData.biography.length > 0 && (
-                <div className="bg-[#3C3C3C] p-6 md:p-8 rounded-xl border border-[#5A5A5A]">
-                  <h2 className="text-2xl md:text-3xl font-bold text-white mb-4 noto-sans-arabic-extrabold">
-                    السيرة الذاتية
-                  </h2>
-                  <div className="space-y-4 text-[#B8B8B8] noto-sans-arabic-regular">
-                    {transformedData.biography.map((paragraph, index) => (
-                      <p key={index} className="leading-relaxed" style={{ whiteSpace: 'pre-line' }}>
-                        {paragraph}
-                      </p>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* Articles Section (Dynamic) */}
-              {transformedData.articles.map((article) => (
-                <div key={article.id} className="bg-[#3C3C3C] p-6 md:p-8 rounded-xl border border-[#5A5A5A]">
-                  <h2 className="text-2xl md:text-3xl font-bold text-white mb-4 noto-sans-arabic-extrabold">
-                    {article.title}
-                  </h2>
-                  <div 
-                    className="text-[#B8B8B8] noto-sans-arabic-regular"
-                    dangerouslySetInnerHTML={{ __html: safeArticleHtml(article.content) }}
-                  />
-                </div>
-              ))}
-
-              {/* Relationships Section - Hidden on mobile, shown after gallery on mobile */}
-              {transformedData.relationships.length > 0 && (
-                <div className="hidden lg:block bg-[#3C3C3C] p-6 md:p-8 rounded-xl border border-[#5A5A5A]">
-                  <h2 className="text-2xl md:text-3xl font-bold text-white mb-6 noto-sans-arabic-extrabold">
-                    العلاقات
-                  </h2>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-                    {transformedData.relationships.map((relationship) => (
-                      <Link
-                        key={relationship.id}
-                        to={`/novel/${novelId}/wikipedia/${relationship.targetEntityId}`}
-                        className="flex items-center gap-4 hover:opacity-80 transition-opacity"
-                      >
-                        <div
-                          className="w-16 h-16 rounded-full bg-cover bg-center flex-shrink-0 border-2 border-[#5A5A5A]"
-                          style={{
-                            backgroundImage: `url(${relationship.imageUrl})`
-                          }}
-                        />
-                        <div>
-                          <h4 className="font-bold text-white noto-sans-arabic-extrabold">
-                            {relationship.name}
-                          </h4>
-                          <p className="text-sm text-[#B8B8B8] noto-sans-arabic-regular">
-                            {relationship.role}
-                          </p>
-                        </div>
-                      </Link>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* Gallery Section */}
-              {transformedData.gallery.length > 0 && (
-                <div className="bg-[#3C3C3C] p-6 md:p-8 rounded-xl border border-[#5A5A5A]">
-                  <h2 className="text-2xl md:text-3xl font-bold text-white mb-6 noto-sans-arabic-extrabold">
-                    معرض الصور
-                  </h2>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    {transformedData.gallery.map((image, index) => (
-                      <div
-                        key={index}
-                        className="relative aspect-video rounded-lg overflow-hidden cursor-pointer transition-transform hover:scale-105"
-                        style={{ backgroundColor: '#3C3C3C' }}
-                        onClick={() => openImageZoomModal(index)}
-                      >
-                        <img
-                          src={image.imageUrl}
-                          alt={image.caption || `${transformedData.name} - صورة ${index + 1}`}
-                          className="w-full h-full object-cover"
-                        />
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* Mobile-only Relationships Section - After Gallery */}
-              {transformedData.relationships.length > 0 && (
-                <div className="lg:hidden bg-[#3C3C3C] p-6 rounded-xl border border-[#5A5A5A]">
-                  <h2 className="text-2xl font-bold text-white mb-6 noto-sans-arabic-extrabold">
-                    العلاقات
-                  </h2>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-                    {transformedData.relationships.map((relationship) => (
-                      <Link
-                        key={relationship.id}
-                        to={`/novel/${novelId}/wikipedia/${relationship.targetEntityId}`}
-                        className="flex items-center gap-4 hover:opacity-80 transition-opacity"
-                      >
-                        <div
-                          className="w-16 h-16 rounded-full bg-cover bg-center flex-shrink-0 border-2 border-[#5A5A5A]"
-                          style={{
-                            backgroundImage: `url(${relationship.imageUrl})`
-                          }}
-                        />
-                        <div>
-                          <h4 className="font-bold text-white noto-sans-arabic-extrabold">
-                            {relationship.name}
-                          </h4>
-                          <p className="text-sm text-[#B8B8B8] noto-sans-arabic-regular">
-                            {relationship.role}
-                          </p>
-                        </div>
-                      </Link>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* Right Column - Key Traits Sidebar (Hidden on mobile, shown at top on mobile) */}
-            <div className="hidden lg:block lg:col-span-1">
-              <div className="sticky top-24 bg-[#3C3C3C] p-6 rounded-xl border border-[#5A5A5A]">
-                <h3 className="text-xl font-bold text-white border-b border-[#5A5A5A] pb-3 noto-sans-arabic-extrabold">
-                  السمات الرئيسية
-                </h3>
-                <div className="space-y-4 mt-4">
-                  {Object.entries(transformedData.keyTraits).map(([key, value], index) => {
-                    const isList = Array.isArray(value);
-                    
-                    return (
-                      <div key={index} className={isList ? "flex flex-col" : "flex justify-between"}>
-                        <span className={`text-[#B8B8B8] font-medium noto-sans-arabic-medium ${isList ? 'mb-2' : ''}`}>
-                          {key}
-                        </span>
-                        {isList ? (
-                          <ul className="list-disc list-inside text-white space-y-1 pl-1 noto-sans-arabic-regular">
-                            {value.map((item, itemIndex) => (
-                              <li key={itemIndex}>{item}</li>
-                            ))}
-                          </ul>
-                        ) : (
-                          <span className="text-white noto-sans-arabic-bold">
-                            {value}
-                          </span>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Back Button */}
-          <div className="mt-8">
-            <Link
-              to={`/novel/${novelId}/wikipedia`}
-              className="inline-flex items-center gap-2 text-[#0077FF] hover:text-[#0066DD] transition-colors noto-sans-arabic-bold"
-            >
-              <ArrowRight className="w-5 h-5" />
-              العودة إلى الموسوعة
-            </Link>
-          </div>
-        </div>
-      </div>
-
-      {/* Image Zoom Modal */}
-      {imageZoomModalOpen && transformedData.gallery.length > 0 && (
-        <div 
-          className="fixed inset-0 bg-black/90 flex items-center justify-center z-50 p-4"
-          onClick={closeImageZoomModal}
-        >
-          <div 
-            className="relative max-w-6xl w-full"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {/* Close Button */}
-            <button aria-label="إغلاق"
-              onClick={closeImageZoomModal}
-              className="absolute -top-12 right-0 text-white hover:text-gray-300 transition-colors z-10"
-            >
-              <X size={32} />
-            </button>
-
-            {/* Image Container */}
-            <div className="relative bg-[#2C2C2C] rounded-lg overflow-hidden">
-              <img
-                src={transformedData.gallery[currentImageIndex].imageUrl}
-                alt={transformedData.gallery[currentImageIndex].caption || `صورة ${currentImageIndex + 1}`}
-                className="w-full max-h-[80vh] object-contain"
-              />
-
-              {/* Caption */}
-              {transformedData.gallery[currentImageIndex].caption && (
-                <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/80 to-transparent p-6">
-                  <p className="text-white text-center noto-sans-arabic-regular">
-                    {transformedData.gallery[currentImageIndex].caption}
-                  </p>
-                </div>
-              )}
-
-              {/* Navigation Buttons */}
-              {transformedData.gallery.length > 1 && (
-                <>
-                  {/* Previous Button */}
-                  <button aria-label="الصورة السابقة"
-                    onClick={navigateToPreviousImage}
-                    className="absolute right-4 top-1/2 -translate-y-1/2 bg-black/50 hover:bg-black/80 text-white rounded-full p-3 transition-colors"
-                  >
-                    <ChevronRight size={24} />
-                  </button>
-
-                  {/* Next Button */}
-                  <button aria-label="الصورة التالية"
-                    onClick={navigateToNextImage}
-                    className="absolute left-4 top-1/2 -translate-y-1/2 bg-black/50 hover:bg-black/80 text-white rounded-full p-3 transition-colors"
-                  >
-                    <ChevronLeft size={24} />
-                  </button>
-
-                  {/* Image Counter */}
-                  <div className="absolute top-4 left-1/2 -translate-x-1/2 bg-black/50 text-white px-4 py-2 rounded-full noto-sans-arabic-medium">
-                    {currentImageIndex + 1} / {transformedData.gallery.length}
-                  </div>
-                </>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
+      {body}
     </>
   );
 };

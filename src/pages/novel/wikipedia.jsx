@@ -1,286 +1,309 @@
-import React, { useState, useEffect, useMemo } from "react";
-import { useParams, Link } from "react-router-dom";
-import { Plus, Pencil } from "lucide-react";
+import { useId, useState } from "react";
+import { useParams } from "react-router-dom";
+import { useTranslation } from "react-i18next";
+import { BookMarked, FolderPlus, Pencil, Plus } from "lucide-react";
 import CreateCategoryModal from "../../components/novel/CreateCategoryModal";
 import CreateEntityModal from "../../components/novel/CreateEntityModal";
-import { useGetCategories } from "../../hooks/entity/useGetCategories";
-import { useGetEntities } from "../../hooks/entity/useGetEntities";
-import { ICON_COMPONENTS, DEFAULT_ICON_COMPONENT } from "../../constants/category-icons";
 import PageMeta from "../../components/common/PageMeta";
+import { DEFAULT_ICON_COMPONENT, ICON_COMPONENTS } from "../../constants/category-icons";
+import { useGetCategories } from "../../hooks/entity/useGetCategories";
+import { useGetEntities, useGetSectionEntries } from "../../hooks/entity/useGetEntities";
+import Anchor from "../../ui/Anchor";
+import Button from "../../ui/Button";
+import ChoiceChips from "../../ui/ChoiceChips";
+import Container from "../../ui/Container";
+import EmptyState from "../../ui/EmptyState";
+import ErrorState from "../../ui/ErrorState";
+import LoadMore from "../../ui/LoadMore";
+import PageHeader from "../../ui/PageHeader";
 import { clip } from "../../utils/seo";
 import { hasRealWikiName, isIndexableWikiListEntry } from "../../utils/wiki-pages";
+import EntryPicture from "./wiki/EntryPicture";
+import { useWikiNovel } from "./wiki/useWikiNovel";
+import { ENTRY_GRID, EntryGridSkeleton, WikiNovelNotFound, WikiPageSkeleton } from "./wiki/WikiStates";
+import {
+  entryName,
+  entryPath,
+  sectionChanges,
+  sectionIconId,
+  sectionName,
+  sectionNames,
+  shownSection,
+  wikiBreadcrumbs,
+  wikiPath,
+} from "./wiki/wiki";
 
-// Fallback icon mapping for old string-based categories (temporary - for backwards compatibility)
-const LEGACY_CATEGORY_ICONS = {
-  'الشخصيات': 'users',
-  'شخصيات': 'users',
-  'characters': 'users',
-  'الأماكن': 'map-pin',
-  'أماكن': 'map-pin',
-  'places': 'map-pin',
-  'الأشياء': 'shield',
-  'أشياء': 'shield',
-  'items': 'shield',
-  'الفصائل': 'flag',
-  'فصائل': 'flag',
-  'factions': 'flag',
-};
+// The entries the head tags read, as the SEO worker reads them (WIKI_LIST_SIZE; the API's largest page).
+const META_ENTRIES = 100;
 
-const NovelWikipediaPage = () => {
-  const { novelId } = useParams();
-  const [selectedCategory, setSelectedCategory] = useState(null);
-  const [isCreateCategoryModalOpen, setIsCreateCategoryModalOpen] = useState(false);
-  const [isCreateEntityModalOpen, setIsCreateEntityModalOpen] = useState(false);
-  const [editingSectionData, setEditingSectionData] = useState(null); // For edit mode
-
-  // Fetch sections (formerly categories)
-  const { data: sectionsResponse, isLoading: sectionsLoading } = useGetCategories(novelId);
-
-  // Extract sections array and isOwner from response
-  const sectionsData = useMemo(() => sectionsResponse?.sections || [], [sectionsResponse]);
-  const isOwner = sectionsResponse?.isOwner || false;
-
-  // Fetch entities based on selected section
-  const { data: entitiesData, isLoading: entitiesLoading } = useGetEntities(novelId, {
-    section: selectedCategory, // Pass as 'section' instead of 'categoryName'
-    pageSize: 50 // Load 50 entities initially
-  });
-
-  // Page meta for the whole wiki, as the SEO worker renders it for crawlers: indexable once one entry is worth it.
-  // (Same query as the first load above, before a section is picked, so nothing extra is fetched.)
-  const { data: allEntries } = useGetEntities(novelId, { section: null, pageSize: 50 });
+/**
+ * The wiki's head tags, as before the redesign and as the SEO worker decides for crawlers: the first entries' names in
+ * the title, indexable once one of the first 100 entries is worth it (src/utils/wiki-pages.js; the worker reads as
+ * many), otherwise noindex, follow. The canonical's id is in lower case, as the worker writes it.
+ */
+const WikiMeta = ({ novelId }) => {
+  const { data: allEntries } = useGetEntities(novelId, { section: null, pageSize: META_ENTRIES });
   const wikiNames = (allEntries?.items || []).filter((e) => hasRealWikiName(e.name)).map((e) => e.name.trim());
-  const wikiMeta = (
+  return (
     <PageMeta
       title={wikiNames.length ? `موسوعة الرواية: ${wikiNames.slice(0, 3).join("، ")} | سرد` : "موسوعة الرواية | سرد"}
       description={clip(wikiNames.length ? `موسوعة الرواية على سرد: ${wikiNames.join("، ")}.` : "موسوعة الرواية على سرد.")}
-      path={`/novel/${novelId}/wikipedia`}
+      path={wikiPath(novelId)}
       robots={allEntries && !(allEntries.items || []).some(isIndexableWikiListEntry) ? "noindex, follow" : undefined}
     />
   );
+};
 
-  // Set first section as default
-  useEffect(() => {
-    if (sectionsData.length > 0 && !selectedCategory) {
-      setSelectedCategory(getCategoryName(sectionsData[0]));
-    }
-  }, [sectionsData, selectedCategory]);
+/**
+ * One entry in the grid: its picture, its name (a placeholder name such as «.» reads «مدخل بلا اسم», as on its page) and
+ * short description, all one link to the entry. Hovering shades the picture, as the novel page's wiki tab does. Long
+ * words break rather than lose their start.
+ */
+const EntryCard = ({ novelId, entry }) => {
+  const summary = String(entry.shortDescription ?? "").trim();
+  return (
+    <Anchor href={entryPath(novelId, entry.id)} className="group block min-w-0 rounded-input">
+      <EntryPicture src={entry.imageUrl} hover />
+      <span className="mt-2 line-clamp-2 break-words text-title-sm text-on-surface">
+        <bdi>{entryName(entry)}</bdi>
+      </span>
+      {summary && <span className="line-clamp-2 break-words text-body-sm text-on-surface-variant">{summary}</span>}
+    </Anchor>
+  );
+};
 
-  const getIconForCategory = (category) => {
-    // If category is an object with icon property (new backend format)
-    if (typeof category === 'object' && category?.icon) {
-      return ICON_COMPONENTS[category.icon] || DEFAULT_ICON_COMPONENT;
-    }
-    
-    // If category is a string (old format - fallback for backwards compatibility)
-    const categoryName = typeof category === 'string' ? category : category?.name;
-    if (!categoryName) return DEFAULT_ICON_COMPONENT;
-    
-    // Try to map legacy category name to icon ID
-    const iconId = LEGACY_CATEGORY_ICONS[categoryName] || LEGACY_CATEGORY_ICONS[categoryName.toLowerCase()];
-    if (iconId && ICON_COMPONENTS[iconId]) {
-      return ICON_COMPONENTS[iconId];
-    }
-    
-    return DEFAULT_ICON_COMPONENT;
-  };
+/**
+ * The entries of the section shown: the grid of cards (2 columns on a phone up to 6 on a wide screen), «عرض المزيد»
+ * past the first 50, a skeleton while they load, an error with a retry (never "no entries" for a failure), or a word
+ * that the section is empty (with «إضافة مدخل» for the author).
+ */
+const SectionEntries = ({ novelId, section, query, isOwner, onAdd }) => {
+  const { t } = useTranslation();
+  const pages = query.data?.pages ?? [];
+  const entries = pages.flatMap((page) => page?.items ?? []);
+  const label = t("wiki.entries", { section });
 
-  const getCategoryName = (category) => {
-    return typeof category === 'object' ? category.name : category;
-  };
-
-  const getCategoryKey = (category) => {
-    return typeof category === 'object' ? category.name : category;
-  };
-
-  if (sectionsLoading) {
+  if (query.isPending) return <EntryGridSkeleton label={label} />;
+  if (query.isError && pages.length === 0) {
+    return <ErrorState error={query.error} message={t("wiki.loadError")} onRetry={() => query.refetch()} retrying={query.isFetching} />;
+  }
+  if (entries.length === 0) {
     return (
+      <EmptyState
+        icon={BookMarked}
+        title={t("wiki.empty.section")}
+        description={isOwner ? t("wiki.empty.ownerSectionMessage", { section }) : undefined}
+        action={
+          isOwner && (
+            <Button size="compact" icon={Plus} onClick={onAdd}>
+              {t("wiki.add")}
+            </Button>
+          )
+        }
+      />
+    );
+  }
+  return (
+    <div className="flex flex-col gap-8">
+      <ul aria-label={label} className={ENTRY_GRID}>
+        {entries.map((entry) => (
+          <li key={entry.id} className="min-w-0">
+            <EntryCard novelId={novelId} entry={entry} />
+          </li>
+        ))}
+      </ul>
+      <LoadMore
+        hasMore={Boolean(query.hasNextPage)}
+        loading={query.isFetchingNextPage}
+        error={query.isFetchNextPageError ? query.error : null}
+        onLoadMore={() => query.fetchNextPage()}
+        pagesLoaded={pages.length}
+        loadedCount={entries.length}
+      />
+    </div>
+  );
+};
+
+/**
+ * A novel's wiki (docs/design/page-inventory.md Phase 2B): the trail سرد › {novel} › موسوعة الرواية, the h1 (as before
+ * the redesign: the section shown, the first by default, or «موسوعة الرواية» while there is none), a line about the
+ * wiki, the sections as chips, and the section's entries as a grid of cards, each a link to its page. The novel's
+ * author («isOwner» from the API) gets «إضافة مدخل», «تعديل القسم» and «قسم جديد», which open sheets.
+ * The novel's name for the trail comes with the sections (or from a novel the app already holds; useWikiNovel), never
+ * from a request of its own, which would count a novel view.
+ * States: loading (a skeleton), the sections failing (an error with a retry), an empty wiki, an empty section, and a
+ * novel the API says doesn't exist (noindex).
+ */
+const NovelWikipediaPage = () => {
+  const { novelId } = useParams();
+  const sectionsQuery = useGetCategories(novelId);
+  const { novel, missing } = useWikiNovel(novelId, sectionsQuery.data);
+
+  if (missing) return <WikiNovelNotFound />;
+  return (
+    <>
+      <WikiMeta novelId={novelId} />
+      {sectionsQuery.isPending ? (
+        <WikiPageSkeleton />
+      ) : (
+        <WikiContent novelId={novelId} novel={novel} sectionsQuery={sectionsQuery} />
+      )}
+    </>
+  );
+};
+
+const WikiContent = ({ novelId, novel, sectionsQuery }) => {
+  const { t } = useTranslation();
+  const chipsLabelId = useId();
+  const sections = sectionsQuery.data?.sections ?? [];
+  const isOwner = Boolean(sectionsQuery.data?.isOwner);
+  const names = sectionNames(sections);
+  const [chosen, setChosen] = useState(null);
+  const selected = shownSection(names, chosen);
+  const selectedRow = sections.find((section) => sectionName(section) === selected);
+  const entriesQuery = useGetSectionEntries(novelId, selected);
+  const firstPage = entriesQuery.data?.pages?.[0];
+  // What may change of the section shown, from its first entries; unknown (null) while they load or refresh (a write
+  // just made, another tab), so a stale "empty" never allows a rename. The sheet asks the API again before writing.
+  const changes =
+    selectedRow && typeof selectedRow === "object" && firstPage && !entriesQuery.isFetching
+      ? sectionChanges(selectedRow, firstPage.items ?? [], Number(firstPage.totalItemsCount))
+      : null;
+  // Which sheet is open: "newSection", "editSection" or "newEntry"; each renders from its first opening on. The section
+  // being edited is kept as it was when the sheet opened (with what it allowed then), so a rename or a delete doesn't
+  // change the sheet as it closes.
+  const [sheet, setSheet] = useState(null);
+  const [opened, setOpened] = useState({});
+  const [editing, setEditing] = useState(null);
+  const openSheet = (name) => {
+    if (name === "editSection") {
+      setEditing({ section: { id: selectedRow?.id, name: selected, icon: selectedRow?.icon ?? null }, changes });
+    }
+    setOpened((current) => ({ ...current, [name]: true }));
+    setSheet(name);
+  };
+  const closeSheet = () => setSheet(null);
+
+  const novelTitle = String(novel?.title ?? "").trim();
+  const header = (
+    <PageHeader
+      breadcrumbs={wikiBreadcrumbs({ novel, novelId, home: t("wiki.home"), wiki: t("wiki.breadcrumb") })}
+      title={selected || t("wiki.title")}
+      description={novelTitle ? t("wiki.description", { title: novelTitle }) : t("wiki.descriptionNoNovel")}
+      actions={
+        // The author's actions on the section shown, then «قسم جديد»; under the h1 on a phone (wrapping), at the end of
+        // its row from lg. «تعديل القسم» waits (a spinner) while the section's entries load or refresh.
+        isOwner &&
+        selected && (
+          <>
+            <Button size="compact" icon={Plus} onClick={() => openSheet("newEntry")}>
+              {t("wiki.add")}
+            </Button>
+            {typeof selectedRow === "object" && !entriesQuery.isError && (
+              <Button
+                variant="tonal"
+                size="compact"
+                icon={Pencil}
+                loading={!changes}
+                onClick={() => openSheet("editSection")}
+              >
+                {t("wiki.editSection")}
+              </Button>
+            )}
+            <Button variant="tonal" size="compact" icon={FolderPlus} onClick={() => openSheet("newSection")}>
+              {t("wiki.newSection")}
+            </Button>
+          </>
+        )
+      }
+    />
+  );
+
+  let body;
+  if (sectionsQuery.isError) {
+    body = (
+      <ErrorState
+        error={sectionsQuery.error}
+        message={t("wiki.loadError")}
+        onRetry={() => sectionsQuery.refetch()}
+        retrying={sectionsQuery.isFetching}
+      />
+    );
+  } else if (names.length === 0) {
+    body = (
+      <EmptyState
+        icon={BookMarked}
+        title={isOwner ? t("wiki.empty.ownerWiki") : t("wiki.empty.wiki")}
+        description={isOwner ? t("wiki.empty.ownerWikiMessage") : t("wiki.empty.wikiMessage")}
+        action={
+          isOwner && (
+            <Button size="compact" icon={FolderPlus} onClick={() => openSheet("newSection")}>
+              {t("wiki.newSection")}
+            </Button>
+          )
+        }
+      />
+    );
+  } else {
+    const options = names.map((name) => {
+      const row = sections.find((section) => sectionName(section) === name);
+      return { value: name, label: name, icon: ICON_COMPONENTS[sectionIconId(row)] ?? DEFAULT_ICON_COMPONENT };
+    });
+    body = (
       <>
-        <div className="bg-[#2C2C2C] min-h-screen" dir="rtl">
-          <div className="max-w-7xl mx-auto px-4 py-8">
-            <div className="text-center text-white">جاري التحميل...</div>
-          </div>
-        </div>
+        <span id={chipsLabelId} className="sr-only">
+          {t("wiki.sections")}
+        </span>
+        <ChoiceChips labelledBy={chipsLabelId} layout="scroll" value={selected} onChange={setChosen} options={options} />
+        <SectionEntries
+          novelId={novelId}
+          section={selected}
+          query={entriesQuery}
+          isOwner={isOwner}
+          onAdd={() => openSheet("newEntry")}
+        />
       </>
     );
   }
 
   return (
     <>
-      {wikiMeta}
-      <div className="bg-[#2C2C2C] min-h-screen" dir="rtl">
-        <div className="max-w-7xl mx-auto px-4 py-8">
-          <div className="flex flex-col md:flex-row gap-8">
-            {/* Sidebar */}
-            <aside className="w-full md:w-64 flex-shrink-0">
-              <div className="sticky top-24 bg-[#3C3C3C] rounded-xl p-4 border border-[#5A5A5A]">
-                <div className="flex items-center justify-between mb-4">
-                  <h3 className="text-lg font-bold text-white noto-sans-arabic-extrabold">
-                    موسوعة الرواية
-                  </h3>
-                  {isOwner && (
-                    <button
-                      onClick={() => setIsCreateCategoryModalOpen(true)}
-                      className="p-2 rounded-lg text-[#B8B8B8] hover:bg-[#0077FF]/10 hover:text-[#0077FF] transition-colors"
-                      aria-label="إضافة فئة جديدة"
-                    >
-                      <Plus className="w-5 h-5" />
-                    </button>
-                  )}
-                </div>
-                <nav className="flex flex-col gap-1">
-                  {sectionsData.length === 0 ? (
-                    <div className="text-center py-8">
-                      <p className="text-[#797979] text-sm noto-sans-arabic-regular">
-                        لا توجد فئات بعد
-                      </p>
-                      <p className="text-[#797979] text-xs noto-sans-arabic-regular mt-2">
-                        اضغط + لإضافة فئة
-                      </p>
-                    </div>
-                  ) : (
-                    sectionsData.map((category) => {
-                      const Icon = getIconForCategory(category);
-                      const categoryName = getCategoryName(category);
-                      const categoryKey = getCategoryKey(category);
-                      const categoryId = typeof category === 'object' ? category.id : null;
-                      const categoryIcon = typeof category === 'object' ? category.icon : null;
-                      
-                      return (
-                        <div
-                          key={categoryKey}
-                          className="group relative flex items-center"
-                        >
-                          <button
-                            onClick={() => setSelectedCategory(categoryName)}
-                            className={`flex-1 flex items-center gap-3 px-4 py-3 pr-10 rounded-lg transition-colors noto-sans-arabic-bold ${
-                              selectedCategory === categoryName
-                                ? "bg-[#0077FF] text-white"
-                                : "text-[#B8B8B8] hover:bg-[#4A4A4A] hover:text-white"
-                            }`}
-                          >
-                            <Icon className="w-5 h-5" />
-                            <span>{categoryName}</span>
-                          </button>
-                          {/* Edit button - only visible on hover and for owner */}
-                          {isOwner && (
-                            <button
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setEditingSectionData({
-                                  id: categoryId,
-                                  name: categoryName,
-                                  icon: categoryIcon
-                                });
-                                setIsCreateCategoryModalOpen(true);
-                              }}
-                              className={`absolute left-2 p-1.5 rounded-md opacity-0 group-hover:opacity-100 transition-opacity ${
-                                selectedCategory === categoryName
-                                  ? "text-white/70 hover:text-white hover:bg-white/10"
-                                  : "text-[#797979] hover:text-white hover:bg-[#4A4A4A]"
-                              }`}
-                              title="تعديل الفئة"
-                            >
-                              <Pencil className="w-4 h-4" />
-                            </button>
-                          )}
-                        </div>
-                      );
-                    })
-                  )}
-                </nav>
-              </div>
-            </aside>
+      <Container className="flex flex-col gap-6 pt-6 lg:gap-8 lg:pt-8">
+        {header}
+        {body}
+      </Container>
 
-            {/* Main Content */}
-            <div className="flex-1 min-w-0">
-              {/* Header */}
-              <div className="flex flex-col gap-4 mb-8">
-                <div className="flex items-center justify-between">
-                  <h1 className="text-white text-4xl md:text-5xl font-bold tracking-tight noto-sans-arabic-extrabold">
-                    {selectedCategory || 'موسوعة الرواية'}
-                  </h1>
-                  {isOwner && (
-                    <button
-                      onClick={() => setIsCreateEntityModalOpen(true)}
-                      disabled={!selectedCategory}
-                      className={`flex items-center gap-2 px-4 py-2 rounded-lg text-white transition-colors noto-sans-arabic-bold ${
-                        selectedCategory
-                          ? 'bg-[#0077FF] hover:bg-[#0066DD]'
-                          : 'bg-[#5A5A5A] cursor-not-allowed opacity-50'
-                      }`}
-                      title={!selectedCategory ? 'اختر فئة أولاً' : ''}
-                    >
-                      <Plus className="w-5 h-5" />
-                      <span>إضافة</span>
-                    </button>
-                  )}
-                </div>
-                <p className="text-[#B8B8B8] text-lg md:text-xl max-w-3xl noto-sans-arabic-medium">
-                  استكشف {selectedCategory} وتفاصيلها. لكل عنصر قصة فريدة لترويها.
-                </p>
-              </div>
-
-              {/* Entities Grid */}
-              {entitiesLoading ? (
-                <div className="text-center text-white py-12">جاري التحميل...</div>
-              ) : entitiesData?.items?.length === 0 ? (
-                <div className="text-center py-12 bg-[#3C3C3C] rounded-lg border border-[#5A5A5A]">
-                  <p className="text-[#797979] noto-sans-arabic-regular">
-                    لا توجد عناصر في هذه الفئة بعد
-                  </p>
-                </div>
-              ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 md:gap-8">
-                  {entitiesData?.items?.map((entity) => (
-                    <Link
-                      key={entity.id}
-                      to={`/novel/${novelId}/wikipedia/${entity.id}`}
-                      className="flex flex-col group cursor-pointer"
-                    >
-                      <div
-                        className="w-full aspect-[3/4] bg-cover bg-center rounded-xl transition-transform duration-300 group-hover:scale-105 border border-[#5A5A5A] bg-[#3C3C3C]"
-                        style={{
-                          backgroundImage: entity.imageUrl ? `url(${entity.imageUrl})` : 'none',
-                        }}
-                      />
-                      <div className="py-4">
-                        <h3 className="text-white text-xl font-bold noto-sans-arabic-extrabold mb-2 group-hover:text-[#0077FF] transition-colors">
-                          {entity.name}
-                        </h3>
-                        <p className="text-[#B8B8B8] text-sm noto-sans-arabic-regular leading-relaxed">
-                          {entity.shortDescription || entity.description || 'لا يوجد وصف'}
-                        </p>
-                      </div>
-                    </Link>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Modals */}
-      <CreateCategoryModal
-        isOpen={isCreateCategoryModalOpen}
-        onClose={() => {
-          setIsCreateCategoryModalOpen(false);
-          setEditingSectionData(null); // Reset edit data when closing
-        }}
-        novelId={novelId}
-        editMode={!!editingSectionData}
-        sectionData={editingSectionData}
-      />
-      <CreateEntityModal
-        isOpen={isCreateEntityModalOpen}
-        onClose={() => setIsCreateEntityModalOpen(false)}
-        categoryName={selectedCategory}
-        categoryIcon={
-          sectionsData.find(cat => getCategoryName(cat) === selectedCategory)?.icon || 'users'
-        }
-        novelId={novelId}
-      />
+      {isOwner && opened.newSection && (
+        <CreateCategoryModal
+          isOpen={sheet === "newSection"}
+          onClose={closeSheet}
+          novelId={novelId}
+          sectionNames={names}
+          onSaved={setChosen}
+        />
+      )}
+      {isOwner && opened.editSection && editing && (
+        <CreateCategoryModal
+          isOpen={sheet === "editSection"}
+          onClose={closeSheet}
+          novelId={novelId}
+          editMode
+          sectionData={editing.section}
+          sectionNames={names}
+          changes={editing.changes}
+          onSaved={setChosen}
+          onDeleted={() => setChosen(null)}
+        />
+      )}
+      {isOwner && opened.newEntry && selected && (
+        <CreateEntityModal
+          isOpen={sheet === "newEntry"}
+          onClose={closeSheet}
+          categoryName={selected}
+          categoryIcon={sectionIconId(selectedRow) ?? "users"}
+          novelId={novelId}
+        />
+      )}
     </>
   );
 };
