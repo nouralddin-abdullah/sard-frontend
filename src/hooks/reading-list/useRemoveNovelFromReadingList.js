@@ -18,6 +18,16 @@ export const useRemoveNovelFromReadingList = () => {
       );
     },
     onSuccess: (_, variables) => {
+      // The row goes at once (204 means it is out of the list); the list is asked again for its counts.
+      queryClient.setQueryData(["readingList", variables.readingListId], (list) =>
+        list?.novels
+          ? {
+              ...list,
+              novels: list.novels.filter((novel) => novel.novelId !== variables.novelId),
+              novelsCount: Math.max(0, (Number(list.novelsCount) || 0) - 1),
+            }
+          : list
+      );
       queryClient.invalidateQueries({ queryKey: ["myReadingLists"] });
       queryClient.invalidateQueries({ queryKey: ["readingList", variables.readingListId] });
     },

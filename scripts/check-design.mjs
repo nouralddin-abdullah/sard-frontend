@@ -61,6 +61,13 @@ const MIGRATED = [
   "src/pages/not-found/**",
   "src/components/common/NotFoundPage.jsx",
   "src/pages/android/**",
+  // Phase 3A: the library, the reading-list pages and their edit sheet, and the notifications.
+  "src/pages/profile/LibraryPage.jsx",
+  "src/pages/profile/library/**",
+  "src/pages/profile/ReadingListPage.jsx",
+  "src/pages/profile/reading-list/**",
+  "src/components/profile/UpdateReadingListModal.jsx",
+  "src/pages/notifications/**",
   // Phase 1C: the chapter reader (its parts, settings, chapter list and comments; CommentItem is under src/ui) and its
   // early requests.
   "src/pages/novel/reader/**",

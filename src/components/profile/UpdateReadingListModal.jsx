@@ -1,235 +1,238 @@
-import React, { useState, useEffect, useMemo } from "react";
-import { X } from "lucide-react";
+import { useEffect, useId, useRef, useState } from "react";
+import { CircleAlert, ImagePlus } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { useUpdateReadingList } from "../../hooks/reading-list/useUpdateReadingList";
+import { arabicMessage } from "../../utils/api-error";
+import Button from "../../ui/Button";
+import Icon from "../../ui/Icon";
+import SegmentedControl from "../../ui/SegmentedControl";
+import Sheet from "../../ui/Sheet";
+import TextArea from "../../ui/TextArea";
+import TextField from "../../ui/TextField";
 
-const UpdateReadingListModal = ({ isOpen, onClose, readingList }) => {
-  const [listName, setListName] = useState("");
+const NAME_MAX = 100;
+const DESCRIPTION_MAX = 1000;
+const COVER_MAX_BYTES = 5 * 1024 * 1024;
+const COVER_TYPES = ["image/jpeg", "image/png", "image/webp"];
+
+/**
+ * Edits a reading list (docs/design/page-inventory.md Phase 3A: the old modal as a Sheet, same props, plus `coverUrl`,
+ * the picture as the page shows it): the cover (change it, or remove it), the name, the description and public or
+ * private, filled in with the list as it is. «حفظ التغييرات» is enabled once something changed and sends only what
+ * changed (PATCH /api/readinglist/{id}); a refusal is said in the sheet (role="alert") and the form keeps what she
+ * typed. A backdrop click doesn't close it once something changed.
+ */
+const UpdateReadingListModal = ({ isOpen, onClose, readingList, coverUrl }) => {
+  const { t } = useTranslation();
+  const [name, setName] = useState("");
   const [description, setDescription] = useState("");
-  const [privacy, setPrivacy] = useState("public"); // 'public' or 'private'
-  const [coverImage, setCoverImage] = useState(null);
-  const [coverPreview, setCoverPreview] = useState(null);
+  const [privacy, setPrivacy] = useState("public");
+  const [cover, setCover] = useState(null);
+  const [removeCover, setRemoveCover] = useState(false);
+  const [preview, setPreview] = useState(null);
+  const [nameError, setNameError] = useState(null);
+  const [coverError, setCoverError] = useState(null);
+  const [submitError, setSubmitError] = useState(null);
+  const fileInput = useRef(null);
+  const nameInput = useRef(null);
+  const coverLabelId = useId();
+  const updateList = useUpdateReadingList();
+  // Rendered from its first opening on (closed until then), so it can close with its animation and return focus.
+  const [opened, setOpened] = useState(Boolean(isOpen));
+  if (isOpen && !opened) setOpened(true);
 
-  const updateMutation = useUpdateReadingList();
-
-  // Store original values for comparison
-  const originalValues = useMemo(() => {
-    if (readingList) {
-      return {
-        name: readingList.name || "",
-        description: readingList.description || "",
-        isPublic: readingList.isPublic,
-        coverImageUrl: readingList.coverImageUrl || null,
-      };
-    }
-    return null;
-  }, [readingList]);
-
-  // Initialize form with existing data when modal opens
+  // Filled in with the list as it is, every time it opens.
   useEffect(() => {
-    if (isOpen && readingList) {
-      setListName(readingList.name || "");
-      setDescription(readingList.description || "");
-      setPrivacy(readingList.isPublic ? "public" : "private");
-      setCoverPreview(readingList.coverImageUrl || null);
-      setCoverImage(null); // Reset file input
+    if (!isOpen || !readingList) return;
+    setName(readingList.name ?? "");
+    setDescription(readingList.description ?? "");
+    setPrivacy(readingList.isPublic ? "public" : "private");
+    setCover(null);
+    setRemoveCover(false);
+    setNameError(null);
+    setCoverError(null);
+    setSubmitError(null);
+    // Only on opening: a refetch while it is open must not wipe what she typed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen]);
+
+  // The chosen file's preview lives as long as the file.
+  useEffect(() => {
+    if (!cover) {
+      setPreview(null);
+      return undefined;
     }
-  }, [isOpen, readingList]);
+    const url = URL.createObjectURL(cover);
+    setPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [cover]);
 
-  if (!isOpen || !readingList || !originalValues) return null;
+  if (!opened || !readingList) return null;
 
-  // Check if any changes were made
-  const hasChanges = () => {
-    if (!originalValues) return false;
-    
-    const nameChanged = listName.trim() !== originalValues.name;
-    const descriptionChanged = description.trim() !== originalValues.description;
-    const privacyChanged = (privacy === "public") !== originalValues.isPublic;
-    const imageChanged = coverImage !== null;
-    
-    console.log("Change Detection:", {
-      nameChanged,
-      descriptionChanged,
-      privacyChanged,
-      imageChanged,
-      current: { name: listName.trim(), description: description.trim(), privacy },
-      original: originalValues
-    });
-    
-    return nameChanged || descriptionChanged || privacyChanged || imageChanged;
+  const original = {
+    name: readingList.name ?? "",
+    description: readingList.description ?? "",
+    isPublic: Boolean(readingList.isPublic),
+    hasCover: Boolean(readingList.coverImageUrl),
+  };
+  const changes = {
+    name: name.trim() !== original.name ? name.trim() : undefined,
+    description: description.trim() !== original.description.trim() ? description.trim() : undefined,
+    isPublic: (privacy === "public") !== original.isPublic ? privacy === "public" : undefined,
+    coverImage: cover ?? undefined,
+    removeCover: !cover && removeCover && original.hasCover ? true : undefined,
+  };
+  const changed = Object.values(changes).some((value) => value !== undefined);
+  const shownCover = preview ?? (removeCover ? null : coverUrl ?? readingList.coverImageUrl ?? null);
+
+  const pickCover = (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    if (!COVER_TYPES.includes(file.type)) return setCoverError(t("readingLists.coverType"));
+    if (file.size > COVER_MAX_BYTES) return setCoverError(t("readingLists.coverTooLarge"));
+    setCoverError(null);
+    setCover(file);
+    setRemoveCover(false);
   };
 
-  const handleImageChange = (e) => {
-    const file = e.target.files[0];
-    if (file) {
-      setCoverImage(file);
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setCoverPreview(reader.result);
-      };
-      reader.readAsDataURL(file);
+  const submit = (event) => {
+    event.preventDefault();
+    if (!name.trim()) {
+      setNameError(t("readingLists.nameRequired"));
+      nameInput.current?.focus();
+      return;
     }
-  };
-
-  const handleSubmit = async () => {
-    updateMutation.mutate(
+    if (!changed) return;
+    setSubmitError(null);
+    updateList.mutate(
+      { readingListId: readingList.id, ...changes, name: changes.name?.slice(0, NAME_MAX) },
       {
-        readingListId: readingList.id,
-        name: listName.trim(),
-        description: description.trim(),
-        isPublic: privacy === "public",
-        coverImage: coverImage,
-      },
-      {
-        onSuccess: () => {
-          onClose();
+        onSuccess: () => onClose(),
+        onError: (error) => {
+          const body = error?.response?.data;
+          // 400 DuplicateListName when she already has a list with this name; the API's other messages are mostly
+          // English, so only an Arabic one is shown.
+          setSubmitError(
+            body?.code === "DuplicateListName"
+              ? t("readingLists.duplicate")
+              : arabicMessage(body?.message) || t("readingLists.updateFailed")
+          );
         },
       }
     );
   };
 
-  const handleClose = () => {
-    setListName("");
-    setDescription("");
-    setPrivacy("public");
-    setCoverImage(null);
-    setCoverPreview(null);
-    onClose();
-  };
+  const formId = `${coverLabelId}-form`;
 
   return (
-    <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-      <div className="bg-[#3A3A3A] rounded-2xl w-full max-w-md p-5 relative">
-        {/* Close button */}
-        <button aria-label="إغلاق"
-          onClick={handleClose}
-          className="absolute top-3 left-3 text-white hover:text-[#4A9EFF] transition-colors duration-300"
-          disabled={updateMutation.isPending}
-        >
-          <X className="w-6 h-6" />
-        </button>
-
-        {/* Title */}
-        <h2 className="text-xl font-bold text-white text-center mb-4 noto-sans-arabic-extrabold">
-          تعديل قائمة القراءة
-        </h2>
-
-        {/* Cover Image Upload - Matching CreateReadingListModal */}
-        <div className="flex flex-col items-center mb-4">
-          <div className="w-[120px] aspect-[3/4] rounded-lg overflow-hidden bg-[#4A4A4A] flex items-center justify-center mb-2" style={{ boxShadow: '0 4px 4px 0 rgba(0, 0, 0, 0.25)' }}>
-            {coverPreview ? (
-              <img src={coverPreview} alt="Cover preview" className="w-full h-full object-cover" />
+    <Sheet
+      open={isOpen}
+      onClose={onClose}
+      title={t("readingLists.editTitle")}
+      closeOnBackdrop={!changed}
+      initialFocus='input:not([type="file"])'
+      footer={
+        <Button type="submit" form={formId} loading={updateList.isPending} disabled={!changed}>
+          {t("readingLists.save")}
+        </Button>
+      }
+    >
+      <form id={formId} onSubmit={submit} noValidate className="flex flex-col gap-4 pt-1">
+        <div className="flex items-center gap-4">
+          <span className="relative isolate flex aspect-square w-16 shrink-0 items-center justify-center overflow-hidden rounded-input bg-surface-container-highest image-frame">
+            {shownCover ? (
+              <img src={shownCover} alt={t("readingLists.coverPreview")} className="absolute inset-0 size-full object-cover" />
             ) : (
-              <label className="cursor-pointer w-full h-full flex items-center justify-center">
-                <input
-                  type="file"
-                  accept="image/*"
-                  onChange={handleImageChange}
-                  className="hidden"
-                  disabled={updateMutation.isPending}
-                />
-                <span className="text-[#686868] text-center noto-sans-arabic-medium text-sm">
-                  انقر لتحميل صورة الغلاف
-                </span>
-              </label>
+              <Icon icon={ImagePlus} size={24} className="text-on-surface-variant" />
+            )}
+          </span>
+          <div className="flex min-w-0 flex-col items-start gap-1">
+            <span id={coverLabelId} className="text-title-sm text-on-surface">
+              {t("readingLists.cover")}
+            </span>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                variant="tonal"
+                size="compact"
+                aria-describedby={coverLabelId}
+                onClick={() => fileInput.current?.click()}
+              >
+                {shownCover ? t("readingLists.changeCover") : t("readingLists.chooseCover")}
+              </Button>
+              {shownCover && (
+                <Button
+                  variant="text"
+                  size="compact"
+                  onClick={() => {
+                    setCover(null);
+                    setRemoveCover(true);
+                  }}
+                >
+                  {t("readingLists.removeCover")}
+                </Button>
+              )}
+            </div>
+            {coverError && (
+              <span role="alert" className="flex items-start gap-1 text-body-sm text-error">
+                <Icon icon={CircleAlert} size={16} className="mt-0.5" />
+                {coverError}
+              </span>
             )}
           </div>
-          {coverPreview && (
-            <label className="cursor-pointer text-[#4A9EFF] hover:text-[#3A8EEF] transition-colors duration-300 noto-sans-arabic-medium text-sm">
-              <input
-                type="file"
-                accept="image/*"
-                onChange={handleImageChange}
-                className="hidden"
-                disabled={updateMutation.isPending}
-              />
-              تغيير الصورة
-            </label>
-          )}
-        </div>
-
-        {/* List Name Input */}
-        <div className="mb-3">
-          <label className="block text-white text-right mb-1.5 noto-sans-arabic-medium text-sm">
-            اسم قائمة القراءة
-          </label>
           <input
-            type="text"
-            value={listName}
-            onChange={(e) => setListName(e.target.value)}
-            placeholder="اسم القائمة"
-            className="w-full bg-[#5A5A5A] text-white rounded-lg px-3 py-2 text-sm text-right noto-sans-arabic-medium placeholder-[#888888] focus:outline-none focus:ring-2 focus:ring-[#4A9EFF]"
-            disabled={updateMutation.isPending}
+            ref={fileInput}
+            type="file"
+            accept={COVER_TYPES.join(",")}
+            onChange={pickCover}
+            tabIndex={-1}
+            aria-hidden="true"
+            className="hidden"
           />
         </div>
 
-        {/* Description Input */}
-        <div className="mb-3">
-          <label className="block text-white text-right mb-1.5 noto-sans-arabic-medium text-sm">
-            الوصف (اختياري)
-          </label>
-          <textarea
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            placeholder="وصف القائمة"
-            rows={2}
-            className="w-full bg-[#5A5A5A] text-white rounded-lg px-3 py-2 text-sm text-right noto-sans-arabic-medium placeholder-[#888888] focus:outline-none focus:ring-2 focus:ring-[#4A9EFF] resize-none"
-            disabled={updateMutation.isPending}
+        <TextField
+          ref={nameInput}
+          label={t("readingLists.name")}
+          value={name}
+          maxLength={NAME_MAX}
+          showCount
+          required
+          error={nameError}
+          onChange={(event) => {
+            setName(event.target.value);
+            if (nameError && event.target.value.trim()) setNameError(null);
+          }}
+        />
+        <TextArea
+          label={t("readingLists.description")}
+          value={description}
+          maxLength={DESCRIPTION_MAX}
+          showCount
+          rows={3}
+          onChange={(event) => setDescription(event.target.value)}
+        />
+        <div className="flex flex-col items-start gap-2">
+          <span className="text-title-sm text-on-surface">{t("readingLists.privacy")}</span>
+          <SegmentedControl
+            label={t("readingLists.privacy")}
+            value={privacy}
+            onChange={setPrivacy}
+            options={[
+              { value: "public", label: t("readingLists.public") },
+              { value: "private", label: t("readingLists.private") },
+            ]}
           />
+          {privacy === "private" && <p className="text-body-sm text-on-surface-variant">{t("readingLists.privateNote")}</p>}
         </div>
-
-        {/* Privacy Setting and Warning in same row - Matching CreateReadingListModal */}
-        <div className="mb-4 flex gap-3">
-          {/* Privacy Dropdown */}
-          <div className="flex-shrink-0">
-            <label className="block text-white text-right mb-1.5 noto-sans-arabic-medium text-sm">
-              خصوصية القائمة
-            </label>
-            <select
-              value={privacy}
-              onChange={(e) => setPrivacy(e.target.value)}
-              disabled={updateMutation.isPending}
-              className="bg-[#5A5A5A] text-white rounded-lg px-4 py-2 text-sm text-right noto-sans-arabic-medium focus:outline-none focus:ring-2 focus:ring-[#4A9EFF] cursor-pointer appearance-none min-w-[120px]"
-              style={{
-                backgroundImage: `url("data:image/svg+xml,%3Csvg width='12' height='8' viewBox='0 0 12 8' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M1 1L6 6L11 1' stroke='white' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E")`,
-                backgroundRepeat: 'no-repeat',
-                backgroundPosition: 'left 1rem center',
-                paddingLeft: '2.5rem'
-              }}
-            >
-              <option value="public">عامة</option>
-              <option value="private">خاصة</option>
-            </select>
-          </div>
-
-          {/* Privacy Notice */}
-          <div className="flex-1 bg-[#5A5A5A] rounded-lg p-2.5 flex items-start gap-2">
-            <div className="w-6 h-6 bg-[#4A9EFF] rounded-full flex items-center justify-center flex-shrink-0">
-              <span className="text-white text-base font-bold">!</span>
-            </div>
-            <p className="text-[#CCCCCC] text-right text-xs noto-sans-arabic-medium leading-relaxed">
-              تنويه: إذا كانت قائمتك خاصة، فلن يكون بإمكانك مشاركتها مع أي مستخدم. لضمان إمكانية المشاركة، يُرجى
-              التأكد من ضبط الخصوصية على الوضع العام.
-            </p>
-          </div>
-        </div>
-
-        {/* Submit Button */}
-        <button
-          onClick={handleSubmit}
-          disabled={!listName.trim() || !hasChanges() || updateMutation.isPending}
-          className="w-full bg-[#4A9EFF] hover:bg-[#3A8EEF] disabled:bg-[#5A5A5A] disabled:cursor-not-allowed text-white py-2 rounded-lg transition-colors duration-300 noto-sans-arabic-medium text-sm"
-        >
-          {updateMutation.isPending ? "جاري الحفظ..." : "حفظ التغييرات"}
-        </button>
-
-        {/* No changes message */}
-        {!hasChanges() && listName.trim() && (
-          <p className="text-[#686868] text-sm noto-sans-arabic-medium text-center mt-3">
-            لم يتم إجراء أي تغييرات
+        {!changed && <p className="text-body-sm text-on-surface-variant">{t("readingLists.noChanges")}</p>}
+        {submitError && (
+          <p role="alert" className="rounded-input bg-error-container p-3 text-body-md text-on-error-container">
+            {submitError}
           </p>
         )}
-      </div>
-    </div>
+      </form>
+    </Sheet>
   );
 };
 
