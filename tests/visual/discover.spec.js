@@ -96,7 +96,7 @@ for (const variant of VARIANTS) {
       const rows = page.getByRole("list", { name: "كل الروايات" }).getByRole("listitem");
       await expect(rows).toHaveCount(20);
       await expect(page.getByText("45 رواية")).toBeVisible();
-      await expect(rows.first().getByRole("link")).toHaveAttribute("href", `/novel/${DISCOVER_NOVELS[0].slug}`);
+      await expect(rows.first().getByRole("link")).toHaveAttribute("href", `/novel/${encodeURIComponent(DISCOVER_NOVELS[0].slug)}`);
       await expect(page.getByRole("button", { name: "عرض المزيد" })).toBeVisible();
       expect(await badLinks(page), "links without a real href").toEqual([]);
       await expectNoHorizontalScroll(page);

@@ -45,6 +45,7 @@ const CommentPanel = ({
   const commentsEndRef = useRef(null);
   const textareaRef = useRef(null);
   const focusAfterDelete = useRef(false);
+  const headingRef = useRef(null);
 
   // Get current logged-in user
   const { data: currentUser } = useGetLoggedInUser();
@@ -183,11 +184,12 @@ const CommentPanel = ({
   };
 
   // The deleted comment's «حذف» button left with it (useDeleteComment removes the comment at once), so the dialog has
-  // nothing to give focus back to: move it to the comment box (else the panel) once the dialog has closed, not <body>.
+  // nothing to give focus back to: move it to the panel's heading once the dialog has closed, not to <body> (not to the
+  // comment box either, which would open a phone's keyboard).
   useEffect(() => {
     if (deleteModalOpen || !focusAfterDelete.current) return;
     focusAfterDelete.current = false;
-    (textareaRef.current ?? panelRef.current)?.focus();
+    headingRef.current?.focus();
   }, [deleteModalOpen]);
 
   const cancelDelete = () => {
@@ -281,8 +283,7 @@ const CommentPanel = ({
       {/* Panel */}
       <div
         ref={panelRef}
-        tabIndex={-1}
-        className="fixed top-0 right-0 bottom-0 w-full md:w-[400px] bg-[#3C3C3C] z-50 shadow-2xl flex flex-col animate-slide-in focus:outline-none"
+        className="fixed top-0 right-0 bottom-0 w-full md:w-[400px] bg-[#3C3C3C] z-50 shadow-2xl flex flex-col animate-slide-in"
         style={{
           animation: isOpen ? "slideIn 300ms ease-out" : "slideOut 300ms ease-in"
         }}
@@ -291,7 +292,7 @@ const CommentPanel = ({
         <div className="border-b border-[#5A5A5A]">
           <div className="flex items-center justify-between p-4">
             <div className="flex items-center gap-3">
-              <h2 className="text-white text-xl noto-sans-arabic-bold">
+              <h2 ref={headingRef} tabIndex={-1} className="text-white text-xl noto-sans-arabic-bold outline-none">
                 {commentType === "paragraph" ? "تعليقات الفقرة" : "التعليقات"} ({commentsData?.pages[0]?.totalItemsCount || 0})
               </h2>
             </div>

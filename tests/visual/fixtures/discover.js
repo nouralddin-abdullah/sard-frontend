@@ -217,6 +217,11 @@ export const discoverApi = async (page, state = discoverState()) => {
       const supporters = m[1] === "Weekly" ? state.weekly : (state.leaders ?? LEADERS);
       [name, body] = [`leaderboard${m[1]}`, { supporters, totalCount: supporters.length, lastUpdated: new Date(Date.now() - 3 * 3600e3).toISOString() }];
     } else if (path.match(/^\/api\/gift\/novel\/[^/]+\/top-supporters$/)) [name, body] = ["supporters", state.supporters ?? SUPPORTERS];
+    // The public novel list, which a missing slug with an id prefix is looked up in (a renamed novel's old address, §5a).
+    else if (path === "/api/novel") {
+      const items = DISCOVER_NOVELS.map(({ id, slug, title }) => ({ id, slug, title }));
+      [name, body] = ["novelList", { items, totalPages: 1, totalItemsCount: items.length, itemsFrom: 1, itemsTo: items.length }];
+    }
     else if ((m = path.match(/^\/api\/rankings\/site-wide\/(Trending|NewArrivals)$/)) && state.fail.has(m[1])) {
       [name, body] = [m[1], null];
     } else return route.fallback();
