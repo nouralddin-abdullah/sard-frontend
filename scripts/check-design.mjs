@@ -53,6 +53,14 @@ const MIGRATED = [
   "src/pages/authorsbenefits/**",
   "src/pages/earnings/**",
   "src/pages/writers/**",
+  // Phase 6B (about, wiki guide, contests): «عن سرد», the wiki guide, the competition page and its parts, the join
+  // sheet, the rules pages, the competition hooks, and the novel's old leaderboard address (a redirect).
+  "src/pages/landing/**",
+  "src/pages/wekipeida/**",
+  "src/pages/contests/**",
+  "src/components/common/JoinCompetitionModal.jsx",
+  "src/hooks/competition/**",
+  "src/pages/novel/leaderboard.jsx",
   // Phase 6A (information pages): the legal pages, the help centre and its articles, the not-found page, /android, and
   // the text-page pieces they share.
   "src/pages/legal/**",

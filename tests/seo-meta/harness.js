@@ -47,6 +47,8 @@ export const ROUTES = [
   { name: "genre-page-2", path: "/genre/fantasy?page=2" },
   { name: "novel", path: `/novel/${encodeURIComponent(NOVEL.slug)}` },
   { name: "chapter", path: `/novel/${encodeURIComponent(NOVEL.slug)}/chapter/${CHAPTER.id}` },
+  // The novel's old leaderboard address: it opens the supporters page (Phase 6B keeps the redirect), whose tags these are.
+  { name: "novel-leaderboard", path: `/novel/${encodeURIComponent(NOVEL.slug)}/leaderboard` },
   { name: "wiki", path: `/novel/${NOVEL.id}/wikipedia` },
   { name: "wiki-empty", path: `/novel/${EMPTY_WIKI_NOVEL.id}/wikipedia` },
   { name: "wiki-entry", path: `/novel/${NOVEL.id}/wikipedia/${WIKI_ENTITY.id}` },

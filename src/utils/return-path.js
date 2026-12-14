@@ -3,10 +3,19 @@
 // 15 minutes; only the paths listed here are ever followed.
 const KEY = "sard-return-path";
 const MAX_AGE_MS = 15 * 60 * 1000;
-// The member pages a guest is asked to sign in for (the shell's sign-in state, src/ui/layout/GuestEmptyState.jsx), and
-// the writer studio, where the writer pages' «ابدأ الكتابة الآن» takes a guest after she signs up (pages/writers), and
-// a new novel's form, which sends a guest to sign in first (components/auth/protected-route.jsx).
-const ALLOWED = new Set(["/delete-account", "/notifications", "/settings", "/library", "/dashboard/works", "/novel/create"]);
+// The member pages a guest is asked to sign in for (the shell's sign-in state, src/ui/layout/GuestEmptyState.jsx), the
+// writer studio, where the writer pages' «ابدأ الكتابة الآن» and the wiki guide's last call take a guest after she signs
+// in (pages/writers, pages/wekipeida), a new novel's form, which sends a guest to sign in first
+// (components/auth/protected-route.jsx), and the competition page, which asks a guest to sign in before she joins.
+const ALLOWED = new Set([
+  "/delete-account",
+  "/notifications",
+  "/settings",
+  "/library",
+  "/dashboard/works",
+  "/novel/create",
+  "/contests/im-special",
+]);
 // And a novel's page in the studio (protected-route.jsx sends a guest from it to sign in): only that exact shape.
 const WORK_PAGE = /^\/dashboard\/works\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/edit$/i;
 const allowed = (path) => ALLOWED.has(path) || (typeof path === "string" && WORK_PAGE.test(path));

@@ -39,7 +39,8 @@ const padding = (variant, size) => {
  * - size: default (48) or compact (40). fullWidth for sheets and forms on mobile.
  * - icon before the label, trailingIcon after it; `mirror` flips both in RTL (a trailing chevron).
  * - loading: keeps its width, swaps the leading icon for a spinner (or covers the label with one when there is no
- *   icon), aria-busy and disabled.
+ *   icon), aria-busy and disabled. With `keepFocus`, a loading button stays focusable instead (aria-disabled, its
+ *   clicks ignored), so keyboard focus doesn't drop to the page while its action runs (a sheet's submit button).
  * - disabled: the `disabled` attribute on a button; aria-disabled and a prevented click on a link.
  */
 const Button = ({
@@ -49,6 +50,7 @@ const Button = ({
   trailingIcon,
   mirror = false,
   loading = false,
+  keepFocus = false,
   disabled = false,
   fullWidth = false,
   href,
@@ -108,13 +110,23 @@ const Button = ({
     );
   }
 
+  // Loading with keepFocus: focusable and announced as unavailable, its presses ignored, never `disabled` (which would
+  // blur it).
+  const focusableBusy = keepFocus && loading && !disabled;
   return (
     <button
       ref={ref}
       type={type}
-      disabled={inactive}
+      disabled={inactive && !focusableBusy}
+      aria-disabled={focusableBusy || undefined}
       aria-busy={loading || undefined}
-      onClick={onClick}
+      onClick={(event) => {
+        if (focusableBusy) {
+          event.preventDefault();
+          return;
+        }
+        onClick?.(event);
+      }}
       className={classNames}
       {...props}
     >

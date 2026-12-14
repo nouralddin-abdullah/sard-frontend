@@ -69,8 +69,8 @@ const ImportantNotesPage = lazy(() => import("../pages/contests/important-notes"
 
 // Each route names its shell (docs/design/web-design-system.md §12; AppRouter groups the routes under these layout
 // routes): "standard" (site header, footer, bottom nav), "reader" (the chapter reader's own bars), "auth" (the sign-in
-// pages: logo, back, legal links), "studio" (the writer studio's header) or "bare" (pages that still draw their own
-// header, until Phase 6B). `legacy: true` marks a page not yet rewritten on the design tokens: it stays dark in a light
+// pages: logo, back, legal links), "studio" (the writer studio's header) or "bare" (no shell: the dev style guide).
+// `legacy: true` marks a page not yet rewritten on the design tokens: it stays dark in a light
 // preview (useForcedTheme) and keeps the old base styles (index.css). Each phase drops the flag from the pages it
 // rewrites (docs/design/page-inventory.md).
 const routes = [
@@ -115,25 +115,21 @@ const routes = [
   {
     url: ABOUT_PATH,
     layout: "standard",
-    legacy: true,
     component: <CanonicalRedirect to={ABOUT_PATH}><LandingPage /></CanonicalRedirect>,
   },
   {
     url: "/home",
     layout: "standard",
-    legacy: true,
     component: <CanonicalRedirect to={HOME_PATH} />,
   },
   {
     url: "/home/",
     layout: "standard",
-    legacy: true,
     component: <CanonicalRedirect to={HOME_PATH} />,
   },
   {
     url: "/about/",
     layout: "standard",
-    legacy: true,
     component: <CanonicalRedirect to={ABOUT_PATH}><LandingPage /></CanonicalRedirect>,
   },
   {
@@ -219,7 +215,6 @@ const routes = [
   {
     url: "/novel/:novelSlug/leaderboard",
     layout: "standard",
-    legacy: true,
     component: <NovelLeaderboardPage />,
   },
   {
@@ -295,34 +290,29 @@ const routes = [
   },
   {
     url: "/metwekpeida",
-    layout: "bare",
-    legacy: true,
+    layout: "standard",
     component: <WekipeidaTutorial />,
   },
   // Contests - Individual competition pages at /contests/{slug}
   {
     url: "/contests/im-special",
     layout: "standard",
-    legacy: true,
     component: <ImSpecialContestPage />,
   },
   // Contests - Shared pages (judging criteria, winning rules, important notes)
   {
     url: "/contests/judging-criteria",
     layout: "standard",
-    legacy: true,
     component: <JudgingCriteriaPage />,
   },
   {
     url: "/contests/winning-rules",
     layout: "standard",
-    legacy: true,
     component: <WinningRulesPage />,
   },
   {
     url: "/contests/important-notes",
     layout: "standard",
-    legacy: true,
     component: <ImportantNotesPage />,
   },
   // 404 catch-all route - must be last

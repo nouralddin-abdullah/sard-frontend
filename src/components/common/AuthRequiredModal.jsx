@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import Button from "../../ui/Button";
 import Icon from "../../ui/Icon";
 import Sheet from "../../ui/Sheet";
+import { rememberReturnPath } from "../../utils/return-path";
 
 /**
  * Asks a guest to sign in before an action that needs an account (docs/design/page-inventory.md §2: the Sheet-based
@@ -13,13 +14,20 @@ import Sheet from "../../ui/Sheet";
  * Nothing is rendered until it first opens (pages render it closed, some inside text), then it stays, so it can close
  * with its animation and give focus back.
  *
+ * `returnTo` (a path utils/return-path allows): signing in or up from the sheet brings her back there afterwards (by
+ * e-mail or Google), instead of the home page.
+ *
  *   <AuthRequiredModal isOpen={open} onClose={() => setOpen(false)} action="لإضافة الرواية إلى قائمة القراءة" />
  */
-const AuthRequiredModal = ({ isOpen, onClose, action }) => {
+const AuthRequiredModal = ({ isOpen, onClose, action, returnTo }) => {
   const { t } = useTranslation();
   const [opened, setOpened] = useState(Boolean(isOpen));
   if (isOpen && !opened) setOpened(true);
   if (!opened) return null;
+  const leave = () => {
+    if (returnTo) rememberReturnPath(returnTo);
+    onClose?.();
+  };
   return (
     <Sheet
       open={isOpen}
@@ -28,10 +36,10 @@ const AuthRequiredModal = ({ isOpen, onClose, action }) => {
       size="sm"
       footer={
         <>
-          <Button href="/register" variant="outlined" onClick={onClose}>
+          <Button href="/register" variant="outlined" onClick={leave}>
             {t("authRequired.register")}
           </Button>
-          <Button href="/login" onClick={onClose}>
+          <Button href="/login" onClick={leave}>
             {t("authRequired.signIn")}
           </Button>
         </>
