@@ -94,9 +94,14 @@ export const withdrawalProblem = (points, withdrawable) => {
 /** Why `points` can't be topped up ("min"), or null. */
 export const rechargeProblem = (points) => (points === null || points < MIN_RECHARGE ? "min" : null);
 
-/** Why a payment proof is refused before uploading ("type", "size"), or null: PNG, JPEG or PDF up to 5 MB (as the API). */
+/**
+ * Why a payment proof is refused before uploading ("type", "size", or "empty" for a file with nothing in it), or null:
+ * PNG, JPEG or PDF up to 5 MB (as the API).
+ */
 export const proofProblem = (file) => {
-  if (!file || !PROOF_TYPES.includes(String(file.type).toLowerCase()) || file.size === 0) return "type";
+  if (!file) return "type";
+  if (file.size === 0) return "empty";
+  if (!PROOF_TYPES.includes(String(file.type).toLowerCase())) return "type";
   if (file.size > MAX_PROOF_BYTES) return "size";
   return null;
 };
@@ -113,6 +118,24 @@ export const requestState = (request) => {
   if (request?.cancelledByOwner === true) return "cancelled";
   const status = String(request?.status ?? "").toLowerCase();
   return ["pending", "approved", "rejected"].includes(status) ? status : "unknown";
+};
+
+/**
+ * The history's filters by state: all, Pending, Approved, Rejected, and for withdrawals Cancelled (the ones she
+ * cancelled herself). The API knows the first four; a cancel is stored as Rejected with cancelledByOwner (#27), so
+ * «مرفوض» and «ملغى» both ask for Rejected and are told apart here.
+ */
+export const requestFilters = (kind) =>
+  kind === "withdraw" ? ["all", "Pending", "Approved", "Rejected", "Cancelled"] : ["all", "Pending", "Approved", "Rejected"];
+
+/** The status the API is asked for under a filter (null for all). */
+export const apiStatus = (filter) => (!filter || filter === "all" ? null : filter === "Cancelled" ? "Rejected" : filter);
+
+/** Whether a request the API sent belongs under the filter: «مرفوض» leaves out her own cancels, «ملغى» keeps only them. */
+export const matchesFilter = (request, filter) => {
+  if (filter === "Rejected") return requestState(request) === "rejected";
+  if (filter === "Cancelled") return requestState(request) === "cancelled";
+  return true;
 };
 
 /** A request's short reference, as the old page showed it: «#a1b2c3d4» (the id's first block). */

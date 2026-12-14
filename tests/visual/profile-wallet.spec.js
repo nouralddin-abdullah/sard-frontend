@@ -3,6 +3,7 @@ import { expect, test } from "@playwright/test";
 import { setSession } from "./fixtures/api.js";
 import {
   BLOCKED,
+  BLOCKED_POST,
   COMMENTS,
   FOLLOWERS,
   GONE_POST_ID,
@@ -13,6 +14,7 @@ import {
   OTHER,
   OWNER,
   POSTS,
+  TRANSACTIONS,
   UNAVAILABLE_POST_ID,
   WITHDRAWALS,
   profileApi,
@@ -91,6 +93,39 @@ const hrefs = (locator) => locator.evaluateAll((links) => links.map((link) => de
 const toast = (page, text) => page.locator("[data-sonner-toast]").filter({ hasText: text });
 const focusName = (page) => async () => (await focused(page))?.name;
 const focusInDialog = (page) => async () => Boolean((await focused(page))?.inDialog);
+/** The element that has focus: its tag and its data-post / data-request (null on <body>). */
+const focusedTarget = (page) => () =>
+  page.evaluate(() => {
+    const element = document.activeElement;
+    if (!element || element === document.body) return null;
+    return { tag: element.tagName.toLowerCase(), post: element.dataset.post ?? null, request: element.dataset.request ?? null, text: element.textContent.trim() };
+  });
+/** A time of day as the wallet writes it after the date: «في 3:05 م» (no-break spaces, kept on one line). */
+const TIME = /في\s\d{1,2}:\d{2}\s(ص|م)/;
+/** A file dragged onto `target` and dropped there, as from the desktop (a DataTransfer with the file). */
+const dropFile = async (page, target, { name, mimeType, buffer }, { drop = true } = {}) => {
+  const dataTransfer = await page.evaluateHandle(
+    ({ name, mimeType, base64 }) => {
+      const transfer = new DataTransfer();
+      const bytes = Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
+      transfer.items.add(new File([bytes], name, { type: mimeType }));
+      return transfer;
+    },
+    { name, mimeType, base64: buffer.toString("base64") }
+  );
+  await target.dispatchEvent("dragenter", { dataTransfer });
+  await target.dispatchEvent("dragover", { dataTransfer });
+  if (drop) await target.dispatchEvent("drop", { dataTransfer });
+};
+/** The recharge sheet on its second step (the payment and its proof), from the wallet tab. */
+const toRechargeProof = async (page) => {
+  await page.getByRole("button", { name: "شحن النقاط" }).click();
+  const sheet = page.getByRole("dialog", { name: "شحن النقاط" });
+  await sheet.getByRole("button", { name: "متابعة" }).click();
+  await expect(sheet).toContainText("الخطوة 2 من 2");
+  return sheet;
+};
+
 /** «عرض المزيد»: pressed by hand when it hasn't pressed itself near the screen's end. */
 const loadMore = async (page) => {
   const more = page.locator("main").getByRole("button", { name: "عرض المزيد" });
@@ -202,7 +237,7 @@ for (const variant of VARIANTS) {
 
     test("her wallet: the balance as the app writes it, the history with its signs, the withdrawals' states", async ({ page, context, baseURL }) => {
       await signIn(context, baseURL);
-      const { guard } = await prepare(page, baseURL);
+      const { guard, state } = await prepare(page, baseURL);
       await open(page, "/profile/layla-noor?tab=points", page.getByRole("list", { name: "سجل المعاملات" }));
       await expectStructure(page, variant, "ليلى نور");
       await expect(page.locator("[data-balance]")).toHaveText("6,500");
@@ -212,6 +247,9 @@ for (const variant of VARIANTS) {
       await expect(history.getByRole("listitem").nth(0)).toContainText("وردة ×3");
       await expect(history.getByRole("listitem").nth(1)).toContainText("−50");
       await expect(history.getByRole("listitem").nth(2)).toContainText("+5,000");
+      // Each movement's time of day and its reference, for support (as the old table had them).
+      await expect(history.getByRole("listitem").nth(0)).toContainText(TIME);
+      await expect(history.getByRole("listitem").nth(0)).toContainText(`#${TRANSACTIONS[0].id.split("-")[0]}`);
       // No Eastern Arabic digits anywhere in the wallet.
       expect(await page.locator("main").innerText()).not.toMatch(/[٠-٩]/);
       await page.evaluate(() => window.scrollTo(0, 0));
@@ -225,7 +263,48 @@ for (const variant of VARIANTS) {
       await expect(withdrawals.getByRole("listitem").nth(2)).toContainText("السبب: رقم المحفظة غير صحيح");
       await expect(withdrawals.getByRole("listitem").nth(3)).toContainText("ملغى");
       await expect(withdrawals.getByRole("button", { name: "إلغاء الطلب" })).toHaveCount(1);
+      // The request's day and time, and its reference.
+      await expect(withdrawals.getByRole("listitem").nth(0)).toContainText(TIME);
+      await expect(withdrawals.getByRole("listitem").nth(0)).toContainText(`رقم الطلب #${WITHDRAWALS[0].id.split("-")[0]}`);
       await shot(page, `profile-wallet-withdrawals-${variant.name}`);
+      // «مرفوض» and «ملغى» both ask for Rejected; her own cancel is under «ملغى» only.
+      const filters = page.getByRole("radiogroup", { name: "حالة الطلب" });
+      await filters.getByRole("radio", { name: "مرفوض" }).click();
+      await expect(withdrawals.getByRole("listitem")).toHaveCount(1);
+      await expect(withdrawals.getByRole("listitem").first()).toContainText("السبب: رقم المحفظة غير صحيح");
+      await filters.getByRole("radio", { name: "ملغى" }).click();
+      await expect(withdrawals.getByRole("listitem")).toHaveCount(1);
+      await expect(withdrawals.getByRole("listitem").first()).toContainText("ملغى");
+      await expect(withdrawals.getByRole("listitem").first()).not.toContainText("السبب");
+      expect(state.requests.filter((request) => request.startsWith("/api/wallet/withdraw") && request.includes("status=Rejected"))).toHaveLength(1);
+      await shot(page, `profile-wallet-cancelled-${variant.name}`);
+      expectClean(guard);
+    });
+
+    test("the top-up's proof: chosen, or dropped on its area; an empty file is said as such", async ({ page, context, baseURL }) => {
+      await signIn(context, baseURL);
+      const { guard } = await prepare(page, baseURL);
+      await open(page, "/profile/layla-noor?tab=points", page.locator("[data-balance]"));
+      const sheet = await toRechargeProof(page);
+      const area = sheet.locator("[data-proof-drop]");
+      // With a mouse it says a file can be dropped there; a phone only offers the button.
+      await expect(sheet.getByText("اسحب وأفلت لقطة الشاشة هنا")).toBeVisible({ visible: variant.width >= 600 });
+      await expect(area.getByRole("button", { name: "اختيار ملف" })).toBeVisible();
+      await animationsDone(sheet);
+      await screenshot(page, `profile-recharge-proof-${variant.name}`, { fullPage: false });
+      await dropFile(page, area, { name: "proof.png", mimeType: "image/png", buffer: PNG }, { drop: false });
+      await expect(area).toHaveClass(/border-accent/);
+      await screenshot(page, `profile-recharge-dragover-${variant.name}`, { fullPage: false });
+      await dropFile(page, area, { name: "proof.png", mimeType: "image/png", buffer: PNG });
+      await expect(area).not.toHaveClass(/border-accent/);
+      await expect(sheet.getByText("proof.png")).toBeVisible();
+      await screenshot(page, `profile-recharge-dropped-${variant.name}`, { fullPage: false });
+      // Refused as the API refuses them: another type, an empty file (the one kept stays).
+      await dropFile(page, area, { name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("hello") });
+      await expect(sheet.getByRole("alert")).toHaveText("إثبات الدفع يجب أن يكون صورة JPG أو PNG أو ملف PDF");
+      await sheet.locator('input[type="file"]').setInputFiles({ name: "empty.png", mimeType: "image/png", buffer: Buffer.alloc(0) });
+      await expect(sheet.getByRole("alert")).toHaveText("الملف الذي اخترته فارغ. أرفق لقطة شاشة التحويل.");
+      await expect(sheet.getByText("proof.png")).toBeVisible();
       expectClean(guard);
     });
 
@@ -313,6 +392,35 @@ for (const variant of VARIANTS) {
       await expectNoHorizontalScroll(page);
       await screenshot(page, `profile-loading-${variant.name}`, { fullPage: false });
       await expect(page.locator("main h1")).toHaveText("علي السالم", { timeout: 20000 });
+      expectClean(guard);
+    });
+
+    test("?post= by someone she blocked: hidden, with «إلغاء الحظر»; unblocked, the post and its discussion", async ({ page, context, baseURL }) => {
+      await signIn(context, baseURL);
+      const { guard, state } = await prepare(page, baseURL);
+      await open(page, `/profile/${BLOCKED.userName}?post=${BLOCKED_POST.id}`, page.getByRole("dialog", { name: "المنشور" }));
+      const sheet = page.getByRole("dialog", { name: "المنشور" });
+      // The app's post page: hidden as their posts are on their profile; nothing she could like or comment on (the API
+      // refuses both, #52).
+      await expect(sheet.getByRole("heading", { name: "منشوراته مخفية عنك" })).toBeVisible();
+      await expect(sheet).toContainText("حظرت هذا الحساب، فلا تظهر لك منشوراته.");
+      await expect(sheet).not.toContainText(BLOCKED_POST.content);
+      await expect(sheet.getByRole("textbox")).toHaveCount(0);
+      await expect(sheet.getByRole("button", { name: /^إعجاب/ })).toHaveCount(0);
+      expect(state.requests.filter((request) => request.startsWith(`/api/comment/post/${BLOCKED_POST.id}`))).toEqual([]);
+      await animationsDone(sheet);
+      await screenshot(page, `profile-post-blocked-${variant.name}`, { fullPage: false });
+      await sheet.getByRole("button", { name: "إلغاء الحظر" }).click();
+      await expect(toast(page, "تم إلغاء حظر المستخدم")).toBeVisible();
+      expect(state.writes).toEqual([`DELETE /api/User/block/${BLOCKED.id}`]);
+      await expect(sheet.getByRole("article").first()).toContainText(BLOCKED_POST.content);
+      await expect(sheet.getByRole("textbox", { name: "اكتب تعليقًا…" })).toBeVisible();
+      // «إلغاء الحظر» went with the notice: focus is on the post now shown.
+      await expect.poll(focusedTarget(page)).toMatchObject({ tag: "article", post: BLOCKED_POST.id });
+      // The profile behind is unblocked too.
+      await expect(page.locator("main").getByRole("button", { name: "تابع", exact: true })).toBeVisible();
+      await animationsDone(sheet);
+      await screenshot(page, `profile-post-unblocked-${variant.name}`, { fullPage: false });
       expectClean(guard);
     });
 
@@ -413,7 +521,28 @@ test.describe("actions (1440)", () => {
     await expect(toast(page, "حُذف المنشور")).toBeVisible();
     await expect(posts(page).first()).not.toContainText("كتبت اليوم الفصل الأخير");
     expect(state.writes.at(-1)).toBe(`DELETE /api/posts/${POSTS[0].id}`);
+    // Its «⋮» went with it: focus is on the next post, not on <body>.
+    await expect.poll(focusedTarget(page)).toMatchObject({ tag: "article", post: POSTS[1].id });
     expectClean(guard, [403]);
+  });
+
+  test("deleting her post from its own sheet (?post=): the sheet closes on the page's h1, and the post isn't asked for again", async ({ page, context, baseURL }) => {
+    await signIn(context, baseURL);
+    const { guard, state } = await prepare(page, baseURL);
+    await open(page, `/profile/layla-noor?post=${POSTS[0].id}`, page.getByRole("dialog", { name: "المنشور" }));
+    const sheet = page.getByRole("dialog", { name: "المنشور" });
+    await sheet.getByRole("button", { name: "خيارات المنشور" }).click();
+    await page.getByRole("menuitem", { name: "حذف المنشور" }).click();
+    await page.getByRole("alertdialog", { name: "حذف المنشور؟" }).getByRole("button", { name: "حذف" }).click();
+    await expect(toast(page, "حُذف المنشور")).toBeVisible();
+    await expect(sheet).toBeHidden();
+    await expect(page).toHaveURL(/\/profile\/layla-noor$/);
+    await expect.poll(focusedTarget(page)).toMatchObject({ tag: "h1", text: "ليلى نور" });
+    await expect(posts(page).first()).not.toContainText("كتبت اليوم الفصل الأخير");
+    expect(state.writes).toEqual([`DELETE /api/posts/${POSTS[0].id}`]);
+    // Once, to open it: never again after the delete (no 404 in the console).
+    expect(state.requests.filter((request) => request === `/api/posts/${POSTS[0].id}`)).toHaveLength(1);
+    expectClean(guard);
   });
 
   test("a post's comments: replies, a comment, a like, deleting hers (confirmed), reporting someone's", async ({ page, context, baseURL }) => {
@@ -593,6 +722,13 @@ test.describe("actions (1440)", () => {
     await expect(sheet).toContainText("\u221220.00");
     await animationsDone(sheet);
     await screenshot(page, "profile-withdraw-step1-1440-dark", { fullPage: false });
+    // InstaPay takes an address or a phone number: both examples, each kept left to right.
+    await sheet.getByText("إنستاباي").click();
+    await sheet.getByRole("button", { name: "متابعة" }).click();
+    await expect(sheet.getByRole("textbox", { name: "بريد إنستاباي أو رقم الهاتف" })).toBeVisible();
+    await expect(sheet).toContainText("مثال: \u2066example@instapay\u2069 أو \u206601XXXXXXXXX\u2069.");
+    await sheet.getByRole("button", { name: "رجوع" }).click();
+    await sheet.getByText("فودافون كاش").click();
     await sheet.getByRole("button", { name: "متابعة" }).click();
     await sheet.getByRole("button", { name: "تأكيد طلب السحب" }).click();
     await expect(sheet.getByText("اكتب بيانات الاستلام: رقم الهاتف أو البريد الإلكتروني")).toBeVisible();
@@ -608,6 +744,111 @@ test.describe("actions (1440)", () => {
     expect(state.writes).toEqual([`POST /api/wallet/withdraw ${JSON.stringify(body)}`, `POST /api/wallet/withdraw ${JSON.stringify(body)}`]);
     expectClean(guard, [400]);
   });
+
+  test("cancelling a withdrawal: focus on its row, now «ملغى», or on «سجل السحب» when the filter takes it away", async ({ page, context, baseURL }) => {
+    await signIn(context, baseURL);
+    const second = { ...WITHDRAWALS[0], id: "a1b2c009-0000-4000-8000-000000000009", pointsRequested: 3000 };
+    const { guard, state } = await prepare(page, baseURL, {}, { withdrawals: [{ ...WITHDRAWALS[0] }, second, ...WITHDRAWALS.slice(1)] });
+    await open(page, "/profile/layla-noor?tab=points", page.locator("[data-balance]"));
+    await page.getByRole("tab", { name: "سجل السحب" }).click();
+    const withdrawals = page.getByRole("list", { name: "سجل السحب" });
+    await withdrawals.getByRole("listitem").first().getByRole("button", { name: "إلغاء الطلب" }).focus();
+    await page.keyboard.press("Enter");
+    const confirm = page.getByRole("alertdialog", { name: "إلغاء طلب السحب؟" });
+    await confirm.getByRole("button", { name: "إلغاء الطلب" }).focus();
+    await page.keyboard.press("Enter");
+    await expect(confirm).toBeHidden();
+    await expect(toast(page, "أُلغي طلب السحب")).toBeVisible();
+    // The button that opened it is gone; the row stays, now «ملغى», and has focus.
+    await expect.poll(focusedTarget(page)).toMatchObject({ tag: "li", request: WITHDRAWALS[0].id });
+    await expect(withdrawals.getByRole("listitem").first()).toContainText("ملغى");
+
+    // Under «قيد المراجعة» the cancelled request leaves the list: focus goes to the history's tab.
+    await page.getByRole("radiogroup", { name: "حالة الطلب" }).getByRole("radio", { name: "قيد المراجعة" }).click();
+    await expect(withdrawals.getByRole("listitem")).toHaveCount(1);
+    await withdrawals.getByRole("button", { name: "إلغاء الطلب" }).focus();
+    await page.keyboard.press("Enter");
+    await confirm.getByRole("button", { name: "إلغاء الطلب" }).focus();
+    await page.keyboard.press("Enter");
+    await expect(confirm).toBeHidden();
+    await expect(page.getByText("لا طلبات بهذه الحالة")).toBeVisible();
+    await expect.poll(focusedTarget(page)).toMatchObject({ tag: "button", text: "سجل السحب" });
+    expect(state.writes).toEqual([`DELETE /api/wallet/withdraw/${WITHDRAWALS[0].id}`, `DELETE /api/wallet/withdraw/${second.id}`]);
+    expectClean(guard);
+  });
+
+  // A second press (a double click, two fast clicks, Enter twice) can come before the button shows it is busy: the
+  // request is sent once. The answer is held back 800 ms, so a second request would be sent while the first waits.
+  for (const how of ["dblclick", "two clicks", "Enter twice"]) {
+    const press = async (page, button) => {
+      if (how === "dblclick") await button.dblclick();
+      else if (how === "two clicks") {
+        const box = await button.boundingBox();
+        await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+        await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+      } else {
+        await button.focus();
+        await page.keyboard.press("Enter");
+        await page.keyboard.press("Enter");
+      }
+    };
+    /** The POSTs the page sent to `path`, counted as they leave the browser. */
+    const sent = (page, path) => {
+      const requests = [];
+      page.on("request", (request) => {
+        if (request.method() === "POST" && new URL(request.url()).pathname === path) requests.push(request.url());
+      });
+      return requests;
+    };
+
+    test(`one withdrawal request for ${how} on «تأكيد طلب السحب»`, async ({ page, context, baseURL }) => {
+      await signIn(context, baseURL);
+      const { guard, state } = await prepare(page, baseURL, {}, { delay: { withdraw: 800 } });
+      const requests = sent(page, "/api/wallet/withdraw");
+      await open(page, "/profile/layla-noor?tab=points", page.locator("[data-balance]"));
+      await page.getByRole("button", { name: "سحب النقاط" }).click();
+      const sheet = page.getByRole("dialog", { name: "سحب النقاط" });
+      await sheet.getByRole("button", { name: "متابعة" }).click();
+      await sheet.getByRole("textbox", { name: "رقم فودافون كاش" }).fill("01012345678");
+      await press(page, sheet.getByRole("button", { name: "تأكيد طلب السحب" }));
+      await expect(sheet).toBeHidden();
+      await expect(toast(page, "أُرسل طلب السحب")).toBeVisible();
+      expect(requests).toHaveLength(1);
+      expect(state.writes).toHaveLength(1);
+      expectClean(guard);
+    });
+
+    test(`one top-up request for ${how} on «إرسال للتحقق»`, async ({ page, context, baseURL }) => {
+      await signIn(context, baseURL);
+      const { guard, state } = await prepare(page, baseURL, {}, { delay: { recharge: 800 } });
+      const requests = sent(page, "/api/wallet/recharge");
+      await open(page, "/profile/layla-noor?tab=points", page.locator("[data-balance]"));
+      const sheet = await toRechargeProof(page);
+      await sheet.locator('input[type="file"]').setInputFiles({ name: "proof.png", mimeType: "image/png", buffer: PNG });
+      await press(page, sheet.getByRole("button", { name: "إرسال للتحقق" }));
+      await expect(sheet).toBeHidden();
+      await expect(toast(page, "أُرسل طلب الشحن")).toBeVisible();
+      expect(requests).toHaveLength(1);
+      expect(state.writes).toHaveLength(1);
+      expectClean(guard);
+    });
+
+    test(`one post for ${how} on «نشر»`, async ({ page, context, baseURL }) => {
+      await signIn(context, baseURL);
+      const { guard, state } = await prepare(page, baseURL, {}, { delay: { createPost: 800 } });
+      const requests = sent(page, "/api/posts");
+      await open(page, "/profile/layla-noor", posts(page).first());
+      await page.getByRole("button", { name: "اكتب منشورك…" }).click();
+      const sheet = page.getByRole("dialog", { name: "ماذا يدور في ذهنك؟" });
+      await sheet.getByRole("textbox", { name: "نص المنشور" }).fill("منشور جديد");
+      await press(page, sheet.getByRole("button", { name: "نشر" }));
+      await expect(sheet).toBeHidden();
+      await expect(toast(page, "نُشر منشورك")).toBeVisible();
+      expect(requests).toHaveLength(1);
+      expect(state.writes).toEqual(["POST /api/posts"]);
+      expectClean(guard);
+    });
+  }
 
   test("a balance below zero: «−150» with its true minus sign, left to right, and why", async ({ page, context, baseURL }) => {
     await signIn(context, baseURL);

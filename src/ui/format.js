@@ -29,6 +29,14 @@ const dates = new Intl.DateTimeFormat(LOCALE, {
   year: "numeric",
 });
 const months = new Intl.DateTimeFormat(LOCALE, { numberingSystem: DIGITS, month: "long", year: "numeric" });
+const dateTimes = new Intl.DateTimeFormat(LOCALE, {
+  numberingSystem: DIGITS,
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+  hour: "numeric",
+  minute: "2-digit",
+});
 
 const toNumber = (value) => {
   const number = Number(value);
@@ -89,5 +97,14 @@ export const formatDate = (value) => format(dates, value);
 /** A month: «مايو 2026» (the app's yMMMM), as the profile's «في سرد منذ …». Read like formatDate; "" for no date. */
 export const formatMonth = (value) => format(months, value);
 
+/**
+ * A day and its time: «3 ديسمبر 2026 في 3:05 م», for a record support matches to a member's report (a wallet request,
+ * a movement of her points). Read like formatDate; "" for no date.
+ */
+export const formatDateTime = (value) => format(dateTimes, value);
+
 /** formatDate for inside a sentence: no-break spaces, so the day, month and year stay on one line (the app's). */
 export const formatDateInline = (value) => formatDate(value).replace(/ /g, "\u00A0");
+
+/** formatDateTime kept on one line (no-break spaces), for a row of facts that wraps between them, never inside. */
+export const formatDateTimeInline = (value) => formatDateTime(value).replace(/ /g, "\u00A0");

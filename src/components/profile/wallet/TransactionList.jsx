@@ -7,9 +7,9 @@ import Icon from "../../../ui/Icon";
 import LoadMore from "../../../ui/LoadMore";
 import Skeleton from "../../../ui/Skeleton";
 import SkeletonRegion from "../../../ui/SkeletonRegion";
-import { formatDate, formatNumber } from "../../../ui/format";
+import { formatDateTimeInline, formatNumber } from "../../../ui/format";
 import { arabicMessage } from "../../../utils/api-error";
-import { signedPoints, transactionKind, wholePoints } from "./wallet-format";
+import { shortId, signedPoints, transactionKind, wholePoints } from "./wallet-format";
 
 // The icon of each kind of movement (the app's TransactionTile).
 const ICONS = {
@@ -43,8 +43,9 @@ export const RowsSkeleton = ({ count = 4 }) => (
 
 /**
  * One movement (the app's TransactionTile): what it was (in Arabic, from its type), the gift and the novel when known
- * (the novel a link to it), the API's Arabic sentence for an older entry without them, the date, and the amount with
- * its sign in front («+100», «−250», left to right). Monochrome: the sign says credit or debit, never a colour.
+ * (the novel a link to it), the API's Arabic sentence for an older entry without them, the day and time and its
+ * reference («#a1b2c3d4», as the old table showed them, for support), and the amount with its sign in front («+100»,
+ * «−250», left to right). Monochrome: the sign says credit or debit, never a colour.
  */
 const TransactionRow = ({ item, divider }) => {
   const { t } = useTranslation();
@@ -53,7 +54,8 @@ const TransactionRow = ({ item, divider }) => {
   const hasGift = Boolean(item.giftId || item.giftNameAr);
   const structured = hasGift || Boolean(item.novelTitle);
   const description = structured ? null : arabicMessage(item.description);
-  const date = formatDate(item.createdAt);
+  const date = formatDateTimeInline(item.createdAt);
+  const reference = shortId(item.id);
   const facts = [
     hasGift &&
       t("wallet.gift", {
@@ -74,6 +76,12 @@ const TransactionRow = ({ item, divider }) => {
     ),
     description,
     date,
+    reference && (
+      <span key="reference">
+        <span className="sr-only">{t("wallet.transactionReference")} </span>
+        <bdi dir="ltr">{reference}</bdi>
+      </span>
+    ),
   ].filter(Boolean);
 
   return (

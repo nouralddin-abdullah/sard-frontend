@@ -59,7 +59,8 @@ const ProfileHeader = ({ user, own, signedIn, name, imageVersion, onOpenFollows 
 
       <div className="mt-3 flex flex-col gap-3">
         <div className="flex min-w-0 flex-col">
-          <h1 className="text-headline-sm break-words text-on-surface lg:text-headline-md">
+          {/* tabIndex -1: focus comes here when a sheet closes on something that is gone (a post she deleted). */}
+          <h1 tabIndex={-1} className="text-headline-sm break-words text-on-surface lg:text-headline-md">
             <bdi>{name}</bdi>
           </h1>
           {user.userName && (

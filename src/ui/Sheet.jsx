@@ -32,8 +32,10 @@ const closeDialog = (element) => {
  * Behaviour: Escape and × close it (Escape not while `dismissible` is false); a backdrop click closes it unless
  * `closeOnBackdrop` is false (a form with unsaved input, a confirm). Focus goes to `initialFocus` (a selector), else the
  * first field, else the title; Tab stays inside (it skips what is out of the tab order); on close focus returns to what
- * had it before. The page behind doesn't scroll (html:has() in theme.css). Without showModal() it opens as a plain
- * dialog.
+ * had it before, or to what `returnFocusTo` gives (a function called on close, returning an element or null): for an
+ * action that takes away what opened the sheet (a deleted post's «⋮», a cancelled request's button), so that focus
+ * goes somewhere sensible instead of to <body>. The page behind doesn't scroll (html:has() in theme.css). Without
+ * showModal() it opens as a plain dialog.
  *
  * `drawer` ("start" or "end"): from 1024 a full-height drawer on that inline edge (the reader's chapter list, 360, and
  * its comments, 420; §11.9), sliding in from it; a bottom sheet below 1024. `scrim="clear"` leaves the page behind
@@ -54,6 +56,7 @@ const Sheet = ({
   dismissible = true,
   showClose = true,
   initialFocus,
+  returnFocusTo,
   role,
   describedBy,
   drawer,
@@ -70,10 +73,12 @@ const Sheet = ({
   const pressedBackdrop = useRef(false);
   const isOpen = useRef(open);
   const onCloseRef = useRef(onClose);
+  const returnFocusToRef = useRef(returnFocusTo);
 
   useEffect(() => {
     onCloseRef.current = onClose;
-  }, [onClose]);
+    returnFocusToRef.current = returnFocusTo;
+  }, [onClose, returnFocusTo]);
 
   useEffect(() => {
     isOpen.current = open;
@@ -103,7 +108,8 @@ const Sheet = ({
   // sheet, the reader's comments): only this dialog's own close counts.
   const onNativeClose = (event) => {
     if (event && event.target !== event.currentTarget) return;
-    const target = returnFocus.current;
+    const chosen = returnFocusToRef.current?.();
+    const target = chosen?.isConnected ? chosen : returnFocus.current;
     returnFocus.current = null;
     if (target?.isConnected && typeof target.focus === "function") target.focus();
     if (isOpen.current) {

@@ -672,11 +672,16 @@ test.describe("library and list actions", () => {
         await expect(page.locator("[data-sonner-toast]").filter({ hasText: "تعذّرت متابعة القائمة. حاول مرة أخرى." })).toBeVisible();
         await expect(page.getByRole("button", { name: "متابعة القائمة" })).toBeVisible();
         // The follow goes through but the list's refetch after it fails: the list on screen stays (never the error).
+        // Waits for that failed refetch itself: networkidle was reached long before, so waiting for it returned at once
+        // and the check below sometimes ran before the refetch was sent (3 requests, not 4).
         state.refuse.delete("follow");
         state.fail.add("list");
+        const refetchFailed = page.waitForResponse(
+          (response) => new URL(response.url()).pathname === `/api/readinglist/${OTHER_LIST_ID}` && response.status() === 503
+        );
         await page.getByRole("button", { name: "متابعة القائمة" }).click();
         await expect.poll(() => state.writes.filter((write) => write.endsWith("/follow"))).toHaveLength(3);
-        await page.waitForLoadState("networkidle");
+        await refetchFailed;
         await expect(page.getByRole("heading", { level: 1 })).toHaveText(LISTS[OTHER_LIST_ID].name);
         await expect(page.getByRole("list", { name: `روايات قائمة «${LISTS[OTHER_LIST_ID].name}»` }).getByRole("listitem")).toHaveCount(3);
         await expect(page.getByText("تعذّر تحميل القائمة")).toHaveCount(0);

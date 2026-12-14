@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { ChevronRight, Hourglass, Info, Send } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -23,11 +23,12 @@ import {
 
 const QUICK_AMOUNTS = [1000, 2000, 3000, 5000];
 
-// The receiving details each method asks for: the field's label and an example.
+// The receiving details each method asks for: the field's label and its examples (InstaPay takes an address or a phone
+// number, as the old placeholder said).
 const DETAILS = {
-  VodafoneCash: { label: "vodafone", example: "01XXXXXXXXX", type: "tel" },
-  InstaPay: { label: "instapay", example: "example@instapay", type: "text" },
-  PayPal: { label: "paypal", example: "example@paypal.com", type: "email" },
+  VodafoneCash: { label: "vodafone", examples: ["01XXXXXXXXX"], type: "tel" },
+  InstaPay: { label: "instapay", examples: ["example@instapay", "01XXXXXXXXX"], type: "text" },
+  PayPal: { label: "paypal", examples: ["example@paypal.com"], type: "email" },
 };
 
 /**
@@ -50,6 +51,12 @@ const WithdrawPointsModal = ({ isOpen, onClose, onSuccess, currentBalance = 0, w
   const [detailsError, setDetailsError] = useState(null);
   const [failure, setFailure] = useState(null);
   const withdraw = useRequestWithdrawal();
+  // Set before the request is sent: a second press (a double click, Enter twice) can come before the button shows it
+  // is busy, and must not send a second withdrawal. Cleared by a refusal, and by the next opening.
+  const sending = useRef(false);
+  useEffect(() => {
+    if (isOpen) sending.current = false;
+  }, [isOpen]);
   const [opened, setOpened] = useState(Boolean(isOpen));
   if (isOpen && !opened) setOpened(true);
   const [lastOpen, setLastOpen] = useState(isOpen);
@@ -90,27 +97,25 @@ const WithdrawPointsModal = ({ isOpen, onClose, onSuccess, currentBalance = 0, w
     if (!problem) setStep(2);
   };
 
-  const submit = (event) => {
+  const submit = async (event) => {
     event?.preventDefault();
+    if (sending.current) return;
     if (!details.trim()) {
       setDetailsError(t("wallet.withdraw_sheet.detailsRequired"));
       return;
     }
+    sending.current = true;
     setFailure(null);
-    withdraw.mutate(
-      { points, method, details: details.trim() },
-      {
-        onSuccess: ({ message }) => {
-          toast.success(message ?? t("wallet.withdraw_sheet.sent"));
-          onSuccess?.();
-          onClose();
-        },
-        onError: (error) => {
-          setFailure(error.message);
-          toast.error(error.message);
-        },
-      }
-    );
+    try {
+      const { message } = await withdraw.mutateAsync({ points, method, details: details.trim() });
+      toast.success(message ?? t("wallet.withdraw_sheet.sent"));
+      onSuccess?.();
+      onClose();
+    } catch (error) {
+      sending.current = false;
+      setFailure(error.message);
+      toast.error(error.message);
+    }
   };
 
   const steps = [t("wallet.withdraw_sheet.amountStep"), t("wallet.withdraw_sheet.detailsStep")];
@@ -223,7 +228,9 @@ const WithdrawPointsModal = ({ isOpen, onClose, onSuccess, currentBalance = 0, w
             autoComplete="off"
             value={details}
             error={detailsError}
-            helper={t("wallet.withdraw_sheet.detailsHint", { example: field.example })}
+            helper={t("wallet.withdraw_sheet.detailsHint", {
+              example: field.examples.map((example) => `\u2066${example}\u2069`).join(` ${t("wallet.withdraw_sheet.or")} `),
+            })}
             onChange={(event) => {
               setDetails(event.target.value);
               setDetailsError(null);

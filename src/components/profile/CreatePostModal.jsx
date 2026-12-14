@@ -86,7 +86,13 @@ const CreatePostModal = ({ isOpen, onClose }) => {
   }, [picking]);
 
   const { data: me } = useGetLoggedInUser();
-  const { mutate: createPost, isPending: isSubmitting } = useCreatePost();
+  const { mutateAsync: createPost, isPending: isSubmitting } = useCreatePost();
+  // Set before the post is sent: a second press (a double click, Enter twice) can come before «نشر» shows it is busy,
+  // and must not publish it twice. Cleared by a refusal, and by the next opening.
+  const sending = useRef(false);
+  useEffect(() => {
+    if (isOpen) sending.current = false;
+  }, [isOpen]);
   // The limits the API checks posts against (#43), from /api/app/config.
   const limits = usePostLimits(isOpen);
 
@@ -140,27 +146,24 @@ const CreatePostModal = ({ isOpen, onClose }) => {
     setError(null);
   };
 
-  const submit = (event) => {
+  const submit = async (event) => {
     event?.preventDefault();
-    if (!canSubmit) return;
-    createPost(
-      { content: trimmedContent, image: imageFile, novelId: novel?.id ?? null },
-      {
-        onSuccess: () => {
-          setContent("");
-          setImageFile(null);
-          setNovel(null);
-          setError(null);
-          toast.success(t("profile.composer.published"));
-          onClose();
-        },
-        // The API's Arabic message (PostContentTooLong, PostImageTooLarge, UploadFailed...), and the post stays as it was.
-        onError: (submitError) => {
-          setError(submitError.message);
-          toast.error(submitError.message);
-        },
-      }
-    );
+    if (!canSubmit || sending.current) return;
+    sending.current = true;
+    try {
+      await createPost({ content: trimmedContent, image: imageFile, novelId: novel?.id ?? null });
+      setContent("");
+      setImageFile(null);
+      setNovel(null);
+      setError(null);
+      toast.success(t("profile.composer.published"));
+      onClose();
+    } catch (submitError) {
+      // The API's Arabic message (PostContentTooLong, PostImageTooLarge, UploadFailed...), and the post stays as it was.
+      sending.current = false;
+      setError(submitError.message);
+      toast.error(submitError.message);
+    }
   };
 
   const name = me?.displayName?.trim() || me?.userName || "";

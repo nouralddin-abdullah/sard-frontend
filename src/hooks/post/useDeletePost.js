@@ -22,8 +22,15 @@ export const useDeletePost = () => {
     onSuccess: (postId) => {
       // Refresh the profile post lists (key used by useGetUserPosts) so the post disappears without a reload.
       queryClient.invalidateQueries({ queryKey: ["userPosts"] });
-      queryClient.removeQueries({ queryKey: ["post", postId] });
-      queryClient.removeQueries({ queryKey: ["postComments", postId] });
+      // The post itself is gone: its cache says so (null, what useGetPost's sheet reads as gone) instead of being
+      // removed, which would make the sheet still showing it ask for it again and log the 404.
+      queryClient.cancelQueries({ queryKey: ["post", postId], exact: true });
+      queryClient.setQueryData(["post", postId], null);
+      // Its comments: dropped, unless a sheet still shows them (it is closing); those go when nothing shows them.
+      for (const query of queryClient.getQueryCache().findAll({ queryKey: ["postComments", postId] })) {
+        if (query.getObserversCount() > 0) queryClient.cancelQueries({ queryKey: query.queryKey, exact: true });
+        else queryClient.removeQueries({ queryKey: query.queryKey, exact: true });
+      }
     },
     // The caller (AboutMePost) says how it went.
   });

@@ -2,12 +2,15 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  apiStatus,
   balancePoints,
   formatMoney,
+  matchesFilter,
   parsePoints,
   proofProblem,
   rechargeProblem,
   rechargeQuote,
+  requestFilters,
   requestState,
   shortId,
   signedPoints,
@@ -95,7 +98,8 @@ test("a payment proof: PNG, JPEG or PDF up to 5 MB, as the API takes it", () => 
   assert.equal(proofProblem({ type: "image/png", size: 1000 }), null);
   assert.equal(proofProblem({ type: "application/pdf", size: 5 * 1024 * 1024 }), null);
   assert.equal(proofProblem({ type: "image/webp", size: 1000 }), "type");
-  assert.equal(proofProblem({ type: "image/png", size: 0 }), "type");
+  assert.equal(proofProblem({ type: "image/png", size: 0 }), "empty");
+  assert.equal(proofProblem({ type: "", size: 0 }), "empty");
   assert.equal(proofProblem({ type: "image/jpeg", size: 5 * 1024 * 1024 + 1 }), "size");
   assert.equal(proofProblem(null), "type");
 });
@@ -108,6 +112,24 @@ test("withdrawal states as the backend sends them: pending, approved, rejected, 
   assert.equal(requestState({ status: "pending" }), "pending");
   assert.equal(requestState({ status: "OnHold" }), "unknown");
   assert.equal(requestState(null), "unknown");
+});
+
+test("the history's filters: «مرفوض» and «ملغى» both ask for Rejected, and are told apart by cancelledByOwner", () => {
+  assert.deepEqual(requestFilters("withdraw"), ["all", "Pending", "Approved", "Rejected", "Cancelled"]);
+  assert.deepEqual(requestFilters("recharge"), ["all", "Pending", "Approved", "Rejected"]);
+  assert.equal(apiStatus(null), null);
+  assert.equal(apiStatus("all"), null);
+  assert.equal(apiStatus("Pending"), "Pending");
+  assert.equal(apiStatus("Rejected"), "Rejected");
+  assert.equal(apiStatus("Cancelled"), "Rejected");
+  const refused = { status: "Rejected", rejectionReason: "بيانات خاطئة", cancelledByOwner: false };
+  const cancelled = { status: "Rejected", rejectionReason: "ألغاه صاحب الطلب", cancelledByOwner: true };
+  assert.equal(matchesFilter(refused, "Rejected"), true);
+  assert.equal(matchesFilter(cancelled, "Rejected"), false);
+  assert.equal(matchesFilter(cancelled, "Cancelled"), true);
+  assert.equal(matchesFilter(refused, "Cancelled"), false);
+  assert.equal(matchesFilter(cancelled, null), true);
+  assert.equal(matchesFilter({ status: "Pending" }, "Pending"), true);
 });
 
 test("a request's short reference is the id's first block", () => {

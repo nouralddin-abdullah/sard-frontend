@@ -105,6 +105,13 @@ export const POSTS = Array.from({ length: 25 }, (_, index) => ({
 export const UNAVAILABLE_POST_ID = id("b0000000", 900);
 /** A post that was deleted. */
 export const GONE_POST_ID = id("b0000000", 901);
+/** A post by the member she blocked (huda_blocked): its link opens it with authorBlockedByMe (#52). */
+export const BLOCKED_POST = {
+  ...POSTS[3],
+  id: id("b0000000", 902),
+  user: { id: BLOCKED.id, userName: BLOCKED.userName, displayName: BLOCKED.displayName, profilePhoto: null },
+  content: "منشور من حساب حظرته.",
+};
 
 const commentUser = (n) => ({ id: id("d0000000", n), userName: `reader${n}`, displayName: `قارئ ${n}`, profilePhoto: null });
 
@@ -302,7 +309,7 @@ export const RECHARGES = [
 export const profileState = (overrides = {}) => ({
   me: { ...OWNER },
   users: { [OWNER.userName]: { ...OWNER, isFollowing: false, isBlockedByMe: false, reviewsHidden: false, commentsHidden: false }, [OTHER.userName]: { ...OTHER }, [BLOCKED.userName]: { ...BLOCKED } },
-  posts: { [OWNER.id]: POSTS.map((post) => ({ ...post })), [OTHER.id]: [], [BLOCKED.id]: [] },
+  posts: { [OWNER.id]: POSTS.map((post) => ({ ...post })), [OTHER.id]: [], [BLOCKED.id]: [{ ...BLOCKED_POST }] },
   comments: COMMENTS.map((comment) => ({ ...comment })),
   works: { [OTHER.id]: [], [BLOCKED.id]: [] },
   myWorks: MY_WORKS.map((work) => ({ ...work })),
@@ -411,10 +418,14 @@ export const profileApi = async (page, state = profileState()) => {
     if (method === "GET" && (m = path.match(/^\/api\/posts\/([^/]+)$/))) {
       if (m[1] === UNAVAILABLE_POST_ID) return json(route, { code: "PostUnavailable", message: "هذا المنشور غير متاح" }, 404);
       const post = Object.values(state.posts).flat().find((item) => item.id === m[1]);
-      return post ? json(route, post) : json(route, { code: "PostNotFound", message: "هذا المنشور لم يعد موجودًا" }, 404);
+      if (!post) return json(route, { code: "PostNotFound", message: "هذا المنشور لم يعد موجودًا" }, 404);
+      // #52: the post says when she blocked its author.
+      const authorBlockedByMe = Object.values(state.users).some((user) => user.id === post.user?.id && user.isBlockedByMe);
+      return json(route, { ...post, authorBlockedByMe });
     }
     if (path === "/api/posts" && method === "POST") {
       write(`POST ${path}`);
+      await wait("createPost");
       const created = { ...POSTS[3], id: id("b0000000", 777), content: "منشور جديد", createdAt: new Date().toISOString(), likesCount: 0, commentsCount: 0 };
       state.posts[OWNER.id] = [created, ...state.posts[OWNER.id]];
       return json(route, { success: true, message: "نُشر منشورك", post: created });
@@ -515,11 +526,13 @@ export const profileApi = async (page, state = profileState()) => {
     if (path === "/api/wallet/recharge" && method === "POST") {
       const body = request.postDataBuffer()?.toString("latin1") ?? "";
       write(`POST ${path} ${["PointsRequested", "PaymentMethod", "PaymentProof"].filter((field) => body.includes(`name="${field}"`)).join(",")}`);
+      await wait("recharge");
       if (state.refuse.has("recharge")) return json(route, { success: false, code: "UploadFailed", message: "تعذّر رفع إثبات الدفع. حاول مرة أخرى." }, 400);
       return json(route, { success: true, message: "أُرسل طلب الشحن، والمبلغ الإجمالي 220 جنيه. تتم مراجعة الطلب خلال 12 إلى 24 ساعة." });
     }
     if (path === "/api/wallet/withdraw" && method === "POST") {
       write(`POST ${path} ${request.postData()}`);
+      await wait("withdraw");
       if (state.refuse.has("withdraw")) {
         return json(route, { success: false, code: "InsufficientWithdrawableBalance", message: "يمكنك سحب 2500 نقطة فقط الآن." }, 400);
       }

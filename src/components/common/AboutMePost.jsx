@@ -1,4 +1,4 @@
-import { Suspense, lazy, useState } from "react";
+import { Suspense, lazy, useRef, useState } from "react";
 import { BookmarkPlus, EllipsisVertical, Heart, MessageSquare, Share2, Star, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -53,7 +53,9 @@ const ActionButton = ({ icon, count, label, pressed, filled = false, onClick }) 
  *
  * The same requests as before: like and unlike (optimistic, back with the API's reason when refused; a guest is asked
  * to sign in), delete (DELETE /api/posts/{id}), and the share link /profile/{userName}?post={id}, which opens this post
- * on its profile. The props are the old component's, plus `onComments` and `onDeleted`.
+ * on its profile. The props are the old component's, plus `onComments`, `onDeleted` and `focusAfterDelete` (a function
+ * giving the element that takes focus once the delete's confirm closes, since its «⋮» goes with the post: the next
+ * post in a feed, the page's h1 from the post's own sheet). The card itself can take focus (tabIndex -1, data-post).
  */
 const AboutMePost = ({
   content,
@@ -67,6 +69,7 @@ const AboutMePost = ({
   isLiked = false,
   onComments,
   onDeleted,
+  focusAfterDelete,
   className,
 }) => {
   const { t } = useTranslation();
@@ -142,9 +145,13 @@ const AboutMePost = ({
     open("share", setShareOpen);
   };
 
+  // Set once the post is deleted: the confirm then gives focus to `focusAfterDelete`'s element, not to the gone «⋮».
+  const deleted = useRef(false);
+
   const confirmDelete = () => {
     deletePost.mutate(postId, {
       onSuccess: () => {
+        deleted.current = true;
         setDeleteOpen(false);
         toast.success(t("profile.posts.deleted"));
         onDeleted?.();
@@ -163,7 +170,7 @@ const AboutMePost = ({
   const reviewCount = Number(novel?.reviewCount) || 0;
 
   return (
-    <article className={cx("flex gap-3 py-4", className)}>
+    <article data-post={postId} tabIndex={-1} className={cx("flex gap-3 py-4", className)}>
       {profile ? (
         <Anchor href={profile} tabIndex={-1} aria-hidden="true" className="relative shrink-0 self-start rounded-full hit-target">
           {avatar}
@@ -301,6 +308,7 @@ const AboutMePost = ({
           title={t("profile.posts.deleteTitle")}
           message={t("profile.posts.deleteMessage")}
           confirmLabel={t("profile.posts.deleteConfirm")}
+          returnFocusTo={() => (deleted.current ? (focusAfterDelete?.() ?? null) : null)}
         />
       )}
       <AuthRequiredModal isOpen={authOpen} onClose={() => setAuthOpen(false)} action={authAction} />

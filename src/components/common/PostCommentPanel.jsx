@@ -37,9 +37,19 @@ const SORTS = ["recent", "oldest", "mostliked"];
  *
  * `header` is shown above the comments, with `title` for the sheet (the post's own sheet, opened by ?post=: the post,
  * then its discussion); without them the title counts the comments. `showComments` false shows the header alone (the
- * post is loading or can't be shown).
+ * post is loading, can't be shown, or is by someone she blocked). `returnFocusTo` is the Sheet's (where focus goes on
+ * close when what opened it is gone: the post's own sheet after she deletes the post).
  */
-const PostCommentPanel = ({ isOpen, onClose, postId, onCommentCountChange, title, header, showComments = true }) => {
+const PostCommentPanel = ({
+  isOpen,
+  onClose,
+  postId,
+  onCommentCountChange,
+  title,
+  header,
+  showComments = true,
+  returnFocusTo,
+}) => {
   const { t } = useTranslation();
   const { data: me } = useGetLoggedInUser();
   const member = me?.id ? me : null;
@@ -229,6 +239,7 @@ const PostCommentPanel = ({ isOpen, onClose, postId, onCommentCountChange, title
         onClose={onClose}
         size="lg"
         title={sheetTitle}
+        returnFocusTo={returnFocusTo}
         footer={
           showComments && (
             <CommentComposer

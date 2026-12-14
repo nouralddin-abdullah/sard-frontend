@@ -1,4 +1,4 @@
-import { Suspense, lazy, useId, useState } from "react";
+import { Suspense, lazy, useEffect, useId, useRef, useState } from "react";
 import { Ban, MessageSquareText, SquarePen } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useGetUserPosts } from "../../hooks/post/useGetUserPosts";
@@ -43,6 +43,7 @@ const NewPostPrompt = ({ user, name, onOpen }) => {
       <Avatar src={user?.profilePhoto} name={name} size={40} decorative />
       <button
         type="button"
+        data-new-post=""
         onClick={onOpen}
         aria-haspopup="dialog"
         className="relative flex min-h-12 min-w-0 flex-1 items-center justify-between gap-2 rounded-input bg-surface-container-high ps-4 pe-3 text-start text-body-md text-on-surface-variant state-layer"
@@ -65,6 +66,7 @@ const NewPostPrompt = ({ user, name, onOpen }) => {
 const AboutMe = ({ userData, isOwnProfile = false, name, blocked = false, onUnblock, unblocking = false }) => {
   const { t } = useTranslation();
   const headingId = useId();
+  const section = useRef(null);
   const [composerOpen, setComposerOpen] = useState(false);
   const [composerOpened, setComposerOpened] = useState(false);
   const query = useGetUserPosts(userData?.id, PAGE_SIZE, { enabled: !blocked });
@@ -75,6 +77,25 @@ const AboutMe = ({ userData, isOwnProfile = false, name, blocked = false, onUnbl
     setComposerOpened(true);
     setComposerOpen(true);
   };
+
+  // After she deletes a post, focus goes to the next post (or the one before, or «اكتب منشورك…» when it was the last),
+  // not to <body> with the post's «⋮»: when the confirm closes (focusAfterDelete), and again once the post has left the
+  // list, in case the list was refreshed first and took the confirm away with the post before it could close.
+  const deletedPost = useRef(null);
+  const placeAfter = (postId) => {
+    const index = posts.findIndex((post) => post.id === postId);
+    return posts[index + 1]?.id ?? posts[index - 1]?.id ?? null;
+  };
+  const cardOrPrompt = (postId) =>
+    (postId && section.current?.querySelector(`article[data-post="${postId}"]`)) || section.current?.querySelector("[data-new-post]") || null;
+  const focusAfterDelete = (postId) => () => cardOrPrompt(placeAfter(postId));
+  const data = query.data;
+  useEffect(() => {
+    const gone = deletedPost.current;
+    if (!gone || (data?.pages ?? []).some((page) => (page.items ?? []).some((post) => post.id === gone.id))) return;
+    deletedPost.current = null;
+    cardOrPrompt(gone.next)?.focus();
+  }, [data]);
 
   let body;
   if (blocked) {
@@ -131,6 +152,10 @@ const AboutMe = ({ userData, isOwnProfile = false, name, blocked = false, onUnbl
                 likesCount={post.likesCount}
                 commentsCount={post.commentsCount}
                 isLiked={post.isLikedByCurrentUser}
+                focusAfterDelete={focusAfterDelete(post.id)}
+                onDeleted={() => {
+                  deletedPost.current = { id: post.id, next: placeAfter(post.id) };
+                }}
               />
             </li>
           ))}
@@ -149,7 +174,7 @@ const AboutMe = ({ userData, isOwnProfile = false, name, blocked = false, onUnbl
   }
 
   return (
-    <section aria-labelledby={headingId}>
+    <section ref={section} aria-labelledby={headingId}>
       <h2 id={headingId} className="sr-only">
         {t("profile.posts.heading", { name: shownName })}
       </h2>

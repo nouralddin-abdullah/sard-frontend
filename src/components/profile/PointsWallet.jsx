@@ -10,6 +10,7 @@ import WithdrawPointsModal from "./WithdrawPointsModal";
 import BalanceCard from "./wallet/BalanceCard";
 import RequestList from "./wallet/RequestList";
 import TransactionList from "./wallet/TransactionList";
+import { apiStatus } from "./wallet/wallet-format";
 
 const HISTORIES = ["transactions", "recharge", "withdraw"];
 
@@ -33,8 +34,9 @@ const PointsWallet = () => {
 
   const wallet = useGetWalletBalance();
   const transactions = useGetTransactionHistory({ enabled: Boolean(seen.transactions) });
-  const recharges = useGetRechargeHistory({ status: rechargeStatus, enabled: Boolean(seen.recharge) });
-  const withdrawals = useGetWithdrawHistory({ status: withdrawStatus, enabled: Boolean(seen.withdraw) });
+  const recharges = useGetRechargeHistory({ status: apiStatus(rechargeStatus), enabled: Boolean(seen.recharge) });
+  // «ملغى» asks for Rejected too: RequestList tells her own cancels apart.
+  const withdrawals = useGetWithdrawHistory({ status: apiStatus(withdrawStatus), enabled: Boolean(seen.withdraw) });
 
   const showHistory = (value) => {
     setHistory(value);
