@@ -7,6 +7,7 @@ import useAuthStore from "../../store/authTokenStore";
 import Button from "../../ui/Button";
 import TextField from "../../ui/TextField";
 import { errorMessage } from "../../ui/error-message";
+import { rememberSignIn } from "../../utils/recent-sign-in";
 import { takeReturnPath } from "../../utils/return-path";
 import FormAlert from "./FormAlert";
 import TermsConsent from "./TermsConsent";
@@ -91,6 +92,7 @@ export default function RegisterForm({ consented, onConsent }) {
       const token = await register.mutateAsync(formData);
       acceptTermsConsent();
       setToken(token);
+      rememberSignIn(token);
       // A page that sent the guest here (the writer pages' «ابدأ الكتابة الآن») gets her back: utils/return-path.
       navigate(takeReturnPath() ?? "/", { replace: true });
       toast.success(t("account.register.created"));

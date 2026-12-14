@@ -6,6 +6,7 @@ import useAuthStore from "../../store/authTokenStore";
 import Button from "../../ui/Button";
 import TextField from "../../ui/TextField";
 import { errorMessage } from "../../ui/error-message";
+import { rememberSignIn } from "../../utils/recent-sign-in";
 import { takeReturnPath } from "../../utils/return-path";
 import FormAlert from "./FormAlert";
 import { useFocusFirstInvalid } from "./useFocusFirstInvalid";
@@ -56,6 +57,7 @@ export default function LoginForm() {
         password: values.password,
       });
       setToken(token);
+      rememberSignIn(token);
       // A page that sent the reader to sign in (/delete-account, /settings…) gets them back.
       navigate(takeReturnPath() ?? "/", { replace: true });
     } catch {

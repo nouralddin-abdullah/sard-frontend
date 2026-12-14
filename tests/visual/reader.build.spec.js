@@ -68,8 +68,9 @@ test("the head: the worker's title, the canonical with the encoded slug and the 
   const canonical = `https://www.sardnovels.com/novel/${encodeURIComponent(NOVEL.slug)}/chapter/${NOVEL_CHAPTER.id}`;
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", canonical);
   await expect(page.locator('meta[property="og:url"]')).toHaveAttribute("content", canonical);
-  // Indexable: no robots tag of its own (as the novel page; the worker sends "index, follow").
-  await expect(page.locator('meta[name="robots"]')).toHaveCount(0);
+  // Indexable: the worker's own robots value, word for word (seo-worker.js html()).
+  await expect(page.locator('meta[name="robots"]')).toHaveCount(1);
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "index, follow, max-image-preview:large");
   await expect(page.locator("main h1")).toHaveCount(1);
 });
 
