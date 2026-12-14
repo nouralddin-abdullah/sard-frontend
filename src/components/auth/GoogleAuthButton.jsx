@@ -1,38 +1,79 @@
+import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
+import Button from "../../ui/Button";
 import { googleSignInUrl } from "../../utils/google-sign-in";
 import { rememberReturnPath } from "../../utils/return-path";
+import GoogleMark from "./GoogleMark";
+import TermsConsentSheet from "./TermsConsentSheet";
+import { acceptTermsConsent, hasTermsConsent } from "./terms-consent";
 
-// returnTo: where the reader comes back to once signed in (see utils/return-path), instead of the home page.
-export default function GoogleAuthButton({ label = "تسجيل الدخول باستخدام Google", returnTo, selectAccount = false }) {
-  const handleGoogleLogin = () => {
+/**
+ * «المتابعة مع Google» (docs/design/web-design-system.md §12, auth): a full-width outlined button with Google's mark.
+ * It sends the reader to Google's sign-in page (the authorization code flow; the API's callback signs them in and
+ * redirects to /auth/success), with a spinner while the browser leaves.
+ *
+ * - returnTo: where the reader comes back to once signed in (utils/return-path), instead of the home page.
+ * - selectAccount: Google asks which account to use, even when the browser is signed in to one (to confirm it's the
+ *   reader before deleting the account or setting its first password).
+ * - askConsent: Google may create the account, so the 13+ terms are confirmed first (TermsConsentSheet), once per
+ *   browser; `consented` when the page's own box is checked already (the sign-up form), which counts as confirming.
+ */
+const GoogleAuthButton = ({
+  label,
+  returnTo,
+  selectAccount = false,
+  askConsent = false,
+  consented = false,
+  className,
+}) => {
+  const { t } = useTranslation();
+  const [leaving, setLeaving] = useState(false);
+  const [asking, setAsking] = useState(false);
+
+  // Back from Google with the browser's back button, the page can come back from the cache as it was left.
+  useEffect(() => {
+    const shown = (event) => {
+      if (event.persisted) setLeaving(false);
+    };
+    window.addEventListener("pageshow", shown);
+    return () => window.removeEventListener("pageshow", shown);
+  }, []);
+
+  const toGoogle = () => {
     if (returnTo) rememberReturnPath(returnTo);
-    window.location.href = googleSignInUrl({ selectAccount });
+    setLeaving(true);
+    window.location.assign(googleSignInUrl({ selectAccount }));
+  };
+
+  const start = () => {
+    if (!askConsent || hasTermsConsent()) {
+      toGoogle();
+    } else if (consented) {
+      acceptTermsConsent();
+      toGoogle();
+    } else {
+      setAsking(true);
+    }
   };
 
   return (
-    <button
-      onClick={handleGoogleLogin}
-      type="button"
-      className="w-full inline-flex items-center justify-center gap-3 py-3.5 px-4 border border-gray-600/50 rounded-xl shadow-sm bg-[#2C2C2C] text-[15px] noto-sans-arabic-medium text-gray-200 hover:bg-[#1C1C1C] hover:border-gray-500 transition-all duration-200 cursor-pointer group"
-    >
-      <svg className="h-5 w-5 group-hover:scale-110 transition-transform" viewBox="0 0 24 24">
-        <path
-          fill="#4285F4"
-          d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
+    <>
+      <Button variant="outlined" fullWidth icon={GoogleMark} loading={leaving} onClick={start} className={className}>
+        {label ?? t("account.google")}
+      </Button>
+      {askConsent && (
+        <TermsConsentSheet
+          open={asking}
+          onClose={() => setAsking(false)}
+          onContinue={() => {
+            acceptTermsConsent();
+            setAsking(false);
+            toGoogle();
+          }}
         />
-        <path
-          fill="#34A853"
-          d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
-        />
-        <path
-          fill="#FBBC05"
-          d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"
-        />
-        <path
-          fill="#EA4335"
-          d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
-        />
-      </svg>
-      <span>{label}</span>
-    </button>
+      )}
+    </>
   );
-}
+};
+
+export default GoogleAuthButton;

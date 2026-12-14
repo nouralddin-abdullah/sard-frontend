@@ -72,6 +72,29 @@ const MIGRATED = [
   // early requests.
   "src/pages/novel/reader/**",
   "src/utils/chapter-early.js",
+  // Phase 4: the sign-in pages and their forms, the 13+ consent, the settings and their sections, the blocked list,
+  // and account deletion (protected-route.jsx is Phase 5A's).
+  "src/pages/auth/**",
+  "src/components/auth/AuthDivider.jsx",
+  "src/components/auth/AuthPanel.jsx",
+  "src/components/auth/AuthStatus.jsx",
+  "src/components/auth/ChangePasswordForm.jsx",
+  "src/components/auth/ForgotPaswordForm.jsx",
+  "src/components/auth/FormAlert.jsx",
+  "src/components/auth/GoogleAuthButton.jsx",
+  "src/components/auth/GoogleMark.jsx",
+  "src/components/auth/LoginForm.jsx",
+  "src/components/auth/RegisterForm.jsx",
+  "src/components/auth/TermsConsent.jsx",
+  "src/components/auth/TermsConsentSheet.jsx",
+  "src/components/auth/account-rules.js",
+  "src/components/auth/terms-consent.js",
+  "src/components/auth/useFocusFirstInvalid.js",
+  "src/components/profile/BlockedUsers.jsx",
+  "src/pages/profile/settings.jsx",
+  "src/pages/profile/settings/**",
+  "src/pages/profile/delete-account.jsx",
+  "src/pages/profile/delete-account/**",
 ];
 
 /** Where italic is part of the content (the chapter reader and editor, §6). None migrated yet. */

@@ -42,3 +42,30 @@ export const apiError = async (response, fallbackMessage) => {
   error.status = response.status;
   return error;
 };
+
+// Like apiError, for forms that put each problem under its field: `details` keeps Identity's problems (errors: [{code,
+// description}], a refused sign-up or password), ASP.NET's validation problem (errors: {Property: [messages]}) and
+// `field` (update-me's UploadFailed). A refused sign-up nests its code and message in `result` too.
+export const apiErrorWithDetails = async (response, fallbackMessage) => {
+  let body = null;
+  try {
+    body = JSON.parse(await response.text());
+  } catch {
+    // Plain text, or no body.
+  }
+  const object = body && typeof body === "object" ? body : {};
+  const result = object.result && typeof object.result === "object" ? object.result : {};
+  const errors = object.errors;
+  const validationErrors = errors && typeof errors === "object" && !Array.isArray(errors) ? errors : null;
+  const identityErrors = Array.isArray(errors) ? errors.filter((problem) => problem && typeof problem === "object") : [];
+  const firstValidationMessage = validationErrors
+    ? Object.values(validationErrors).flat().find((message) => typeof message === "string")
+    : null;
+  const code = [object.code, result.code].find((value) => typeof value === "string") ?? null;
+  const message = arabicMessage(result.message) || arabicMessage(object.message) || arabicMessage(firstValidationMessage);
+  const error = new Error(message || fallbackMessage);
+  error.code = code;
+  error.status = response.status;
+  error.details = { code, identityErrors, validationErrors, field: typeof object.field === "string" ? object.field : null };
+  return error;
+};

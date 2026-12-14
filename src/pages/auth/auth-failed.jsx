@@ -1,6 +1,13 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { CircleAlert, Ban } from "lucide-react";
+import PageMeta from "../../components/common/PageMeta";
+import AuthPanel from "../../components/auth/AuthPanel";
+import AuthStatus from "../../components/auth/AuthStatus";
 import GoogleAuthButton from "../../components/auth/GoogleAuthButton";
+import Button from "../../ui/Button";
+
+const SUPPORT_EMAIL = "support@sardnovels.com";
 
 // Google sign-in refused because a moderator suspended the account: the API sends
 // ?error=account_suspended&until=yyyy-MM-dd (UTC), or &permanent=1.
@@ -12,91 +19,60 @@ const suspensionMessage = (urlParams) => {
     : `تم إيقاف حسابك مؤقتاً حتى ${until.replace(/-/g, "/")} لمخالفته قواعد سرد. ${contact}`;
 };
 
+// What the address says went wrong (read once, as the page opens): a suspension, or Google's error and its description.
+const readFailure = () => {
+  const urlParams = new URLSearchParams(window.location.search);
+  const errorParam = urlParams.get("error");
+  if (errorParam === "account_suspended") return { suspension: suspensionMessage(urlParams), error: "" };
+  return { suspension: null, error: errorParam ? urlParams.get("error_description") || errorParam : "" };
+};
+
+/**
+ * /auth/error (docs/design/page-inventory.md Phase 4): where a failed Google sign-in lands (the API's callback adds
+ * ?error=, and for a suspended account ?until= or ?permanent=). A centered state page with the texts as they were,
+ * Google again, the email sign-in, and the support address. noindex.
+ */
 const AuthFailure = () => {
   const { t } = useTranslation();
-  const [error, setError] = useState("");
-  const [suspension, setSuspension] = useState(null);
-
-  useEffect(() => {
-    // Get error details from URL parameters if available
-    const urlParams = new URLSearchParams(window.location.search);
-    const errorParam = urlParams.get("error");
-    const errorDescription = urlParams.get("error_description");
-
-    if (errorParam === "account_suspended") {
-      setSuspension(suspensionMessage(urlParams));
-    } else if (errorParam) {
-      setError(errorDescription || errorParam);
-    }
-  }, []);
+  const [{ suspension, error }] = useState(readFailure);
 
   return (
-    <div
-      className="min-h-screen flex items-center justify-center"
-      style={{ backgroundColor: "#2c2c2c" }}
-    >
-      <div className="max-w-md w-full mx-4">
-        <div
-          className="rounded-lg p-8 text-center shadow-2xl"
-          style={{ backgroundColor: "#3c3c3c" }}
+    <>
+      <PageMeta title={t("account.failure.metaTitle")} robots="noindex" />
+      <AuthPanel>
+        <AuthStatus
+          icon={suspension ? Ban : CircleAlert}
+          title={suspension ? "تم إيقاف حسابك" : t("auth.failure.title")}
+          actions={
+            <>
+              <GoogleAuthButton askConsent />
+              <Button variant="text" fullWidth href="/login">
+                {t("account.failure.signInWithEmail")}
+              </Button>
+            </>
+          }
         >
-          {/* Error Icon */}
-          <div className="mx-auto w-16 h-16 mb-6 bg-red-500 rounded-full flex items-center justify-center">
-            <svg
-              className="w-8 h-8 text-white"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M6 18L18 6M6 6l12 12"
-              />
-            </svg>
-          </div>
-
-          {/* Error Message */}
-          <h1 className="text-2xl font-bold text-white mb-4">
-            {suspension ? "تم إيقاف حسابك" : t("auth.failure.title")}
-          </h1>
-
-          <p className="text-gray-300 mb-6">{suspension || t("auth.failure.message")}</p>
-
-          {/* Error Details */}
+          <p>{suspension || t("auth.failure.message")}</p>
           {error && (
-            <div
-              className="mb-6 p-4 rounded-lg text-sm text-left"
-              style={{ backgroundColor: "#2c2c2c" }}
-            >
-              <p className="text-red-400 font-medium mb-1">
-                {t("auth.failure.errorDetails")}
+            <div className="rounded-input bg-surface-container-high p-3 text-start text-body-sm">
+              <p className="text-label-md text-on-surface">{t("auth.failure.errorDetails")}</p>
+              <p dir="auto" className="mt-1 break-words text-on-surface-variant">
+                {error}
               </p>
-              <p className="text-gray-300">{error}</p>
             </div>
           )}
-
-          {/* Action Buttons */}
-          <div className="space-y-3">
-            <GoogleAuthButton />
-          </div>
-
-          {/* Help Text */}
-          <div className="mt-6 pt-6 border-t border-gray-600">
-            <p className="text-gray-400 text-sm">
-              {t("auth.failure.stillTrouble")}
-              <a
-                href="/contact"
-                className="text-red-400 hover:text-red-300 ml-1 underline"
-              >
-                {t("auth.failure.contactSupport")}
-              </a>
-            </p>
-          </div>
-        </div>
-      </div>
-    </div>
+        </AuthStatus>
+        <p className="mt-6 text-center text-body-sm text-on-surface-variant">
+          {t("auth.failure.stillTrouble")}{" "}
+          <a
+            href={`mailto:${SUPPORT_EMAIL}`}
+            className="relative font-bold text-accent-text underline-offset-4 hover:underline hit-target"
+          >
+            {t("auth.failure.contactSupport")}
+          </a>
+        </p>
+      </AuthPanel>
+    </>
   );
 };
 

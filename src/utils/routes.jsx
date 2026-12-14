@@ -78,37 +78,31 @@ const routes = [
   {
     url: "/login",
     layout: "auth",
-    legacy: true,
     component: <LoginPage />,
   },
   {
     url: "/register",
     layout: "auth",
-    legacy: true,
     component: <RegisterPage />,
   },
   {
     url: "/forgot-password",
     layout: "auth",
-    legacy: true,
     component: <ForgotPasswordPage />,
   },
   {
     url: "/change-password",
     layout: "auth",
-    legacy: true,
     component: <ChangePasswordPage />,
   },
   {
     url: "/auth/success",
     layout: "auth",
-    legacy: true,
     component: <AuthSuccess />,
   },
   {
     url: "/auth/error",
     layout: "auth",
-    legacy: true,
     component: <AuthFailure />,
   },
 
@@ -176,14 +170,12 @@ const routes = [
   {
     url: "/settings",
     layout: "standard",
-    legacy: true,
     component: <SettingsPage />,
   },
   // Account deletion: what it does, and the form for a signed-in member. Google Play lists this URL.
   {
     url: "/delete-account",
     layout: "standard",
-    legacy: true,
     component: <DeleteAccountPage />,
   },
   // The legal pages, public: Google Play, the Google sign-in consent screen and the app link them. The texts are the

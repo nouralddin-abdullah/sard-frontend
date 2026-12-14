@@ -16,13 +16,23 @@ export const rememberReturnPath = (path) => {
   }
 };
 
-// The remembered path (once: it is forgotten here), or null.
-export const takeReturnPath = () => {
+// The remembered path, kept: for a page that reads it while rendering (React may render twice), then takes it.
+export const peekReturnPath = () => {
   try {
     const saved = JSON.parse(sessionStorage.getItem(KEY) ?? "null");
-    sessionStorage.removeItem(KEY);
     return saved && ALLOWED.has(saved.path) && Date.now() - saved.at < MAX_AGE_MS ? saved.path : null;
   } catch {
     return null;
   }
+};
+
+// The remembered path (once: it is forgotten here), or null.
+export const takeReturnPath = () => {
+  const path = peekReturnPath();
+  try {
+    sessionStorage.removeItem(KEY);
+  } catch {
+    // Storage is off: nothing was remembered.
+  }
+  return path;
 };

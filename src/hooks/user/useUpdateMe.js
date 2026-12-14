@@ -2,47 +2,44 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { BASE_URL } from "../../constants/base-url";
 import Cookies from "js-cookie";
 import { TOKEN_KEY } from "../../constants/token-key";
+import { apiErrorWithDetails } from "../../utils/api-error";
 
+// PATCH /api/User/update-me: the text fields in the query string, the pictures (ProfilePhoto, ProfileBanner) in the
+// form; a field left out stays as it is, one sent empty clears it (the bio, the links). 200 { success, message,
+// profile }. A refusal is 400 { success: false, code, message } (UserNameTaken, ReservedUserName, InvalidUserName,
+// UploadFailed with `field`…) or the validation problem (errors by property); the error carries them (details), with
+// the API's Arabic message.
 const updateMe = async (formData) => {
   const token = Cookies.get(TOKEN_KEY);
 
-  try {
-    // Build query parameters from FormData text fields
-    const queryParams = new URLSearchParams();
-    const fileFields = new FormData();
-    let hasFiles = false;
+  const queryParams = new URLSearchParams();
+  const fileFields = new FormData();
+  let hasFiles = false;
 
-    for (const [key, value] of formData.entries()) {
-      // Check if it's a file (ProfilePhoto or ProfileBanner)
-      if (value instanceof File) {
-        fileFields.append(key, value);
-        hasFiles = true;
-      } else {
-        // Text fields go to query params
-        queryParams.append(key, value);
-      }
+  for (const [key, value] of formData.entries()) {
+    if (value instanceof File) {
+      fileFields.append(key, value);
+      hasFiles = true;
+    } else {
+      queryParams.append(key, value);
     }
-
-    const url = `${BASE_URL}/api/User/update-me${queryParams.toString() ? `?${queryParams.toString()}` : ""}`;
-
-    const response = await fetch(url, {
-      method: "PATCH",
-      body: hasFiles ? fileFields : undefined,
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
-    });
-
-    if (!response.ok) {
-      throw new Error("Failed to update profile");
-    }
-
-    const data = await response.json();
-    return data;
-  } catch (error) {
-    console.error(error);
-    throw error;
   }
+
+  const url = `${BASE_URL}/api/User/update-me${queryParams.toString() ? `?${queryParams.toString()}` : ""}`;
+
+  const response = await fetch(url, {
+    method: "PATCH",
+    body: hasFiles ? fileFields : undefined,
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  });
+
+  if (!response.ok) {
+    throw await apiErrorWithDetails(response, "تعذّر تحديث الملف الشخصي");
+  }
+
+  return response.json().catch(() => ({}));
 };
 
 export const useUpdateMe = () => {

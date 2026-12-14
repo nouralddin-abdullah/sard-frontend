@@ -1,141 +1,157 @@
-import { useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
+import { MailCheck } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { Mail, ArrowRight } from "lucide-react";
 import { useForgotPassword } from "../../hooks/auth/useForgotPassword";
+import Button from "../../ui/Button";
+import TextField from "../../ui/TextField";
+import { errorMessage } from "../../ui/error-message";
+import AuthPanel from "./AuthPanel";
+import AuthStatus from "./AuthStatus";
+import FormAlert from "./FormAlert";
+import { emailIssue, issueMessage } from "./account-rules";
+import { useFocusFirstInvalid } from "./useFocusFirstInvalid";
 
+const SUPPORT_EMAIL = "support@sardnovels.com";
+
+/** An address, left to right, that may break after its «@» and before its dots only (never in a word). */
+const BreakableEmail = ({ email }) => (
+  <bdi dir="ltr">
+    {email.split(/([@.])/).map((part, index) =>
+      part === "@" ? (
+        <Fragment key={index}>
+          @<wbr />
+        </Fragment>
+      ) : part === "." ? (
+        <Fragment key={index}>
+          <wbr />.
+        </Fragment>
+      ) : (
+        part
+      )
+    )}
+  </bdi>
+);
+
+/**
+ * «نسيت كلمة المرور؟» (POST /api/identity/forget-password), as the app's screen: the address of her account, then
+ * «تحقق من بريدك», which says the link went to it if an account uses it (the API answers the same either way) and is
+ * valid for a day, with «العودة لتسجيل الدخول», «استخدام بريد آخر» (back to the form, the address kept) and «مراسلة
+ * الدعم». Accounts made with Google set their first password this way too.
+ */
 export default function ForgotPasswordForm() {
   const { t } = useTranslation();
+  const form = useRef(null);
+  const emailField = useRef(null);
+  const forgot = useForgotPassword();
+  const [email, setEmail] = useState("");
+  const [sentTo, setSentTo] = useState(null);
+  const [submitted, setSubmitted] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  // «استخدام بريد آخر» brings the form back with the address in it, and focus there.
+  const [backToForm, setBackToForm] = useState(0);
+  useFocusFirstInvalid(form, attempt);
+  useEffect(() => {
+    if (backToForm) emailField.current?.focus();
+  }, [backToForm]);
 
-  const {
-    mutateAsync: forgotPassword,
-    isSuccess,
-    isPending,
-    isError,
-    error,
-  } = useForgotPassword();
+  const issue = emailIssue(email);
 
-  const [formFields, setFormFields] = useState({
-    email: "",
-  });
-
-  const [errors, setErrors] = useState({
-    email: "",
-  });
-
-  const handleChange = (e) => {
-    setFormFields({
-      ...formFields,
-      [e.target.name]: e.target.value,
-    });
-
-    // Clear error when user starts typing
-    if (errors[e.target.name]) {
-      setErrors((prev) => ({
-        ...prev,
-        [e.target.name]: "",
-      }));
+  const submit = async (event) => {
+    event.preventDefault();
+    if (forgot.isPending) return;
+    setSubmitted(true);
+    if (issue) {
+      setAttempt((count) => count + 1);
+      return;
     }
-  };
-
-  const validateFields = () => {
-    let isValid = true;
-    const newErrors = { email: "" };
-
-    // Email validation
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!formFields.email.trim()) {
-      isValid = false;
-      newErrors.email = t("auth.validation.emailRequired");
-    } else if (!emailRegex.test(formFields.email.trim())) {
-      isValid = false;
-      newErrors.email = t("auth.validation.emailInvalid");
-    }
-
-    setErrors(newErrors);
-    return isValid;
-  };
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-
-    if (!validateFields()) return;
-
     try {
-      await forgotPassword({ email: formFields.email.trim() });
-    } catch (error) {
-      console.error(error);
+      await forgot.mutateAsync({ email: email.trim() });
+      setSentTo(email.trim());
+    } catch {
+      // Said by the banner.
     }
   };
 
-  if (isSuccess) {
+  if (sentTo) {
     return (
-      <div className="text-center py-8">
-        <div className="mb-6">
-          <div className="mx-auto w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mb-4">
-            <Mail className="h-8 w-8 text-green-600" />
-          </div>
-          <h3 className="text-xl text-white mb-2 noto-sans-arabic-bold">
-            {t("auth.forgotPassword.resetLinkSent")}
-          </h3>
-        </div>
-      </div>
+      <AuthPanel>
+        <AuthStatus
+          focus
+          icon={MailCheck}
+          title={t("account.forgot.sentTitle")}
+          actions={
+            <>
+              <Button href="/login" fullWidth>
+                {t("account.forgot.backToSignIn")}
+              </Button>
+              <Button
+                variant="text"
+                fullWidth
+                onClick={() => {
+                  forgot.reset();
+                  setSubmitted(false);
+                  setSentTo(null);
+                  setBackToForm((count) => count + 1);
+                }}
+              >
+                {t("account.forgot.useAnotherEmail")}
+              </Button>
+            </>
+          }
+        >
+          <p className="text-body-lg font-bold text-on-surface">
+            <BreakableEmail email={sentTo} />
+          </p>
+          <p>{t("account.forgot.sentMessage")}</p>
+          <p className="text-body-sm">{t("account.forgot.spamHint")}</p>
+          <p>
+            <a
+              href={`mailto:${SUPPORT_EMAIL}`}
+              className="relative text-label-lg text-accent-text underline-offset-4 hover:underline hit-target"
+            >
+              {t("account.forgot.contactSupport")}
+            </a>
+          </p>
+        </AuthStatus>
+      </AuthPanel>
     );
   }
 
   return (
-    <form onSubmit={handleSubmit}>
-      <div className="space-y-6">
-        {/* Email Field */}
-        <div>
-          <label
-            htmlFor="email"
-            className="block text-sm text-gray-300 mb-2 noto-sans-arabic-bold"
-          >
-            {t("auth.forgotPassword.email")}
-          </label>
-          <div className="relative">
-            <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-              <Mail className="h-5 w-5 text-gray-500" />
-            </div>
-            <input
-              id="email"
-              name="email"
-              type="email"
-              value={formFields.email}
-              onChange={handleChange}
-              className="w-full pl-10 pr-4 py-3 bg-gray-800 border border-gray-600 rounded-lg text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 noto-sans-arabic-medium"
-              placeholder={t("auth.forgotPassword.emailPlaceholder")}
-            />
-          </div>
-          {errors.email && <p className="text-red-600 my-3 noto-sans-arabic-medium">{errors.email}</p>}
-        </div>
-
-        {isError && (
-          <p className="text-red-600 my-3 noto-sans-arabic-medium">{error?.message}</p>
-        )}
-
-        {/* Submit Button */}
-        <button
-          type="submit"
-          disabled={isPending}
-          className="w-full flex items-center justify-center py-3 px-4 border border-transparent rounded-lg shadow-sm text-sm text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200 group noto-sans-arabic-bold"
-          style={{
-            backgroundColor: isPending ? "#4F46E5" : "#2563EB",
+    <AuthPanel
+      title={t("account.forgot.title")}
+      subtitle={t("account.forgot.subtitle")}
+      footer={
+        <Button variant="link" href="/login">
+          {t("account.forgot.backToSignIn")}
+        </Button>
+      }
+    >
+      <form ref={form} onSubmit={submit} noValidate className="flex flex-col gap-4">
+        <TextField
+          ref={emailField}
+          id="email"
+          name="email"
+          type="email"
+          label={t("auth.register.email")}
+          value={email}
+          onChange={(event) => {
+            setEmail(event.target.value);
+            if (forgot.isError) forgot.reset();
           }}
-        >
-          {isPending ? (
-            <div className="flex items-center">
-              <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
-              {t("auth.forgotPassword.sendingResetLink")}
-            </div>
-          ) : (
-            <div className="flex items-center">
-              {t("auth.forgotPassword.sendResetLink")}
-              <ArrowRight className="ml-2 h-4 w-4 group-hover:translate-x-1 transition-transform" />
-            </div>
-          )}
-        </button>
-      </div>
-    </form>
+          error={submitted ? issueMessage(t, "email", issue) : undefined}
+          autoComplete="email"
+          autoCapitalize="none"
+          spellCheck={false}
+          dir="ltr"
+          enterKeyHint="send"
+        />
+        {forgot.isError && <FormAlert>{errorMessage(forgot.error) ?? t("auth.forgotPassword.sendFailed")}</FormAlert>}
+        <Button type="submit" fullWidth loading={forgot.isPending} className="mt-2">
+          {t("account.forgot.submit")}
+        </Button>
+        <p className="text-center text-body-sm text-on-surface-variant">{t("account.forgot.googleNote")}</p>
+      </form>
+    </AuthPanel>
   );
 }

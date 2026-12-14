@@ -6,6 +6,7 @@ import { BASE_URL } from "../../constants/base-url";
 import { TOKEN_KEY } from "../../constants/token-key";
 import { useGetLoggedInUser } from "../../hooks/user/useGetLoggedInUser";
 import { useGetUnreadCount } from "../../hooks/notification/useGetUnreadCount";
+import { forgetTermsConsent } from "../../components/auth/terms-consent";
 import useAuthStore from "../../store/authTokenStore";
 import { LOGIN_PATH } from "./nav";
 
@@ -32,6 +33,8 @@ export const useSession = () => {
   const signOut = useCallback(() => {
     Cookies.remove(TOKEN_KEY);
     deleteToken();
+    // The next person on this computer confirms the 13+ terms again before a Google sign-in (as the app forgets it).
+    forgetTermsConsent();
     queryClient.clear();
     navigate(LOGIN_PATH);
     window.location.reload();

@@ -1,0 +1,131 @@
+import { useEffect, useId, useRef, useState } from "react";
+import { Camera, CircleAlert, ImagePlus, Image as ImageIcon } from "lucide-react";
+import { Trans, useTranslation } from "react-i18next";
+import Avatar from "../../../ui/Avatar";
+import Button from "../../../ui/Button";
+import Icon from "../../../ui/Icon";
+import { IMAGE_TYPES, imageIssue, megabytes } from "./profile-form";
+
+/** A chosen file as an object URL for its preview, released when the file changes or the form goes. */
+const usePreview = (file) => {
+  const [url, setUrl] = useState(null);
+  useEffect(() => {
+    if (!file) {
+      setUrl(null);
+      return undefined;
+    }
+    const next = URL.createObjectURL(file);
+    setUrl(next);
+    return () => URL.revokeObjectURL(next);
+  }, [file]);
+  return url;
+};
+
+/**
+ * The profile's pictures in the settings: the banner (3:1) with the avatar (96) over its edge, as the profile page
+ * shows them, and a button for each that opens the file picker. A new picture shows at once and is sent with «حفظ
+ * التعديلات»; one that isn't JPEG, PNG or WebP, or is over 5 MB, is refused here with the reason under the buttons
+ * (`error`: the server's reason for an upload it refused).
+ */
+const ProfilePictures = ({ user, name, photo, banner, onPhoto, onBanner, errors = {} }) => {
+  const { t } = useTranslation();
+  const photoInput = useRef(null);
+  const bannerInput = useRef(null);
+  const messageId = useId();
+  const [refused, setRefused] = useState({});
+  const photoPreview = usePreview(photo);
+  const bannerPreview = usePreview(banner);
+  const photoSrc = photoPreview ?? user.profilePhoto ?? null;
+  const bannerSrc = bannerPreview ?? user.profileBanner ?? null;
+
+  const pick = (kind, onPick) => (event) => {
+    const file = event.target.files?.[0];
+    // The same file can be picked again after a refusal.
+    event.target.value = "";
+    if (!file) return;
+    const issue = imageIssue(file);
+    setRefused((current) => ({
+      ...current,
+      [kind]:
+        issue === "type"
+          ? t("account.settings.profile.imageType")
+          : issue === "size"
+            ? t("account.settings.profile.imageSize", { size: megabytes(file.size) })
+            : null,
+    }));
+    if (!issue) onPick(file);
+  };
+
+  const messages = [refused.photo ?? errors.profilePhoto, refused.banner ?? errors.profileBanner].filter(Boolean);
+
+  return (
+    <div className="flex flex-col">
+      <div className="relative aspect-[3/1] overflow-hidden rounded-card bg-surface-container-high image-frame sm:aspect-[4/1]">
+        {bannerSrc ? (
+          <img src={bannerSrc} alt="" className="size-full object-cover" />
+        ) : (
+          <span className="flex size-full items-center justify-center">
+            <Icon icon={ImageIcon} size={28} className="text-on-surface-variant" />
+          </span>
+        )}
+      </div>
+      <div className="-mt-10 flex items-end gap-4 ps-4">
+        <span className="rounded-full bg-surface-container p-1">
+          <Avatar src={photoSrc} name={name} size={96} decorative />
+        </span>
+      </div>
+
+      <div className="mt-3 flex flex-wrap gap-2">
+        <Button
+          variant="outlined"
+          size="compact"
+          icon={Camera}
+          onClick={() => photoInput.current?.click()}
+          aria-describedby={messageId}
+        >
+          {photoSrc ? t("account.settings.profile.changePhoto") : t("account.settings.profile.addPhoto")}
+        </Button>
+        <Button
+          variant="outlined"
+          size="compact"
+          icon={ImagePlus}
+          onClick={() => bannerInput.current?.click()}
+          aria-describedby={messageId}
+        >
+          {bannerSrc ? t("account.settings.profile.changeBanner") : t("account.settings.profile.addBanner")}
+        </Button>
+      </div>
+      <input
+        ref={photoInput}
+        id="profile-photo-input"
+        type="file"
+        accept={IMAGE_TYPES.join(",")}
+        hidden
+        onChange={pick("photo", onPhoto)}
+      />
+      <input
+        ref={bannerInput}
+        id="profile-banner-input"
+        type="file"
+        accept={IMAGE_TYPES.join(",")}
+        hidden
+        onChange={pick("banner", onBanner)}
+      />
+      <div id={messageId} className="mt-2 flex flex-col gap-1 text-body-sm">
+        {messages.map((message) => (
+          <p key={message} role="alert" className="flex items-start gap-1 text-error">
+            <Icon icon={CircleAlert} size={16} className="mt-0.5" />
+            <span>{message}</span>
+          </p>
+        ))}
+        {(photo || banner) && <p className="text-on-surface">{t("account.settings.profile.newPicture")}</p>}
+        <p className="text-on-surface-variant">
+          {t("account.settings.profile.imageHint")}{" "}
+          <Trans i18nKey="account.settings.profile.photoHint" components={{ size: <bdi dir="ltr" /> }} />
+        </p>
+      </div>
+    </div>
+  );
+};
+
+export default ProfilePictures;

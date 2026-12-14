@@ -207,6 +207,8 @@ test.describe("«ابدأ الكتابة الآن»", () => {
     await page.locator("#displayName").fill("كاتبة جديدة");
     await page.locator("#password").fill("secret123");
     await page.locator("#confirmPassword").fill("secret123");
+    // Phase 4: the sign-up form's 13+ consent.
+    await page.getByRole("checkbox", { name: /عمري 13/ }).check();
     await page.locator('form button[type="submit"]').click();
     await expect(page).toHaveURL(new RegExp(`${STUDIO}$`));
     await studioShown(page);
