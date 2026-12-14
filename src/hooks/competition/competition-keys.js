@@ -1,5 +1,5 @@
 // The cache keys the competition hooks use, and what a join refreshes. Plain data, so the unit tests read the same
-// rule as the hook (competition-keys.test.js).
+// rule as the hook (src/pages/contests/competition/competition-state.test.js, «a join refreshes only…»).
 
 /**
  * The queries a join changes, by their keys (each one prefix-matched, never every query in the cache): her eligible

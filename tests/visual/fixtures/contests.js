@@ -76,21 +76,30 @@ const WINNERS = ENTRIES.slice(0, 3).map((entry, index) => ({
 
 /**
  * The competition in each state the backend gives (README «Competitions: the status follows the schedule», #42):
- * upcoming, open (canJoin), open but inactive (canJoin false), judging, ended without entries (production), and ended
- * and finalized with winners.
+ * upcoming, open (canJoin), open but inactive (canJoin false), judging (past its results date, before it, and with
+ * nobody in it), ended without entries (production), and ended and finalized with winners.
  */
 export const COMPETITIONS = {
   upcoming: { ...BASE, status: "Upcoming", canJoin: false, participantCount: 0 },
   open: { ...BASE, status: "Participation", canJoin: true, participantCount: ENTRIES.length },
   openEmpty: { ...BASE, status: "Participation", canJoin: true, participantCount: 0 },
   paused: { ...BASE, status: "Participation", isActive: false, canJoin: false, participantCount: ENTRIES.length },
+  // Judging past its results date (the backend keeps it Judging until an admin finalizes it), and before it.
   judging: { ...BASE, status: "Judging", canJoin: false, participantCount: ENTRIES.length },
+  judgingAhead: {
+    ...BASE,
+    status: "Judging",
+    canJoin: false,
+    participantCount: ENTRIES.length,
+    resultsDate: new Date(Date.UTC(new Date().getUTCFullYear() + 1, 2, 15, 12)).toISOString().replace("Z", ""),
+  },
+  judgingEmpty: { ...BASE, status: "Judging", canJoin: false, participantCount: 0 },
   ended: { ...BASE },
   endedWinners: { ...BASE, participantCount: ENTRIES.length, winners: WINNERS },
 };
 
-/** Whether the state has entries (every state but upcoming, openEmpty and ended, as production's has none). */
-const hasEntries = (key) => !["upcoming", "openEmpty", "ended"].includes(key);
+/** Whether the state has entries (every state but upcoming, openEmpty, judgingEmpty and ended, as production's has none). */
+const hasEntries = (key) => !["upcoming", "openEmpty", "judgingEmpty", "ended"].includes(key);
 
 /** Her novels that meet the rules: two that can join, one already in. */
 export const ELIGIBLE = [

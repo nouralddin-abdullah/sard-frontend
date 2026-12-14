@@ -28,7 +28,8 @@ export const STEPS = [
     number: "01",
     title: "ما هي ويكبيديا سرد؟",
     text: "موسوعة تفاعلية لروايتك تتيح لك إنشاء وتوثيق الشخصيات والأماكن والأشياء والفصائل والمزيد. امنح قراءك عالماً متكاملاً يستكشفونه",
-    media: { kind: "mask", src: step1Image, width: 779, height: 420, alt: "ما هي ويكبيديا سرد؟" },
+    // Cropped to the lettering (427×295; it was 779×420 with empty space under it, so it sat high in its card).
+    media: { kind: "mask", src: step1Image, width: 427, height: 295, alt: "ما هي ويكبيديا سرد؟" },
   },
   {
     number: "02",

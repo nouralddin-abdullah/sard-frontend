@@ -117,7 +117,12 @@ const ImSpecialContestPage = () => {
           competitionName={competition.name}
         />
       )}
-      <AuthRequiredModal isOpen={signInOpen} onClose={() => setSignInOpen(false)} action={t("contest.sheet.signIn")} />
+      <AuthRequiredModal
+        isOpen={signInOpen}
+        onClose={() => setSignInOpen(false)}
+        action={t("contest.sheet.signIn")}
+        returnTo={PATH}
+      />
     </>
   );
 };

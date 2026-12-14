@@ -42,9 +42,72 @@ export const joinState = (competition) => {
 /** Whether the page offers to join (the hero's button, the entries' «كن أول مشارك!»). */
 export const canJoinNow = (competition) => joinState(competition) === "join";
 
-/** The schedule row that is happening now: participation while open, judging, the results once it ended; none before. */
+/**
+ * The schedule row that is happening now: participation while open, judging while judged; none before it opens, and
+ * none once it has ended (its results date is behind it, not "now").
+ */
 export const currentPhase = (competition) =>
-  ({ open: "participation", judging: "judging", ended: "results" })[competitionState(competition)] ?? null;
+  ({ open: "participation", judging: "judging" })[competitionState(competition)] ?? null;
+
+/** Whether the competition no longer takes entries and is past them: being judged, or ended. */
+export const isClosed = (competition) => ["judging", "ended"].includes(competitionState(competition));
+
+/** How many novels joined (the API's participantCount; 0 when it is missing). */
+const participants = (competition) => Math.max(0, Number(competition?.participantCount) || 0);
+
+/** A date as a time in ms, or null (no date, .NET's empty date, or not a date). */
+const timeOf = (value) => {
+  if (!value || String(value).startsWith("0001-01-01")) return null;
+  const text = String(value);
+  const time = Date.parse(/[zZ]|[+-]\d\d:\d\d$/.test(text) ? text : `${text}Z`);
+  return Number.isFinite(time) ? time : null;
+};
+
+/**
+ * What the hero says under the name, by state: the participant count (at 0 «لا مشاركين بعد» only while it can still
+ * change: upcoming or open; once closed only a real count), and «اربح حتى» the total prize only while there is still a
+ * prize to win (upcoming or open).
+ */
+export const heroFacts = (competition) => {
+  const count = participants(competition);
+  const closed = isClosed(competition);
+  return {
+    participants: closed && count === 0 ? null : count,
+    winUpTo: !closed && Number(competition?.totalPrize) > 0 ? Number(competition.totalPrize) : null,
+  };
+};
+
+/**
+ * The line instead of the join button, as { key, date }: `key` names the sentence (contest.joinState.*), `date` the day
+ * it mentions, if any. Upcoming: when it opens. Paused: not open now. Judging: nobody joined; or the results on their
+ * day while that is ahead, «قريبًا» once it has passed (the backend keeps a competition in Judging past its results date
+ * until an admin finalizes it) or when there is none. Ended: with its winners, without entries, or simply ended. Null
+ * while it takes entries (the button) or for an unknown status.
+ */
+export const joinNote = (competition, now = Date.now()) => {
+  const state = joinState(competition);
+  if (state === "soon") {
+    const opens = timeOf(competition.participationStartDate);
+    return opens ? { key: "soon", date: competition.participationStartDate } : { key: "soonNoDate", date: null };
+  }
+  if (state === "paused") return { key: "paused", date: null };
+  if (state === "judging") {
+    if (participants(competition) === 0) return { key: "judgingNoEntries", date: null };
+    const results = timeOf(competition.resultsDate);
+    return results !== null && results > now ? { key: "judging", date: competition.resultsDate } : { key: "judgingSoon", date: null };
+  }
+  if (state === "ended") {
+    if (Array.isArray(competition.winners) && competition.winners.length) return { key: "endedWinners", date: null };
+    return participants(competition) === 0 ? { key: "endedNoEntries", date: null } : { key: "ended", date: null };
+  }
+  return null;
+};
+
+/**
+ * What the entries say when there are none: "notYet" (upcoming or open: «لا مشاركات بعد», they will come) or "none"
+ * (judging or ended: nobody joined, and nobody will).
+ */
+export const emptyEntries = (competition) => (isClosed(competition) ? "none" : "notYet");
 
 /** A date the API sent, or null: .NET's empty date ("0001-01-01…") is no date. */
 const dateOrNull = (value) => (value && !String(value).startsWith("0001-01-01") ? value : null);

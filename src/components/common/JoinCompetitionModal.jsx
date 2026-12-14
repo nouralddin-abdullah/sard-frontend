@@ -126,6 +126,13 @@ const JoinCompetitionModal = ({ isOpen, onClose, competitionId, competitionName 
     }
   }, [choosingNow]);
 
+  // After joining, focus goes to «إغلاق», which replaced the buttons she pressed (it would otherwise drop to the page).
+  // A refusal leaves it on «انضم للمسابقة», which stays focusable while the request runs (keepFocus).
+  const closeButton = useRef(null);
+  useEffect(() => {
+    if (joined) closeButton.current?.focus();
+  }, [joined]);
+
   const submit = async () => {
     if (submitting.current || !choice) return;
     submitting.current = true;
@@ -216,7 +223,7 @@ const JoinCompetitionModal = ({ isOpen, onClose, competitionId, competitionName 
   }
 
   const footer = joined ? (
-    <Button variant="primary" onClick={onClose}>
+    <Button ref={closeButton} variant="primary" onClick={onClose}>
       {t("ui.close")}
     </Button>
   ) : choosing ? (
@@ -224,7 +231,7 @@ const JoinCompetitionModal = ({ isOpen, onClose, competitionId, competitionName 
       <Button variant="text" onClick={onClose} disabled={busy}>
         {t("ui.cancel")}
       </Button>
-      <Button variant="primary" onClick={submit} loading={busy} disabled={!choice && !busy}>
+      <Button variant="primary" onClick={submit} loading={busy} keepFocus disabled={!choice && !busy}>
         {t("contest.sheet.submit")}
       </Button>
     </>

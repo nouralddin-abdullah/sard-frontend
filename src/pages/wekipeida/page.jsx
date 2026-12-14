@@ -18,13 +18,14 @@ import { CLOSING, HERO, META, STEPS } from "./content";
 const StepMedia = ({ media, label }) => {
   const reduced = useMediaQuery(REDUCED_MOTION);
   if (media.kind === "mask") {
-    // White lettering made for the old brown page: drawn in the text colour through it, so it reads in both themes.
+    // White lettering made for the old brown page: drawn in the text colour through it, so it reads in both themes,
+    // centred in its card.
     return (
-      <div className="rounded-card bg-surface-container p-6 lg:p-10">
+      <div className="flex min-h-48 items-center justify-center rounded-card bg-surface-container p-6 lg:min-h-64 lg:p-10">
         <div
           role="img"
           aria-label={media.alt}
-          className="mx-auto w-full max-w-md bg-on-surface"
+          className="w-full max-w-60 bg-on-surface lg:max-w-72"
           style={{
             aspectRatio: `${media.width} / ${media.height}`,
             maskImage: `url("${media.src}")`,
@@ -109,7 +110,7 @@ const GuideStep = ({ step, index }) => {
  * longer its own full-screen scroll-snap box, its Markazi type, copper and brown). The hero (the h1 «مرحباً بك في
  * ويكبيديا سرد», its line, «ابدأ الدليل» down to the first step), the four steps with their pictures and videos, and «أنت
  * جاهز الآن» (now an h2: one h1 per page) with «ابدأ استكشاف ويكبيديا»: a link to the writer studio, which asks a
- * guest to sign in first, as before. The head tags are as before.
+ * guest to sign in first, as before, and brings her to the studio once she has. The head tags are as before.
  */
 const WekipeidaTutorial = () => {
   const [signInOpen, setSignInOpen] = useState(false);
@@ -164,7 +165,12 @@ const WekipeidaTutorial = () => {
           </div>
         </Container>
       </div>
-      <AuthRequiredModal isOpen={signInOpen} onClose={() => setSignInOpen(false)} action={CLOSING.signIn} />
+      <AuthRequiredModal
+        isOpen={signInOpen}
+        onClose={() => setSignInOpen(false)}
+        action={CLOSING.signIn}
+        returnTo={STUDIO_PATH}
+      />
     </>
   );
 };

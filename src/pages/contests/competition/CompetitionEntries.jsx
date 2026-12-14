@@ -12,9 +12,10 @@ import Skeleton from "../../../ui/Skeleton";
 import SkeletonRegion from "../../../ui/SkeletonRegion";
 import CoverGrid from "../../../ui/novel/CoverGrid";
 import NovelTile from "../../../ui/novel/NovelTile";
-import RankedItem from "../../../ui/novel/RankedItem";
+import EntryRow from "./EntryRow";
 import EntryStats from "./EntryStats";
-import { entryRank, flattenEntries } from "./competition-state";
+import StatsLegend from "./StatsLegend";
+import { emptyEntries, entryRank, flattenEntries } from "./competition-state";
 
 const SORTS = ["top", "newest"];
 const PAGE_SIZE = 20;
@@ -54,10 +55,12 @@ const GridSkeleton = () => (
 
 /**
  * «المشاركات»: every novel in the competition (GET /api/competition/{id}/novels), in either order, as before: «الأكثر
- * نقاطاً» as the ranking (RankedItem rows: rank by weight, the cover, title, author, points and views since joining) and
- * «الأحدث» as a CoverGrid of the novels (NovelTile, the author under the title). Each is a real link to the novel. The
- * order is in-page state (no new URL parameter); each order keeps its own loaded pages, 20 at a time with «عرض المزيد».
- * A failure says so with a retry, never "no entries"; none yet invites her to be the first while it takes entries.
+ * نقاطاً» as the ranking (EntryRow: rank by weight, the cover, the title, the author's name linking to her profile, the
+ * points and the views since joining, which a legend names) and «الأحدث» as a CoverGrid of the novels (NovelTile, the
+ * author under the title). Each is a real link to the novel. The order is in-page state (no new URL parameter); each
+ * order keeps its own loaded pages, 20 at a time with «عرض المزيد». A failure says so with a retry, never "no entries".
+ * With none, it says what fits the state: none yet (and she can be the first) while it takes entries, nobody joined once
+ * it is closed; and there is no order to choose.
  */
 const CompetitionEntries = ({ competition, canJoin, onJoin }) => {
   const { t } = useTranslation();
@@ -66,6 +69,9 @@ const CompetitionEntries = ({ competition, canJoin, onJoin }) => {
   const query = useGetCompetitionNovels(competition.id, { sortBy: sort, pageSize: PAGE_SIZE });
   const entries = flattenEntries(query.data?.pages);
   const total = Number(query.data?.pages?.[0]?.totalItemsCount);
+  // The order only matters when there is something to order: the competition has entries (by its count, so the switch
+  // doesn't appear late), or some have loaded.
+  const hasEntries = Number(competition.participantCount) > 0 || entries.length > 0;
   const joinButton = canJoin && (
     <Button variant="primary" size="compact" icon={NotebookPen} onClick={onJoin}>
       {entries.length ? t("contest.joinWithNovel") : t("contest.joinFirst")}
@@ -78,11 +84,13 @@ const CompetitionEntries = ({ competition, canJoin, onJoin }) => {
   } else if (query.isError && !entries.length) {
     body = <ErrorState error={query.error} onRetry={() => query.refetch()} retrying={query.isFetching} />;
   } else if (!entries.length) {
+    // Upcoming or open: none yet, they will come (and she can be the first). Judging or ended: nobody joined, plainly.
+    const open = emptyEntries(competition) === "notYet";
     body = (
       <EmptyState
         icon={Users}
-        title={t("contest.entries.empty")}
-        description={t("contest.entries.emptyMessage")}
+        title={open ? t("contest.entries.empty") : t("contest.entries.emptyClosed")}
+        description={open ? t("contest.entries.emptyMessage") : undefined}
         action={joinButton || undefined}
       />
     );
@@ -91,12 +99,12 @@ const CompetitionEntries = ({ competition, canJoin, onJoin }) => {
       <ol aria-label={t("contest.entries.listTop")} className="grid gap-x-8 lg:grid-cols-2">
         {entries.map((entry, index) => (
           <li key={entry.novelId ?? entry.id}>
-            <RankedItem
+            <EntryRow
               rank={entryRank(entry, index)}
               href={novelPath(entry)}
               title={entry.novelTitle}
               coverUrl={entry.novelCoverImageUrl}
-              author={authorName(entry)}
+              author={entry.author}
               stats={<EntryStats points={entry.totalPoints} views={entry.competitionViews} />}
             />
           </li>
@@ -132,16 +140,19 @@ const CompetitionEntries = ({ competition, canJoin, onJoin }) => {
             </p>
           )}
         </div>
-        <div className="flex flex-wrap items-center gap-3">
-          <SegmentedControl
-            label={t("contest.entries.sortLabel")}
-            value={sort}
-            onChange={setSort}
-            options={SORTS.map((value) => ({ value, label: t(`contest.entries.sort.${value}`) }))}
-          />
-          {entries.length > 0 && joinButton}
-        </div>
+        {hasEntries && (
+          <div className="flex flex-wrap items-center gap-3">
+            <SegmentedControl
+              label={t("contest.entries.sortLabel")}
+              value={sort}
+              onChange={setSort}
+              options={SORTS.map((value) => ({ value, label: t(`contest.entries.sort.${value}`) }))}
+            />
+            {entries.length > 0 && joinButton}
+          </div>
+        )}
       </div>
+      {sort === "top" && entries.length > 0 && <StatsLegend className="-mt-2" />}
       {body}
       {entries.length > 0 && (
         <LoadMore

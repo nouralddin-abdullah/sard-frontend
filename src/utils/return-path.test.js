@@ -35,6 +35,15 @@ test("only the listed pages are remembered", () => {
   assert.equal(takeReturnPath(), "/delete-account");
 });
 
+test("the competition page and the studio are remembered for a guest asked to sign in there (Phase 6B)", () => {
+  rememberReturnPath("/contests/im-special");
+  assert.equal(takeReturnPath(), "/contests/im-special");
+  rememberReturnPath("/dashboard/works");
+  assert.equal(takeReturnPath(), "/dashboard/works");
+  rememberReturnPath("/contests/judging-criteria");
+  assert.equal(takeReturnPath(), null);
+});
+
 test("after 15 minutes it is forgotten", () => {
   globalThis.sessionStorage.setItem(
     "sard-return-path",

@@ -3,9 +3,17 @@
 // 15 minutes; only the paths listed here are ever followed.
 const KEY = "sard-return-path";
 const MAX_AGE_MS = 15 * 60 * 1000;
-// The member pages a guest is asked to sign in for (the shell's sign-in state, src/ui/layout/GuestEmptyState.jsx), and
-// the writer studio, where the writer pages' «ابدأ الكتابة الآن» takes a guest after she signs up (pages/writers).
-const ALLOWED = new Set(["/delete-account", "/notifications", "/settings", "/library", "/dashboard/works"]);
+// The member pages a guest is asked to sign in for (the shell's sign-in state, src/ui/layout/GuestEmptyState.jsx), the
+// writer studio, where the writer pages' «ابدأ الكتابة الآن» and the wiki guide's last call take a guest after she signs
+// in (pages/writers, pages/wekipeida), and the competition page, which asks a guest to sign in before she joins.
+const ALLOWED = new Set([
+  "/delete-account",
+  "/notifications",
+  "/settings",
+  "/library",
+  "/dashboard/works",
+  "/contests/im-special",
+]);
 
 export const rememberReturnPath = (path) => {
   if (!ALLOWED.has(path)) return;

@@ -7,6 +7,10 @@ import {
   canJoinNow,
   competitionState,
   currentPhase,
+  emptyEntries,
+  heroFacts,
+  isClosed,
+  joinNote,
   entryRank,
   entryRules,
   flattenEntries,
@@ -74,13 +78,15 @@ test("joining is offered only when open and the API says canJoin", () => {
   assert.equal(canJoinNow(at(STATUS.participation, { canJoin: "true" })), false);
 });
 
-test("the schedule marks the phase that is happening now", () => {
+test("the schedule marks the phase that is happening now; none before it opens or once it has ended", () => {
   const marked = (status) => scheduleRows(at(status)).filter((row) => row.current).map((row) => row.key);
   assert.deepEqual(marked(STATUS.upcoming), []);
   assert.deepEqual(marked(STATUS.participation), ["participation"]);
   assert.deepEqual(marked(STATUS.judging), ["judging"]);
-  assert.deepEqual(marked(STATUS.completed), ["results"]);
+  // Ended: its results date is behind it, never «الآن».
+  assert.deepEqual(marked(STATUS.completed), []);
   assert.equal(currentPhase(at(STATUS.judging)), "judging");
+  assert.equal(currentPhase(at(STATUS.completed)), null);
   assert.deepEqual(
     scheduleRows(COMPETITION).map(({ key, start, end }) => [key, start, end]),
     [
@@ -204,4 +210,49 @@ test("a join refreshes only the competition's queries, by { queryKey } (never ev
   });
   assert.equal(joinedQueryKeys(COMPETITION.id).length, 5);
   client.clear();
+});
+
+test("the hero promises nothing a closed competition can't keep", () => {
+  // Open or upcoming: the count, «لا مشاركين بعد» at 0 included, and the prize to win.
+  assert.deepEqual(heroFacts(at(STATUS.participation, { participantCount: 0 })), { participants: 0, winUpTo: 100 });
+  assert.deepEqual(heroFacts(at(STATUS.upcoming, { participantCount: 0 })), { participants: 0, winUpTo: 100 });
+  assert.deepEqual(heroFacts(at(STATUS.participation, { participantCount: 26 })), { participants: 26, winUpTo: 100 });
+  // Judging or ended: a real count only, no «اربح حتى» (production's: ended, nobody joined).
+  assert.deepEqual(heroFacts(COMPETITION), { participants: null, winUpTo: null });
+  assert.deepEqual(heroFacts(at(STATUS.judging, { participantCount: 26 })), { participants: 26, winUpTo: null });
+  assert.deepEqual(heroFacts(at(STATUS.completed, { participantCount: 26 })), { participants: 26, winUpTo: null });
+  // No prize, no «اربح حتى».
+  assert.equal(heroFacts(at(STATUS.participation, { totalPrize: 0 })).winUpTo, null);
+  assert.equal(isClosed(at(STATUS.judging)), true);
+  assert.equal(isClosed(at(STATUS.participation)), false);
+});
+
+test("the line instead of the join button fits the state and the date", () => {
+  const now = Date.parse("2026-01-27T00:00:00Z");
+  assert.deepEqual(joinNote(at(STATUS.upcoming), now), { key: "soon", date: COMPETITION.participationStartDate });
+  assert.deepEqual(joinNote(at(STATUS.upcoming, { participationStartDate: null }), now), { key: "soonNoDate", date: null });
+  assert.deepEqual(joinNote(at(STATUS.participation, { canJoin: false, isActive: false }), now), { key: "paused", date: null });
+  assert.equal(joinNote(at(STATUS.participation, { canJoin: true }), now), null);
+  // Judging: the results on their day while it is ahead; «قريبًا» once it has passed, or without one.
+  const judging = at(STATUS.judging, { participantCount: 26 });
+  assert.deepEqual(joinNote(judging, now), { key: "judging", date: COMPETITION.resultsDate });
+  assert.deepEqual(joinNote(judging, Date.parse("2026-02-01T14:45:38.138Z")), { key: "judgingSoon", date: null });
+  assert.deepEqual(joinNote(judging, Date.parse("2026-12-14T00:00:00Z")), { key: "judgingSoon", date: null });
+  assert.deepEqual(joinNote({ ...judging, resultsDate: "0001-01-01T00:00:00" }, now), { key: "judgingSoon", date: null });
+  assert.deepEqual(joinNote(at(STATUS.judging, { participantCount: 0 }), now), { key: "judgingNoEntries", date: null });
+  // Ended: with its winners, without entries (production), or simply ended.
+  assert.deepEqual(joinNote(COMPETITION, now), { key: "endedNoEntries", date: null });
+  assert.deepEqual(joinNote(at(STATUS.completed, { participantCount: 26 }), now), { key: "ended", date: null });
+  assert.deepEqual(joinNote(at(STATUS.completed, { participantCount: 26, winners: [{ rank: 1 }] }), now), {
+    key: "endedWinners",
+    date: null,
+  });
+  assert.equal(joinNote(at("Archived"), now), null);
+});
+
+test("no entries: «لا مشاركات بعد» while it takes them, «لم يشارك أحد» once it is closed", () => {
+  assert.equal(emptyEntries(at(STATUS.upcoming)), "notYet");
+  assert.equal(emptyEntries(at(STATUS.participation)), "notYet");
+  assert.equal(emptyEntries(at(STATUS.judging)), "none");
+  assert.equal(emptyEntries(COMPETITION), "none");
 });

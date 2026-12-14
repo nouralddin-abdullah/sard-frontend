@@ -136,15 +136,19 @@ const RULES = [
 
 /**
  * Each state the backend gives (fixtures/contests.js COMPETITIONS): the status pill, whether «شارك الآن» shows, the
- * line instead of it, the schedule row marked «الآن», and whether there are entries and winners.
+ * line instead of it, the hero's count and prize line, the schedule row marked «الآن», and the entries (none, with the
+ * words that fit the state) and winners. A closed competition (judging, ended) promises nothing: no «لا مشاركين بعد», no
+ * «اربح حتى», no «لا مشاركات بعد», no «الآن» on an old results date, no «تُعلن النتائج في» a day that has passed.
  */
 const STATES = [
-  { key: "upcoming", pill: "قريبًا", join: false, note: /^باب المشاركة يُفتح في 25 ديسمبر 2025\.$/, now: null, entries: 0 },
-  { key: "open", pill: "المشاركة مفتوحة", join: true, note: null, now: "فترة المشاركة", entries: ENTRIES.length },
-  { key: "paused", pill: "المشاركة مفتوحة", join: false, note: /^المشاركة في هذه المسابقة غير مفتوحة الآن\.$/, now: "فترة المشاركة", entries: ENTRIES.length },
-  { key: "judging", pill: "قيد التحكيم", join: false, note: /^انتهت فترة المشاركة، والمشاركات قيد التحكيم\. تُعلن النتائج في 1 فبراير 2026\.$/, now: "فترة التحكيم", entries: ENTRIES.length },
-  { key: "ended", pill: "انتهت", join: false, note: /^انتهت المسابقة\.$/, now: "إعلان النتائج", entries: 0 },
-  { key: "endedWinners", pill: "انتهت", join: false, note: /^انتهت المسابقة، وأُعلنت نتائجها\.$/, now: "إعلان النتائج", entries: ENTRIES.length, winners: 3 },
+  { key: "upcoming", pill: "قريبًا", join: false, note: /^باب المشاركة يُفتح في 25 ديسمبر 2025\.$/, facts: ["لا مشاركين بعد", "اربح حتى"], now: null, entries: 0, empty: "لا مشاركات بعد" },
+  { key: "open", pill: "المشاركة مفتوحة", join: true, note: null, facts: ["26 مشاركًا", "اربح حتى"], now: "فترة المشاركة", entries: ENTRIES.length },
+  { key: "paused", pill: "المشاركة مفتوحة", join: false, note: /^المشاركة في هذه المسابقة غير مفتوحة الآن\.$/, facts: ["26 مشاركًا", "اربح حتى"], now: "فترة المشاركة", entries: ENTRIES.length },
+  { key: "judging", pill: "قيد التحكيم", join: false, note: /^انتهت فترة المشاركة، والمشاركات قيد التحكيم\. تُعلن النتائج قريبًا\.$/, facts: ["26 مشاركًا"], now: "فترة التحكيم", entries: ENTRIES.length },
+  { key: "judgingAhead", pill: "قيد التحكيم", join: false, note: /^انتهت فترة المشاركة، والمشاركات قيد التحكيم\. تُعلن النتائج في 15 مارس \d{4}\.$/, facts: ["26 مشاركًا"], now: "فترة التحكيم", entries: ENTRIES.length },
+  { key: "judgingEmpty", pill: "قيد التحكيم", join: false, note: /^انتهت فترة المشاركة، ولم يشارك فيها أحد\.$/, facts: null, now: "فترة التحكيم", entries: 0, empty: "لم يشارك أحد في هذه المسابقة" },
+  { key: "ended", pill: "انتهت", join: false, note: /^انتهت المسابقة، ولم يشارك فيها أحد\.$/, facts: null, now: null, entries: 0, empty: "لم يشارك أحد في هذه المسابقة" },
+  { key: "endedWinners", pill: "انتهت", join: false, note: /^انتهت المسابقة، وأُعلنت نتائجها\.$/, facts: ["26 مشاركًا"], now: null, entries: ENTRIES.length, winners: 3 },
 ];
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -229,6 +233,19 @@ for (const variant of VARIANTS) {
         await expect(hero.getByText(TAGLINE, { exact: true })).toBeVisible();
         await expect(hero.getByRole("button", { name: "شارك الآن" })).toHaveCount(state.join ? 1 : 0);
         if (state.note) await expect(hero.getByText(state.note)).toBeVisible();
+        // The count and the prize to win, only where they still mean something.
+        const facts = hero.locator("p.text-label-lg");
+        if (state.facts) {
+          await expect(facts).toHaveCount(1);
+          await expect(facts.locator("span")).toHaveText(state.facts.map((fact) => new RegExp(`^${fact}`)));
+        } else {
+          await expect(facts).toHaveCount(0);
+        }
+        if (!["upcoming", "open", "paused"].includes(state.key)) {
+          for (const promise of ["اربح حتى", "لا مشاركين بعد", "لا مشاركات بعد", "حين يشارك الكتّاب"]) {
+            await expect(main).not.toContainText(promise);
+          }
+        }
         await expect(hero.getByRole("link", { name: "المزيد من التفاصيل" })).toHaveAttribute("href", "#details");
         // The schedule marks the phase happening now, or none before it opens.
         const now = main.locator('li[aria-current="step"]');
@@ -258,14 +275,30 @@ for (const variant of VARIANTS) {
           const links = await hrefs(entries.locator('ol a[href^="/novel/"]'));
           expect(links.length).toBe(20);
           expect(links[0]).toBe(`/novel/${ENTRIES[0].novelSlug}`);
+          // Each row's author links to her profile, outside the novel's link; the stats are named once.
+          const authors = await hrefs(entries.locator('ol a[href^="/profile/"]'));
+          expect(authors.length).toBe(20);
+          expect(authors[0]).toBe(`/profile/${ENTRIES[0].author.userName}`);
+          await expect(entries.locator("ol a a")).toHaveCount(0);
+          await expect(entries.getByText("مشاهدات المسابقة منذ الانضمام")).toBeVisible();
+          await expect(entries.getByRole("radiogroup", { name: "ترتيب المشاركات" })).toBeVisible();
           await expect(entries.getByRole("button", { name: "عرض المزيد" })).toBeVisible();
         } else {
-          await expect(entries.getByText("لا مشاركات بعد")).toBeVisible();
+          await expect(entries.getByText(state.empty, { exact: true })).toBeVisible();
+          await expect(entries.getByText("حين يشارك الكتّاب برواياتهم تظهر هنا.")).toHaveCount(state.empty === "لا مشاركات بعد" ? 1 : 0);
           await expect(entries.getByRole("button", { name: "كن أول مشارك!" })).toHaveCount(0);
+          // Nothing to order.
+          await expect(entries.getByRole("radiogroup")).toHaveCount(0);
         }
         const winners = page.getByRole("region", { name: "الفائزون" });
         await expect(winners).toHaveCount(state.winners ? 1 : 0);
-        if (state.winners) expect((await hrefs(winners.locator('a[href^="/novel/"]'))).length).toBe(state.winners);
+        if (state.winners) {
+          expect((await hrefs(winners.locator('a[href^="/novel/"]'))).length).toBe(state.winners);
+          expect(await hrefs(winners.locator('a[href^="/profile/"]'))).toEqual(
+            ENTRIES.slice(0, 3).map((entry) => `/profile/${entry.author.userName}`)
+          );
+          await expect(winners.getByText("الجائزة", { exact: true })).toBeVisible();
+        }
         await shoot(page, `6b-contest-${state.key}-${variant.name}`);
         expectClean(guard);
       });
@@ -445,6 +478,42 @@ test.describe("joining a competition", () => {
       expectClean(guard);
     });
 
+    test("a guest who signs in from the join sheet comes back to the competition", async ({ page, baseURL }) => {
+      const { guard } = await prepare(page, baseURL, { competition: "open" });
+      // Signing in is a write: answered here, never sent anywhere.
+      const logins = [];
+      await page.route("https://api-sareed.runasp.net/api/identity/Login", (route) => {
+        logins.push(route.request().method());
+        return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ accessToken: "visual-token" }) });
+      });
+      await open(page, CONTEST);
+      await page.getByRole("button", { name: "شارك الآن" }).click();
+      await page.getByRole("dialog", { name: "يجب تسجيل الدخول" }).getByRole("link", { name: "تسجيل الدخول" }).click();
+      await expect(page).toHaveURL(/\/login$/);
+      const saved = await page.evaluate(() => JSON.parse(sessionStorage.getItem("sard-return-path")));
+      expect(saved.path).toBe(CONTEST);
+      await page.locator("#loginCardinality").fill("reader@example.com");
+      await page.locator("#password").fill("secret123");
+      await page.locator('form button[type="submit"]').click();
+      await expect(page).toHaveURL(new RegExp(`${CONTEST}$`));
+      await expect(page.getByRole("heading", { level: 1, name: NAME })).toBeVisible();
+      expect(logins).toEqual(["POST"]);
+      expect(guard.errors).toEqual([]);
+    });
+
+    test("the wiki guide's sign-in sheet remembers the studio", async ({ page, baseURL }) => {
+      const { guard } = await prepare(page, baseURL);
+      await open(page, "/metwekpeida");
+      await page.getByRole("link", { name: "ابدأ استكشاف ويكبيديا" }).click();
+      const sheet = page.getByRole("dialog", { name: "يجب تسجيل الدخول" });
+      await expect(sheet.getByText(/^للوصول إلى أدوات الكاتب، سجّل الدخول/)).toBeVisible();
+      await sheet.getByRole("link", { name: "إنشاء حساب جديد" }).click();
+      await expect(page).toHaveURL(/\/register$/);
+      const saved = await page.evaluate(() => JSON.parse(sessionStorage.getItem("sard-return-path")));
+      expect(saved.path).toBe("/dashboard/works");
+      expectClean(guard);
+    });
+
     test("her entries in this competition; none eligible; all already in", async ({ page, context, baseURL }) => {
       await signIn(context, baseURL);
       const { guard } = await prepare(page, baseURL, {
@@ -618,6 +687,55 @@ test.describe("keyboard and motion", () => {
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL(/#details$/);
     expectClean(guard);
+  });
+
+  test("joining by keyboard keeps the focus in the sheet: on «إغلاق» after success, on the button after a refusal", async ({
+    page,
+    context,
+    baseURL,
+  }) => {
+    await signIn(context, baseURL);
+    const { guard, state } = await prepare(page, baseURL, { competition: "open", mine: [], joinDelay: 400 });
+    await open(page, CONTEST);
+    await page.getByRole("button", { name: "شارك الآن" }).focus();
+    await page.keyboard.press("Enter");
+    const sheet = page.getByRole("dialog", { name: "الانضمام للمسابقة" });
+    await expect(sheet.getByRole("radio").first()).toBeFocused();
+    await page.keyboard.press("Space");
+    await expect(sheet.getByRole("radio").first()).toBeChecked();
+
+    // A refusal: the button keeps the focus while the request runs (aria-disabled, not disabled) and after it.
+    state.refuse = "CompetitionClosed";
+    const submit = sheet.getByRole("button", { name: "انضم للمسابقة" });
+    await submit.focus();
+    await page.keyboard.press("Enter");
+    await expect(submit).toHaveAttribute("aria-disabled", "true");
+    await expect(submit).toBeFocused();
+    await expect(sheet.getByRole("alert")).toHaveText(REFUSALS.CompetitionClosed);
+    await expect(submit).toBeFocused();
+    await expect(submit).not.toHaveAttribute("aria-disabled", "true");
+    await screenshot(page, "6b-join-refused-focus-1440-light", { fullPage: false });
+    await page.keyboard.press("Tab");
+    expect((await focused(page)).inDialog).toBe(true);
+
+    // A success: «إغلاق» takes the focus; Enter closes the sheet and the focus returns to «شارك الآن».
+    state.refuse = null;
+    await submit.focus();
+    await page.keyboard.press("Enter");
+    await expect(sheet.getByText("تم الانضمام للمسابقة بنجاح!")).toBeVisible();
+    const close = sheet.getByRole("button", { name: "إغلاق" }).last();
+    await expect(close).toBeFocused();
+    expect(await close.evaluate((element) => getComputedStyle(element).outlineStyle)).not.toBe("none");
+    await animationsDone(sheet);
+    await screenshot(page, "6b-join-success-focus-1440-light", { fullPage: false });
+    await page.keyboard.press("Tab");
+    expect((await focused(page)).inDialog).toBe(true);
+    await close.focus();
+    await page.keyboard.press("Enter");
+    await expect(sheet).toBeHidden();
+    await expect(page.getByRole("button", { name: "شارك الآن" })).toBeFocused();
+    expect(state.writes).toHaveLength(2);
+    expectCleanBut(guard, [403]);
   });
 
   test("tab order on /about and /metwekpeida follows the page, focus always visible", async ({ page, baseURL }) => {
