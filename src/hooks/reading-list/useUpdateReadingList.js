@@ -4,13 +4,18 @@ import { BASE_URL } from "../../constants/base-url";
 import { TOKEN_KEY } from "../../constants/token-key";
 import Cookies from "js-cookie";
 import { toast } from "sonner";
-import { arabicMessage } from "../../utils/api-error";
 
+/**
+ * Edits a reading list (PATCH /api/readinglist/{id}, multipart): a field left out stays as it is; description "" clears
+ * it; removeCover takes the picture away (the API refuses it together with a new coverImage: 400 CoverConflict). A
+ * refusal is the caller's to show (UpdateReadingListModal says it in the sheet): its code (DuplicateListName...) and
+ * Arabic message are in error.response.data.
+ */
 export const useUpdateReadingList = () => {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async ({ readingListId, name, description, isPublic, coverImage }) => {
+    mutationFn: async ({ readingListId, name, description, isPublic, coverImage, removeCover }) => {
       const token = Cookies.get(TOKEN_KEY);
       const formData = new FormData();
       
@@ -18,6 +23,7 @@ export const useUpdateReadingList = () => {
       if (description !== undefined) formData.append("description", description);
       if (isPublic !== undefined) formData.append("isPublic", isPublic);
       if (coverImage) formData.append("coverImage", coverImage);
+      else if (removeCover) formData.append("removeCover", "true");
 
       const { data } = await axios.patch(
         `${BASE_URL}/api/readinglist/${readingListId}`,
@@ -34,21 +40,12 @@ export const useUpdateReadingList = () => {
     onSuccess: (_, variables) => {
       // Force refetch to get new data (with potential cache-busted image URL)
       queryClient.invalidateQueries({ queryKey: ["myReadingLists"] });
+      queryClient.invalidateQueries({ queryKey: ["userReadingLists"] });
       queryClient.invalidateQueries({ 
         queryKey: ["readingList", variables.readingListId],
         refetchType: 'all' 
       });
-      toast.success("تم تحديث قائمة القراءة بنجاح");
-    },
-    onError: (error) => {
-      const body = error?.response?.data;
-      // The API answers 400 with code DuplicateListName when the user already has a list with this name. Its other
-      // messages are mostly English, so only an Arabic one is shown.
-      toast.error(
-        body?.code === "DuplicateListName"
-          ? "لديك قائمة بنفس الاسم بالفعل"
-          : arabicMessage(body?.message) || "حدث خطأ أثناء تحديث القائمة"
-      );
+      toast.success("تم تحديث قائمة القراءة");
     },
   });
 };

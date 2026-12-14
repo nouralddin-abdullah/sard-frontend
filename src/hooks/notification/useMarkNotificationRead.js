@@ -2,7 +2,10 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import Cookies from "js-cookie";
 import { BASE_URL } from "../../constants/base-url";
 import { TOKEN_KEY } from "../../constants/token-key";
+import { apiError } from "../../utils/api-error";
+import { markOneRead, restore, snapshot } from "./notification-cache";
 
+// PATCH /api/notifications/{id}/read: 204, also when it already was read.
 const markNotificationRead = async (notificationId) => {
   const token = Cookies.get(TOKEN_KEY);
 
@@ -14,9 +17,7 @@ const markNotificationRead = async (notificationId) => {
     },
   });
 
-  if (!response.ok) {
-    throw new Error("Failed to mark notification as read");
-  }
+  if (!response.ok) throw await apiError(response, "تعذّر تحديد الإشعار كمقروء.");
 
   // 204 No Content doesn't have a body
   if (response.status === 204) {
@@ -26,16 +27,25 @@ const markNotificationRead = async (notificationId) => {
   return response.json();
 };
 
+/**
+ * Marks one notification read. The row and the unread dot of the header's bell and the bottom nav change at once
+ * (notification-cache.js); a refusal puts them back. Either way the lists and the count are asked again afterwards.
+ */
 export const useMarkNotificationRead = () => {
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: markNotificationRead,
-    onSuccess: (data, notificationId) => {
-      // Invalidate notifications queries to refresh the list
+    onMutate: async (notificationId) => {
+      await queryClient.cancelQueries({ queryKey: ["notifications"] });
+      const saved = snapshot(queryClient);
+      markOneRead(queryClient, notificationId);
+      return { saved };
+    },
+    onError: (_error, _notificationId, context) => restore(queryClient, context?.saved),
+    onSettled: () => {
+      // The lists and the unread count (["notifications", "unread-count"] is under the same prefix).
       queryClient.invalidateQueries({ queryKey: ["notifications"] });
-      // Also invalidate unread count
-      queryClient.invalidateQueries({ queryKey: ["notifications", "unread-count"] });
     },
   });
 };

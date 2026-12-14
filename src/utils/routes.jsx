@@ -137,7 +137,6 @@ const routes = [
   {
     url: "/library",
     layout: "standard",
-    legacy: true,
     component: <LibraryPage />,
   },
   {
@@ -148,7 +147,6 @@ const routes = [
   {
     url: "/notifications",
     layout: "standard",
-    legacy: true,
     component: <NotificationsPage />,
   },
   {
@@ -202,13 +200,11 @@ const routes = [
   {
     url: "/profile/:username/list/:listId",
     layout: "standard",
-    legacy: true,
     component: <ReadingListPage />,
   },
   {
     url: "/reading-list/:listId",
     layout: "standard",
-    legacy: true,
     component: <ReadingListPage />,
   },
   {
