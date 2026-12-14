@@ -1,157 +1,133 @@
-import { useEffect, useCallback } from "react";
-import NovelCard from "../novel/NovelCard";
-import NovelCardSkeleton from "../novel/NovelCardSkeleton";
-import { Book, Plus } from "lucide-react";
-import Button from "../ui/button";
+import { useId } from "react";
+import { BookOpen, ChevronRight, NotebookPen, Plus } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { useGetMyWorks } from "../../hooks/work/useGetMyWorks";
 import { useGetUserWorks } from "../../hooks/work/useGetUserWorks";
-import { Link } from "react-router-dom";
+import Anchor from "../../ui/Anchor";
+import Button from "../../ui/Button";
+import EmptyState from "../../ui/EmptyState";
+import ErrorState from "../../ui/ErrorState";
+import Icon from "../../ui/Icon";
+import LoadMore from "../../ui/LoadMore";
+import Skeleton from "../../ui/Skeleton";
+import SkeletonRegion from "../../ui/SkeletonRegion";
+import CoverGrid from "../../ui/novel/CoverGrid";
+import NovelTile from "../../ui/novel/NovelTile";
+import { COVER_SIZES } from "../../ui/novel/cover-sizes";
+import { WORKS_PAGE_SIZE } from "../../pages/profile/member/profile-state";
 
-const MyNovels = ({ userId, isOwnProfile = false }) => {
+const STATUSES = ["Ongoing", "Completed", "Hiatus"];
 
-  // Use different hooks based on whether viewing own profile or another user's
-  const ownWorksQuery = useGetMyWorks({ enabled: isOwnProfile });
-  const userWorksQuery = useGetUserWorks({ userId, enabled: !isOwnProfile && !!userId });
+/** The grid's shape while it loads. */
+const WorksSkeleton = () => (
+  <SkeletonRegion>
+    <CoverGrid narrow>
+      {Array.from({ length: 6 }, (_, index) => (
+        <span key={index} className="flex flex-col gap-2">
+          <Skeleton variant="cover" className="w-full" />
+          <Skeleton variant="text" className="w-4/5 text-title-sm" />
+          <Skeleton variant="text" className="w-1/2 text-body-sm" />
+        </span>
+      ))}
+    </CoverGrid>
+  </SkeletonRegion>
+);
 
-  // Select the appropriate query based on profile type
-  const {
-    data,
-    fetchNextPage,
-    hasNextPage,
-    isFetchingNextPage,
-    isPending,
-    error,
-  } = isOwnProfile ? ownWorksQuery : userWorksQuery;
+/** Her way to the studio, above her works (the app's StudioEntryRow): one link card. */
+const StudioRow = () => {
+  const { t } = useTranslation();
+  return (
+    <Anchor
+      href="/dashboard/works"
+      className="relative flex min-h-16 items-center gap-3 rounded-card bg-surface-container px-4 py-3 state-layer"
+    >
+      <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-surface-container-high">
+        <Icon icon={NotebookPen} size={20} />
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="text-title-sm text-on-surface">{t("profile.works.studio")}</span>
+        <span className="text-body-sm text-on-surface-variant">{t("profile.works.studioHint")}</span>
+      </span>
+      <Icon icon={ChevronRight} size={20} mirror className="text-on-surface-variant" />
+    </Anchor>
+  );
+};
 
-  const novelsList = data?.pages.flatMap((page) => page.items) || [];
+/**
+ * The profile's works tab, ?tab=my-works (docs/design/page-inventory.md Phase 3B: a CoverGrid; the app's works tab):
+ * the member's novels as tiles, each one <a href> to the novel with its status; 12 at a time with «عرض المزيد». On her
+ * own profile, her works from the studio's list (GET /api/myworks: her hidden ones too, marked «مخفية»), the way to the
+ * studio above them, and when she has none «ابدأ روايتك الأولى». Anyone else's: their published novels
+ * (GET /api/myworks/user/{id}). A skeleton while they load, the error with a retry, an empty state. Same props as before.
+ */
+const MyNovels = ({ userId, isOwnProfile = false, name }) => {
+  const { t } = useTranslation();
+  const headingId = useId();
+  const ownQuery = useGetMyWorks({ pageSize: WORKS_PAGE_SIZE, enabled: isOwnProfile });
+  const userQuery = useGetUserWorks({ userId, pageSize: WORKS_PAGE_SIZE, enabled: !isOwnProfile && Boolean(userId) });
+  const query = isOwnProfile ? ownQuery : userQuery;
+  const novels = query.data?.pages.flatMap((page) => page.items ?? []) ?? [];
 
-  // Scroll pagination handler
-  const handleScroll = useCallback(() => {
-    // Check if we're near the bottom of the page
-    const scrollTop = document.documentElement.scrollTop;
-    const scrollHeight = document.documentElement.scrollHeight;
-    const clientHeight = document.documentElement.clientHeight;
+  const metaOf = (novel) => {
+    if (isOwnProfile && novel.isDraft) return t("profile.works.hidden");
+    return STATUSES.includes(novel.status) ? t(`ui.novel.status.${novel.status}`) : null;
+  };
 
-    // Trigger when user is within 100px of the bottom
-    if (scrollTop + clientHeight >= scrollHeight - 100) {
-      if (hasNextPage && !isFetchingNextPage) {
-        fetchNextPage();
-      }
-    }
-  }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
-
-  // Add scroll event listener
-  useEffect(() => {
-    window.addEventListener("scroll", handleScroll);
-    return () => window.removeEventListener("scroll", handleScroll);
-  }, [handleScroll]);
-
-  // Show error state
-  if (error) {
-    return (
-      <section style={{ backgroundColor: '#2C2C2C' }} className="p-6">
-        <div className="text-center py-12">
-          <div className="border rounded-2xl p-8 max-w-md mx-auto" style={{ backgroundColor: '#3C3C3C', borderColor: '#5A5A5A' }}>
-            <h3 className="text-red-400 text-xl noto-sans-arabic-extrabold mb-2">
-              حدث خطأ
-            </h3>
-            <p className="text-red-300 text-sm noto-sans-arabic-medium">
-              تعذر تحميل الأعمال. حاول مرة أخرى لاحقاً
-            </p>
-          </div>
-        </div>
-      </section>
+  let body;
+  if (query.isPending) body = <WorksSkeleton />;
+  else if (query.isError && novels.length === 0) {
+    body = (
+      <ErrorState error={query.error} message={t("profile.works.loadFailed")} onRetry={() => query.refetch()} retrying={query.isFetching} />
+    );
+  } else if (novels.length === 0) {
+    body = (
+      <EmptyState
+        icon={isOwnProfile ? NotebookPen : BookOpen}
+        title={t("profile.works.emptyTitle")}
+        description={isOwnProfile ? t("profile.works.emptyOwn") : t("profile.works.emptyOther")}
+        action={
+          isOwnProfile && (
+            <Button href="/novel/create" size="compact" icon={Plus}>
+              {t("profile.works.startFirst")}
+            </Button>
+          )
+        }
+      />
+    );
+  } else {
+    body = (
+      <div className="flex flex-col gap-6">
+        {isOwnProfile && <StudioRow />}
+        <CoverGrid narrow label={t("profile.works.heading", { name })}>
+          {novels.map((novel) => (
+            <NovelTile
+              key={novel.id}
+              href={`/novel/${encodeURIComponent(novel.slug)}`}
+              title={novel.title}
+              coverUrl={novel.coverImageUrl ?? novel.coverImage}
+              meta={metaOf(novel)}
+              sizes={COVER_SIZES.grid}
+            />
+          ))}
+        </CoverGrid>
+        <LoadMore
+          hasMore={Boolean(query.hasNextPage)}
+          loading={query.isFetchingNextPage}
+          error={query.isFetchNextPageError ? query.error : null}
+          onLoadMore={() => query.fetchNextPage()}
+          pagesLoaded={query.data?.pages.length ?? 1}
+          loadedCount={novels.length}
+        />
+      </div>
     );
   }
 
   return (
-    <section style={{ backgroundColor: '#2C2C2C' }} className="min-h-screen">
-      {/* Add Novel Section - Only show for own profile */}
-      {isOwnProfile && (
-        <div className="p-6 border-b" style={{ borderColor: '#5A5A5A' }}>
-          <div className="rounded-2xl p-8 text-center border" style={{ backgroundColor: '#3C3C3C', borderColor: '#5A5A5A' }}>
-            <h3 className="text-white text-xl noto-sans-arabic-extrabold mb-3">
-              إدارة أعمالك
-            </h3>
-            <p className="text-sm mb-6 noto-sans-arabic-medium" style={{ color: '#B8B8B8' }}>
-              للتحكم الكامل في أعمالك وتعديلها، استخدم أدوات المؤلف المخصصة
-            </p>
-            <Link
-              to="/dashboard/works"
-              className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl noto-sans-arabic-bold text-white transition-colors duration-200"
-              style={{ backgroundColor: '#0077FF' }}
-              onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#0066DD'}
-              onMouseLeave={(e) => e.currentTarget.style.backgroundColor = '#0077FF'}
-            >
-              <Book className="h-5 w-5" />
-              انتقل إلى أدوات المؤلف
-            </Link>
-          </div>
-        </div>
-      )}
-
-      {/* Loading state for initial load */}
-      {isPending && (
-        <div className="p-6 grid gap-4 grid-cols-1 md:grid-cols-2">
-          {Array.from({ length: 4 }).map((_, index) => (
-            <NovelCardSkeleton key={index} />
-          ))}
-        </div>
-      )}
-
-      {/* Empty state - only show if not loading and no novels */}
-      {!isPending && novelsList.length === 0 && (
-        <div className="text-center py-12 px-6">
-          <div className="rounded-2xl p-8 max-w-md mx-auto border" style={{ backgroundColor: '#3C3C3C', borderColor: '#5A5A5A' }}>
-            <div className="mb-4" style={{ color: '#797979' }}>
-              <Book className="w-16 h-16 mx-auto mb-4" />
-            </div>
-            <h3 className="text-white text-xl noto-sans-arabic-extrabold mb-3">
-              {isOwnProfile ? "لا توجد أعمال بعد" : "لا توجد أعمال بعد"}
-            </h3>
-            <p className="text-sm noto-sans-arabic-medium" style={{ color: '#B8B8B8' }}>
-              {isOwnProfile 
-                ? "ابدأ بكتابة عملك الأول وشاركه مع القراء" 
-                : "هذا المستخدم لم ينشر أي أعمال بعد"}
-            </p>
-          </div>
-        </div>
-      )}
-
-      {/* Novels Grid */}
-      {novelsList.length > 0 && (
-        <>
-          <div className="p-6 grid gap-4 grid-cols-1 md:grid-cols-2">
-            {novelsList.map((novel, index) => (
-              <NovelCard key={`${novel.id || index}`} novel={novel} />
-            ))}
-          </div>
-
-          {/* Loading more skeletons */}
-          {isFetchingNextPage && (
-            <div className="p-6 grid gap-4 grid-cols-1 md:grid-cols-2">
-              {Array.from({ length: 2 }).map((_, index) => (
-                <NovelCardSkeleton key={`loading-${index}`} />
-              ))}
-            </div>
-          )}
-
-          {/* Load More Button - optional fallback */}
-          {hasNextPage && !isFetchingNextPage && (
-            <div className="p-6 text-center">
-              <button
-                onClick={() => fetchNextPage()}
-                className="px-6 py-3 rounded-xl noto-sans-arabic-bold text-white transition-colors duration-200"
-                style={{ backgroundColor: '#0077FF' }}
-                onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#0066DD'}
-                onMouseLeave={(e) => e.currentTarget.style.backgroundColor = '#0077FF'}
-              >
-                تحميل المزيد
-              </button>
-            </div>
-          )}
-        </>
-      )}
+    <section aria-labelledby={headingId} className="pt-4">
+      <h2 id={headingId} className="sr-only">
+        {t("profile.works.heading", { name })}
+      </h2>
+      {body}
     </section>
   );
 };

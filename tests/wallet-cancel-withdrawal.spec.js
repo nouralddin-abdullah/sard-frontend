@@ -75,7 +75,7 @@ const mockApi = async (page, { cancelAnswer = { status: 204 } } = {}) => {
 const openWithdrawalHistory = async (page, context) => {
   await context.addCookies([{ name: "sard-auth-token", value: "test-token", url: "http://127.0.0.1:5173" }]);
   await page.goto("/profile/tester?tab=points");
-  await page.getByRole("button", { name: "سجل السحب" }).click();
+  await page.getByRole("tab", { name: "سجل السحب" }).click();
   await expect(page.getByText("#a1b2c3d4")).toBeVisible();
 };
 
@@ -86,14 +86,15 @@ test.describe("Cancelling a pending withdrawal request", () => {
 
     const buttons = page.getByRole("button", { name: "إلغاء الطلب" });
     await expect(buttons).toHaveCount(1);
-    await expect(page.getByRole("row").filter({ hasText: "#a1b2c3d4" }).getByRole("button", { name: "إلغاء الطلب" })).toBeVisible();
+    await expect(page.getByRole("listitem").filter({ hasText: "#a1b2c3d4" }).getByRole("button", { name: "إلغاء الطلب" })).toBeVisible();
     // A request the member cancelled earlier shows as cancelled, not refused.
-    await expect(page.getByRole("row").filter({ hasText: "#c3d4e5f6" })).toContainText("ملغى");
+    await expect(page.getByRole("listitem").filter({ hasText: "#c3d4e5f6" })).toContainText("ملغى");
 
     await buttons.click();
     const dialog = page.getByText("إلغاء طلب السحب؟");
     await expect(dialog).toBeVisible();
-    await expect(page.getByText("سيُلغى طلب سحب ٥٬٠٠٠ نقطة، وتعود نقاطه متاحة للسحب.", { exact: false })).toBeVisible();
+    // Western digits, as the app and the whole wallet write amounts (Phase 3C).
+    await expect(page.getByText("سيُلغى طلب سحب 5,000 نقطة، وتعود نقاطه متاحة للسحب.", { exact: false })).toBeVisible();
 
     // Going back cancels nothing.
     await page.getByRole("button", { name: "تراجع" }).click();
@@ -106,7 +107,7 @@ test.describe("Cancelling a pending withdrawal request", () => {
     await expect(page.getByText("أُلغي طلب السحب، وعادت نقاطه متاحة للسحب.")).toBeVisible();
     expect(api.deletes).toEqual(["Bearer test-token"]);
     await expect(page.getByRole("button", { name: "إلغاء الطلب" })).toHaveCount(0);
-    await expect(page.getByRole("row").filter({ hasText: "#a1b2c3d4" })).toContainText("ملغى");
+    await expect(page.getByRole("listitem").filter({ hasText: "#a1b2c3d4" })).toContainText("ملغى");
   });
 
   test("a refusal is shown in Arabic from its code", async ({ page, context }) => {

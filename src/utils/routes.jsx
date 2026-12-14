@@ -164,7 +164,6 @@ const routes = [
   {
     url: "/profile/:username",
     layout: "standard",
-    legacy: true,
     component: <ProfilePage />,
   },
   {

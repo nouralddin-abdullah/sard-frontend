@@ -48,13 +48,14 @@ const fetchReadingHistory = async (pageNumber, pageSize) => {
   return response.json();
 };
 
-export const useGetReadingHistory = (pageNumber = 1, pageSize = 20) => {
+// `enabled` (default true) holds it back until it is needed (the post composer's novel picker).
+export const useGetReadingHistory = (pageNumber = 1, pageSize = 20, { enabled = true } = {}) => {
   const token = Cookies.get(TOKEN_KEY);
 
   return useQuery({
     queryKey: ["readingHistory", pageNumber, pageSize],
     queryFn: () => fetchReadingHistory(pageNumber, pageSize),
-    enabled: Boolean(token), // Only fetch if user is authenticated
+    enabled: Boolean(token) && enabled, // Only fetch if user is authenticated
   });
 };
 

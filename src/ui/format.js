@@ -28,6 +28,15 @@ const dates = new Intl.DateTimeFormat(LOCALE, {
   month: "long",
   year: "numeric",
 });
+const months = new Intl.DateTimeFormat(LOCALE, { numberingSystem: DIGITS, month: "long", year: "numeric" });
+const dateTimes = new Intl.DateTimeFormat(LOCALE, {
+  numberingSystem: DIGITS,
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+  hour: "numeric",
+  minute: "2-digit",
+});
 
 const toNumber = (value) => {
   const number = Number(value);
@@ -64,11 +73,8 @@ export const formatCompact = (value) => {
 /** A review score with one decimal: «4.5», «4.0». */
 export const formatScore = (value) => scores.format(toNumber(value));
 
-/**
- * A day: «25 ديسمبر 2025», in the reader's time zone. Takes a Date, a timestamp or an API date string; the API's dates
- * are UTC with or without the "Z" (utils/date.js). Anything that is not a date gives "".
- */
-export const formatDate = (value) => {
+/** A date (a Date, a timestamp or an API date string) through `formatter`, or "" when it isn't one. */
+const format = (formatter, value) => {
   let time = NaN;
   if (value instanceof Date) time = value.getTime();
   else if (typeof value === "number") time = value;
@@ -76,11 +82,29 @@ export const formatDate = (value) => {
   else if (value && !String(value).startsWith("0001-01-01")) time = Date.parse(toUtcIso(value) ?? "");
   if (!Number.isFinite(time)) return "";
   try {
-    return dates.format(time);
+    return formatter.format(time);
   } catch {
     return ""; // beyond the range a Date can hold
   }
 };
 
+/**
+ * A day: «25 ديسمبر 2025», in the reader's time zone. Takes a Date, a timestamp or an API date string; the API's dates
+ * are UTC with or without the "Z" (utils/date.js). Anything that is not a date gives "".
+ */
+export const formatDate = (value) => format(dates, value);
+
+/** A month: «مايو 2026» (the app's yMMMM), as the profile's «في سرد منذ …». Read like formatDate; "" for no date. */
+export const formatMonth = (value) => format(months, value);
+
+/**
+ * A day and its time: «3 ديسمبر 2026 في 3:05 م», for a record support matches to a member's report (a wallet request,
+ * a movement of her points). Read like formatDate; "" for no date.
+ */
+export const formatDateTime = (value) => format(dateTimes, value);
+
 /** formatDate for inside a sentence: no-break spaces, so the day, month and year stay on one line (the app's). */
 export const formatDateInline = (value) => formatDate(value).replace(/ /g, "\u00A0");
+
+/** formatDateTime kept on one line (no-break spaces), for a row of facts that wraps between them, never inside. */
+export const formatDateTimeInline = (value) => formatDateTime(value).replace(/ /g, "\u00A0");
