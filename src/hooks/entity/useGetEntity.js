@@ -10,7 +10,7 @@ import { apiError } from '../../utils/api-error';
  * EntityNotFound for an entry that doesn't exist, 400 ValidationFailed for an id that can't be one. Those two are not
  * retried, so the page can say so at once.
  */
-const fetchEntity = async (novelId, entityId) => {
+export const fetchEntity = async (novelId, entityId) => {
   const accessToken = Cookies.get(TOKEN_KEY);
 
   const response = await fetch(`${BASE_URL}/api/novels/${novelId}/entities/${entityId}`, {

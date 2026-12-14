@@ -1,335 +1,275 @@
-import { useState, useEffect } from 'react';
-import { X, Bold, Italic, Underline } from 'lucide-react';
-import { useEditor, EditorContent } from '@tiptap/react';
-import StarterKit from '@tiptap/starter-kit';
-import TiptapUnderline from '@tiptap/extension-underline';
-import { Extension } from '@tiptap/core';
-import { Mark, mergeAttributes } from '@tiptap/core';
+import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { Extension } from "@tiptap/core";
+import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
+import { Bold, CircleAlert, Italic, Underline } from "lucide-react";
+import { useTranslation } from "react-i18next";
+import ArticleBody, { ENTRY_PROSE } from "../../pages/novel/wiki/ArticleBody";
+import { ARTICLE_FONTS, articleExtensions } from "../../pages/novel/wiki-edit/article-extensions";
+import { LIMITS, articleChanges, droppedArticleParts, hasArticleText } from "../../pages/novel/wiki-edit/entry-edit.js";
+import Button from "../../ui/Button";
+import FieldMessage from "../../ui/FieldMessage";
+import Icon from "../../ui/Icon";
+import IconButton from "../../ui/IconButton";
+import SegmentedControl from "../../ui/SegmentedControl";
+import Sheet from "../../ui/Sheet";
+import TextField from "../../ui/TextField";
+import { cx } from "../../utils/cx";
+import { safeArticleHtml } from "../../utils/safe-html";
 
-// TextStyle mark for font family
-const TextStyle = Mark.create({
-  name: 'textStyle',
-  
-  addOptions() {
-    return {
-      HTMLAttributes: {},
-    };
-  },
+/** A toolbar toggle: an icon button that keeps the editor's selection (the press doesn't take the focus). */
+const ToolButton = ({ icon, label, pressed, onPress, disabled }) => (
+  <IconButton
+    icon={icon}
+    label={label}
+    pressed={pressed}
+    disabled={disabled}
+    onMouseDown={(event) => event.preventDefault()}
+    onClick={onPress}
+    className={pressed ? "bg-surface-container-highest" : undefined}
+  />
+);
 
-  parseHTML() {
-    return [
-      {
-        tag: 'span',
-        getAttrs: element => {
-          const hasStyles = element.hasAttribute('style') || element.hasAttribute('class');
-          if (!hasStyles) {
-            return false;
-          }
-          return {};
-        },
-      },
-    ];
-  },
-
-  renderHTML({ HTMLAttributes }) {
-    return ['span', mergeAttributes(this.options.HTMLAttributes, HTMLAttributes), 0];
-  },
-
-  addCommands() {
-    return {
-      removeEmptyTextStyle: () => ({ state, commands }) => {
-        const attributes = this.editor.getAttributes('textStyle');
-        const hasStyles = Object.entries(attributes).some(([, value]) => !!value);
-
-        if (hasStyles) {
-          return true;
-        }
-
-        return commands.unsetMark(this.name);
-      },
-    };
-  },
-});
-
-// FontFamily extension
-const FontFamily = Extension.create({
-  name: 'fontFamily',
-  
-  addOptions() {
-    return {
-      types: ['textStyle'],
-    };
-  },
-
-  addGlobalAttributes() {
-    return [
-      {
-        types: this.options.types,
-        attributes: {
-          fontFamily: {
-            default: null,
-            parseHTML: element => element.className || element.style.fontFamily?.replace(/['"]+/g, ''),
-            renderHTML: attributes => {
-              if (!attributes.fontFamily) {
-                return {};
-              }
-              return {
-                class: attributes.fontFamily,
-              };
-            },
-          },
-        },
-      },
-    ];
-  },
-
-  addCommands() {
-    return {
-      setFontFamily: fontFamily => ({ chain }) => {
-        return chain()
-          .setMark('textStyle', { fontFamily })
-          .run();
-      },
-      unsetFontFamily: () => ({ chain }) => {
-        return chain()
-          .setMark('textStyle', { fontFamily: null })
-          .removeEmptyTextStyle()
-          .run();
-      },
-    };
-  },
-});
-
-const AddArticleModal = ({ isOpen, onClose, onSave, articleType = 'articles', initialArticle = null }) => {
-  const [title, setTitle] = useState('');
-  const [selectedFont, setSelectedFont] = useState('noto-sans-arabic-regular');
-  const [activeFormats, setActiveFormats] = useState({
-    bold: false,
-    italic: false,
-    underline: false,
-  });
-  const isEditMode = !!initialArticle;
+/**
+ * An article of a wiki entry, new or edited (docs/design/page-inventory.md Phase 5C: the old modal as a Sheet): its
+ * title (optional, 200 at most), the text in Tiptap (article-extensions.js: bold, italic, underline and the old
+ * editor's two fonts on the toolbar; headings, lists and quotes by their Markdown shortcuts), and «معاينة»: the text as
+ * the entry's page shows it (ArticleBody, through safeArticleHtml). A stored article is opened through safeArticleHtml
+ * too, so what she edits is what readers see; when it holds what the editor can't keep (pictures, tables), she is told.
+ *
+ * The sheet stays mounted while her draft lives (the page keys it per article), so closing it loses nothing: the page
+ * asks before throwing the draft away. `onSave({ title, html, changes })` is the page's write (one at a time); it
+ * rejects with the API's error, which the sheet shows (role="alert") while keeping every word. `onDirtyChange` tells
+ * the page whether there is unsaved text (the leave guard).
+ */
+const AddArticleModal = ({ open, onClose, article = null, onSave, saving = false, blocked = false, onDirtyChange }) => {
+  const { t } = useTranslation();
+  const formId = useId();
+  const bodyId = useId();
+  const bodyMessageId = useId();
+  const [title, setTitle] = useState(article?.title ?? "");
+  const [mode, setMode] = useState("write");
+  const [bodyError, setBodyError] = useState(null);
+  const [submitError, setSubmitError] = useState(null);
+  const [base, setBase] = useState({ title: article?.title ?? "", html: null });
+  const [html, setHtml] = useState("");
+  const editing = Boolean(article?.id);
+  // ProseMirror keeps Escape to itself (it prevents the keydown), so the dialog never hears it: the editor passes it on
+  // as the × does (the page asks first when there is unsaved text). Not while a save is on its way.
+  const escape = useRef(null);
+  escape.current = () => {
+    if (!saving) onClose?.();
+  };
+  const initial = useMemo(() => safeArticleHtml(article?.content ?? ""), [article?.content]);
+  const dropped = useMemo(() => droppedArticleParts(article?.content ?? ""), [article?.content]);
 
   const editor = useEditor({
     extensions: [
-      StarterKit,
-      TiptapUnderline,
-      TextStyle,
-      FontFamily,
+      ...articleExtensions(),
+      Extension.create({
+        name: "closeOnEscape",
+        addKeyboardShortcuts: () => ({
+          Escape: () => {
+            escape.current?.();
+            return true;
+          },
+        }),
+      }),
     ],
-    content: '',
+    content: initial,
     editorProps: {
       attributes: {
-        class: 'min-h-[300px] max-h-[400px] overflow-y-auto p-4 bg-[#3C3C3C] rounded-lg border border-[#5A5A5A] text-white focus:outline-none noto-sans-arabic-regular',
-        dir: 'rtl',
+        id: bodyId,
+        role: "textbox",
+        "aria-multiline": "true",
+        "aria-label": t("wikiEditor.articles.sheet.body"),
+        dir: "rtl",
+        class: cx(
+          ENTRY_PROSE,
+          "max-w-none min-h-60 max-h-[50dvh] overflow-y-auto rounded-input bg-surface-container-high px-4 py-3 outline-hidden focus:inset-ring focus:inset-ring-outline-strong"
+        ),
       },
     },
-    onUpdate: ({ editor }) => {
-      // Update active formats when content changes
-      setActiveFormats({
-        bold: editor.isActive('bold'),
-        italic: editor.isActive('italic'),
-        underline: editor.isActive('underline'),
-      });
+    onCreate: ({ editor: created }) => {
+      const start = created.getHTML();
+      setHtml(start);
+      setBase((current) => ({ ...current, html: start }));
     },
-    onSelectionUpdate: ({ editor }) => {
-      // Update active formats when selection changes
-      setActiveFormats({
-        bold: editor.isActive('bold'),
-        italic: editor.isActive('italic'),
-        underline: editor.isActive('underline'),
-      });
+    onUpdate: ({ editor: updated }) => {
+      setHtml(updated.getHTML());
+      setBodyError(null);
     },
   });
 
-  const arabicFonts = [
-    { value: 'noto-sans-arabic-regular', label: 'عادي' },
-    { value: 'noto-sans-arabic-extrabold', label: 'كبير' }
-  ];
+  const marks = useEditorState({
+    editor,
+    selector: ({ editor: current }) => ({
+      bold: current?.isActive("bold") ?? false,
+      italic: current?.isActive("italic") ?? false,
+      underline: current?.isActive("underline") ?? false,
+      heavy: current?.isActive("textStyle", { fontFamily: ARTICLE_FONTS.heavy }) ?? false,
+    }),
+  });
 
-  const articleTypeLabels = {
-    articles: 'مقالات',
-    story: 'قصة',
-    backstory: 'خلفية',
-    notes: 'ملاحظات'
-  };
-
-  const applyFont = (fontClass) => {
-    if (editor) {
-      editor.chain().focus().setFontFamily(fontClass).run();
-      setSelectedFont(fontClass);
-    }
-  };
-
-  const handleFormatClick = (format) => {
-    if (!editor) return;
-    
-    const formatLower = format.toLowerCase();
-    editor.chain().focus()[`toggle${format}`]().run();
-    
-    // Immediately update the state
-    setActiveFormats(prev => ({
-      ...prev,
-      [formatLower]: !prev[formatLower]
-    }));
-  };
-
-  const handleSave = () => {
-    if (editor && editor.getText().trim()) {
-      onSave({
-        title: title.trim(),
-        type: articleType,
-        content: editor.getHTML(),
-        font: selectedFont
-      });
-      setTitle('');
-      editor.commands.setContent('');
-      onClose();
-    }
-  };
-
-  // Clear or populate editor when modal opens
+  const changes = base.html === null ? {} : articleChanges({ title, html }, base);
+  const dirty = Object.keys(changes).length > 0;
+  const dirtyRef = useRef(dirty);
   useEffect(() => {
-    if (isOpen && editor) {
-      if (initialArticle) {
-        // Edit mode: populate with existing content
-        setTitle(initialArticle.title || '');
-        editor.commands.setContent(initialArticle.content);
-        setSelectedFont(initialArticle.font || 'noto-sans-arabic-regular');
-      } else {
-        // Add mode: clear content
-        setTitle('');
-        editor.commands.setContent('');
-        setSelectedFont('noto-sans-arabic-regular');
-      }
-    }
-  }, [isOpen, editor, initialArticle]);
+    if (dirtyRef.current === dirty) return;
+    dirtyRef.current = dirty;
+    onDirtyChange?.(dirty);
+  }, [dirty, onDirtyChange]);
 
-  if (!isOpen) return null;
+  // The aria-invalid and the message follow the body's error (Tiptap renders its own element).
+  useEffect(() => {
+    if (!editor) return;
+    editor.setOptions({
+      editorProps: {
+        attributes: {
+          ...editor.options.editorProps.attributes,
+          "aria-invalid": bodyError ? "true" : "false",
+          ...(bodyError ? { "aria-describedby": bodyMessageId } : {}),
+        },
+      },
+    });
+  }, [editor, bodyError, bodyMessageId]);
+
+  const press = (command) => editor?.chain().focus()[command]().run();
+  const setFont = (heavy) => {
+    if (!editor) return;
+    if (heavy) editor.chain().focus().setFontFamily(ARTICLE_FONTS.heavy).run();
+    else editor.chain().focus().unsetFontFamily().run();
+  };
+
+  const submit = async (event) => {
+    event.preventDefault();
+    if (!editor) return;
+    if (!hasArticleText(html)) {
+      setBodyError(t("wikiEditor.articles.sheet.bodyRequired"));
+      setMode("write");
+      editor.commands.focus();
+      return;
+    }
+    if (editing && !dirty) {
+      onClose?.();
+      return;
+    }
+    setSubmitError(null);
+    try {
+      const done = await onSave({ title: title.trim(), html, changes });
+      // Refused because another write was running: nothing was sent, nothing to say.
+      if (done === undefined) return;
+      setBase({ title, html });
+    } catch (error) {
+      setSubmitError(error?.userMessage ?? t("wikiEditor.saveFailed"));
+    }
+  };
+
+  const titleLabel = editing
+    ? article.title?.trim()
+      ? t("wikiEditor.articles.sheet.editTitle", { title: article.title.trim() })
+      : t("wikiEditor.articles.sheet.editUntitled")
+    : t("wikiEditor.articles.sheet.newTitle");
+  const droppedNames = dropped.map((tag) => t(`wikiEditor.articles.sheet.parts.${tag}`, { defaultValue: tag }));
 
   return (
-    <div 
-      className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4"
-      onClick={onClose}
+    <Sheet
+      open={open}
+      onClose={onClose}
+      size="lg"
+      title={titleLabel}
+      closeOnBackdrop={!dirty && !saving}
+      dismissible={!saving}
+      initialFocus="input"
+      footer={
+        <Button type="submit" form={formId} loading={saving} disabled={blocked && !saving}>
+          {editing ? t("wikiEditor.articles.sheet.save") : t("wikiEditor.articles.sheet.add")}
+        </Button>
+      }
     >
-      <div 
-        className="bg-[#2C2C2C] rounded-lg p-6 w-full max-w-4xl max-h-[90vh] overflow-y-auto scrollbar-hide border border-[#5A5A5A]"
-        onClick={(e) => e.stopPropagation()}
-        dir="rtl"
-      >
-        <div className="flex items-center justify-between mb-6">
-          <h3 className="text-xl font-bold noto-sans-arabic-bold" style={{ color: '#B8B8B8' }}>
-            {isEditMode ? `تعديل ${articleTypeLabels[articleType]}` : `إضافة ${articleTypeLabels[articleType]}`}
-          </h3>
-          <button aria-label="إغلاق"
-            onClick={onClose}
-            className="text-[#797979] hover:text-white transition-colors"
-          >
-            <X size={24} />
-          </button>
-        </div>
-
-        {/* Title Input */}
-        <div className="mb-4">
-          <input
-            type="text"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            placeholder="عنوان المقالة (اختياري)"
-            className="w-full px-4 py-2 bg-[#3C3C3C] rounded-lg border border-[#5A5A5A] text-white placeholder-[#797979] focus:outline-none focus:border-[#0077FF] noto-sans-arabic-bold text-lg"
-            dir="rtl"
+      <form id={formId} onSubmit={submit} noValidate className="flex flex-col gap-4 pt-1">
+        {dropped.length > 0 && (
+          <p className="flex items-start gap-2 rounded-input bg-surface-container-high p-3 text-body-md text-on-surface">
+            <Icon icon={CircleAlert} size={20} className="mt-0.5 text-on-surface-variant" />
+            <span>{t("wikiEditor.articles.sheet.dropped", { parts: droppedNames.join("، ") })}</span>
+          </p>
+        )}
+        <TextField
+          label={t("wikiEditor.articles.sheet.title")}
+          value={title}
+          maxLength={LIMITS.articleTitle}
+          showCount
+          onChange={(event) => setTitle(event.target.value)}
+        />
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <SegmentedControl
+            label={t("wikiEditor.articles.sheet.mode")}
+            value={mode}
+            onChange={setMode}
+            options={[
+              { value: "write", label: t("wikiEditor.articles.sheet.write") },
+              { value: "preview", label: t("wikiEditor.articles.sheet.preview") },
+            ]}
           />
         </div>
-
-        {/* Font Selector */}
-        <div className="mb-4">
-          <label className="block text-sm mb-2 noto-sans-arabic-medium" style={{ color: '#797979' }}>
-            اختر الخط (حدد النص ثم اضغط على الخط المطلوب)
-          </label>
-          <div className="flex flex-wrap gap-2">
-            {arabicFonts.map((font) => (
-              <button
-                key={font.value}
-                onClick={() => applyFont(font.value)}
-                className={`px-4 py-2 rounded-lg border transition-colors ${font.value} ${
-                  selectedFont === font.value
-                    ? 'bg-[#0077FF] border-[#0077FF] text-white'
-                    : 'bg-[#3C3C3C] border-[#5A5A5A] text-[#B8B8B8] hover:border-[#0077FF]'
-                }`}
-                type="button"
-              >
-                {font.label}
-              </button>
-            ))}
+        <div className={cx("flex flex-col gap-3", mode !== "write" && "hidden")}>
+          <div role="toolbar" aria-label={t("wikiEditor.articles.sheet.toolbar")} aria-controls={bodyId} className="flex flex-wrap items-center gap-1">
+            <ToolButton icon={Bold} label={t("wikiEditor.articles.sheet.bold")} pressed={marks?.bold} onPress={() => press("toggleBold")} />
+            <ToolButton icon={Italic} label={t("wikiEditor.articles.sheet.italic")} pressed={marks?.italic} onPress={() => press("toggleItalic")} />
+            <ToolButton
+              icon={Underline}
+              label={t("wikiEditor.articles.sheet.underline")}
+              pressed={marks?.underline}
+              onPress={() => press("toggleUnderline")}
+            />
+            <span aria-hidden="true" className="mx-1 h-6 w-px bg-outline-variant" />
+            <span className="text-body-sm text-on-surface-variant">{t("wikiEditor.articles.sheet.font")}</span>
+            {[
+              [false, t("wikiEditor.articles.sheet.fontRegular")],
+              [true, t("wikiEditor.articles.sheet.fontHeavy")],
+            ].map(([heavy, label]) => {
+              const pressed = Boolean(marks?.heavy) === heavy;
+              return (
+                <button
+                  key={label}
+                  type="button"
+                  aria-pressed={pressed}
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => setFont(heavy)}
+                  className={cx(
+                    "relative inline-flex h-8 items-center rounded-full border border-transparent px-3 text-label-md state-layer hit-target",
+                    pressed ? "bg-primary text-on-primary" : "bg-surface-container-high text-on-surface",
+                    heavy ? "font-extrabold" : "font-normal"
+                  )}
+                >
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+          <div>
+            <EditorContent editor={editor} />
+            <FieldMessage id={bodyMessageId} error={bodyError} helper={bodyError ? null : t("wikiEditor.articles.sheet.bodyHelper")} />
           </div>
         </div>
-
-        {/* Toolbar */}
-        {editor && (
-          <div className="flex flex-wrap items-center gap-2 mb-4 p-3 bg-[#3C3C3C] rounded-lg border border-[#5A5A5A]">
-            <button
-              type="button"
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => handleFormatClick('Bold')}
-              className={`p-2 rounded transition-colors ${
-                activeFormats.bold
-                  ? 'bg-[#4A9EFF] text-white'
-                  : 'text-[#B8B8B8] hover:bg-[#5A5A5A]'
-              }`}
-              title="عريض"
-            >
-              <Bold size={18} />
-            </button>
-            <button
-              type="button"
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => handleFormatClick('Italic')}
-              className={`p-2 rounded transition-colors ${
-                activeFormats.italic
-                  ? 'bg-[#4A9EFF] text-white'
-                  : 'text-[#B8B8B8] hover:bg-[#5A5A5A]'
-              }`}
-              title="مائل"
-            >
-              <Italic size={18} />
-            </button>
-            <button
-              type="button"
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => handleFormatClick('Underline')}
-              className={`p-2 rounded transition-colors ${
-                activeFormats.underline
-                  ? 'bg-[#4A9EFF] text-white'
-                  : 'text-[#B8B8B8] hover:bg-[#5A5A5A]'
-              }`}
-              title="تحته خط"
-            >
-              <Underline size={18} />
-            </button>
+        {mode === "preview" && (
+          <div className="min-h-60 rounded-input bg-surface-container px-4 py-4">
+            {hasArticleText(html) ? (
+              <>
+                {title.trim() && <p className="mb-3 text-title-md text-on-surface lg:text-title-lg">{title.trim()}</p>}
+                <ArticleBody html={html} titled={Boolean(title.trim())} />
+              </>
+            ) : (
+              <p className="text-body-md text-on-surface-variant">{t("wikiEditor.articles.sheet.previewEmpty")}</p>
+            )}
           </div>
         )}
-
-        {/* Rich Text Editor */}
-        <EditorContent editor={editor} />
-
-        <div className="flex gap-3 mt-6">
-          <button
-            onClick={onClose}
-            className="flex-1 px-4 py-2 bg-[#3C3C3C] hover:bg-[#5A5A5A] rounded-lg transition-colors noto-sans-arabic-medium"
-            style={{ color: '#B8B8B8' }}
-          >
-            إلغاء
-          </button>
-          <button
-            onClick={handleSave}
-            className="flex-1 px-4 py-2 rounded-lg transition-colors noto-sans-arabic-bold text-white"
-            style={{ backgroundColor: '#0077FF' }}
-          >
-            {isEditMode ? 'تحديث' : 'حفظ'}
-          </button>
-        </div>
-      </div>
-    </div>
+        {submitError && (
+          <p role="alert" className="rounded-input bg-error-container p-3 text-body-md text-on-error-container">
+            {submitError}
+          </p>
+        )}
+      </form>
+    </Sheet>
   );
 };
 

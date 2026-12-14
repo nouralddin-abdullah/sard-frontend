@@ -1,46 +1,21 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import Cookies from 'js-cookie';
-import { BASE_URL } from '../../constants/base-url';
-import { TOKEN_KEY } from '../../constants/token-key';
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { entityRequest, wikiApi } from "./entity-request";
 
-const updateEntity = async ({ novelId, entityId, data }) => {
-  const token = Cookies.get(TOKEN_KEY);
-
-  // Check if data is FormData or regular object
-  const isFormData = data instanceof FormData;
-
-  const headers = {
-    Authorization: `Bearer ${token}`,
-  };
-
-  // Only set Content-Type for JSON, let browser set it for FormData
-  if (!isFormData) {
-    headers['Content-Type'] = 'application/json';
-  }
-
-  const response = await fetch(`${BASE_URL}/api/novels/${novelId}/entities/${entityId}`, {
-    method: 'PATCH',
-    headers,
-    body: isFormData ? data : JSON.stringify(data),
-  });
-
-  if (!response.ok) {
-    const error = await response.json();
-    throw new Error(error.message || 'Failed to update entity');
-  }
-
-  return response.json();
-};
-
+/**
+ * PATCH /api/novels/{novelId}/entities/{entityId} (multipart): the fields in `data` only (the API applies only the
+ * fields sent; an empty one is ignored), and ImageFile for a new picture. The novel's author only. Resolves once the
+ * entry, the wiki's entries and its sections are read again (an entry may have moved to another section).
+ */
 export const useUpdateEntity = () => {
   const queryClient = useQueryClient();
-
   return useMutation({
-    mutationFn: updateEntity,
-    onSuccess: (_, variables) => {
-      // Invalidate entity details and list
-      queryClient.invalidateQueries({ queryKey: ['entity', variables.novelId, variables.entityId] });
-      queryClient.invalidateQueries({ queryKey: ['entities', variables.novelId] });
-    },
+    mutationFn: ({ novelId, entityId, data }) =>
+      entityRequest("PATCH", `${wikiApi(novelId)}/${entityId}`, { form: data, fallback: "تعذّر حفظ المدخل" }),
+    onSuccess: (_, { novelId, entityId }) =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["entity", novelId, entityId] }),
+        queryClient.invalidateQueries({ queryKey: ["entities", novelId] }),
+        queryClient.invalidateQueries({ queryKey: ["sections", novelId] }),
+      ]),
   });
 };

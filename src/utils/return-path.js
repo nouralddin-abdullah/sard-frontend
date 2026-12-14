@@ -7,9 +7,12 @@ const MAX_AGE_MS = 15 * 60 * 1000;
 // the writer studio, where the writer pages' «ابدأ الكتابة الآن» takes a guest after she signs up (pages/writers), and
 // a new novel's form, which sends a guest to sign in first (components/auth/protected-route.jsx).
 const ALLOWED = new Set(["/delete-account", "/notifications", "/settings", "/library", "/dashboard/works", "/novel/create"]);
-// And a novel's page in the studio (protected-route.jsx sends a guest from it to sign in): only that exact shape.
-const WORK_PAGE = /^\/dashboard\/works\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/edit$/i;
-const allowed = (path) => ALLOWED.has(path) || (typeof path === "string" && WORK_PAGE.test(path));
+// And a novel's page in the studio, and a wiki entry's editor (protected-route.jsx sends a guest from them to sign in,
+// and the editor a member whose session ended): only those exact shapes.
+const GUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
+const WORK_PAGE = new RegExp(`^/dashboard/works/${GUID}/edit$`, "i");
+const WIKI_EDITOR = new RegExp(`^/novel/${GUID}/wikipedia/${GUID}/edit$`, "i");
+const allowed = (path) => ALLOWED.has(path) || (typeof path === "string" && (WORK_PAGE.test(path) || WIKI_EDITOR.test(path)));
 
 export const rememberReturnPath = (path) => {
   if (!allowed(path)) return;

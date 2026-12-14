@@ -1,3 +1,4 @@
+/* global Buffer */
 import { readFileSync } from "node:fs";
 
 // Phase 2B, the wiki pages (tests/visual/wiki.spec.js): a novel's wiki (GET /api/novels/{id}/entities/sections and
@@ -207,10 +208,27 @@ export const wikiState = (overrides = {}) => ({
   refuse: new Set(),
   // Requests held until released: { sections: Promise } etc.
   hold: {},
+  // Phase 5C (the entry editor): relationship rows as the API stores them ({ id, source, target, label, reverseLabel,
+  // relationType, description }), from which each entry's view is made (GetBidirectionalRelationships); null serves
+  // the entries' own `relationships` as they are (the 2B pages). `gate` holds every write back until released
+  // (editorGate): the double presses. More refusals for the editor: "patchValidation", "patchServer", "article",
+  // "articleOrder", "gallery", "galleryOrder", "caption", "relationship", "relationshipEdit", "relationshipDelete",
+  // "articleDelete", "galleryDelete".
+  relations: null,
+  gate: null,
   writes: [],
   requests: [],
   ...overrides,
 });
+
+/** A gate for state.gate: writes wait at it until `release()`. */
+export const editorGate = () => {
+  let release;
+  const promise = new Promise((resolve) => {
+    release = resolve;
+  });
+  return { promise, release };
+};
 
 const json = (route, body, status = 200) =>
   route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
@@ -226,6 +244,227 @@ export const formFields = (body) => {
 };
 
 const SECTION_ROW = "_section_";
+
+const byOrder = (a, b) => (Number(a.orderIndex) || 0) - (Number(b.orderIndex) || 0);
+const nameOf = (state, id) => state.entries.find((item) => item.id === id)?.name ?? "";
+const imageOf = (state, id) => state.entries.find((item) => item.id === id)?.imageUrl ?? null;
+
+/** An entry as GET …/entities/{id} answers it: articles and pictures in order, relationships from its side. */
+const served = (state, entry) => {
+  const body = {
+    ...entry,
+    articles: [...(entry.articles ?? [])].sort(byOrder),
+    galleryImages: [...(entry.galleryImages ?? [])].sort(byOrder),
+  };
+  if (!Array.isArray(state.relations)) return body;
+  const view = (row, mine) => ({
+    id: row.id,
+    targetEntityId: mine ? row.target : row.source,
+    targetEntityName: nameOf(state, mine ? row.target : row.source),
+    targetEntityImage: imageOf(state, mine ? row.target : row.source),
+    relationType: row.relationType,
+    label: mine ? row.label : row.reverseLabel,
+    reverseLabel: mine ? row.reverseLabel : row.label,
+    description: row.description ?? "",
+  });
+  body.relationships = [
+    ...state.relations.filter((row) => row.source === entry.id).map((row) => view(row, true)),
+    ...state.relations.filter((row) => row.target === entry.id && row.reverseLabel).map((row) => view(row, false)),
+  ];
+  return body;
+};
+
+/** As the API: an entry with two relationships with one other entry (either way) can't be updated (a server error). */
+const linkedTwice = (state, id) => {
+  if (!Array.isArray(state.relations)) return false;
+  const others = state.relations
+    .filter((row) => row.source === id || row.target === id)
+    .map((row) => (row.source === id ? row.target : row.source));
+  return new Set(others).size !== others.length;
+};
+
+const notOwner = (route) => json(route, { success: false, code: "NotOwner", message: "هذا الإجراء متاح لكاتب الرواية فقط" }, 400);
+const serverError = (route) => json(route, { code: "ServerError", message: "حدث خطأ غير متوقع. حاول مرة أخرى بعد قليل." }, 500);
+const newId = (state, prefix) => `${prefix}-${String(state.writes.length).padStart(4, "0")}-4000-8000-000000000000`;
+
+/** The parts of a multipart body: text fields as text, a file as { file, type } (read from the raw bytes). */
+const multipart = (request) => {
+  const body = request.postDataBuffer()?.toString("latin1") ?? "";
+  const parts = {};
+  for (const match of body.matchAll(/name="([^"]+)"(?:; filename="([^"]*)")?\r\n((?:[^\r]*\r\n)*?)\r\n([^\r]*)/g)) {
+    const type = /Content-Type: ([^\r]+)/i.exec(match[3])?.[1] ?? null;
+    parts[match[1]] = match[2] !== undefined ? { file: match[2], type } : Buffer.from(match[4], "latin1").toString("utf8");
+  }
+  return parts;
+};
+
+/**
+ * The entry editor's writes (Phase 5C), as the backend answers them (EntityController and its handlers, read and checked
+ * against a local run): articles, the gallery and relationships. Each is recorded in state.writes, then waits at
+ * state.gate when there is one. Returns true when it answered.
+ */
+const editorWrite = async (state, route, request, method, path, rest = "", owner) => {
+  const write = (label) => state.writes.push(label);
+  const hold = async () => {
+    if (state.gate) await state.gate.promise;
+  };
+  const entryOf = (id) => state.entries.find((item) => item.id === id);
+  let m;
+
+  if (method === "POST" && (m = rest.match(/^([^/]+)\/articles$/))) {
+    const body = request.postDataJSON();
+    write(`POST ${path} ${JSON.stringify(body)}`);
+    await hold();
+    if (!owner) return notOwner(route), true;
+    if (typeof body.title !== "string") {
+      return json(route, { title: "البيانات المرسلة غير صالحة.", status: 400, errors: { Title: ["هذا الحقل مطلوب"] }, code: "ValidationFailed", message: "البيانات المرسلة غير صالحة." }, 400), true;
+    }
+    if (state.refuse.has("article")) return serverError(route), true;
+    const entry = entryOf(m[1]);
+    entry.articles = [...(entry.articles ?? []), { id: newId(state, "a0000000"), title: body.title, content: body.content, orderIndex: body.orderIndex }];
+    return json(route, { success: true, message: "أُضيف المقال" }), true;
+  }
+  if (method === "PATCH" && (m = rest.match(/^([^/]+)\/articles\/reorder$/))) {
+    const body = request.postDataJSON();
+    write(`PATCH ${path} ${JSON.stringify(body.orderedArticleIds)}`);
+    await hold();
+    if (!owner) return notOwner(route), true;
+    const entry = entryOf(m[1]);
+    const ids = (entry.articles ?? []).map((article) => article.id);
+    const same = ids.length === body.orderedArticleIds.length && ids.every((id) => body.orderedArticleIds.includes(id));
+    if (!same || state.refuse.has("articleOrder")) {
+      return json(route, { code: "OperationFailed", message: "تعذّر حفظ ترتيب المقالات. حاول مرة أخرى." }, 400), true;
+    }
+    entry.articles = entry.articles.map((article) => ({ ...article, orderIndex: body.orderedArticleIds.indexOf(article.id) }));
+    return route.fulfill({ status: 200, body: "" }), true;
+  }
+  if ((m = rest.match(/^articles\/([^/]+)$/))) {
+    const entry = state.entries.find((item) => (item.articles ?? []).some((article) => article.id === m[1]));
+    if (method === "PATCH") {
+      const body = request.postDataJSON();
+      write(`PATCH ${path} ${JSON.stringify(body)}`);
+      await hold();
+      if (!owner) return notOwner(route), true;
+      if (state.refuse.has("article")) return serverError(route), true;
+      if (!entry) return json(route, { success: false, code: "ArticleNotFound", message: "المقال غير موجود" }, 400), true;
+      entry.articles = entry.articles.map((article) =>
+        article.id === m[1]
+          ? {
+              ...article,
+              ...(body.title != null ? { title: body.title } : {}),
+              ...(body.content != null ? { content: body.content } : {}),
+              ...(body.orderIndex != null ? { orderIndex: body.orderIndex } : {}),
+            }
+          : article
+      );
+      return json(route, { success: true, message: "حُفظ المقال" }), true;
+    }
+    if (method === "DELETE") {
+      write(`DELETE ${path}`);
+      await hold();
+      if (!owner) return notOwner(route), true;
+      if (state.refuse.has("articleDelete")) return serverError(route), true;
+      if (!entry) return json(route, { success: false, code: "ArticleNotFound", message: "المقال غير موجود" }, 400), true;
+      entry.articles = entry.articles.filter((article) => article.id !== m[1]);
+      return route.fulfill({ status: 204 }), true;
+    }
+  }
+  if (method === "POST" && (m = rest.match(/^([^/]+)\/gallery$/))) {
+    const parts = multipart(request);
+    write(`POST ${path} ${JSON.stringify({ ...parts, ImageFile: parts.ImageFile ? `file:${parts.ImageFile.file}` : undefined })}`);
+    await hold();
+    if (!owner) return notOwner(route), true;
+    const message = "الصورة يجب أن تكون بصيغة JPEG أو PNG أو WebP، وحجمها 5 ميغابايت أو أقل";
+    if (!parts.ImageFile || !["image/jpeg", "image/png", "image/webp", "image/jpg"].includes(parts.ImageFile.type)) {
+      return json(route, { title: "البيانات المرسلة غير صالحة.", status: 400, errors: { ImageFile: [message] }, code: "ValidationFailed", message }, 400), true;
+    }
+    if (state.refuse.has("gallery")) return serverError(route), true;
+    const entry = entryOf(m[1]);
+    const id = newId(state, "b0000000");
+    entry.galleryImages = [
+      ...(entry.galleryImages ?? []),
+      { id, imageUrl: picture(entry.id, 50 + state.writes.length), caption: parts.Caption ?? null, orderIndex: Number(parts.OrderIndex) || 0 },
+    ];
+    return json(route, { success: true, message: "أُضيفت الصورة إلى معرض الصور" }), true;
+  }
+  if (method === "PATCH" && (m = rest.match(/^([^/]+)\/gallery\/reorder$/))) {
+    const body = request.postDataJSON();
+    write(`PATCH ${path} ${JSON.stringify(body.orderedImageIds)}`);
+    await hold();
+    if (!owner) return notOwner(route), true;
+    const entry = entryOf(m[1]);
+    const ids = (entry.galleryImages ?? []).map((image) => image.id);
+    const same = ids.length === body.orderedImageIds.length && ids.every((id) => body.orderedImageIds.includes(id));
+    if (!same || state.refuse.has("galleryOrder")) {
+      return json(route, { code: "OperationFailed", message: "تعذّر حفظ ترتيب صور المعرض. حاول مرة أخرى." }, 400), true;
+    }
+    entry.galleryImages = entry.galleryImages.map((image) => ({ ...image, orderIndex: body.orderedImageIds.indexOf(image.id) }));
+    return route.fulfill({ status: 200, body: "" }), true;
+  }
+  if ((m = rest.match(/^gallery\/([^/]+)$/))) {
+    const entry = state.entries.find((item) => (item.galleryImages ?? []).some((image) => image.id === m[1]));
+    if (method === "PATCH") {
+      const body = request.postDataJSON();
+      write(`PATCH ${path} ${JSON.stringify(body)}`);
+      await hold();
+      if (!owner) return notOwner(route), true;
+      if (state.refuse.has("caption")) return serverError(route), true;
+      if (!entry) return json(route, { success: false, code: "GalleryImageNotFound", message: "الصورة غير موجودة في معرض الصور" }, 400), true;
+      if (body.caption != null) {
+        entry.galleryImages = entry.galleryImages.map((image) => (image.id === m[1] ? { ...image, caption: body.caption } : image));
+      }
+      return json(route, { success: true, message: "حُفظت الصورة" }), true;
+    }
+    if (method === "DELETE") {
+      write(`DELETE ${path}`);
+      await hold();
+      if (!owner) return notOwner(route), true;
+      if (state.refuse.has("galleryDelete")) return serverError(route), true;
+      if (!entry) return json(route, { success: false, code: "GalleryImageNotFound", message: "الصورة غير موجودة في معرض الصور" }, 400), true;
+      entry.galleryImages = entry.galleryImages.filter((image) => image.id !== m[1]);
+      return route.fulfill({ status: 204 }), true;
+    }
+  }
+  if (rest === "relationships" && method === "POST") {
+    const body = request.postDataJSON();
+    write(`POST ${path} ${JSON.stringify(body)}`);
+    await hold();
+    if (!owner) return notOwner(route), true;
+    if (!body.relationType) {
+      return json(route, { title: "البيانات المرسلة غير صالحة.", status: 400, errors: { RelationType: ["هذا الحقل مطلوب"] }, code: "ValidationFailed", message: "البيانات المرسلة غير صالحة." }, 400), true;
+    }
+    if (state.refuse.has("relationship")) return serverError(route), true;
+    state.relations = [
+      ...(state.relations ?? []),
+      { id: newId(state, "c0000000"), source: body.sourceEntityId, target: body.targetEntityId, relationType: body.relationType, label: body.label ?? null, reverseLabel: body.reverseLabel ?? null, description: body.description ?? null },
+    ];
+    return json(route, { success: true, message: "أُضيفت العلاقة" }), true;
+  }
+  if ((m = rest.match(/^relationships\/([^/]+)$/))) {
+    const row = (state.relations ?? []).find((item) => item.id === m[1]);
+    if (method === "PATCH") {
+      const body = request.postDataJSON();
+      write(`PATCH ${path} ${JSON.stringify(body)}`);
+      await hold();
+      if (!owner) return notOwner(route), true;
+      if (state.refuse.has("relationshipEdit")) return serverError(route), true;
+      if (!row) return json(route, { success: false, code: "RelationshipNotFound", message: "العلاقة غير موجودة" }, 400), true;
+      // As UpdateRelationshipCommandHandler: the row's own Label and ReverseLabel, from its source's side.
+      for (const key of ["relationType", "label", "reverseLabel", "description"]) if (body[key] != null) row[key] = body[key];
+      return json(route, { success: true, message: "حُفظت العلاقة" }), true;
+    }
+    if (method === "DELETE") {
+      write(`DELETE ${path}`);
+      await hold();
+      if (!owner) return notOwner(route), true;
+      if (state.refuse.has("relationshipDelete")) return serverError(route), true;
+      if (!row) return json(route, { success: false, code: "RelationshipNotFound", message: "العلاقة غير موجودة" }, 400), true;
+      state.relations = state.relations.filter((item) => item !== row);
+      return route.fulfill({ status: 204 }), true;
+    }
+  }
+  return false;
+};
 
 /** Serves the wiki pages' API from `state` (page.route over the visual harness); returns the state. */
 export const wikiApi = async (page, state = wikiState()) => {
@@ -277,6 +516,12 @@ export const wikiApi = async (page, state = wikiState()) => {
         itemsTo: (number - 1) * size + items.length,
       });
     }
+    if (method === "GET" && rest === "search") {
+      const query = String(url.searchParams.get("query") ?? "").trim();
+      const pool = ours ? state.entries : [];
+      const items = pool.filter((entry) => !entry.name.startsWith(SECTION_ROW) && query && entry.name.includes(query)).map(listItem);
+      return json(route, { items, totalPages: 1, totalItemsCount: items.length, itemsFrom: 1, itemsTo: items.length });
+    }
     if (method === "GET" && rest) {
       if (state.hold.entry) await state.hold.entry;
       if (!/^[0-9a-f-]{36}$/i.test(rest)) {
@@ -285,14 +530,16 @@ export const wikiApi = async (page, state = wikiState()) => {
       if (state.fail.has("entry") || rest === FAILING_ID) return json(route, { code: "ServerError", message: "حدث خطأ في الخادم." }, 503);
       const entry = rest === FOREIGN_ID ? FOREIGN : rest === DRAFT_ENTRY_ID ? DRAFT_ENTRY : state.entries.find((item) => item.id === rest);
       if (!entry) return json(route, { code: "EntityNotFound", message: "هذا المدخل غير موجود" }, 404);
-      return json(route, withNovel({ ...entry, isOwner: entry.novelId === NOVEL.id && owner }, entry.novelId));
+      return json(route, withNovel({ ...served(state, entry), isOwner: entry.novelId === NOVEL.id && owner }, entry.novelId));
     }
 
     // Writes: the author only, as the API.
+    if (method !== "GET" && (await editorWrite(state, route, request, method, path, rest, owner))) return undefined;
     if (method === "POST" && rest === undefined) {
       const fields = formFields(request.postData());
       const kind = String(fields.Name ?? "").startsWith(SECTION_ROW) ? "createSection" : "createEntry";
       state.writes.push(`POST ${path} ${JSON.stringify(fields)}`);
+      if (state.gate) await state.gate.promise;
       if (!owner) return json(route, { success: false, code: "NotOwner", message: "إضافة المداخل إلى الموسوعة متاحة لكاتب الرواية فقط" }, 400);
       if (state.refuse.has(kind)) return json(route, { success: false, code: "NotOwner", message: "إضافة المداخل إلى الموسوعة متاحة لكاتب الرواية فقط" }, 400);
       const created = brief(500 + state.writes.length, fields.Section, fields.Name, fields.ShortDescription ?? null, {
@@ -310,7 +557,30 @@ export const wikiApi = async (page, state = wikiState()) => {
     if (method === "PATCH" && rest) {
       const fields = formFields(request.postData());
       state.writes.push(`PATCH ${path} ${JSON.stringify(fields)}`);
+      if (state.gate) await state.gate.promise;
       if (state.refuse.has("patch")) return json(route, { success: false, code: "NotOwner", message: "هذا الإجراء متاح لكاتب الرواية فقط" }, 400);
+      const entry = state.entries.find((item) => item.id === rest);
+      if (entry) {
+        if (!owner) return json(route, { success: false, code: "NotOwner", message: "هذا الإجراء متاح لكاتب الرواية فقط" }, 400);
+        if (state.refuse.has("patchValidation")) {
+          return json(
+            route,
+            { title: "البيانات المرسلة غير صالحة.", status: 400, errors: { Name: ["يجب ألا يتجاوز اسم المدخل 200 حرف"] }, code: "ValidationFailed", message: "يجب ألا يتجاوز اسم المدخل 200 حرف" },
+            400
+          );
+        }
+        if (state.refuse.has("patchServer") || linkedTwice(state, entry.id)) {
+          return json(route, { code: "ServerError", message: "حدث خطأ غير متوقع. حاول مرة أخرى بعد قليل." }, 500);
+        }
+        // As UpdateEntityCommandHandler: a field sent empty arrives as null and is left as it is.
+        const text = (name) => (typeof fields[name] === "string" && fields[name].trim() !== "" ? fields[name] : null);
+        for (const [name, key] of [["Name", "name"], ["Section", "section"], ["Role", "role"], ["ShortDescription", "shortDescription"], ["Description", "description"]]) {
+          if (text(name) !== null) entry[key] = text(name);
+        }
+        if (text("AttributesJson") !== null) entry.attributes = JSON.parse(fields.AttributesJson);
+        if (fields.ImageFile) entry.imageUrl = picture(entry.id, 90 + state.writes.length);
+        entry.updatedAt = new Date().toISOString().replace("Z", "");
+      }
       const section = state.sections.find((item) => item.id === rest);
       if (section) {
         state.sections = state.sections.map((item) =>
@@ -321,8 +591,10 @@ export const wikiApi = async (page, state = wikiState()) => {
     }
     if (method === "DELETE" && rest) {
       state.writes.push(`DELETE ${path}`);
+      if (state.gate) await state.gate.promise;
       if (state.refuse.has("delete")) return json(route, { success: false, code: "NotOwner", message: "حذف المدخل متاح لكاتب الرواية فقط" }, 400);
       state.sections = state.sections.filter((item) => item.id !== rest);
+      state.entries = state.entries.filter((item) => item.id !== rest);
       return route.fulfill({ status: 204 });
     }
     return route.fallback();
