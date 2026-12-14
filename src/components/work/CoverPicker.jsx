@@ -13,7 +13,8 @@ import CoverCropModal from "./CoverCropModal";
 /**
  * The cover of the create and edit forms: pick (or drop) an image, frame it in the crop sheet, and see it as the 2:3
  * cover it will be. `value` is `{ file, previewUrl, source }` once a cover is chosen (`file` is the JPEG to upload,
- * `source` the picked image, kept so the crop can be adjusted again), or null. With `currentUrl` the saved cover shows
+ * `source` the picked image, kept so the crop can be adjusted again), or null; its preview URL belongs to the page that
+ * holds `value` (useCoverState), so a switch of tabs doesn't break it. With `currentUrl` the saved cover shows
  * until a new one is chosen, marked «غلاف جديد» once it is; «تراجع» goes back to the saved one. A picked file the site
  * can't use (its type, its size) says why under the cover, as `error` (the form's own message, or the API's) does.
  * `id` names the button that picks, so the form can focus it when the cover is missing.
@@ -27,9 +28,14 @@ const CoverPicker = ({ id, value, onChange, title = "", currentUrl = null, disab
   const [cropSource, setCropSource] = useState(null);
   const [dragActive, setDragActive] = useState(false);
   const [fileError, setFileError] = useState(null);
-
-  // The preview URL belongs to this field; free it when it is replaced or the field goes away.
-  useEffect(() => () => value?.previewUrl && URL.revokeObjectURL(value.previewUrl), [value?.previewUrl]);
+  // After the crop sheet closes, focus goes to the button that picks (the drop zone may have become the cover, and
+  // «تغيير الغلاف» took its place), once React has drawn it.
+  const refocus = useRef(false);
+  useEffect(() => {
+    if (!refocus.current || cropSource) return;
+    refocus.current = false;
+    document.getElementById(pickId)?.focus();
+  }, [cropSource, value, pickId]);
 
   const pick = (file) => {
     if (!file || disabled) return;
@@ -159,14 +165,13 @@ const CoverPicker = ({ id, value, onChange, title = "", currentUrl = null, disab
           file={cropSource}
           title={title}
           onCancel={() => {
+            refocus.current = true;
             setCropSource(null);
-            requestAnimationFrame(() => document.getElementById(pickId)?.focus());
           }}
           onConfirm={(result) => {
+            refocus.current = true;
             onChange({ ...result, source: cropSource });
             setCropSource(null);
-            // The button that picked may be gone (the drop zone became the cover): focus goes to «تغيير الغلاف».
-            requestAnimationFrame(() => document.getElementById(pickId)?.focus());
           }}
         />
       )}

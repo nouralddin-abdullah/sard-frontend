@@ -54,8 +54,9 @@ export const useReorderWorkChapters = () => {
 		onSuccess: (_data, variables) => {
 			if (variables?.workId) {
 				queryClient.invalidateQueries({ queryKey: ["my-works", variables.workId, "chapters"] });
-				// Readers' chapter list follows her order.
+				// Readers' chapter list follows her order, and so do early access's places (the first locked chapter's).
 				queryClient.invalidateQueries({ queryKey: ["novel", variables.workId, "chapters"] });
+				queryClient.invalidateQueries({ queryKey: ["novel-privilege", variables.workId] });
 			}
 		},
 	});

@@ -5,6 +5,7 @@ import {
   DEFAULT_RULES,
   costIssue,
   earlyAccessRules,
+  toAsciiDigits,
   enableStarts,
   lockCount,
   minPublished,
@@ -88,8 +89,10 @@ test("enableStarts: never the first ten, at most twenty locked, none while fewer
   assert.equal(lockCount(null, 50), 0);
 });
 
-test("moveStarts: forward only, from the first locked chapter to the last published", () => {
+test("moveStarts: forward only, from the first locked chapter to the last published, never into the free ones", () => {
   assert.deepEqual(moveStarts(13, 15), [13, 14, 15]);
+  // A reorder brought a locked chapter to place 2: keeping it, or moving past the free ones.
+  assert.deepEqual(moveStarts(2, 13), [2, 11, 12, 13]);
   // Nothing locked: the API says the place after the last chapter, and there is nowhere to move.
   assert.deepEqual(moveStarts(16, 15), []);
   assert.deepEqual(moveStarts(null, 15), []);
@@ -106,6 +109,11 @@ test("costIssue: whole points within the rules", () => {
   assert.equal(costIssue("100", DEFAULT_RULES), null);
   assert.equal(costIssue("2000", DEFAULT_RULES), null);
   assert.equal(costIssue("150.0", DEFAULT_RULES), null);
+  // Arabic-Indic and Persian digits are numbers too.
+  assert.equal(costIssue("٢٥٠", DEFAULT_RULES), null);
+  assert.equal(costIssue("۲۵۰", DEFAULT_RULES), null);
+  assert.equal(costIssue("٩٩", DEFAULT_RULES), "range");
+  assert.equal(toAsciiDigits("٢٥٠ و۱"), "250 و1");
 });
 
 test("previewStates: turning on locks from the start; once on, moving forward frees and never locks", () => {
@@ -148,5 +156,7 @@ test("draftView: turning on starts from the defaults; once on, only what she cha
   assert.deepEqual(saved.changes, {});
   assert.deepEqual(draftView(on, published, { cost: "300", start: null }).changes, { newSubscriptionCost: 300 });
   assert.deepEqual(draftView(on, published, { cost: null, start: 15 }).changes, { newPrivilegeStartSequence: 15 });
+  assert.deepEqual(draftView(on, published, { cost: "٣٠٠", start: null }).changes, { newSubscriptionCost: 300 });
+  assert.deepEqual(draftView(off, published, { cost: "٢٥٠", start: null }).changes, { subscriptionCost: 250, privilegeStartSequence: 11 });
   assert.equal(draftView(on, published, { cost: " 200 ", start: 13 }).dirty, false);
 });

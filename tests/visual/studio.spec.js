@@ -205,16 +205,15 @@ const pickCover = async (page) => {
 test.describe("the studio against mocks (1440)", () => {
   test.use(contextOptions(VARIANTS[3]));
 
-  test("a guest is sent to sign in, and comes back after", async ({ page, baseURL }) => {
+  test("a guest is sent to sign in, and the page is remembered to come back to", async ({ page, baseURL }) => {
     setSession({});
     const { guard } = await prepare(page, baseURL);
     for (const path of ["/dashboard/works", "/novel/create", EDIT(WORK_ID)]) {
       await page.goto(path);
       await expect(page).toHaveURL(/\/login$/);
       const saved = await page.evaluate(() => JSON.parse(sessionStorage.getItem("sard-return-path") ?? "null"));
-      // The dashboard and the new novel's form are remembered; a work page sends her to sign in only.
-      if (path === EDIT(WORK_ID)) expect(saved?.path ?? null).not.toBe(path);
-      else expect(saved?.path).toBe(path);
+      // Each is remembered: signing in brings her back to it.
+      expect(saved?.path).toBe(path);
       await page.evaluate(() => sessionStorage.clear());
     }
     expectClean(guard);
@@ -316,9 +315,9 @@ test.describe("the studio against mocks (1440)", () => {
     await expect(toast(page, "حُفظت التعديلات")).toBeVisible();
     const patches = writesOf(state, `PATCH /api/myworks/${WORK_ID} `);
     expect(patches, "one request for a double press").toHaveLength(1);
+    // Only what she changed: the summary she didn't touch isn't sent.
     expect(JSON.parse(patches[0].split(" ").slice(2).join(" "))).toEqual({
       title: "ظل الأمير الأخير",
-      summary: state.details[WORK_ID].summary,
       genreIds: [3, 4, 5],
       status: "Completed",
     });
@@ -410,13 +409,32 @@ test.describe("chapters and early access against mocks (1440)", () => {
 
   test("reorder refused: the API's Arabic words, and her order kept to try again", async ({ page, context, baseURL }) => {
     await signIn(context, baseURL);
-    const { guard, state } = await prepare(page, baseURL, { refuse: new Set(["reorder"]) }, { tab: "chapters" });
+    const { guard, state } = await prepare(page, baseURL, { refuse: new Set(["reorderServer"]) }, { tab: "chapters" });
     await open(page, EDIT(WORK_ID));
     const ids = state.chapters[WORK_ID].map((chapter) => chapter.id);
     await row(page, ids[3]).getByRole("button", { name: /^نقل «/ }).focus();
     await page.keyboard.press("Home");
     await page.getByRole("button", { name: "حفظ الترتيب" }).click();
-    await expect(toast(page, MESSAGES.invalidOrder)).toBeVisible();
+    await expect(toast(page, MESSAGES.serverError)).toBeVisible();
+    expect(await listedIds(page)).toEqual([ids[3], ...ids.slice(0, 3), ...ids.slice(4)]);
+    await expect(page.getByRole("button", { name: "حفظ الترتيب" })).toBeVisible();
+    expectClean(guard, [500]);
+  });
+
+  test("reorder refused because the chapters changed elsewhere: they are read again, her order kept, she is told", async ({ page, context, baseURL }) => {
+    await signIn(context, baseURL);
+    const { guard, state } = await prepare(page, baseURL, { refuse: new Set(["reorder"]) }, { tab: "chapters" });
+    await open(page, EDIT(WORK_ID));
+    const ids = state.chapters[WORK_ID].map((chapter) => chapter.id);
+    let reads = 0;
+    page.on("request", (request) => {
+      if (request.method() === "GET" && request.url().endsWith(`/api/myworks/${WORK_ID}/chapters`)) reads += 1;
+    });
+    await row(page, ids[3]).getByRole("button", { name: /^نقل «/ }).focus();
+    await page.keyboard.press("Home");
+    await page.getByRole("button", { name: "حفظ الترتيب" }).click();
+    await expect(toast(page, "تغيّرت فصول الرواية منذ فتحتها")).toBeVisible();
+    expect(reads, "the chapters read again").toBeGreaterThan(0);
     expect(await listedIds(page)).toEqual([ids[3], ...ids.slice(0, 3), ...ids.slice(4)]);
     await expect(page.getByRole("button", { name: "حفظ الترتيب" })).toBeVisible();
     expectClean(guard, [400]);

@@ -1,6 +1,6 @@
 import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { FIELD_ORDER, novelIssues, toggleGenre } from "./novel-form.js";
+import { FIELD_ORDER, changedFields, novelIssues, toggleGenre } from "./novel-form.js";
 
 const ISSUE_KEYS = {
   title: { required: "titleRequired", short: "titleShort", long: "titleLong" },
@@ -13,16 +13,18 @@ const ISSUE_KEYS = {
  * The state of the novel form shared by create and edit: the values, the rules checked on submit and then as she fixes
  * them (the settings' way), the API's refusals under their fields until she changes them, and «4 من 4» said when she
  * presses a fifth genre. `check()` returns whether the form can be sent and, when it can't, focuses the first field to
- * fix (`ids` from NovelForm's fieldIds).
+ * fix (`ids` from NovelForm's fieldIds). With `baseline` (editing: the saved details) only the fields that differ from
+ * it are checked, as only they are sent.
  */
-const useNovelForm = (initialValues, { coverRequired = false, hasCover = false, ids }) => {
+const useNovelForm = (initialValues, { coverRequired = false, hasCover = false, ids, baseline = null }) => {
   const { t } = useTranslation();
   const [values, setValues] = useState(initialValues);
   const [submitted, setSubmitted] = useState(false);
   const [serverErrors, setServerErrors] = useState({});
   const [genresFull, setGenresFull] = useState(false);
 
-  const issues = novelIssues(values, { coverRequired, hasCover });
+  const fields = baseline ? changedFields(values, baseline) : null;
+  const issues = novelIssues(values, { coverRequired, hasCover, fields });
   const messageOf = (field) => {
     const issue = issues[field];
     return issue ? t(`studio.form.errors.${ISSUE_KEYS[field][issue]}`) : undefined;
@@ -91,10 +93,13 @@ const useNovelForm = (initialValues, { coverRequired = false, hasCover = false, 
     setGenresFull(false);
   };
 
+  /** New values without starting over (the saved novel read again: her unsaved changes stay, messages too). */
+  const rebase = (next) => setValues(next);
+
   /** Drops the API's message under a field (the cover, once she picks another). */
   const clearError = (field) => clearServer([field]);
 
-  return { values, change, errors, genresFull, check, showServerErrors, clearError, reset };
+  return { values, change, errors, genresFull, check, showServerErrors, clearError, reset, rebase };
 };
 
 export default useNovelForm;

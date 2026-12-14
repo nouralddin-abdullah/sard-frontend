@@ -60,3 +60,12 @@ test("without storage nothing throws", () => {
   assert.equal(peekReturnPath(), null);
   assert.equal(takeReturnPath(), null);
 });
+
+test("a novel's page in the studio is remembered, nothing else under /dashboard", () => {
+  rememberReturnPath("/dashboard/works/5a000000-0000-4000-8000-000000000001/edit");
+  assert.equal(takeReturnPath(), "/dashboard/works/5a000000-0000-4000-8000-000000000001/edit");
+  rememberReturnPath("/dashboard/works/5a000000-0000-4000-8000-000000000001/edit/../../evil");
+  assert.equal(takeReturnPath(), null);
+  rememberReturnPath("/dashboard/works/not-an-id/edit");
+  assert.equal(takeReturnPath(), null);
+});

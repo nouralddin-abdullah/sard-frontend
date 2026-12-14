@@ -88,16 +88,26 @@ export const enableStarts = (publishedCount, rules) => {
   return range(Math.max(rules.freeChapters + 1, publishedCount - rules.maxLocked + 1), publishedCount);
 };
 
-/** Where the lock may move once it is on: forward only, from its first locked chapter to the last published one. */
-export const moveStarts = (currentStart, publishedCount) =>
-  currentStart && currentStart <= publishedCount ? range(currentStart, publishedCount) : [];
+/**
+ * Where the lock may move once it is on: forward only, from its first locked chapter to the last published one, never
+ * into the free chapters (the server refuses a start there). The current start is always the first choice, even when a
+ * reorder has brought a locked chapter into the free ones: keeping it changes nothing; moving on frees it.
+ */
+export const moveStarts = (currentStart, publishedCount, rules = DEFAULT_RULES) => {
+  if (!currentStart || currentStart > publishedCount) return [];
+  return [currentStart, ...range(Math.max(currentStart + 1, rules.freeChapters + 1), publishedCount)];
+};
 
 /** How many chapters a lock starting at `start` covers. */
 export const lockCount = (start, publishedCount) => (start ? Math.max(0, publishedCount - start + 1) : 0);
 
+/** Arabic-Indic and Persian digits as Western ones (some Arabic keyboards type «٢٥٠»): what is checked and sent. */
+export const toAsciiDigits = (text) =>
+  String(text ?? "").replace(/[\u0660-\u0669\u06F0-\u06F9]/g, (digit) => String(digit.charCodeAt(0) & 0xf));
+
 /** What is wrong with the price she typed: "required", "whole" (a fraction), "range", or null. */
 export const costIssue = (text, rules) => {
-  const value = String(text ?? "").trim();
+  const value = toAsciiDigits(text).trim();
   if (!value) return "required";
   if (!/^\d+(?:\.\d+)?$/.test(value)) return "whole";
   const number = Number(value);
@@ -142,17 +152,19 @@ export const draftView = (settings, published, draft = EMPTY_DRAFT) => {
       start,
       cost,
       locked: lockCount(start, count),
-      dirty: (draft.cost !== null && draft.cost.trim() !== defaultCost) || (draft.start !== null && draft.start !== options[0]),
-      changes: { subscriptionCost: Number(cost), privilegeStartSequence: start },
+      dirty:
+        (draft.cost !== null && toAsciiDigits(draft.cost).trim() !== defaultCost) ||
+        (draft.start !== null && draft.start !== options[0]),
+      changes: { subscriptionCost: Number(toAsciiDigits(cost)), privilegeStartSequence: start },
     };
   }
-  const options = moveStarts(settings.start, count);
+  const options = moveStarts(settings.start, count, rules);
   const start = options.includes(draft.start) ? draft.start : settings.start;
   const cost = draft.cost ?? String(settings.cost);
-  const costChanged = cost.trim() !== String(settings.cost);
+  const costChanged = toAsciiDigits(cost).trim() !== String(settings.cost);
   const startChanged = options.length > 0 && start !== settings.start;
   const changes = {};
-  if (costChanged) changes.newSubscriptionCost = Number(cost);
+  if (costChanged) changes.newSubscriptionCost = Number(toAsciiDigits(cost));
   if (startChanged) changes.newPrivilegeStartSequence = start;
   return {
     mode: "update",

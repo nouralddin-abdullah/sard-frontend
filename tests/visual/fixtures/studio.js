@@ -51,6 +51,7 @@ export const MESSAGES = {
   cannotMoveBack: "لا يمكن إرجاع بداية الفصول المقفلة إلى الخلف.",
   notOwner: "هذا الإجراء متاح لكاتب الرواية فقط",
   novelNotFound: "الرواية غير موجودة",
+  serverError: "حدث خطأ غير متوقع. حاول مرة أخرى بعد قليل.",
 };
 
 const work = (id, overrides) => ({
@@ -238,6 +239,21 @@ const paged = (items, pageNumber, pageSize) => {
 const validation = (route, errors) =>
   json(route, { title: "البيانات المرسلة غير صالحة.", status: 400, errors, code: "ValidationFailed", message: Object.values(errors)[0][0] }, 400);
 
+/**
+ * Early access read again after the chapters moved or one went, as the server recounts it (RecalculateSequencesForNovel
+ * renumbers the published chapters; `privilegeStartSequence` is the first locked one's place, or the place after the
+ * last published one when none is locked).
+ */
+const recount = (state, workId) => {
+  const privilege = state.privilege[workId];
+  if (!privilege?.isEnabled) return;
+  const published = state.chapters[workId].filter((item) => item.status === "Published");
+  const first = published.findIndex((item) => item.isLocked);
+  privilege.privilegeStartSequence = first === -1 ? published.length + 1 : first + 1;
+  privilege.lockedChaptersCount = published.filter((item) => item.isLocked).length;
+  privilege.totalPublishedChapters = published.length;
+};
+
 /** Serves the studio's endpoints from `state` (page.route over the visual harness); returns the state. */
 export const studioApi = async (page, state = studioState()) => {
   await page.route(`${API}/**`, async (route) => {
@@ -324,14 +340,14 @@ export const studioApi = async (page, state = studioState()) => {
       await hold();
       if (refuse("updateTitle")) return validation(route, { Title: [MESSAGES.titleLength] });
       if (refuse("update")) return json(route, { success: false, code: "InvalidGenres", message: MESSAGES.invalidGenres }, 400);
+      // As the backend: a field left out stays as it is (UpdateNovelCommand maps only non-null members, #76).
       const id = m[1];
-      state.details[id] = {
-        ...state.details[id],
-        title: body.title,
-        summary: body.summary,
-        status: body.status ?? state.details[id].status,
-        genresList: body.genreIds.map((genreId) => GENRES.find((genre) => genre.id === genreId)),
-      };
+      const next = { ...state.details[id] };
+      if (body.title !== undefined && body.title !== null) next.title = body.title;
+      if (body.summary !== undefined && body.summary !== null) next.summary = body.summary;
+      if (body.status !== undefined && body.status !== null) next.status = body.status;
+      if (Array.isArray(body.genreIds)) next.genresList = body.genreIds.map((genreId) => GENRES.find((genre) => genre.id === genreId));
+      state.details[id] = next;
       return json(route, { success: true, message: "تم تحديث الرواية" });
     }
 
@@ -340,8 +356,10 @@ export const studioApi = async (page, state = studioState()) => {
       write(`PATCH ${path} ${JSON.stringify(body.orderedChapterIds)}`);
       await hold();
       if (refuse("reorder")) return json(route, { code: "InvalidChapterOrder", message: MESSAGES.invalidOrder }, 400);
+      if (refuse("reorderServer")) return json(route, { code: "ServerError", message: MESSAGES.serverError }, 500);
       const byId = new Map(state.chapters[m[1]].map((item) => [item.id, item]));
       state.chapters[m[1]] = body.orderedChapterIds.map((id) => byId.get(id));
+      recount(state, m[1]);
       return route.fulfill({ status: 200, body: "" });
     }
 
@@ -351,6 +369,7 @@ export const studioApi = async (page, state = studioState()) => {
       if (refuse("delete")) return json(route, { code: "OperationFailed", message: MESSAGES.deleteFailed }, 400);
       if (refuse("deleteGone")) return json(route, { code: "ChapterNotFound", message: MESSAGES.chapterNotFound }, 404);
       state.chapters[m[1]] = state.chapters[m[1]].filter((item) => item.id !== m[2]);
+      recount(state, m[1]);
       return route.fulfill({ status: 204, body: "" });
     }
 

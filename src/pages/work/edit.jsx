@@ -32,7 +32,8 @@ import WorkHeader from "./edit/WorkHeader";
 import NovelForm from "./studio/NovelForm";
 import { DEFAULT_VIEW, mergeOrder, normalizeChapters, orderedBy, sameOrder } from "./studio/chapter-list.js";
 import { EMPTY_DRAFT, draftView, publishedSequence, settingsOf } from "./studio/early-access.js";
-import { detailsChanged, fieldIds, serverFieldErrors, updatePayload, valuesOf } from "./studio/novel-form.js";
+import { changedDetails, fieldIds, rebaseDetails, serverFieldErrors, valuesOf } from "./studio/novel-form.js";
+import useCoverState from "./studio/useCoverState";
 import useLeaveGuard from "./studio/useLeaveGuard";
 import useNovelForm from "./studio/useNovelForm";
 import useSingleFlight from "./studio/useSingleFlight";
@@ -129,19 +130,21 @@ const WorkEditor = ({ work, workQuery }) => {
   };
 
   // ----- details
+  // `baseline` is the novel as saved, the copy her changes are measured against: a save sends only what differs from
+  // it (changedDetails), and only those fields are checked (an old summary over 2000 characters doesn't stop a status).
   const [baseline, setBaseline] = useState(() => valuesOf(work));
-  const form = useNovelForm(valuesOf(work), { ids: IDS });
-  const [cover, setCover] = useState(null);
+  const form = useNovelForm(valuesOf(work), { ids: IDS, baseline });
+  const [cover, setCover, currentCover] = useCoverState();
   const [detailsAlert, setDetailsAlert] = useState(null);
-  const detailsDirty = detailsChanged(form.values, baseline);
+  const changes = changedDetails(form.values, baseline);
+  const detailsDirty = Object.keys(changes).length > 0;
   const [seenWork, setSeenWork] = useState(workQuery.dataUpdatedAt);
   if (seenWork !== workQuery.dataUpdatedAt) {
-    // The novel was read again (saved here, or changed elsewhere): untouched fields follow it.
+    // The novel was read again (saved here, or changed in the app): the fields she hasn't touched follow it, hers stay.
     setSeenWork(workQuery.dataUpdatedAt);
-    if (!detailsDirty) {
-      setBaseline(valuesOf(work));
-      form.reset(valuesOf(work));
-    }
+    const server = valuesOf(work);
+    form.rebase(rebaseDetails(form.values, baseline, server));
+    setBaseline(server);
   }
 
   const onSaveDetails = (event) => {
@@ -153,14 +156,15 @@ const WorkEditor = ({ work, workQuery }) => {
     }
     if (!form.check()) return;
     saveDetails(async () => {
+      // What this save sends, as it is now: anything she types while it is on its way stays unsaved, and is kept.
+      const sent = changes;
+      const coverSent = cover;
       let detailsSaved = false;
-      if (detailsDirty) {
+      if (Object.keys(sent).length > 0) {
         try {
-          await updateWork.mutateAsync({ workId, payload: updatePayload(form.values) });
+          await updateWork.mutateAsync({ workId, payload: sent });
           detailsSaved = true;
-          const saved = { ...form.values, title: form.values.title.trim(), summary: form.values.summary.trim() };
-          setBaseline(saved);
-          form.reset(saved);
+          setBaseline((current) => ({ ...current, ...sent }));
         } catch (error) {
           const fields = serverFieldErrors(error?.details?.validationErrors);
           if (error?.code === "InvalidGenres" && errorMessage(error)) fields.genres = errorMessage(error);
@@ -168,10 +172,11 @@ const WorkEditor = ({ work, workQuery }) => {
           return;
         }
       }
-      if (cover) {
+      if (coverSent) {
         try {
-          await updateCover.mutateAsync({ workId, coverFile: cover.file });
-          setCover(null);
+          await updateCover.mutateAsync({ workId, coverFile: coverSent.file });
+          // Another cover picked meanwhile waits for the next save.
+          if (currentCover() === coverSent) setCover(null);
         } catch (error) {
           const key = coverErrorKey(error?.code);
           form.showServerErrors({ cover: key ? t(key) : (errorMessage(error) ?? t("cover.errors.generic")) });
@@ -209,6 +214,13 @@ const WorkEditor = ({ work, workQuery }) => {
         setLocalOrder(null);
         toast.success(t("studio.chapters.orderSaved"));
       } catch (error) {
+        if (error?.code === "InvalidChapterOrder") {
+          // Her chapters changed elsewhere (one added or deleted in the app): read them again. Her order stays for the
+          // chapters still there, new ones join at the end, and she looks again before saving (the app's way).
+          await chaptersQuery.refetch();
+          toast.info(t("studio.chapters.orderStale"));
+          return;
+        }
         toast.error(errorMessage(error) ?? t("studio.chapters.orderFailed"));
       }
     });
@@ -232,7 +244,7 @@ const WorkEditor = ({ work, workQuery }) => {
         // Already gone (deleted elsewhere): it leaves the list, as a delete would.
         if (error?.status === 404) {
           gone();
-          toast.info(errorMessage(error) ?? t("studio.chapters.deleted"));
+          toast.info(t("studio.chapters.alreadyDeleted"));
           return;
         }
         toast.error(errorMessage(error) ?? t("studio.chapters.deleteFailed"));

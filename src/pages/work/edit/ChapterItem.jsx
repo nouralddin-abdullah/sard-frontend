@@ -1,4 +1,4 @@
-import { CalendarClock, EllipsisVertical, Eye, GripVertical, Lock, MessageSquare, PenLine, SquarePen, Trash2 } from "lucide-react";
+import { CalendarClock, EllipsisVertical, Eye, GripVertical, Lock, MessageSquare, PenLine, SquarePen, Trash2, WholeWord } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import Anchor from "../../../ui/Anchor";
 import Icon from "../../../ui/Icon";
@@ -128,7 +128,7 @@ const ChapterItem = ({
             )}
             {words !== null && (
               <Stat
-                icon={PenLine}
+                icon={WholeWord}
                 value={formatCompact(words)}
                 label={t("studio.work.words", { count: words, formatted: formatCompact(words) })}
               />

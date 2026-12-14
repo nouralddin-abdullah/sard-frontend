@@ -10,7 +10,9 @@ import {
   sameGenres,
   serverFieldErrors,
   toggleGenre,
-  updatePayload,
+  changedDetails,
+  changedFields,
+  rebaseDetails,
   valuesOf,
 } from "./novel-form.js";
 
@@ -71,15 +73,44 @@ test("novelIssues: the API's rules (4–40, 4–2000, 1–4 genres, a cover on c
   assert.equal(novelIssues({ ...valuesOf(WORK), genreIds: [1, 2, 3, 4, 5] }).genres, "tooMany");
 });
 
-test("updatePayload: trimmed text, the genres, and a status only when an author may set it", () => {
-  assert.deepEqual(updatePayload({ title: " ظل ", summary: " نبذة ", genreIds: [1], status: "Completed" }), {
-    title: "ظل",
-    summary: "نبذة",
-    genreIds: [1],
+test("changedDetails: only what she changed, trimmed; a status only when an author may set it; nothing when nothing changed", () => {
+  const saved = valuesOf(WORK);
+  assert.deepEqual(changedDetails(saved, saved), {});
+  assert.deepEqual(changedDetails({ ...saved, title: " ظل الأمير " }, saved), {});
+  assert.deepEqual(changedDetails({ ...saved, summary: " نبذة جديدة " }, saved), { summary: "نبذة جديدة" });
+  assert.deepEqual(changedDetails({ ...saved, genreIds: [1, 3] }, saved), {});
+  assert.deepEqual(changedDetails({ ...saved, genreIds: [3] }, saved), { genreIds: [3] });
+  assert.deepEqual(changedDetails({ ...saved, status: "Completed", title: "ظل الملك" }, saved), {
+    title: "ظل الملك",
     status: "Completed",
   });
-  assert.equal("status" in updatePayload({ ...valuesOf(WORK), status: "Hiatus" }), false);
-  assert.equal("status" in updatePayload({ ...valuesOf(WORK), status: "" }), false);
+  // A status the form doesn't offer is never sent.
+  assert.deepEqual(changedDetails({ ...saved, status: "" }, saved), {});
+  assert.deepEqual(changedFields({ ...saved, genreIds: [3], status: "Completed" }, saved), ["genres", "status"]);
+});
+
+test("novelIssues with fields: only the fields to send are checked (a legacy summary over 2000 doesn't stop a status)", () => {
+  const legacy = { ...valuesOf(WORK), summary: "س".repeat(2015), title: "ظل" };
+  assert.deepEqual(novelIssues(legacy, { fields: ["status"] }), {});
+  assert.deepEqual(novelIssues(legacy, { fields: ["summary"] }), { summary: "long" });
+  assert.deepEqual(novelIssues(legacy, { fields: ["title", "genres"] }), { title: "short" });
+  assert.deepEqual(novelIssues(legacy), { title: "short", summary: "long" });
+});
+
+test("rebaseDetails: untouched fields follow the server, her changes stay", () => {
+  const baseline = valuesOf(WORK);
+  const server = { ...baseline, title: "عنوان من التطبيق", status: "Completed", genreIds: [3] };
+  const mine = { ...baseline, summary: "نبذة كتبتها هنا" };
+  assert.deepEqual(rebaseDetails(mine, baseline, server), {
+    title: "عنوان من التطبيق",
+    summary: "نبذة كتبتها هنا",
+    genreIds: [3],
+    status: "Completed",
+  });
+  // She changed the title too: hers stays (and still differs from the server's).
+  assert.equal(rebaseDetails({ ...mine, title: "عنواني" }, baseline, server).title, "عنواني");
+  // Nothing touched: the server's copy.
+  assert.deepEqual(rebaseDetails(baseline, baseline, server), server);
 });
 
 test("createFields: Title, Summary and GenreIds[i] as the web has always sent them, no isDraft", () => {

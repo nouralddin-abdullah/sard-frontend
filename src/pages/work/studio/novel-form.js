@@ -35,12 +35,44 @@ export const sameGenres = (a = [], b = []) => {
   return left.every((id, index) => id === right[index]);
 };
 
-/** Whether the details differ from the saved ones (spaces around the title and summary are not a change). */
-export const detailsChanged = (values, saved) =>
-  values.title.trim() !== saved.title.trim() ||
-  values.summary.trim() !== saved.summary.trim() ||
-  values.status !== saved.status ||
-  !sameGenres(values.genreIds, saved.genreIds);
+/**
+ * What a save of the details sends (`PATCH /api/myworks/{id}`): only the fields that differ from the saved ones, as
+ * the app does. The API leaves a field it isn't sent as it is (UpdateNovelCommand maps only non-null members, and its
+ * validator checks only the fields sent, #76), so a save on the web never undoes what she changed elsewhere (in the
+ * app) on the fields she didn't touch here. Title and summary without the spaces around them (spaces alone are no
+ * change); genres as a set; a status only when it is one an author may set (a novel still «Hiatus» keeps it).
+ */
+export const changedDetails = (values, saved) => {
+  const changes = {};
+  if (values.title.trim() !== saved.title.trim()) changes.title = values.title.trim();
+  if (values.summary.trim() !== saved.summary.trim()) changes.summary = values.summary.trim();
+  if (!sameGenres(values.genreIds, saved.genreIds)) changes.genreIds = [...values.genreIds];
+  if (values.status !== saved.status && NOVEL_STATUSES.includes(values.status)) changes.status = values.status;
+  return changes;
+};
+
+/** Whether the details differ from the saved ones (anything a save would send). */
+export const detailsChanged = (values, saved) => Object.keys(changedDetails(values, saved)).length > 0;
+
+// The form's name of each field a save may send.
+const FORM_FIELD = { title: "title", summary: "summary", genreIds: "genres", status: "status" };
+
+/** The form fields a save would send ("title", "summary", "genres", "status"): the ones checked before it is sent. */
+export const changedFields = (values, saved) => Object.keys(changedDetails(values, saved)).map((key) => FORM_FIELD[key]);
+
+/**
+ * The form after the saved novel was read again (`server`, from valuesOf): a field she hasn't touched (still as
+ * `baseline`, the copy she started from) takes the server's value, which may have changed elsewhere (the app); a field
+ * she changed keeps her text. The new baseline is the server's copy, so what still differs from it is still unsaved.
+ */
+export const rebaseDetails = (values, baseline, server) => {
+  const next = { ...values };
+  if (values.title === baseline.title) next.title = server.title;
+  if (values.summary === baseline.summary) next.summary = server.summary;
+  if (values.status === baseline.status) next.status = server.status;
+  if (sameGenres(values.genreIds, baseline.genreIds)) next.genreIds = [...server.genreIds];
+  return next;
+};
 
 /** Picks or drops a genre; a fifth one is not added (the chips say why). */
 export const toggleGenre = (ids, id) => {
@@ -60,16 +92,20 @@ const lengthIssue = (text, min, max) => {
 /**
  * What stops the form from being sent, by field: title and summary ("required", "short", "long"), genres ("required",
  * "tooMany"), cover ("required", when `coverRequired` and there is none). Empty when it can be sent. Lengths count what
- * is sent: the text without the spaces around it.
+ * is sent: the text without the spaces around it. `fields` limits the check to the fields that will be sent (an edit
+ * sends only what changed, so an old summary over 2000 characters doesn't stop a change of status); null checks all.
  */
-export const novelIssues = (values, { coverRequired = false, hasCover = false } = {}) => {
+export const novelIssues = (values, { coverRequired = false, hasCover = false, fields = null } = {}) => {
   const issues = {};
-  const title = lengthIssue(values.title, TITLE_MIN, TITLE_MAX);
+  const checks = (field) => !fields || fields.includes(field);
+  const title = checks("title") && lengthIssue(values.title, TITLE_MIN, TITLE_MAX);
   if (title) issues.title = title;
-  const summary = lengthIssue(values.summary, SUMMARY_MIN, SUMMARY_MAX);
+  const summary = checks("summary") && lengthIssue(values.summary, SUMMARY_MIN, SUMMARY_MAX);
   if (summary) issues.summary = summary;
-  if (values.genreIds.length === 0) issues.genres = "required";
-  else if (values.genreIds.length > GENRES_MAX) issues.genres = "tooMany";
+  if (checks("genres")) {
+    if (values.genreIds.length === 0) issues.genres = "required";
+    else if (values.genreIds.length > GENRES_MAX) issues.genres = "tooMany";
+  }
   if (coverRequired && !hasCover) issues.cover = "required";
   return issues;
 };
@@ -85,16 +121,6 @@ export const fieldIds = (prefix) => ({
 
 /** The fields in the order the form shows them: the first with an issue gets the focus. */
 export const FIELD_ORDER = ["cover", "title", "summary", "genres", "status"];
-
-/**
- * The body of `PATCH /api/myworks/{id}`: the title and summary without the spaces around them, the genres, and the
- * status only when it is one an author can set (a novel still «Hiatus» keeps it until she picks another).
- */
-export const updatePayload = (values) => {
-  const payload = { title: values.title.trim(), summary: values.summary.trim(), genreIds: [...values.genreIds] };
-  if (NOVEL_STATUSES.includes(values.status)) payload.status = values.status;
-  return payload;
-};
 
 /**
  * The text fields of `POST /api/myworks` (multipart, with the cover file as CoverImageUrl): Title, Summary and

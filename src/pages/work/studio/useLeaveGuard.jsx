@@ -19,27 +19,46 @@ const pushMark = () => window.history.pushState({ ...(window.history.state ?? {}
  *   the page's own entry and the dialog asks (staying pushes it again; leaving goes back past both);
  * - reloading, closing the tab or leaving the site gets the browser's own prompt (beforeunload).
  *
- * Clean again (saved, or her changes undone), the extra entry goes, so Back leaves at once. `release()` lets the page
- * leave by itself without asking (a new novel opens its page once created). Render `dialog`.
+ * Clean again (saved, or her changes undone), the extra entry goes, so Back leaves at once; dirty again, it comes
+ * back, as many times as she saves and edits. The listeners live as long as the page and read `dirty` when an event
+ * comes; the pops this hook makes itself (taking its entry away) are counted, so each is told from her Back by its own
+ * count, never by a flag that could outlive it.
+ *
+ * `release()` lets the page leave by itself without asking. `replaceWith(to, options)` leaves for `to` in place of this
+ * page in the history (its marked entry and its own): a new novel's page replaces the form that created it, so Back
+ * from the new novel doesn't open an empty form. Render `dialog`.
  */
 const useLeaveGuard = (dirty) => {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const [pending, setPending] = useState(null);
+  const dirtyRef = useRef(dirty);
   const released = useRef(false);
-  const ignorePop = useRef(false);
+  // Pops this hook caused (history.back() to take its entry away) that haven't arrived yet.
+  const ownPops = useRef(0);
 
+  // The marked entry follows `dirty`: added when she starts changing something, taken away when it is clean again.
   useEffect(() => {
-    if (!dirty || released.current) return undefined;
+    dirtyRef.current = dirty;
+    if (released.current) return;
+    if (dirty && !marked()) pushMark();
+    else if (!dirty && marked() && ownPops.current === 0) {
+      ownPops.current += 1;
+      window.history.back();
+    }
+  }, [dirty]);
 
+  // One set of listeners for the page's life.
+  useEffect(() => {
     const onBeforeUnload = (event) => {
-      if (released.current) return;
+      if (released.current || !dirtyRef.current) return;
       event.preventDefault();
       event.returnValue = "";
     };
 
     const onClick = (event) => {
-      if (released.current || event.defaultPrevented || event.button !== 0) return;
+      if (released.current || !dirtyRef.current) return;
+      if (event.defaultPrevented || event.button !== 0) return;
       if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       const link = event.target instanceof Element ? event.target.closest("a[href]") : null;
       if (!link || (link.target && link.target !== "_self") || link.hasAttribute("download")) return;
@@ -53,17 +72,19 @@ const useLeaveGuard = (dirty) => {
     };
 
     const onPopState = () => {
-      if (ignorePop.current) {
-        ignorePop.current = false;
+      if (ownPops.current > 0) {
+        // The pop that took the marked entry away. If she changed something again meanwhile, it comes back.
+        ownPops.current -= 1;
+        if (!released.current && dirtyRef.current && !marked()) pushMark();
         return;
       }
       if (released.current || marked()) return;
+      if (!dirtyRef.current) return;
       // Back took her off the marked entry onto the page's own: put it back and ask.
       pushMark();
       setPending({ back: true });
     };
 
-    if (!marked()) pushMark();
     window.addEventListener("beforeunload", onBeforeUnload);
     document.addEventListener("click", onClick, true);
     window.addEventListener("popstate", onPopState);
@@ -71,18 +92,30 @@ const useLeaveGuard = (dirty) => {
       window.removeEventListener("beforeunload", onBeforeUnload);
       document.removeEventListener("click", onClick, true);
       window.removeEventListener("popstate", onPopState);
-      // Clean again while still on the page: the marked entry goes, so Back leaves at once. (Leaving the page, the
-      // entry was already replaced or left behind: history.state is the next page's.)
-      if (!released.current && marked()) {
-        ignorePop.current = true;
-        window.history.back();
-      }
     };
-  }, [dirty]);
+  }, []);
 
   const release = useCallback(() => {
     released.current = true;
   }, []);
+
+  const replaceWith = useCallback(
+    (to, options = {}) => {
+      released.current = true;
+      if (!marked()) {
+        navigate(to, { ...options, replace: true });
+        return;
+      }
+      // Off the marked entry first, then the page's own entry is replaced.
+      const onPop = () => {
+        window.removeEventListener("popstate", onPop);
+        navigate(to, { ...options, replace: true });
+      };
+      window.addEventListener("popstate", onPop);
+      window.history.back();
+    },
+    [navigate]
+  );
 
   const leave = () => {
     const target = pending;
@@ -107,7 +140,7 @@ const useLeaveGuard = (dirty) => {
     />
   );
 
-  return { dialog, release };
+  return { dialog, release, replaceWith };
 };
 
 export default useLeaveGuard;

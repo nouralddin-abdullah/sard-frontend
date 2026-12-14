@@ -40,6 +40,8 @@ export const useDeleteChapter = () => {
 				// Her novel's counts (chapters, words) and readers' list change with it.
 				queryClient.invalidateQueries({ queryKey: ["my-works", variables.workId], exact: true });
 				queryClient.invalidateQueries({ queryKey: ["novel", variables.workId, "chapters"] });
+				// Early access counts and places the published chapters.
+				queryClient.invalidateQueries({ queryKey: ["novel-privilege", variables.workId] });
 			}
 			if (variables?.workId && variables?.chapterId) {
 				queryClient.invalidateQueries({

@@ -1,5 +1,6 @@
-import { BookOpen, Eye, EyeOff, ListOrdered, PenLine, Star } from "lucide-react";
+import { BookOpen, Eye, EyeOff, ListOrdered, Star, WholeWord } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import Anchor from "../../../ui/Anchor";
 import Breadcrumbs from "../../../ui/Breadcrumbs";
 import Button from "../../../ui/Button";
 import Icon from "../../../ui/Icon";
@@ -15,7 +16,7 @@ import { isHidden, workStatus } from "../studio/works-filter.js";
  * The top of the work page (the app's workspace header): «استوديو الكتابة › {title}», the cover, the h1 (the novel's
  * saved title, as before), «مخفية» for a novel hidden from readers (#76) and its status, her numbers (published
  * chapters, views, rating once rated, words once counted, #77), and «صفحة الرواية» (as readers see it). A hidden novel
- * says what that means.
+ * says what that means, and that it is published from the Sard app (the web has no way to publish it).
  */
 const WorkHeader = ({ work, title }) => {
   const { t } = useTranslation();
@@ -61,7 +62,7 @@ const WorkHeader = ({ work, title }) => {
               <Stat icon={Star} value={formatScore(score)} label={t("studio.work.rating", { score: formatScore(score) })} />
             )}
             {words !== null && (
-              <Stat icon={PenLine} value={formatCompact(words)} label={t("studio.work.words", { count: words, formatted: formatCompact(words) })} />
+              <Stat icon={WholeWord} value={formatCompact(words)} label={t("studio.work.words", { count: words, formatted: formatCompact(words) })} />
             )}
           </p>
         </div>
@@ -84,7 +85,11 @@ const WorkHeader = ({ work, title }) => {
         <p className="flex items-start gap-2 rounded-input bg-surface-container p-3 text-body-md text-on-surface">
           <Icon icon={EyeOff} size={20} className="mt-0.5 text-on-surface-variant" />
           <span>
-            <span className="font-bold">{t("studio.edit.hiddenTitle")}</span> {t("studio.edit.hiddenMessage")}
+            <span className="font-bold">{t("studio.edit.hiddenTitle")}</span> {t("studio.edit.hiddenMessage")}{" "}
+            <Anchor href="/android" className="relative text-accent-text hit-target hover:underline">
+              {t("studio.appLink")}
+            </Anchor>
+            .
           </span>
         </p>
       )}

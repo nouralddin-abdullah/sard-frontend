@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { useEnableEarlyAccess } from "../../hooks/work/useEnableEarlyAccess";
 import { useUpdateEarlyAccess } from "../../hooks/work/useUpdateEarlyAccess";
+import Anchor from "../../ui/Anchor";
 import Button from "../../ui/Button";
 import Card from "../../ui/Card";
 import ConfirmDialog from "../../ui/ConfirmDialog";
@@ -28,6 +29,7 @@ import {
   previewStates,
   publishedSequence,
   settingsOf,
+  toAsciiDigits,
 } from "../../pages/work/studio/early-access.js";
 
 const STATE_ICON = { locked: Lock, free: null, opensOnSave: LockOpen };
@@ -171,6 +173,13 @@ const PrivilegeSystemSetup = ({ workId, hidden = false, chapters = [], chaptersQ
         <Rule>{t("studio.earlyAccess.howCost", { min: formatNumber(rules.minCost), max: formatNumber(rules.maxCost) })}</Rule>
         <Rule>{t("studio.earlyAccess.howForward")}</Rule>
       </ul>
+      <p className="text-body-md text-on-surface-variant">
+        {t("studio.earlyAccess.appMore")}{" "}
+        <Anchor href="/android" className="relative text-accent-text hit-target hover:underline">
+          {t("studio.earlyAccess.appLink")}
+        </Anchor>
+        .
+      </p>
     </Card>
   );
 
@@ -293,10 +302,13 @@ const PrivilegeSystemSetup = ({ workId, hidden = false, chapters = [], chaptersQ
                 const state = states[sequence - 1];
                 const isStart = sequence === view.start;
                 return (
-                  <li key={chapter.id} className="relative flex min-h-12 items-center gap-3 px-4 py-2">
+                  <li
+                    key={chapter.id}
+                    className="relative flex min-h-12 flex-col gap-1 px-4 py-2 sm:flex-row sm:items-center sm:gap-3"
+                  >
                     {isStart && <span aria-hidden="true" className="absolute inset-y-0 start-0 w-0.75 bg-accent" />}
                     <span className="flex min-w-0 flex-1 flex-col">
-                      <span dir="auto" className="truncate text-body-md text-on-surface">
+                      <span dir="auto" className="line-clamp-2 text-body-md text-on-surface sm:line-clamp-1">
                         {chapter.title?.trim() || t("studio.chapters.untitled")}
                       </span>
                       {isStart && <span className="text-label-md text-accent-text">{t("studio.earlyAccess.startHere")}</span>}
@@ -383,7 +395,7 @@ const PrivilegeSystemSetup = ({ workId, hidden = false, chapters = [], chaptersQ
                 count: view.locked,
                 formatted: formatNumber(view.locked),
                 days,
-                cost: formatNumber(Number(view.cost)),
+                cost: formatNumber(Number(toAsciiDigits(view.cost))),
               })
             : t("studio.earlyAccess.saveMessage", { count: opening, formatted: formatNumber(opening) })
         }
