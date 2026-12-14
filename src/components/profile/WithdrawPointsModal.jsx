@@ -1,534 +1,247 @@
-import React, { useState } from "react";
-import { X, ArrowLeft } from "lucide-react";
-import vodafoneLogo from "../../assets/vodaphonecash.png";
-import instapayLogo from "../../assets/InstaPay_Logo.png";
-import paypalLogo from "../../assets/Paypal_2014_logo.webp";
-import { BASE_URL } from "../../constants/base-url";
-import Cookies from "js-cookie";
-import { TOKEN_KEY } from "../../constants/token-key";
+import { useId, useState } from "react";
+import { ChevronRight, Hourglass, Info, Send } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { arabicMessage, readApiError } from "../../utils/api-error";
+import { useRequestWithdrawal } from "../../hooks/wallet/useWalletRequests";
+import Button from "../../ui/Button";
+import Icon from "../../ui/Icon";
+import Sheet from "../../ui/Sheet";
+import TextField from "../../ui/TextField";
+import { formatDate, formatNumber } from "../../ui/format";
+import AmountField from "./wallet/AmountField";
+import MethodPicker from "./wallet/MethodPicker";
+import { StepIndicator, Summary } from "./wallet/SheetParts";
+import {
+  MIN_WITHDRAWAL,
+  balancePoints,
+  formatMoney,
+  parsePoints,
+  wholePoints,
+  withdrawalProblem,
+  withdrawalQuote,
+} from "./wallet/wallet-format";
 
-const WithdrawPointsModal = ({
-  isOpen,
-  onClose,
-  onSuccess,
-  currentBalance = 0,
-  withdrawable,
-  pendingEarnings = 0,
-  nextReleaseAt = null,
-}) => {
-  const [step, setStep] = useState(1); // 1: Amount & Payment, 2: Payment Details
-  const [withdrawPoints, setWithdrawPoints] = useState(1000);
-  const [paymentMethod, setPaymentMethod] = useState("vodafone");
-  const [paymentDetails, setPaymentDetails] = useState("");
-  const [isSubmitting, setIsSubmitting] = useState(false);
+const QUICK_AMOUNTS = [1000, 2000, 3000, 5000];
 
-  // Withdrawal calculation (10 points = 1 EGP, 10% tax deducted)
-  const pricePerPoint = 0.1; // EGP
-  const usdToEgp = 47;
-  
-  const baseAmount = (withdrawPoints || 0) * pricePerPoint; // EGP
-  const taxAmount = baseAmount * 0.1; // 10% tax
-  const finalAmountEGP = baseAmount - taxAmount; // Amount after tax
-  
-  // Convert to USD if PayPal is selected
-  const isPayPal = paymentMethod === "paypal";
-  const displayAmount = isPayPal ? finalAmountEGP / usdToEgp : finalAmountEGP;
-  const currency = isPayPal ? "USD" : "جنيه";
+// The receiving details each method asks for: the field's label and an example.
+const DETAILS = {
+  VodafoneCash: { label: "vodafone", example: "01XXXXXXXXX", type: "tel" },
+  InstaPay: { label: "instapay", example: "example@instapay", type: "text" },
+  PayPal: { label: "paypal", example: "example@paypal.com", type: "email" },
+};
 
-  // Minimum withdrawal is 1000 points
-  const minWithdraw = 1000;
+/**
+ * Withdrawing earnings (docs/design/page-inventory.md Phase 3C: WithdrawPointsModal as a sheet with steps; README
+ * «Wallet: what can be withdrawn»). Step 1: what can be withdrawn now (released earnings, never bought points), the
+ * balance, earnings still on hold and when the next is released, and the rule; how many points (at least 1000, at
+ * most what can be withdrawn; ready amounts that are out of reach are left out), the method, and the summary (10 points
+ * a pound, less 10%; PayPal in dollars). Step 2: where to send it (the method's number or address), «تأكيد طلب السحب».
+ * The same request as before (POST /api/wallet/withdraw); the API's Arabic message says how it went (its refusal,
+ * InsufficientWithdrawableBalance included, also in the sheet). Same props as before.
+ */
+const WithdrawPointsModal = ({ isOpen, onClose, onSuccess, currentBalance = 0, withdrawable, pendingEarnings = 0, nextReleaseAt = null }) => {
+  const { t } = useTranslation();
+  const formId = useId();
+  const [step, setStep] = useState(1);
+  const [text, setText] = useState(String(MIN_WITHDRAWAL));
+  const [method, setMethod] = useState("VodafoneCash");
+  const [details, setDetails] = useState("");
+  const [amountTouched, setAmountTouched] = useState(false);
+  const [detailsError, setDetailsError] = useState(null);
+  const [failure, setFailure] = useState(null);
+  const withdraw = useRequestWithdrawal();
+  const [opened, setOpened] = useState(Boolean(isOpen));
+  if (isOpen && !opened) setOpened(true);
+  const [lastOpen, setLastOpen] = useState(isOpen);
+  if (isOpen !== lastOpen) {
+    setLastOpen(isOpen);
+    if (isOpen) {
+      setStep(1);
+      setText(String(MIN_WITHDRAWAL));
+      setMethod("VodafoneCash");
+      setDetails("");
+      setAmountTouched(false);
+      setDetailsError(null);
+      setFailure(null);
+    }
+  }
+  if (!opened) return null;
 
-  // Only earnings whose hold has ended can be withdrawn, never bought points (the API's wallet says how much). An API
-  // without the field yet: the balance, as before; the API refuses what isn't withdrawable anyway.
+  // Only released earnings can be withdrawn (the API's wallet says how much). An API without the field: the balance,
+  // as before; the API refuses what isn't withdrawable anyway.
   const knowsWithdrawable = typeof withdrawable === "number";
-  const withdrawableNow = knowsWithdrawable ? withdrawable : currentBalance;
-  const releaseDate = nextReleaseAt && !Number.isNaN(new Date(nextReleaseAt).getTime())
-    ? new Date(nextReleaseAt).toLocaleDateString("ar-EG", { year: "numeric", month: "long", day: "numeric" })
-    : null;
+  const available = wholePoints(knowsWithdrawable ? withdrawable : currentBalance);
+  const points = parsePoints(text);
+  const problem = withdrawalProblem(points, available);
+  const quote = withdrawalQuote(points ?? 0, method);
+  const money = (value) => t(`wallet.money.${quote.currency}`, { amount: formatMoney(value) });
+  const field = DETAILS[method];
+  const release = formatDate(nextReleaseAt);
+  const unit = (count) => t("wallet.pointsUnit", { count: Math.abs(wholePoints(count)) });
 
-  const isValidAmount = withdrawPoints >= minWithdraw && withdrawPoints <= withdrawableNow;
+  const problemText = {
+    min: t("wallet.withdraw_sheet.min", { min: formatNumber(MIN_WITHDRAWAL) }),
+    none: t("wallet.withdraw_sheet.none"),
+    over: t("wallet.withdraw_sheet.over", { max: formatNumber(available) }),
+  }[problem];
 
-  const amountProblem = () => {
-    if (withdrawPoints < minWithdraw) {
-      return `الحد الأدنى للسحب هو ${minWithdraw.toLocaleString("ar-EG")} نقطة`;
-    }
-    if (withdrawableNow <= 0) {
-      return "لا توجد نقاط قابلة للسحب الآن";
-    }
-    return `يمكنك سحب ${withdrawableNow.toLocaleString("ar-EG")} نقطة فقط الآن`;
+  const next = () => {
+    setAmountTouched(true);
+    if (!problem) setStep(2);
   };
 
-  const handleQuickAmount = (amount) => {
-    if (amount <= withdrawableNow) {
-      setWithdrawPoints(amount);
+  const submit = (event) => {
+    event?.preventDefault();
+    if (!details.trim()) {
+      setDetailsError(t("wallet.withdraw_sheet.detailsRequired"));
+      return;
     }
-  };
-
-  const handleNext = () => {
-    if (isValidAmount) {
-      setStep(2);
-    }
-  };
-
-  const handleSubmit = async () => {
-    if (!paymentDetails.trim() || isSubmitting) return;
-
-    setIsSubmitting(true);
-    // Match API withdrawal method names exactly
-    const withdrawalMethodMap = {
-      'vodafone': 'VodafoneCash',
-      'instapay': 'InstaPay',
-      'paypal': 'PayPal'
-    };
-
-    const requestBody = {
-      pointsRequested: withdrawPoints,
-      withdrawalMethod: withdrawalMethodMap[paymentMethod],
-      paymentDetails: paymentDetails.trim()
-    };
-
-    try {
-      const token = Cookies.get(TOKEN_KEY);
-      const response = await fetch(`${BASE_URL}/api/wallet/withdraw`, {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json',
-          'accept': '*/*'
+    setFailure(null);
+    withdraw.mutate(
+      { points, method, details: details.trim() },
+      {
+        onSuccess: ({ message }) => {
+          toast.success(message ?? t("wallet.withdraw_sheet.sent"));
+          onSuccess?.();
+          onClose();
         },
-        body: JSON.stringify(requestBody)
-      });
-
-      if (response.ok) {
-        const data = await response.json();
-        if (data.success) {
-          // Show success message in Arabic
-          const arabicMessage = `تم إرسال طلب السحب بنجاح. المبلغ الصافي: ${data.netAmountEGP || finalAmountEGP.toFixed(3)} جنيه. سيتم معالجته قريباً.`;
-          toast.success(arabicMessage);
-          if (onSuccess) onSuccess();
-          handleCancel();
-        } else {
-          toast.error(arabicMessage(data.message) || 'فشل إرسال طلب السحب. حاول مرة أخرى.');
-        }
-      } else {
-        // {success: false, code, message}; the message may still be English.
-        const { message } = await readApiError(response);
-        toast.error(message || 'فشل إرسال طلب السحب. حاول مرة أخرى.');
+        onError: (error) => {
+          setFailure(error.message);
+          toast.error(error.message);
+        },
       }
-    } catch (error) {
-      console.error('Network error:', error);
-      toast.error('حدث خطأ في الاتصال. تحقق من اتصالك بالإنترنت.');
-    } finally {
-      setIsSubmitting(false);
-    }
+    );
   };
 
-  const handleCancel = () => {
-    setStep(1);
-    setWithdrawPoints(1000);
-    setPaymentMethod("vodafone");
-    setPaymentDetails("");
-    setIsSubmitting(false);
-    onClose();
-  };
-
-  const getPaymentMethodLabel = () => {
-    switch (paymentMethod) {
-      case "vodafone":
-        return "رقم فودافون كاش";
-      case "instapay":
-        return "بريد إنستاباي أو رقم الهاتف";
-      case "paypal":
-        return "بريد باي بال";
-      default:
-        return "";
-    }
-  };
-
-  const getPaymentMethodPlaceholder = () => {
-    switch (paymentMethod) {
-      case "vodafone":
-        return "01XXXXXXXXX";
-      case "instapay":
-        return "example@instapay أو 01XXXXXXXXX";
-      case "paypal":
-        return "example@paypal.com";
-      default:
-        return "";
-    }
-  };
-
-  if (!isOpen) return null;
+  const steps = [t("wallet.withdraw_sheet.amountStep"), t("wallet.withdraw_sheet.detailsStep")];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center">
-      {/* Backdrop */}
-      <div 
-        className="absolute inset-0 bg-black/70 backdrop-blur-sm"
-        onClick={onClose}
-      />
-
-      {/* Modal */}
-      <div className="relative z-10 w-full max-w-4xl mx-4 bg-[#2C2C2C] rounded-xl border border-[#3A3A3A] shadow-2xl max-h-[90vh] overflow-y-auto scrollbar-hide" style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}>
-        {step === 1 ? (
-          /* Step 1: Amount & Payment Method */
-          <div className="px-8 py-6">
-            {/* Header with Close Button */}
-            <div className="flex justify-between items-start mb-6">
-              <div className="flex flex-col gap-2">
-                <h2 className="text-white text-4xl font-black leading-tight tracking-tight noto-sans-arabic-bold">
-                  سحب النقاط
-                </h2>
-                <p className="text-[#9db9a6] text-base font-normal leading-normal noto-sans-arabic-regular">
-                  اسحب أرباحك واستلم المبلغ بطريقتك المفضلة
-                </p>
-              </div>
-              <button aria-label="إغلاق"
-                onClick={onClose}
-                className="p-2 text-[#B8B8B8] hover:text-white transition-colors flex-shrink-0"
-              >
-                <X size={24} />
-              </button>
-            </div>
-
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-              {/* Left Column: Amount & Payment */}
-              <div className="lg:col-span-2 flex flex-col gap-8">
-                {/* What can be withdrawn now, the balance, and earnings still on hold */}
-                <div className="bg-gradient-to-br from-[#16a34a]/20 to-[#15803d]/20 border border-[#16a34a]/30 rounded-xl p-5">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                      <p className="text-[#B8B8B8] text-sm noto-sans-arabic-regular mb-1">
-                        {knowsWithdrawable ? "القابل للسحب الآن" : "رصيدك الحالي"}
-                      </p>
-                      <p className="text-white text-3xl font-bold noto-sans-arabic-bold">{withdrawableNow.toLocaleString("ar-EG")} نقطة</p>
-                    </div>
-                    {knowsWithdrawable && (
-                      <div>
-                        <p className="text-[#B8B8B8] text-sm noto-sans-arabic-regular mb-1">رصيدك الحالي</p>
-                        <p className="text-[#E0E0E0] text-2xl font-bold noto-sans-arabic-bold">{currentBalance.toLocaleString("ar-EG")} نقطة</p>
-                      </div>
-                    )}
-                  </div>
-                  {pendingEarnings > 0 && (
-                    <p className="text-[#B8B8B8] text-sm mt-4 noto-sans-arabic-regular">
-                      أرباح قيد الانتظار:{" "}
-                      <span className="text-white font-semibold noto-sans-arabic-medium">{pendingEarnings.toLocaleString("ar-EG")} نقطة</span>
-                      {releaseDate && (
-                        <>
-                          ، يصبح أولها قابلًا للسحب في{" "}
-                          <span className="text-white font-semibold noto-sans-arabic-medium">{releaseDate}</span>
-                        </>
-                      )}
-                    </p>
-                  )}
-                  {knowsWithdrawable && (
-                    <p className="text-[#9db9a6] text-xs leading-relaxed mt-3 noto-sans-arabic-regular">
-                      تُسحب أرباح الهدايا واشتراكات الوصول المبكر وحدها، بعد 30 يومًا من استلامها. أما النقاط المشحونة أو المشتراة فتُستخدم داخل سرد ولا تُسحب.
-                    </p>
-                  )}
-                </div>
-
-                {/* Enter Amount */}
-                <div>
-                  <h3 className="text-white text-[22px] font-bold leading-tight tracking-tight pb-4 noto-sans-arabic-bold">
-                    أدخل الكمية
-                  </h3>
-                  <div className="bg-transparent rounded-xl border border-[#3A3A3A] p-6">
-                    <label 
-                      className="text-[#9db9a6] text-sm font-medium noto-sans-arabic-medium" 
-                      htmlFor="custom-points"
-                    >
-                      أدخل عدد النقاط المخصص (الحد الأدنى: {minWithdraw.toLocaleString("ar-EG")})
-                    </label>
-                    <div className="relative mt-3">
-                      <input
-                        className="w-full text-center text-5xl font-bold bg-transparent border-0 border-b-2 border-[#3A3A3A] focus:ring-0 focus:border-[#16a34a] text-white transition-colors duration-200 pb-2 noto-sans-arabic-bold [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-                        id="custom-points"
-                        placeholder="1000"
-                        type="number"
-                        min={minWithdraw}
-                        max={withdrawableNow}
-                        value={withdrawPoints}
-                        onChange={(e) => {
-                          const value = e.target.value;
-                          if (value === "") {
-                            setWithdrawPoints("");
-                          } else {
-                            const numValue = parseInt(value);
-                            if (!isNaN(numValue) && numValue >= 0) {
-                              setWithdrawPoints(numValue);
-                            }
-                          }
-                        }}
-                        onBlur={(e) => {
-                          const value = e.target.value;
-                          if (value === "" || parseInt(value) < minWithdraw) {
-                            setWithdrawPoints(minWithdraw);
-                          }
-                        }}
-                      />
-                      <span className="absolute left-0 bottom-2 text-[#686868] text-lg font-medium noto-sans-arabic-medium pointer-events-none">
-                        نقطة
-                      </span>
-                    </div>
-                    {!isValidAmount && withdrawPoints > 0 && (
-                      <p className="text-red-400 text-sm mt-3 noto-sans-arabic-regular">
-                        {amountProblem()}
-                      </p>
-                    )}
-                    <div className="mt-6 flex justify-center items-center gap-4 flex-wrap">
-                      {[1000, 2000, 3000, 5000].map((amount) => (
-                        <button
-                          key={amount}
-                          onClick={() => handleQuickAmount(amount)}
-                          disabled={amount > withdrawableNow}
-                          className={`px-5 py-2 rounded-lg font-semibold text-sm transition-colors duration-200 noto-sans-arabic-medium ${
-                            amount > withdrawableNow
-                              ? "bg-[#3A3A3A] text-[#686868] cursor-not-allowed"
-                              : withdrawPoints === amount
-                              ? "bg-[#16a34a]/20 text-[#16a34a] border-2 border-[#16a34a]"
-                              : "bg-[#3A3A3A] text-white hover:bg-[#4A4A4A]"
-                          }`}
-                        >
-                          {amount.toLocaleString("ar-EG")}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-
-                {/* Payment Method */}
-                <div>
-                  <h3 className="text-white text-[22px] font-bold leading-tight tracking-tight pb-4 noto-sans-arabic-bold">
-                    اختر طريقة الاستلام
-                  </h3>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                    {/* Vodafone Cash */}
-                    <label className={`relative group cursor-pointer p-4 rounded-xl border flex-1 bg-transparent text-center transition-all duration-200 flex flex-col items-center justify-center h-28 ${
-                      paymentMethod === "vodafone"
-                        ? "ring-2 ring-[#16a34a]/80 border-[#16a34a]"
-                        : "border-[#3A3A3A] hover:border-[#16a34a]/50"
-                    }`}>
-                      <input
-                        className="sr-only"
-                        name="payment_method"
-                        type="radio"
-                        value="vodafone"
-                        checked={paymentMethod === "vodafone"}
-                        onChange={(e) => setPaymentMethod(e.target.value)}
-                      />
-                      <img
-                        className="h-8 mb-2"
-                        alt="شعار فودافون كاش"
-                        src={vodafoneLogo}
-                      />
-                      <p className="text-sm font-medium text-[#B8B8B8] noto-sans-arabic-medium">
-                        Vodafone Cash
-                      </p>
-                    </label>
-
-                    {/* InstaPay */}
-                    <label className={`relative group cursor-pointer p-4 rounded-xl border flex-1 bg-transparent text-center transition-all duration-200 flex flex-col items-center justify-center h-28 ${
-                      paymentMethod === "instapay"
-                        ? "ring-2 ring-[#16a34a]/80 border-[#16a34a]"
-                        : "border-[#3A3A3A] hover:border-[#16a34a]/50"
-                    }`}>
-                      <input
-                        className="sr-only"
-                        name="payment_method"
-                        type="radio"
-                        value="instapay"
-                        checked={paymentMethod === "instapay"}
-                        onChange={(e) => setPaymentMethod(e.target.value)}
-                      />
-                      <img
-                        className="h-8 mb-2"
-                        alt="شعار إنستاباي"
-                        src={instapayLogo}
-                      />
-                      <p className="text-sm font-medium text-[#B8B8B8] noto-sans-arabic-medium">
-                        InstaPay
-                      </p>
-                    </label>
-
-                    {/* PayPal */}
-                    <label className={`relative group cursor-pointer p-4 rounded-xl border flex-1 bg-transparent text-center transition-all duration-200 flex flex-col items-center justify-center h-28 ${
-                      paymentMethod === "paypal"
-                        ? "ring-2 ring-[#16a34a]/80 border-[#16a34a]"
-                        : "border-[#3A3A3A] hover:border-[#16a34a]/50"
-                    }`}>
-                      <input
-                        className="sr-only"
-                        name="payment_method"
-                        type="radio"
-                        value="paypal"
-                        checked={paymentMethod === "paypal"}
-                        onChange={(e) => setPaymentMethod(e.target.value)}
-                      />
-                      <img
-                        className="h-6 mb-2"
-                        alt="شعار باي بال"
-                        src={paypalLogo}
-                      />
-                      <p className="text-sm font-medium text-[#B8B8B8] noto-sans-arabic-medium">
-                        PayPal
-                      </p>
-                    </label>
-                  </div>
-                </div>
-              </div>
-
-              {/* Right Column: Withdrawal Summary */}
-              <div className="lg:col-span-1">
-                <div className="bg-transparent border border-[#3A3A3A] rounded-xl p-6 sticky top-4">
-                  <h3 className="text-white text-[22px] font-bold leading-tight tracking-tight pb-3 noto-sans-arabic-bold">
-                    ملخص السحب
-                  </h3>
-                  <div className="flex flex-col gap-6">
-                    <div className="flex flex-col gap-4 pb-4 border-b border-[#3A3A3A]">
-                      <div className="flex justify-between items-center">
-                        <p className="text-[#B8B8B8] text-sm noto-sans-arabic-regular">النقاط</p>
-                        <p className="text-white font-semibold noto-sans-arabic-medium">{(withdrawPoints || 0).toLocaleString("ar-EG")}</p>
-                      </div>
-                      <div className="flex justify-between items-center">
-                        <p className="text-[#B8B8B8] text-sm noto-sans-arabic-regular">المبلغ الأساسي</p>
-                        <p className="text-white font-semibold noto-sans-arabic-medium">
-                          {isPayPal 
-                            ? `$${(baseAmount / usdToEgp).toFixed(2)}`
-                            : `${baseAmount.toFixed(2)} جنيه`
-                          }
-                        </p>
-                      </div>
-                      <div className="flex justify-between items-center">
-                        <p className="text-[#B8B8B8] text-sm noto-sans-arabic-regular">اقتطاع (10%)</p>
-                        <p className="text-red-400 font-semibold noto-sans-arabic-medium">
-                          - {isPayPal 
-                            ? `$${(taxAmount / usdToEgp).toFixed(2)}`
-                            : `${taxAmount.toFixed(2)} جنيه`
-                          }
-                        </p>
-                      </div>
-                    </div>
-                    <div className="flex justify-between items-center">
-                      <p className="text-white font-bold text-lg noto-sans-arabic-bold">المبلغ المستلم</p>
-                      <p className="text-[#16a34a] font-bold text-2xl noto-sans-arabic-bold">
-                        {isPayPal ? "$" : ""}{displayAmount.toFixed(2)}{!isPayPal ? " جنيه" : ""}
-                      </p>
-                    </div>
-                    <button 
-                      onClick={handleNext}
-                      disabled={!isValidAmount}
-                      className={`w-full flex items-center justify-center gap-2 rounded-xl py-3 font-bold transition-colors noto-sans-arabic-bold ${
-                        isValidAmount
-                          ? "bg-[#16a34a] text-white hover:bg-[#15803d]"
-                          : "bg-[#3A3A3A] text-[#686868] cursor-not-allowed"
-                      }`}
-                    >
-                      <span>متابعة</span>
-                      <ArrowLeft size={20} />
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
+    <Sheet
+      open={Boolean(isOpen)}
+      onClose={onClose}
+      title={t("wallet.withdraw_sheet.title")}
+      closeOnBackdrop={step === 1 && !withdraw.isPending}
+      dismissible={!withdraw.isPending}
+      initialFocus={step === 1 ? "input" : undefined}
+      footer={
+        step === 1 ? (
+          <Button key="next" onClick={next} trailingIcon={ChevronRight} mirror>
+            {t("wallet.next")}
+          </Button>
         ) : (
-          /* Step 2: Payment Details */
-          <div className="px-8 py-6">
-            {/* Header */}
-            <div className="flex justify-between items-start mb-8">
-              <div className="flex flex-col gap-2">
-                <h2 className="text-white text-4xl font-black leading-tight tracking-tight noto-sans-arabic-bold">
-                  بيانات الاستلام
-                </h2>
-                <p className="text-[#9db9a6] text-base font-normal leading-normal noto-sans-arabic-regular">
-                  أدخل بياناتك لاستلام المبلغ
-                </p>
+          <>
+            <Button key="back" variant="text" onClick={() => setStep(1)} disabled={withdraw.isPending}>
+              {t("wallet.back")}
+            </Button>
+            <Button key="submit" type="submit" form={formId} icon={Send} mirror loading={withdraw.isPending}>
+              {t("wallet.withdraw_sheet.submit")}
+            </Button>
+          </>
+        )
+      }
+    >
+      <StepIndicator step={step} steps={steps} />
+      {step === 1 ? (
+        <div className="flex flex-col gap-5 pb-2">
+          <div className="rounded-card bg-surface-container p-4">
+            <dl className="flex flex-wrap gap-x-8 gap-y-3">
+              <div className="flex flex-col">
+                <dt className="text-label-md text-on-surface-variant">
+                  {knowsWithdrawable ? t("wallet.withdrawable") : t("wallet.withdraw_sheet.balance")}
+                </dt>
+                <dd className="flex items-baseline gap-1">
+                  <bdi dir="ltr" className="text-headline-sm text-on-surface tabular-nums">
+                    {balancePoints(available)}
+                  </bdi>
+                  <span className="text-title-sm text-on-surface-variant">{unit(available)}</span>
+                </dd>
               </div>
-              <button aria-label="إغلاق"
-                onClick={onClose}
-                className="p-2 text-[#B8B8B8] hover:text-white transition-colors flex-shrink-0"
-              >
-                <X size={24} />
-              </button>
-            </div>
-
-            <div className="max-w-2xl mx-auto space-y-6">
-              {/* Summary Card */}
-              <div className="bg-[#1A1A1A] border border-[#3A3A3A] rounded-xl p-6">
-                <div className="grid grid-cols-2 gap-6">
-                  <div>
-                    <p className="text-[#B8B8B8] text-sm mb-2 noto-sans-arabic-regular">النقاط المسحوبة</p>
-                    <p className="text-white text-2xl font-bold noto-sans-arabic-bold">{withdrawPoints.toLocaleString("ar-EG")}</p>
-                  </div>
-                  <div>
-                    <p className="text-[#B8B8B8] text-sm mb-2 noto-sans-arabic-regular">المبلغ المستلم</p>
-                    <p className="text-[#16a34a] text-2xl font-bold noto-sans-arabic-bold">
-                      {isPayPal ? "$" : ""}{displayAmount.toFixed(2)}{!isPayPal ? " جنيه" : ""}
-                    </p>
-                  </div>
+              {knowsWithdrawable && (
+                <div className="flex flex-col">
+                  <dt className="text-label-md text-on-surface-variant">{t("wallet.withdraw_sheet.balance")}</dt>
+                  <dd className="flex items-baseline gap-1">
+                    <bdi dir="ltr" className="text-title-lg text-on-surface tabular-nums">
+                      {balancePoints(currentBalance)}
+                    </bdi>
+                    <span className="text-title-sm text-on-surface-variant">{unit(currentBalance)}</span>
+                  </dd>
                 </div>
-              </div>
-
-              {/* Payment Details Input */}
-              <div>
-                <label className="block text-white text-base font-bold mb-3 noto-sans-arabic-bold">
-                  {getPaymentMethodLabel()}
-                </label>
-                <input
-                  type="text"
-                  value={paymentDetails}
-                  onChange={(e) => setPaymentDetails(e.target.value)}
-                  className="w-full bg-[#1A1A1A] border border-[#3A3A3A] text-white text-lg px-4 py-4 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#16a34a] noto-sans-arabic-regular"
-                  placeholder={getPaymentMethodPlaceholder()}
-                  dir={paymentMethod === "paypal" ? "ltr" : "rtl"}
-                />
-                <p className="text-[#B8B8B8] text-sm mt-2 noto-sans-arabic-regular">
-                  تأكد من إدخال البيانات بشكل صحيح لتجنب أي تأخير في استلام المبلغ
-                </p>
-              </div>
-
-              {/* Important Note */}
-              <div className="bg-yellow-500/10 border border-yellow-500/30 rounded-xl p-5">
-                <div className="flex gap-3">
-                  <div className="text-yellow-500 text-2xl flex-shrink-0">⚠️</div>
-                  <div className="flex-1">
-                    <p className="text-yellow-500 font-bold text-base mb-2 noto-sans-arabic-bold">ملاحظة هامة</p>
-                    <p className="text-[#B8B8B8] text-sm noto-sans-arabic-regular">
-                      سيتم مراجعة طلب السحب خلال 12-24 ساعة. سيتم تحويل المبلغ بعد الموافقة على الطلب.
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              {/* Action Buttons */}
-              <div className="flex gap-4 pt-4">
-                <button
-                  onClick={() => setStep(1)}
-                  className="flex-1 py-4 px-6 bg-[#1A1A1A] text-white rounded-xl hover:bg-[#3A3A3A] transition-colors font-bold noto-sans-arabic-bold"
-                >
-                  رجوع
-                </button>
-                <button
-                  onClick={handleSubmit}
-                  disabled={!paymentDetails.trim() || isSubmitting}
-                  className={`flex-1 py-4 px-6 rounded-xl transition-colors font-bold noto-sans-arabic-bold ${
-                    paymentDetails.trim() && !isSubmitting
-                      ? "bg-[#16a34a] text-white hover:bg-[#15803d]"
-                      : "bg-[#3A3A3A] text-[#686868] cursor-not-allowed"
-                  }`}
-                >
-                  {isSubmitting ? "جاري الإرسال..." : "تأكيد طلب السحب"}
-                </button>
-              </div>
-            </div>
+              )}
+            </dl>
+            {wholePoints(pendingEarnings) > 0 && (
+              <p className="mt-3 flex items-start gap-2 text-body-sm text-on-surface">
+                <Icon icon={Hourglass} size={16} className="mt-0.5 text-on-surface-variant" />
+                <span>
+                  {t("wallet.pendingEarnings")}: <bdi>{formatNumber(wholePoints(pendingEarnings))}</bdi> {unit(pendingEarnings)}
+                  {release && <>. {t("wallet.nextRelease", { date: release })}</>}
+                </span>
+              </p>
+            )}
+            {knowsWithdrawable && <p className="mt-3 text-body-sm text-on-surface-variant">{t("wallet.withdraw_sheet.rule")}</p>}
           </div>
-        )}
-      </div>
-    </div>
+
+          <AmountField
+            label={t("wallet.withdraw_sheet.amount")}
+            helper={t("wallet.withdraw_sheet.amountHint", { min: formatNumber(MIN_WITHDRAWAL) })}
+            error={(amountTouched || (points !== null && points > available && available > 0)) && problem ? problemText : null}
+            text={text}
+            onChange={(value) => {
+              setText(value);
+              setAmountTouched(false);
+            }}
+            amounts={QUICK_AMOUNTS}
+            isDisabled={(amount) => amount > available}
+          />
+          <MethodPicker legend={t("wallet.withdraw_sheet.method")} value={method} onChange={setMethod} />
+          <Summary
+            title={t("wallet.withdraw_sheet.summary")}
+            rows={[
+              { label: t("wallet.withdraw_sheet.points"), value: formatNumber(points ?? 0) },
+              { label: t("wallet.withdraw_sheet.base"), value: money(quote.base) },
+              // The minus sign stays in front of the number (a left-to-right isolate around both).
+              {
+                label: t("wallet.withdraw_sheet.deduction"),
+                value: t(`wallet.money.${quote.currency}`, { amount: `\u2066\u2212${formatMoney(quote.deduction)}\u2069` }),
+              },
+              { label: t("wallet.withdraw_sheet.net"), value: money(quote.net), total: true },
+            ]}
+          />
+        </div>
+      ) : (
+        <form id={formId} onSubmit={submit} noValidate className="flex flex-col gap-5 pb-2">
+          <Summary
+            rows={[
+              { label: t("wallet.withdraw_sheet.points"), value: formatNumber(points ?? 0) },
+              { label: t("wallet.withdraw_sheet.net"), value: money(quote.net), total: true },
+            ]}
+          />
+          <TextField
+            key={method}
+            label={t(`wallet.withdraw_sheet.${field.label}`)}
+            type={field.type}
+            dir="ltr"
+            autoComplete="off"
+            value={details}
+            error={detailsError}
+            helper={t("wallet.withdraw_sheet.detailsHint", { example: field.example })}
+            onChange={(event) => {
+              setDetails(event.target.value);
+              setDetailsError(null);
+              setFailure(null);
+            }}
+          />
+          <p className="flex items-start gap-2 text-body-sm text-on-surface-variant">
+            <Icon icon={Info} size={16} className="mt-0.5" />
+            {t("wallet.withdraw_sheet.review")}
+          </p>
+          {failure && (
+            <p role="alert" className="rounded-input bg-error-container p-3 text-body-md text-on-error-container">
+              {failure}
+            </p>
+          )}
+        </form>
+      )}
+    </Sheet>
   );
 };
 

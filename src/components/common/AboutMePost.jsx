@@ -1,308 +1,310 @@
-import React, { useState, useRef, useEffect } from "react";
-import { Link } from "react-router-dom";
-import { Heart, MessageSquareText, Share2, MoreHorizontal, LibraryBig, Star, Trash2 } from "lucide-react";
-import PostCommentPanel from "./PostCommentPanel";
-import ConfirmModal from "./ConfirmModal";
-import ShareModal from "./ShareModal";
-import { useLikePost, useUnlikePost } from "../../hooks/post/useLikePost";
-import { useDeletePost } from "../../hooks/post/useDeletePost";
-import { useGetLoggedInUser } from "../../hooks/user/useGetLoggedInUser";
-import AddNovelToReadingListModal from "../novel/AddNovelToReadingListModal";
+import { Suspense, lazy, useState } from "react";
+import { BookmarkPlus, EllipsisVertical, Heart, MessageSquare, Share2, Star, Trash2 } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
+import { useDeletePost } from "../../hooks/post/useDeletePost";
+import { useLikePost, useUnlikePost } from "../../hooks/post/useLikePost";
+import { useGetLoggedInUser } from "../../hooks/user/useGetLoggedInUser";
+import Anchor from "../../ui/Anchor";
+import Avatar from "../../ui/Avatar";
+import ConfirmDialog from "../../ui/ConfirmDialog";
+import Icon from "../../ui/Icon";
+import IconButton from "../../ui/IconButton";
+import Menu from "../../ui/Menu";
+import MenuItem from "../../ui/MenuItem";
+import MenuSeparator from "../../ui/MenuSeparator";
+import NovelCover from "../../ui/novel/NovelCover";
+import { errorMessage } from "../../ui/error-message";
+import { formatCompact, formatNumber, formatScore } from "../../ui/format";
+import { cx } from "../../utils/cx";
 import { getTimeAgo } from "../../utils/date";
-import { DEFAULT_AVATAR_SVG } from "./SafeImage";
-import NovelCover from "../common/NovelCover";
+import AuthRequiredModal from "./AuthRequiredModal";
 
-const AboutMePost = ({ 
-  content, 
-  postId, 
-  author, 
-  createdAt, 
-  attachedImage, 
+// The sheets a post opens load when first opened.
+const PostCommentPanel = lazy(() => import("./PostCommentPanel"));
+const ShareModal = lazy(() => import("./ShareModal"));
+const AddNovelToReadingListModal = lazy(() => import("../novel/AddNovelToReadingListModal"));
+
+/** A like or comments button of the actions row: a 16 icon and the count, 40 tall in a 48 touch target. */
+const ActionButton = ({ icon, count, label, pressed, filled = false, onClick }) => (
+  <button
+    type="button"
+    aria-label={label}
+    aria-pressed={pressed}
+    onClick={onClick}
+    className={cx(
+      "relative inline-flex h-10 min-w-10 items-center gap-1 rounded-full px-3 text-label-md state-layer hit-target",
+      filled ? "text-on-surface" : "text-on-surface-variant"
+    )}
+  >
+    <Icon icon={icon} size={16} className={cx(filled && "fill-current")} />
+    <span aria-hidden="true" className="tabular-nums">
+      {formatCompact(count)}
+    </span>
+  </button>
+);
+
+/**
+ * A profile post (docs/design/page-inventory.md Phase 3B; the app's PostCard): the author's avatar (40) and name (links
+ * to the profile), when, and «⋮» (share; on her own post, delete, confirmed); the words (body-md, dir="auto", line
+ * breaks kept), the picture and the attached novel (a link to it, with «أضف إلى قائمة» beside it); then the like
+ * (a heart with the count, filled in on-surface once liked, never red) and the comments (they open in a sheet,
+ * PostCommentPanel, unless `onComments` says otherwise: the post's own sheet starts a comment instead).
+ *
+ * The same requests as before: like and unlike (optimistic, back with the API's reason when refused; a guest is asked
+ * to sign in), delete (DELETE /api/posts/{id}), and the share link /profile/{userName}?post={id}, which opens this post
+ * on its profile. The props are the old component's, plus `onComments` and `onDeleted`.
+ */
+const AboutMePost = ({
+  content,
+  postId,
+  author,
+  createdAt,
+  attachedImage,
   attachedNovel,
-  likesCount: initialLikesCount = 0,
-  commentsCount: initialCommentsCount = 0,
-  isLiked: initialIsLiked = false,
+  likesCount = 0,
+  commentsCount = 0,
+  isLiked = false,
+  onComments,
+  onDeleted,
+  className,
 }) => {
-  const [isLiked, setIsLiked] = useState(initialIsLiked);
-  const [likesCount, setLikesCount] = useState(initialLikesCount);
-  const [commentsCount, setCommentsCount] = useState(initialCommentsCount);
-  const [showComments, setShowComments] = useState(false);
-  const [isAddToListModalOpen, setIsAddToListModalOpen] = useState(false);
-  const [showMenu, setShowMenu] = useState(false);
-  const [showDeleteModal, setShowDeleteModal] = useState(false);
-  const [showShareModal, setShowShareModal] = useState(false);
-  
-  const menuRef = useRef(null);
-
+  const { t } = useTranslation();
+  const { data: me } = useGetLoggedInUser();
+  const member = me?.id ? me : null;
   const { mutate: likePost } = useLikePost();
   const { mutate: unlikePost } = useUnlikePost();
-  const { mutate: deletePost, isPending: isDeleting } = useDeletePost();
-  const { data: loggedInUser } = useGetLoggedInUser();
+  const deletePost = useDeletePost();
 
-  // Check if current user is the post author
-  const isOwnPost = loggedInUser?.id === author?.userId || loggedInUser?.id === author?.id;
+  // The like and the counts follow the server's values when they change (a refetch), and move at once on a tap.
+  const [liked, setLiked] = useState(Boolean(isLiked));
+  const [likes, setLikes] = useState(Number(likesCount) || 0);
+  const [comments, setComments] = useState(Number(commentsCount) || 0);
+  const [from, setFrom] = useState({ isLiked, likesCount, commentsCount });
+  if (from.isLiked !== isLiked || from.likesCount !== likesCount || from.commentsCount !== commentsCount) {
+    setFrom({ isLiked, likesCount, commentsCount });
+    setLiked(Boolean(isLiked));
+    setLikes(Number(likesCount) || 0);
+    setComments(Number(commentsCount) || 0);
+  }
 
-  // Close menu when clicking outside
-  useEffect(() => {
-    const handleClickOutside = (event) => {
-      if (menuRef.current && !menuRef.current.contains(event.target)) {
-        setShowMenu(false);
-      }
-    };
-
-    if (showMenu) {
-      document.addEventListener("mousedown", handleClickOutside);
-      return () => document.removeEventListener("mousedown", handleClickOutside);
-    }
-  }, [showMenu]);
-
-  const handleDeleteClick = () => {
-    setShowMenu(false);
-    setShowDeleteModal(true);
+  // Each sheet renders from its first opening on, so it can close with its animation and give focus back.
+  const [commentsOpen, setCommentsOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [addOpen, setAddOpen] = useState(false);
+  const [opened, setOpened] = useState({});
+  const open = (name, setter) => {
+    setOpened((current) => (current[name] ? current : { ...current, [name]: true }));
+    setter(true);
+  };
+  const [authAction, setAuthAction] = useState(null);
+  const [authOpen, setAuthOpen] = useState(false);
+  const askToSignIn = (action) => {
+    setAuthAction(action);
+    setAuthOpen(true);
   };
 
-  const handleConfirmDelete = () => {
-    deletePost(postId, {
-      onSuccess: () => {
-        setShowDeleteModal(false);
-        toast.success("تم حذف المنشور بنجاح");
-      },
-      onError: () => {
-        toast.error("فشل حذف المنشور. حاول مرة أخرى.");
+  const own = Boolean(member) && (member.id === author?.userId || member.id === author?.id);
+  const name = author?.displayName?.trim() || author?.userName || t("comments.someone");
+  const profile = author?.userName ? `/profile/${encodeURIComponent(author.userName)}` : null;
+  const shareUrl = `${window.location.origin}/profile/${encodeURIComponent(author?.userName ?? "")}?post=${postId}`;
+  const shareTitle = author?.displayName ? t("profile.posts.shareTitle", { name: author.displayName }) : t("profile.posts.shareTitleNoName");
+
+  const toggleLike = () => {
+    if (!member) {
+      askToSignIn(t("profile.posts.likeAuth"));
+      return;
+    }
+    const before = { liked, likes };
+    const next = !liked;
+    setLiked(next);
+    setLikes(Math.max(0, likes + (next ? 1 : -1)));
+    const undo = (error) => {
+      setLiked(before.liked);
+      setLikes(before.likes);
+      toast.error(errorMessage(error) ?? t("profile.posts.likeFailed"));
+    };
+    if (next) likePost(postId, { onError: undo });
+    else unlikePost(postId, { onError: undo });
+  };
+
+  // The system's share sheet where there is one (phones), else the share sheet with the links and «نسخ الرابط».
+  const share = async () => {
+    if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
+      try {
+        await navigator.share({ title: shareTitle, text: content?.slice(0, 150) || shareTitle, url: shareUrl });
+        return;
+      } catch (error) {
+        if (error?.name === "AbortError") return;
       }
+    }
+    open("share", setShareOpen);
+  };
+
+  const confirmDelete = () => {
+    deletePost.mutate(postId, {
+      onSuccess: () => {
+        setDeleteOpen(false);
+        toast.success(t("profile.posts.deleted"));
+        onDeleted?.();
+      },
+      onError: (error) => toast.error(errorMessage(error) ?? t("profile.posts.deleteFailed")),
     });
   };
 
-  const handleLike = () => {
-    // Optimistic update
-    const newIsLiked = !isLiked;
-    const newLikesCount = newIsLiked ? likesCount + 1 : likesCount - 1;
-    
-    setIsLiked(newIsLiked);
-    setLikesCount(newLikesCount);
-
-    // Call API
-    if (newIsLiked) {
-      likePost(postId, {
-        onError: () => {
-          // Revert on error
-          setIsLiked(false);
-          setLikesCount(likesCount);
-        },
-      });
-    } else {
-      unlikePost(postId, {
-        onError: () => {
-          // Revert on error
-          setIsLiked(true);
-          setLikesCount(likesCount);
-        },
-      });
-    }
+  const addToList = () => {
+    if (!member) askToSignIn(t("profile.posts.addAuth"));
+    else open("add", setAddOpen);
   };
 
-  return (
-    <div className="bg-white/5 backdrop-blur-lg border border-white/10 rounded-xl shadow-lg mb-6 overflow-hidden" dir="rtl">
-      {/* Post Header */}
-      <div className="p-6">
-        <div className="flex items-start gap-4">
-          <Link to={`/profile/${author?.userName || ""}`}>
-            <img
-              src={author?.profilePhoto || DEFAULT_AVATAR_SVG}
-              alt={author?.displayName}
-              className="h-12 w-12 rounded-full object-cover flex-shrink-0"
-            />
-          </Link>
-          <div className="flex-1">
-            <div className="flex items-center justify-between">
-              <div>
-                <Link
-                  to={`/profile/${author?.userName || ""}`}
-                  className="text-base font-bold text-white noto-sans-arabic-extrabold hover:text-[#4A9EFF] transition-colors"
-                >
-                  {author?.displayName || "مستخدم"}
-                </Link>
-                <p className="text-sm text-[#B0B0B0] noto-sans-arabic-medium">
-                  {getTimeAgo(createdAt)}
-                </p>
-              </div>
-              {isOwnPost && (
-                <div className="relative" ref={menuRef}>
-                  <button aria-label="خيارات المنشور" 
-                    onClick={() => setShowMenu(!showMenu)}
-                    className="text-[#B0B0B0] hover:text-white transition-colors"
-                  >
-                    <MoreHorizontal className="w-5 h-5" />
-                  </button>
-                  {showMenu && (
-                    <div className="absolute left-0 mt-2 w-48 bg-[#3C3C3C] rounded-lg shadow-lg border border-white/10 z-10">
-                      <button
-                        onClick={handleDeleteClick}
-                        className="w-full px-4 py-3 text-right text-red-400 hover:bg-white/5 transition-colors flex items-center gap-2 rounded-lg noto-sans-arabic-medium"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                        <span>حذف المنشور</span>
-                      </button>
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      </div>
+  const avatar = <Avatar src={author?.profilePhoto} name={name} size={40} decorative />;
+  const novel = attachedNovel;
+  const reviewCount = Number(novel?.reviewCount) || 0;
 
-      {/* Post Content: a post may have only a picture or a novel (its content is then ""). */}
-      {content && (
-        <div className="px-6 pb-4">
-          <p className="text-lg leading-relaxed text-white noto-sans-arabic-medium whitespace-pre-wrap">
+  return (
+    <article className={cx("flex gap-3 py-4", className)}>
+      {profile ? (
+        <Anchor href={profile} tabIndex={-1} aria-hidden="true" className="relative shrink-0 self-start rounded-full hit-target">
+          {avatar}
+        </Anchor>
+      ) : (
+        <span className="shrink-0 self-start">{avatar}</span>
+      )}
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center gap-2">
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2">
+            {profile ? (
+              <Anchor href={profile} className="relative min-w-0 truncate text-title-sm text-on-surface hit-target hover:underline">
+                <bdi>{name}</bdi>
+              </Anchor>
+            ) : (
+              <span className="min-w-0 truncate text-title-sm text-on-surface">
+                <bdi>{name}</bdi>
+              </span>
+            )}
+            <span className="text-body-sm text-on-surface-variant">{getTimeAgo(createdAt)}</span>
+          </div>
+          <Menu
+            label={t("profile.posts.actions")}
+            trigger={(props) => <IconButton icon={EllipsisVertical} size="compact" label={t("profile.posts.actions")} {...props} />}
+          >
+            <MenuItem icon={Share2} onSelect={share}>
+              {t("profile.posts.share")}
+            </MenuItem>
+            {own && (
+              <>
+                <MenuSeparator />
+                <MenuItem icon={Trash2} destructive onSelect={() => open("delete", setDeleteOpen)}>
+                  {t("profile.posts.delete")}
+                </MenuItem>
+              </>
+            )}
+          </Menu>
+        </div>
+
+        {/* A post may have only a picture or a novel: its content is then "". */}
+        {content && (
+          <p dir="auto" className="text-body-md break-words whitespace-pre-wrap text-on-surface">
             {content}
           </p>
-        </div>
-      )}
+        )}
 
-      {/* Attached Image */}
-      {attachedImage && (
-        <div className="px-2 sm:px-4 pb-4">
-          <img
-            src={attachedImage}
-            alt="صورة المنشور"
-            className="w-full h-auto max-h-[500px] object-cover rounded-lg"
-          />
-        </div>
-      )}
+        {attachedImage && (
+          <span className="relative mt-2 block overflow-hidden rounded-input bg-surface-container-highest image-frame">
+            <img
+              src={attachedImage}
+              alt={t("profile.posts.image")}
+              loading="lazy"
+              decoding="async"
+              className="block max-h-80 w-full object-cover"
+            />
+          </span>
+        )}
 
-      {/* Attached Novel */}
-      {attachedNovel && (
-        <div className="px-6 pb-2">
-          <div className="border-t border-white/10 pt-4">
-            <h4 className="text-sm font-bold text-white/70 noto-sans-arabic-extrabold mb-3">
-              رواية مرفقة
-            </h4>
-            <Link
-              to={`/novel/${attachedNovel.slug}`}
-              className="flex items-center gap-4 bg-white/5 border border-white/10 p-4 rounded-lg hover:bg-white/10 transition-colors"
+        {novel?.slug && (
+          <div className="mt-2 flex items-center gap-1 rounded-card bg-surface-container pe-1">
+            <Anchor
+              href={`/novel/${encodeURIComponent(novel.slug)}`}
+              className="relative flex min-w-0 flex-1 items-center gap-3 rounded-card p-3 state-layer"
             >
-              <NovelCover
-                src={attachedNovel.coverImageUrl}
-                title={attachedNovel.title}
-                rounded="rounded-md"
-                className="w-16 shadow-md flex-shrink-0"
-                sizes="64px"
-              />
-              <div className="flex-1 min-w-0">
-                <h5 className="text-base font-bold truncate text-white noto-sans-arabic-extrabold">
-                  {attachedNovel.title}
-                </h5>
-                <div className="flex items-center mt-2 gap-2 text-sm text-[#B0B0B0]">
-                  <Star className="w-4 h-4 text-[#FFD700] fill-[#FFD700]" />
-                  <span className="noto-sans-arabic-medium">
-                    {attachedNovel.totalAverageScore?.toFixed(1) || "0.0"} (
-                    {attachedNovel.reviewCount?.toLocaleString("ar-SA") || "0"} تقييمًا)
+              <NovelCover src={novel.coverImageUrl} title={novel.title} alt="" sizes="48px" className="w-12 shrink-0" />
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="text-label-md text-on-surface-variant">{t("profile.posts.linkedNovel")}</span>
+                <span className="line-clamp-2 text-title-sm text-on-surface">{novel.title}</span>
+                {reviewCount > 0 && (
+                  <span className="mt-1 inline-flex items-center gap-1 text-label-md text-on-surface-variant">
+                    <Icon icon={Star} size={14} className="fill-current text-on-surface" />
+                    <span className="tabular-nums">{formatScore(novel.totalAverageScore)}</span>
+                    <span>({t("readingLists.reviews", { count: reviewCount, formatted: formatNumber(reviewCount) })})</span>
                   </span>
-                </div>
-              </div>
-              <button
-                onClick={(e) => {
-                  e.preventDefault();
-                  setIsAddToListModalOpen(true);
-                }}
-                className="self-start text-[#B0B0B0] hover:text-[#0077FF] transition-colors"
-                aria-label="إضافة إلى قائمة القراءة"
-              >
-                <LibraryBig className="w-5 h-5" />
-              </button>
-            </Link>
+                )}
+              </span>
+            </Anchor>
+            <IconButton icon={BookmarkPlus} label={t("profile.posts.addToList", { title: novel.title })} onClick={addToList} />
           </div>
-        </div>
-      )}
+        )}
 
-      {/* Action Buttons */}
-      <div className="border-t border-white/10 px-6 py-3">
-        <div className="flex justify-around items-center text-white/60">
-          <button
-            onClick={handleLike}
-            className={`flex items-center gap-2 transition-colors duration-200 noto-sans-arabic-extrabold ${
-              isLiked
-                ? "text-red-400"
-                : "hover:text-white"
-            }`}
-          >
-            <Heart className={`w-5 h-5 ${isLiked ? "fill-red-400" : ""}`} />
-            <span className="font-medium">إعجاب</span>
-            {likesCount > 0 && (
-              <span className="text-sm">{likesCount.toLocaleString("ar-SA")}</span>
-            )}
-          </button>
-
-          <div className="h-6 w-px bg-white/10"></div>
-
-          <button
-            onClick={() => setShowComments(!showComments)}
-            className="flex items-center gap-2 hover:text-white transition-colors duration-200 noto-sans-arabic-extrabold"
-          >
-            <MessageSquareText className="w-5 h-5" />
-            <span className="font-medium">تعليق</span>
-            {commentsCount > 0 && (
-              <span className="text-sm">{commentsCount.toLocaleString("ar-SA")}</span>
-            )}
-          </button>
-
-          <div className="h-6 w-px bg-white/10"></div>
-
-          <button 
-            onClick={() => setShowShareModal(true)}
-            className="flex items-center gap-2 hover:text-white transition-colors duration-200 noto-sans-arabic-extrabold"
-          >
-            <Share2 className="w-5 h-5" />
-            <span className="font-medium">مشاركة</span>
-          </button>
+        <div className="mt-1 -ms-3 flex items-center gap-1">
+          <ActionButton
+            icon={Heart}
+            count={likes}
+            label={t("profile.posts.like", { count: likes, formatted: formatNumber(likes) })}
+            pressed={liked}
+            filled={liked}
+            onClick={toggleLike}
+          />
+          <ActionButton
+            icon={MessageSquare}
+            count={comments}
+            label={t("profile.posts.comments", { count: comments, formatted: formatNumber(comments) })}
+            onClick={onComments ?? (() => open("comments", setCommentsOpen))}
+          />
         </div>
       </div>
 
-      {/* Comment Panel - Inline */}
-      <PostCommentPanel 
-        isOpen={showComments} 
-        postId={postId} 
-        onCommentCountChange={setCommentsCount}
-      />
-
-      {/* Add to Reading List Modal */}
-      {attachedNovel && (
-        <AddNovelToReadingListModal
-          isOpen={isAddToListModalOpen}
-          onClose={() => setIsAddToListModalOpen(false)}
-          novelId={attachedNovel.id}
-          novelTitle={attachedNovel.title}
+      {opened.comments && (
+        <Suspense fallback={null}>
+          <PostCommentPanel
+            isOpen={commentsOpen}
+            onClose={() => setCommentsOpen(false)}
+            postId={postId}
+            onCommentCountChange={setComments}
+          />
+        </Suspense>
+      )}
+      {opened.share && (
+        <Suspense fallback={null}>
+          <ShareModal
+            isOpen={shareOpen}
+            onClose={() => setShareOpen(false)}
+            title={shareTitle}
+            description={content?.length > 150 ? `${content.substring(0, 150)}…` : content}
+            imageUrl={attachedImage || novel?.coverImageUrl}
+            shareUrl={shareUrl}
+            itemType="post"
+          />
+        </Suspense>
+      )}
+      {opened.add && novel && (
+        <Suspense fallback={null}>
+          <AddNovelToReadingListModal isOpen={addOpen} onClose={() => setAddOpen(false)} novelId={novel.id} novelTitle={novel.title} />
+        </Suspense>
+      )}
+      {opened.delete && (
+        <ConfirmDialog
+          open={deleteOpen}
+          onClose={() => setDeleteOpen(false)}
+          onConfirm={confirmDelete}
+          destructive
+          loading={deletePost.isPending}
+          title={t("profile.posts.deleteTitle")}
+          message={t("profile.posts.deleteMessage")}
+          confirmLabel={t("profile.posts.deleteConfirm")}
         />
       )}
-
-      {/* Delete Confirmation Modal */}
-      {showDeleteModal && (
-        <ConfirmModal
-          isOpen={showDeleteModal}
-          onClose={() => setShowDeleteModal(false)}
-          onConfirm={handleConfirmDelete}
-          title="حذف المنشور"
-          message="هل أنت متأكد من حذف هذا المنشور؟ لا يمكن التراجع عن هذا الإجراء."
-          confirmText="حذف"
-          cancelText="إلغاء"
-          isLoading={isDeleting}
-        />
-      )}
-
-      {/* Share Modal */}
-      <ShareModal
-        isOpen={showShareModal}
-        onClose={() => setShowShareModal(false)}
-        title={author?.displayName ? `منشور ${author.displayName}` : "منشور"}
-        description={content?.length > 150 ? content.substring(0, 150) + "..." : content}
-        imageUrl={attachedImage || attachedNovel?.coverImageUrl}
-        shareUrl={`${window.location.origin}/profile/${author?.userName}?post=${postId}`}
-        itemType="post"
-      />
-    </div>
+      <AuthRequiredModal isOpen={authOpen} onClose={() => setAuthOpen(false)} action={authAction} />
+    </article>
   );
 };
 
