@@ -271,13 +271,11 @@ const routes = [
   {
     url: "/dashboard/works/:workId/chapters/:chapterId/edit",
     layout: "studio",
-    legacy: true,
     component: <ChapterEditorPage />,
   },
   {
     url: "/dashboard/works/:workId/chapters/new",
     layout: "studio",
-    legacy: true,
     component: <ChapterEditorPage />,
   },
   {

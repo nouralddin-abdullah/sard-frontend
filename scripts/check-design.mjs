@@ -105,6 +105,10 @@ const MIGRATED = [
   "src/pages/novel/create.jsx",
   "src/components/work/**",
   "src/components/auth/protected-route.jsx",
+  // Phase 5B: the chapter editor (its parts, the toolbar, the dialogs) and its Tiptap extensions.
+  "src/pages/work/chapter-editor.jsx",
+  "src/pages/work/chapter-editor/**",
+  "src/components/editor/**",
   // Phase 3B and 3C: the profile, its header and tabs (posts, works, reading lists, the wallet), the sheets they open
   // (a post's comments, the composer, the follow lists, top-up and withdrawal), and the post card and its block menu.
   "src/pages/profile/page.jsx",
@@ -131,8 +135,8 @@ const MIGRATED = [
   "src/constants/category-icons.js",
 ];
 
-/** Where italic is part of the content (the chapter reader and editor, §6). None migrated yet. */
-const ITALIC_ALLOWED = [];
+/** Where italic is part of the content (the chapter reader and editor, §6): the editor's toolbar names the mark. */
+const ITALIC_ALLOWED = ["src/pages/work/chapter-editor/EditorToolbar.jsx"];
 
 const EXTENSIONS = new Set([".js", ".jsx", ".mjs"]);
 

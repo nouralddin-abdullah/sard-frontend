@@ -6,7 +6,9 @@ import { apiError } from "../../utils/api-error";
 
 const OFFLINE = "حدث خطأ في الاتصال. تحقق من اتصالك بالإنترنت.";
 
-// POST /api/novel/{novelId}/chapter: { title, content, status } → the author's chapter (id, paragraphs, revision...).
+// POST /api/novel/{novelId}/chapter: { title, content, status, publishAt? } → the author's chapter (id, paragraphs,
+// revision, status, publishAt...). A refusal carries the API's code, status and Arabic message (ValidationFailed,
+// PublishAtInPast, ScheduleRequiresDraft, NotOwner, NovelNotFound).
 const postChapter = async ({ workId, payload }) => {
   const accessToken = Cookies.get(TOKEN_KEY);
 
@@ -52,6 +54,9 @@ export const useCreateChapter = () => {
     onSuccess: (_data, variables) => {
       if (variables?.workId) {
         queryClient.invalidateQueries({ queryKey: ["my-works", variables.workId, "chapters"] });
+        // Her novel's counts (chapters, words) and readers' list change with it.
+        queryClient.invalidateQueries({ queryKey: ["my-works", variables.workId], exact: true });
+        queryClient.invalidateQueries({ queryKey: ["novel", variables.workId, "chapters"] });
       }
     },
   });

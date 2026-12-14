@@ -10,6 +10,8 @@ import Sheet from "./Sheet";
  * While `loading` (the action is running) nothing closes it: Escape is ignored and «إلغاء» stays focusable but inert
  * (aria-disabled), and focus is moved to it, so it never drops to the page when the confirm button turns disabled.
  * `returnFocusTo` is the Sheet's: where focus goes on close when the action took away what opened the dialog.
+ * `children` come under the sentence: what the consequence touches, when it is worth listing (the chapter editor's
+ * paragraphs whose comments a save deletes).
  *
  *   <ConfirmDialog open={open} onClose={close} onConfirm={remove} destructive
  *     title="حذف التعليق؟" message="سيُحذف التعليق وردوده نهائيًا." confirmLabel="حذف" />
@@ -25,6 +27,7 @@ const ConfirmDialog = ({
   destructive = false,
   loading = false,
   returnFocusTo,
+  children,
 }) => {
   const { t } = useTranslation();
   const messageId = useId();
@@ -70,6 +73,7 @@ const ConfirmDialog = ({
           {message}
         </p>
       )}
+      {children}
     </Sheet>
   );
 };
