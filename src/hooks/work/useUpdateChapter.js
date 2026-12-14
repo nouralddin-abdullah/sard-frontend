@@ -69,6 +69,9 @@ export const useUpdateChapter = () => {
       if (variables?.dryRun) return;
       if (variables?.workId) {
         queryClient.invalidateQueries({ queryKey: ["my-works", variables.workId, "chapters"] });
+        // Her novel's counts (chapters, words) and readers' list change with it.
+        queryClient.invalidateQueries({ queryKey: ["my-works", variables.workId], exact: true });
+        queryClient.invalidateQueries({ queryKey: ["novel", variables.workId, "chapters"] });
       }
       if (variables?.workId && variables?.chapterId) {
         queryClient.invalidateQueries({
