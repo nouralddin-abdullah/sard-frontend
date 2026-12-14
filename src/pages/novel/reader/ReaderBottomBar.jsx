@@ -34,7 +34,9 @@ const ReadingProgress = () => {
     const schedule = () => {
       if (!frame) frame = requestAnimationFrame(update);
     };
-    update();
+    // Not at once: reading the page's height right after the first render would lay the whole chapter out inside
+    // that render's task; in the next frame it is the layout the browser does anyway.
+    schedule();
     window.addEventListener("scroll", schedule, { passive: true });
     window.addEventListener("resize", schedule);
     // The text grows when a picture loads or the size changes: the same scroll is then a different share of it.

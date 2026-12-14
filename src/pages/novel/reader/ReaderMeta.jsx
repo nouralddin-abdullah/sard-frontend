@@ -1,9 +1,9 @@
 import { memo } from "react";
 import { Helmet } from "react-helmet-async";
-// The reading face's files, preloaded on this page (docs/design/web-design-system.md §5.2): the same URLs the
-// @font-face rules ask for, so the text never waits for the reader's stylesheet to find them.
-import naskh400 from "@fontsource/noto-naskh-arabic/files/noto-naskh-arabic-arabic-400-normal.woff2?url";
-import naskh700 from "@fontsource/noto-naskh-arabic/files/noto-naskh-arabic-arabic-700-normal.woff2?url";
+// The reading face's regular files, preloaded on this page (docs/design/web-design-system.md §5.2; the same ones the
+// early script preloads, vite.config.js READER_FONTS): the URLs the @font-face rules ask for.
+import naskhArabic400 from "@fontsource/noto-naskh-arabic/files/noto-naskh-arabic-arabic-400-normal.woff2?url";
+import naskhLatin400 from "@fontsource/noto-naskh-arabic/files/noto-naskh-arabic-latin-400-normal.woff2?url";
 import { chapterDate } from "../../../utils/chapter-date";
 import { novelShareImageUrl } from "../../../utils/cover-image";
 import { toUtcIso } from "../../../utils/date";
@@ -42,8 +42,8 @@ const ReaderMeta = memo(({ novel, chapter, listed, position, preloadFont }) => {
 
   return (
     <Helmet>
-      {preloadFont && <link rel="preload" as="font" type="font/woff2" href={naskh400} crossOrigin="" />}
-      {preloadFont && <link rel="preload" as="font" type="font/woff2" href={naskh700} crossOrigin="" fetchPriority="low" />}
+      {preloadFont && <link rel="preload" as="font" type="font/woff2" href={naskhArabic400} crossOrigin="" />}
+      {preloadFont && <link rel="preload" as="font" type="font/woff2" href={naskhLatin400} crossOrigin="" />}
       <title>{title}</title>
       <meta name="description" content={description} />
       {thin && <meta name="robots" content="noindex, follow" />}

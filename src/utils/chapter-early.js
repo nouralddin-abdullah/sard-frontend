@@ -30,13 +30,19 @@ const decode = (part) => {
   }
 };
 
-/** The reader route's novel slug and chapter id, decoded as React Router gives them; null on any other path. */
+// Chapter ids are GUIDs: an address with anything else is the not-found view, and nothing is asked for it early.
+const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * The reader route's novel slug and chapter id, decoded as React Router gives them; null on any other path (and for a
+ * chapter id that can't be one).
+ */
 export const chapterRouteOf = (pathname) => {
   const match = CHAPTER_PAGE.exec(String(pathname ?? ""));
   if (!match) return null;
   const slug = decode(match[1]);
   const chapterId = decode(match[2]);
-  if (!slug || !slug.trim() || !chapterId) return null;
+  if (!slug || !slug.trim() || !chapterId || !GUID.test(chapterId)) return null;
   return { slug, chapterId };
 };
 
@@ -64,6 +70,23 @@ const getJson = (win, url, headers, message) =>
     if (!response.ok) throw requestError(message, response.status);
     return response.json();
   });
+
+/**
+ * While the reader's code downloads the main thread is idle: let the browser load its Arabic number data then (the
+ * first Intl formatter of a locale pays for it, about 50 ms at 4x CPU), not in the reader's first render (the comment
+ * counts, src/ui/format.js), as the novel page does (novel-early.js).
+ */
+const warmIntl = (win) => {
+  const later = typeof win.requestIdleCallback === "function" ? win.requestIdleCallback.bind(win) : (fn) => win.setTimeout(fn, 1);
+  later(() => {
+    try {
+      new Intl.NumberFormat("ar", { numberingSystem: "latn" }).format(1250);
+      new Intl.NumberFormat("ar", { numberingSystem: "latn", notation: "compact" }).format(1250);
+    } catch {
+      // Only a head start.
+    }
+  });
+};
 
 /**
  * Starts the reader's requests on a chapter's path (`win.location`): the novel (unless `novelOf(slug)` gives the cached
@@ -121,5 +144,6 @@ export const startChapterEarly = ({ win, doc, novelOf, chapterCached, listCached
     .catch(() => {
       // The page asks again and shows its own error (or the renamed novel).
     });
+  if (typeof win.setTimeout === "function") warmIntl(win);
   return novel;
 };

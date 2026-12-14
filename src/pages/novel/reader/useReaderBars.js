@@ -15,9 +15,10 @@ const useReaderBars = ({ focusMode, paused, barsRef }) => {
   const focusRef = useRef(focusMode);
   const pausedRef = useRef(paused);
 
-  // Focus mode on: the bars go at once; off: they come back.
+  // Focus mode on: the bars go; off: they come back. Turned on from the settings, it waits until they close (the
+  // settings popover hangs from the top bar, which must not slide away under it).
   const [lastFocus, setLastFocus] = useState(focusMode);
-  if (lastFocus !== focusMode) {
+  if (lastFocus !== focusMode && !paused) {
     setLastFocus(focusMode);
     setVisible(!focusMode);
   }

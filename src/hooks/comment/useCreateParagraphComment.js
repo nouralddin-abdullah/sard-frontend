@@ -119,7 +119,9 @@ export const useCreateParagraphComment = () => {
     },
     onSettled: (data, error, variables) => {
       // Refetch to get the real data from server
-      queryClient.invalidateQueries(["paragraphComments", variables.paragraphId]);
+      // (A filters object: a bare array is no filter in TanStack Query 5 and refetched every query on the page, the
+      // chapter included, which put back the comment counts from before.)
+      queryClient.invalidateQueries({ queryKey: ["paragraphComments", variables.paragraphId] });
     },
   });
 };

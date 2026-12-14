@@ -130,11 +130,15 @@ const ReaderView = ({ novel, chapter, chapterKey, settings, onSettingsChange, th
     if (member) open();
     else askToSignIn(action);
   };
-  // The early-access gate (a locked chapter never opens directly): sign in first, then the subscription sheet.
-  const openUnlock = needsMember(t("reader.auth.read"), () => {
-    if (privilege) setUnlockOpen(true);
-  });
-  const onLockedChapter = useCallback(() => openUnlock(), [openUnlock]);
+  // The early-access gate (a locked chapter never opens directly): sign in first, then the subscription sheet. Without
+  // early-access details from the API (they failed, or are still on their way) the chapter itself opens: its page says
+  // it is locked and why.
+  const openUnlock = (item) =>
+    needsMember(t("reader.auth.read"), () => {
+      if (privilege) setUnlockOpen(true);
+      else if (item) navigate(chapterHref(novel.slug, item.id));
+    })();
+  const onLockedChapter = openUnlock;
   const openGift = needsMember(t("novel.auth.gift"), () => setGiftOpen(true));
   const openAddToList = needsMember(t("novel.auth.addToList"), () => setAddToListOpen(true));
 
@@ -188,7 +192,8 @@ const ReaderView = ({ novel, chapter, chapterKey, settings, onSettingsChange, th
   // The arrows turn the page; Escape brings the bars back in focus mode.
   useEffect(() => {
     const onKeyDown = (event) => {
-      if (panelOpen) return;
+      // A sheet or a menu (a popover) has the keys while it is open, Escape included.
+      if (panelOpen || event.defaultPrevented || document.querySelector('[popover="auto"]:popover-open')) return;
       if (event.key === "Escape") {
         if (settings.focusMode) bars.toggle();
         return;
@@ -269,7 +274,7 @@ const ReaderView = ({ novel, chapter, chapterKey, settings, onSettingsChange, th
         </header>
 
         {locked ? (
-          <LockedChapter chapter={chapter} privilege={privilege} member={member} onSubscribe={openUnlock} />
+          <LockedChapter chapter={chapter} privilege={privilege} member={member} onSubscribe={() => openUnlock(null)} />
         ) : (
           <ChapterText
             chapter={chapter}
@@ -284,6 +289,7 @@ const ReaderView = ({ novel, chapter, chapterKey, settings, onSettingsChange, th
           nextHref={next ? hrefOf(next) : undefined}
           nextLocked={lockedOf(next)}
           autoNext={settings.autoNext}
+          paused={panelOpen}
           comments={comments}
           onNext={() => goTo(next)}
           onLockedNext={onLockedChapter}

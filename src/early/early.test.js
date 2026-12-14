@@ -119,7 +119,7 @@ test("on a chapter: the reader's chunk, its style sheets, the Naskh face and the
 
 test("a reader in Amiri gets no Naskh preload", () => {
   const win = {
-    location: { pathname: "/novel/x/chapter/y" },
+    location: { pathname: "/novel/x/chapter/8d2e4f6a-1b3c-4d5e-8f90-a1b2c3d4e5f2" },
     localStorage: memory({ "sard-reader": JSON.stringify({ font: "amiri" }) }),
     fetch: () => new Promise(() => {}),
   };

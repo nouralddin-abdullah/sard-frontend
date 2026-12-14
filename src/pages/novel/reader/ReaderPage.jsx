@@ -10,7 +10,7 @@ import "@fontsource/amiri/arabic-400.css";
 import "@fontsource/amiri/latin-400.css";
 import "@fontsource/amiri/arabic-700.css";
 import "@fontsource/amiri/latin-700.css";
-import { useLayoutEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import "./reader.css";
 import { useParams } from "react-router-dom";
 import { useGetChapterById } from "../../../hooks/novel/useGetChapterById";
@@ -33,7 +33,8 @@ const isMissing = (error) => error?.status === 404 || error?.status === 400;
  * behind the Android banner's corners) and the browser's theme-color, given back when the reader closes.
  */
 const usePageColour = (rootRef, theme, custom) => {
-  useLayoutEffect(() => {
+  // After the paint (it reads the root's computed colour): neither is seen before the page is.
+  useEffect(() => {
     const root = rootRef.current;
     if (!root) return undefined;
     const html = document.documentElement;
@@ -120,7 +121,7 @@ const ReaderRoot = ({ theme, style, custom, children }) => {
       ref={ref}
       data-reader-theme={theme}
       style={style}
-      className="relative min-h-dvh bg-surface text-on-surface"
+      className="sard-reader-root relative min-h-dvh bg-surface text-on-surface"
     >
       {children}
     </div>

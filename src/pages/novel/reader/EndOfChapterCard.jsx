@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { BookmarkPlus, ChevronRight, Gift, Lock, MessageSquare, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import Anchor from "../../../ui/Anchor";
 import Button from "../../../ui/Button";
 import Icon from "../../../ui/Icon";
 import IconButton from "../../../ui/IconButton";
@@ -12,7 +13,8 @@ const AUTO_NEXT_SECONDS = 5;
 /**
  * Auto-next (D5): once the end card comes into view after she has scrolled to it (a chapter that fits the screen
  * never starts it), count down AUTO_NEXT_SECONDS on the next-chapter button and then open it. «إلغاء» stops it for
- * this chapter; scrolling the card away pauses it (it starts over when the card is back). Off unless `enabled`.
+ * this chapter; scrolling the card away pauses it (it starts over when the card is back). Off unless `enabled`, and
+ * while anything is open over the page (`paused`: the comments, a gift…): it never leaves a sheet she is using.
  */
 const useAutoNext = ({ enabled, cardRef, onGo }) => {
   const [seconds, setSeconds] = useState(null);
@@ -63,11 +65,11 @@ const useAutoNext = ({ enabled, cardRef, onGo }) => {
  * إلى آخر فصل منشور» after the last one), the chapter's comments with their count («اكتب أول تعليق» when there are
  * none), a gift for the author and add to a reading list. With auto-next on, the next button counts down first.
  */
-const EndOfChapterCard = ({ next, nextHref, nextLocked, autoNext, comments, onNext, onLockedNext, onComments, onGift, onAddToList }) => {
+const EndOfChapterCard = ({ next, nextHref, nextLocked, autoNext, paused = false, comments, onNext, onLockedNext, onComments, onGift, onAddToList }) => {
   const { t } = useTranslation();
   const card = useRef(null);
   const nextTitle = next ? next.title?.trim() || t("novel.untitledChapter") : "";
-  const { seconds, cancel } = useAutoNext({ enabled: Boolean(autoNext && next && !nextLocked), cardRef: card, onGo: onNext });
+  const { seconds, cancel } = useAutoNext({ enabled: Boolean(autoNext && next && !nextLocked && !paused), cardRef: card, onGo: onNext });
   const counting = seconds !== null;
 
   return (
@@ -78,11 +80,17 @@ const EndOfChapterCard = ({ next, nextHref, nextLocked, autoNext, comments, onNe
       <div className="mt-3 flex flex-col gap-3">
         {next && !nextLocked && (
           <div className="flex items-center gap-2">
-            <Button href={nextHref} fullWidth trailingIcon={ChevronRight} mirror rel="next" className="min-w-0 flex-1">
-              <span className="truncate">
+            {/* The primary button's look (§11.5) on a link whose long chapter title shortens with an ellipsis. */}
+            <Anchor
+              href={nextHref}
+              rel="next"
+              className="relative inline-flex h-12 min-w-0 flex-1 items-center justify-center gap-2 rounded-full bg-primary px-6 text-label-lg text-on-primary state-layer"
+            >
+              <span className="min-w-0 truncate">
                 {counting ? t("reader.end.countdown", { seconds: formatNumber(seconds) }) : t("reader.end.next", { title: nextTitle })}
               </span>
-            </Button>
+              <Icon icon={ChevronRight} size={20} mirror />
+            </Anchor>
             {counting && (
               <Button variant="text" icon={X} onClick={cancel} className="shrink-0">
                 {t("ui.cancel")}

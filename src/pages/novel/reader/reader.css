@@ -1,3 +1,9 @@
+/* While the reader is open, what scrolls into view (a focused control, a paragraph a link opens, the browser's
+   find) stops clear of the top bar and the bottom bar, never under them (WCAG 2.4.11). */
+html:has(.sard-reader-root) {
+  scroll-padding-block: 64px calc(72px + env(safe-area-inset-bottom));
+}
+
 /* The chapter text (docs/design/web-design-system.md §6 «Reading typography»; the app's reader_blocks.dart). The font,
    size and line height are the reader's settings, set as variables on the reader root (ReaderPage); colours are the
    page theme's tokens. Loaded with the reader's own chunk only. */

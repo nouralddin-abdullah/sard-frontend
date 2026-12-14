@@ -81,8 +81,6 @@ const addLinks = (doc, files, kind) => {
       link.rel = "preload";
       link.as = "font";
       link.type = "font/woff2";
-      // The bold face (the title, bold words) waits behind the code and the regular face the first paragraph needs.
-      if (/-700-/.test(file)) link.setAttribute("fetchpriority", "low");
     } else {
       link.rel = "stylesheet";
     }

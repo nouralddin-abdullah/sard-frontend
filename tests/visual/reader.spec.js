@@ -1,0 +1,661 @@
+import { expect, test } from "@playwright/test";
+import { ME, setSession } from "./fixtures/api.js";
+import { BLOCKS, BOOK, BOOK_CHAPTERS, LOCKED, LONG, NOVEL, NOVEL_CHAPTER, NOVEL_CHAPTERS, readerApi, readerPath, readerState } from "./fixtures/reader.js";
+import {
+  VARIANTS,
+  animationsDone,
+  badLinks,
+  contextOptions,
+  expectClean,
+  expectDocument,
+  expectNoHorizontalScroll,
+  expectOneH1,
+  focused,
+  preparePage,
+  screenshot,
+  settle,
+  smallTargets,
+} from "./harness.js";
+
+// Phase 1C, the chapter reader (docs/design/page-inventory.md §5.0 and "Phase 1C"; design system §6 and §12). C4
+// screenshots at 390, 412 and 1440 in the site's dark and light themes for a short chapter, a long one, one with every
+// block kind and a locked one, guest and member; C5 a clean console; C7 one h1 (the chapter title); C8 real links;
+// C10 keyboard (the arrows, Escape, the sheets' focus); C11 reduced motion; C12 touch targets; and the phase's checks:
+// the four page themes on both site themes with the text's contrast, the old settings migrated, the reading font,
+// the bars (hide while reading, tap, focus mode, the text never moves), auto-next (off by default; a visible countdown
+// and a cancel when on), the chapter list, the settings, paragraph comments and replies (post, like, delete, report),
+// early access (sign in first, then subscribe), reading progress sent (mocked), links that open a paragraph's
+// comments, and the not-found view. Every write is answered by fixtures/reader.js and recorded; nothing reaches the
+// real API (the chapter GET counts a read: it is answered here too).
+
+const TOKEN = "sard-auth-token";
+const WIDTHS = [...VARIANTS.slice(0, 2), { name: "412-dark", width: 412, height: 915, theme: "dark" }, { name: "412-light", width: 412, height: 915, theme: "light" }, ...VARIANTS.slice(2)];
+
+const signIn = async (context, baseURL) => {
+  setSession({});
+  await context.addCookies([{ name: TOKEN, value: "visual-token", url: baseURL }]);
+};
+
+/** Opens a chapter (with `storage` entries set first) and waits for its title. Returns { guard, state }. */
+const openReader = async (page, baseURL, novel, chapter, { search = "", storage, state = readerState(), reducedMotion } = {}) => {
+  const guard = await preparePage(page, baseURL, { reducedMotion });
+  if (storage) {
+    await page.addInitScript((entries) => {
+      try {
+        for (const [key, value] of Object.entries(entries)) localStorage.setItem(key, value);
+      } catch {
+        // Storage blocked: the test says so.
+      }
+    }, storage);
+  }
+  await readerApi(page, state);
+  await page.goto(`${readerPath(novel, chapter)}${search}`);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(chapter.title.trim());
+  return { guard, state };
+};
+
+/** Scrolls the page by `dy` in a few steps, as a finger or a wheel does (each step a scroll event and a frame). */
+const scrollBy = async (page, dy) => {
+  for (let i = 0; i < 4; i += 1) {
+    await page.evaluate((step) => window.scrollBy(0, step), dy / 4);
+    await page.waitForTimeout(50);
+  }
+};
+
+/** A point on the text of a paragraph without comments near the middle of the screen, and that paragraph's id. */
+const tapPoint = (page) =>
+  page.evaluate(() => {
+    const blocks = [...document.querySelectorAll(".sard-block[data-paragraph-id]")].filter((block) => !block.querySelector('button[aria-label$="على الفقرة"]:not([aria-label="تعليق على الفقرة"])'));
+    const middle = window.innerHeight / 2;
+    const block = blocks.find((b) => b.getBoundingClientRect().bottom > middle) ?? blocks[0];
+    const box = block.querySelector("p").getBoundingClientRect();
+    return { x: box.left + box.width / 2, y: box.top + Math.min(20, box.height / 2), id: block.getAttribute("data-paragraph-id") };
+  });
+
+const topBar = (page) => page.locator("div.sticky.top-0 > div").first();
+const bottomBar = (page) => page.getByRole("navigation", { name: "التنقل بين الفصول" });
+const readerRoot = (page) => page.locator("[data-reader-theme]").first();
+
+/** The WCAG contrast of the first paragraph's text on the page. */
+const textContrast = (page) =>
+  page.locator(".sard-block p").first().evaluate((p) => {
+    const parse = (c) => c.match(/\d+(\.\d+)?/g).slice(0, 3).map(Number);
+    const lum = ([r, g, b]) => {
+      const f = (v) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+      return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+    };
+    const root = p.closest("[data-reader-theme]");
+    const [a, b] = [lum(parse(getComputedStyle(p).color)), lum(parse(getComputedStyle(root).backgroundColor))].sort((x, y) => y - x);
+    return Math.round(((a + 0.05) / (b + 0.05)) * 100) / 100;
+  });
+
+// ---------------------------------------------------------------------------------------------------------------------
+// C4, C5, C7, C8, C12 at every width, in both site themes.
+
+for (const variant of WIDTHS) {
+  const phone = variant.width < 600;
+  test.describe(`reader at ${variant.name}`, () => {
+    test.use(contextOptions(variant));
+
+    test("guest: a short and a long chapter, one h1, real links, clean, the page follows the site", async ({ page, baseURL }) => {
+      const { guard } = await openReader(page, baseURL, NOVEL, NOVEL_CHAPTER);
+      await expectDocument(page, variant.theme);
+      expect(await expectOneH1(page)).toBe(NOVEL_CHAPTER.title);
+      // Until she picks a page theme the page follows the site.
+      await expect(readerRoot(page)).toHaveAttribute("data-reader-theme", variant.theme);
+
+      // Previous and next are real links (rel prev/next); the back link, the novel and the author too.
+      await expect(bottomBar(page).locator('a[rel="prev"]')).toHaveAttribute("href", readerPath(NOVEL, NOVEL_CHAPTERS[0]));
+      await expect(bottomBar(page).locator('a[rel="next"]')).toHaveAttribute("href", readerPath(NOVEL, NOVEL_CHAPTERS[2]));
+      await expect(page.getByRole("link", { name: "العودة إلى الرواية" })).toHaveAttribute("href", `/novel/${encodeURIComponent(NOVEL.slug)}`);
+      await expect(page.locator('article a[rel="author"]')).toHaveAttribute("href", "/profile/layla-noor");
+      await expect(page.locator('section a[rel="next"]')).toHaveAttribute("href", readerPath(NOVEL, NOVEL_CHAPTERS[2]));
+      expect(await badLinks(page), "links without a real href").toEqual([]);
+      await settle(page);
+      await expectNoHorizontalScroll(page);
+      await screenshot(page, `reader-chapter-${variant.name}`, { fullPage: false });
+
+      await openReader(page, baseURL, BOOK, LONG);
+      await settle(page);
+      await expectNoHorizontalScroll(page);
+      await screenshot(page, `reader-long-${variant.name}`, { fullPage: false });
+      if (phone) {
+        const small = await smallTargets(page, { root: "main" });
+        expect(small, "touch targets under 44px").toEqual([]);
+      }
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      await page.waitForTimeout(400);
+      await expect(topBar(page)).toHaveAttribute("data-visible", "");
+      await screenshot(page, `reader-long-end-${variant.name}`, { fullPage: false });
+      expectClean(guard);
+    });
+
+    test("every block kind, a locked chapter, and a member's view", async ({ page, context, baseURL }) => {
+      const { guard } = await openReader(page, baseURL, BOOK, BLOCKS);
+      await settle(page);
+      await expectNoHorizontalScroll(page);
+      await screenshot(page, `reader-blocks-${variant.name}`);
+
+      await openReader(page, baseURL, BOOK, LOCKED);
+      await expect(page.getByRole("heading", { level: 2, name: "هذا الفصل مقفل" })).toBeVisible();
+      await expect(page.getByText("يُتاح للجميع")).toBeVisible();
+      await expect(page.getByRole("button", { name: "سجّل الدخول للاشتراك" })).toBeVisible();
+      await settle(page);
+      await screenshot(page, `reader-locked-guest-${variant.name}`, { fullPage: false });
+      expect(await expectOneH1(page)).toBe(LOCKED.title);
+
+      await signIn(context, baseURL);
+      await openReader(page, baseURL, BOOK, LOCKED);
+      await expect(page.getByRole("button", { name: "اشترك الآن" })).toBeVisible();
+      await settle(page);
+      await screenshot(page, `reader-locked-member-${variant.name}`, { fullPage: false });
+
+      await openReader(page, baseURL, BOOK, LONG);
+      await settle(page);
+      await screenshot(page, `reader-long-member-${variant.name}`, { fullPage: false });
+      if (phone) expect(await smallTargets(page, { root: "main" }), "touch targets under 44px").toEqual([]);
+      expectClean(guard);
+    });
+
+    test("the settings, the chapter list and the comments, open", async ({ page, baseURL }) => {
+      const { guard } = await openReader(page, baseURL, BOOK, LONG);
+      await page.getByRole("button", { name: "إعدادات القراءة" }).click();
+      const settings = phone ? page.getByRole("dialog", { name: "إعدادات القراءة" }) : page.locator('[popover][role="dialog"]');
+      await expect(settings).toBeVisible();
+      await animationsDone(settings);
+      await screenshot(page, `reader-settings-${variant.name}`, { fullPage: false });
+      if (phone) expect(await smallTargets(page, { root: "dialog[open]" }), "touch targets in the settings").toEqual([]);
+      await page.keyboard.press("Escape");
+      await expect(settings).toBeHidden();
+
+      await page.getByRole("button", { name: "قائمة الفصول" }).click();
+      const list = page.getByRole("dialog", { name: /فصول/ });
+      await expect(list).toBeVisible();
+      await animationsDone(list);
+      await expect(list.locator('a[aria-current="true"]')).toContainText(LONG.title);
+      await screenshot(page, `reader-list-${variant.name}`, { fullPage: false });
+      await page.keyboard.press("Escape");
+      await expect(list).toBeHidden();
+
+      await bottomBar(page).getByRole("button", { name: /^تعليقات الفصل/ }).click();
+      const comments = page.getByRole("dialog", { name: "3 تعليقات" });
+      await expect(comments).toBeVisible();
+      await expect(comments.getByText("بداية مشوّقة! متى الفصل القادم؟")).toBeVisible();
+      await animationsDone(comments);
+      await screenshot(page, `reader-comments-${variant.name}`, { fullPage: false });
+      if (phone) expect(await smallTargets(page, { root: "dialog[open]" }), "touch targets in the comments").toEqual([]);
+      if (!phone) {
+        // Desktop: the chapter list is the start drawer (the right edge in RTL), the comments the end one (the left).
+        const box = await comments.boundingBox();
+        expect(box.x).toBeLessThanOrEqual(1);
+        expect(Math.round(box.height)).toBe(variant.height);
+      }
+      expectClean(guard);
+    });
+  });
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// The page themes on both site themes, at both widths: the text's contrast as design system §6 gives it.
+
+const PAGE_THEMES = { light: 16.86, sepia: 7.51, dark: 11.85 };
+for (const width of [390, 1440]) {
+  for (const site of ["dark", "light"]) {
+    test.describe(`page themes at ${width} on the ${site} site`, () => {
+      test.use(contextOptions({ width, height: width < 600 ? 844 : 900, theme: site }));
+
+      test("light, sepia, dark and custom recolour the page, bars and sheets", async ({ page, baseURL }) => {
+        for (const [theme, ratio] of Object.entries(PAGE_THEMES)) {
+          await openReader(page, baseURL, BOOK, LONG, { storage: { "sard-reader": JSON.stringify({ theme }) } });
+          await expect(readerRoot(page)).toHaveAttribute("data-reader-theme", theme);
+          await expectDocument(page, site);
+          expect(await textContrast(page)).toBe(ratio);
+          await settle(page);
+          await screenshot(page, `reader-theme-${theme}-${width}-site-${site}`, { fullPage: false });
+        }
+        await openReader(page, baseURL, BOOK, LONG, { storage: { "sard-reader": JSON.stringify({ theme: "custom", custom: { page: "#1e2a38", ink: "#f2e8d5" } }) } });
+        await expect(readerRoot(page)).toHaveCSS("background-color", "rgb(30, 42, 56)");
+        expect(await textContrast(page)).toBeGreaterThan(4.5);
+        await page.getByRole("button", { name: "إعدادات القراءة" }).click();
+        await page.waitForTimeout(500);
+        await screenshot(page, `reader-theme-custom-${width}-site-${site}`, { fullPage: false });
+      });
+    });
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// The phase's own checks (one width each unless the layout differs).
+
+test.describe("reader behaviour, phone", () => {
+  test.use(contextOptions({ width: 390, height: 844, theme: "dark" }));
+
+  test("the old reader's settings are migrated once: theme, font, size, auto-next, custom colours, focus mode", async ({ page, baseURL }) => {
+    await openReader(page, baseURL, BOOK, LONG, {
+      storage: {
+        readerTheme: "sepia",
+        readerFontFamily: "scheherazade",
+        readerFontSize: "18",
+        readerContinueReading: "true",
+        readerCustomColors: "false",
+        readerCustomBgColor: "#123456",
+        readerCustomTextColor: "#FEDCBA",
+        readerFocusMode: "false",
+      },
+    });
+    const stored = await page.evaluate(() => ({
+      reader: JSON.parse(localStorage.getItem("sard-reader")),
+      old: ["readerTheme", "readerFontFamily", "readerFontSize", "readerContinueReading", "readerCustomColors", "readerCustomBgColor", "readerCustomTextColor", "readerFocusMode"].filter((key) => localStorage.getItem(key) !== null),
+    }));
+    expect(stored.reader).toEqual({ theme: "sepia", font: "naskh", size: 20, lineHeight: 1.9, autoNext: true, focusMode: false, custom: { page: "#123456", ink: "#fedcba" } });
+    expect(stored.old).toEqual([]);
+    await expect(readerRoot(page)).toHaveAttribute("data-reader-theme", "sepia");
+    const text = page.locator(".sard-block p").first();
+    await expect(text).toHaveCSS("font-size", "20px");
+    await expect(text).toHaveCSS("line-height", "38px");
+    expect(await text.evaluate((p) => getComputedStyle(p).fontFamily)).toMatch(/^"?Noto Naskh Arabic/);
+
+  });
+
+  test("migrated custom colours in use stay in use, with Amiri at its size and focus mode", async ({ page, baseURL }) => {
+    // Custom colours in use, focus mode on, Amiri at 24: theme custom with her colours, Amiri at 24 × 1.08.
+    await openReader(page, baseURL, BOOK, LONG, {
+      storage: { readerTheme: "dark", readerCustomColors: "true", readerCustomBgColor: "#203040", readerCustomTextColor: "#F0F0F0", readerFontFamily: "amiri", readerFontSize: "24", readerFocusMode: "true" },
+    });
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem("sard-reader")))).toEqual({
+      theme: "custom",
+      font: "amiri",
+      size: 24,
+      lineHeight: 1.9,
+      autoNext: false,
+      focusMode: true,
+      custom: { page: "#203040", ink: "#f0f0f0" },
+    });
+    await expect(readerRoot(page)).toHaveAttribute("data-reader-theme", "custom");
+    await expect(readerRoot(page)).toHaveCSS("background-color", "rgb(32, 48, 64)");
+    await expect(page.locator(".sard-block p").first()).toHaveCSS("font-size", "25.9px");
+    await expect(topBar(page)).not.toHaveAttribute("data-visible", "");
+  });
+
+  test("the reading font is Noto Naskh 400 by default; bold is 700, italic leans with room; the selection colour", async ({ page, baseURL }) => {
+    await openReader(page, baseURL, BOOK, BLOCKS);
+    await settle(page);
+    const text = page.locator('p[data-paragraph-kind="text"]').first();
+    const styles = await text.evaluate((p) => {
+      const strong = p.querySelector("strong");
+      const em = p.querySelector("em");
+      return {
+        family: getComputedStyle(p).fontFamily,
+        weight: getComputedStyle(p).fontWeight,
+        size: getComputedStyle(p).fontSize,
+        strong: getComputedStyle(strong).fontWeight,
+        italic: getComputedStyle(em).fontStyle,
+        before: getComputedStyle(em).marginInlineStart,
+        after: getComputedStyle(em).marginInlineEnd,
+        selection: getComputedStyle(p, "::selection").backgroundColor,
+        loaded: document.fonts.check('400 20px "Noto Naskh Arabic"', "كان"),
+      };
+    });
+    expect(styles).toMatchObject({ weight: "400", size: "20px", strong: "700", italic: "italic", before: "5px", after: "2.4px", loaded: true });
+    expect(styles.family).toMatch(/^"?Noto Naskh Arabic/);
+    // accent-container of the dark page (#11263D).
+    expect(styles.selection).toBe("rgb(17, 38, 61)");
+    // The h1: the chapter's own title, bold, size + 6.
+    await expect(page.locator("h1")).toHaveCSS("font-size", "26px");
+    await expect(page.locator("h1")).toHaveCSS("font-weight", "700");
+
+    // Blocks (§6): centered; quotes in a row joined into one bar; the scene break; the picture with its caption.
+    await expect(page.locator('p[data-paragraph-kind="center"]')).toHaveCSS("text-align", "center");
+    const quotes = page.locator('.sard-block[data-kind="quote"]');
+    await expect(quotes).toHaveCount(2);
+    await expect(quotes.first()).toHaveCSS("margin-bottom", "0px");
+    await expect(quotes.first().locator("blockquote")).toHaveCSS("border-right-width", "3px");
+    await expect(page.locator('[data-paragraph-kind="break"]')).toHaveAttribute("aria-label", "فاصل بين مشهدين");
+    await expect(page.locator('figure[data-paragraph-kind="image"] figcaption')).toContainText("خريطة <b>المدينة</b> القديمة");
+    await expect(page.getByText("نوع جديد يُعرض نصًا")).toBeVisible();
+  });
+
+  test("the bars hide while she reads and come back; a tap toggles them; the text never moves", async ({ page, baseURL }) => {
+    await openReader(page, baseURL, BOOK, LONG);
+    await settle(page);
+    await expect(topBar(page)).toHaveAttribute("data-visible", "");
+    const y = () => page.locator(".sard-block").nth(10).evaluate((el) => el.getBoundingClientRect().top + window.scrollY);
+    const before = await y();
+
+    await scrollBy(page, 900);
+    await expect(topBar(page)).not.toHaveAttribute("data-visible", "");
+    await expect(bottomBar(page)).not.toHaveAttribute("data-visible", "");
+    expect(await y()).toBe(before);
+    await scrollBy(page, -300);
+    await expect(topBar(page)).toHaveAttribute("data-visible", "");
+    expect(await y()).toBe(before);
+
+    // A tap on the text toggles them (not on a link or a button): on a paragraph in the middle of the screen.
+    const point = await tapPoint(page);
+    await page.touchscreen.tap(point.x, point.y);
+    await expect(topBar(page)).not.toHaveAttribute("data-visible", "");
+    await page.touchscreen.tap(point.x, point.y);
+    await expect(topBar(page)).toHaveAttribute("data-visible", "");
+    // The paragraph tapped shows its comment marker.
+    await expect(page.locator(`[data-paragraph-id="${point.id}"] button[aria-label="تعليق على الفقرة"]`)).toHaveCSS("opacity", "1");
+    expect(await y()).toBe(before);
+  });
+
+  test("focus mode: bars and markers away until a tap or Escape", async ({ page, baseURL }) => {
+    await openReader(page, baseURL, BOOK, LONG, { storage: { "sard-reader": JSON.stringify({ focusMode: true }) } });
+    await settle(page);
+    await expect(topBar(page)).not.toHaveAttribute("data-visible", "");
+    // Hidden markers are out of the accessibility tree too: found by their label.
+    const marker = page.locator('button[aria-label="3 تعليقات على الفقرة"]');
+    await expect(marker).toHaveCSS("visibility", "hidden");
+    await scrollBy(page, 600);
+    await scrollBy(page, -300);
+    await expect(topBar(page)).not.toHaveAttribute("data-visible", "");
+    const point = await tapPoint(page);
+    await page.touchscreen.tap(point.x, point.y);
+    await expect(topBar(page)).toHaveAttribute("data-visible", "");
+    await expect(marker).toHaveCSS("visibility", "visible");
+    await page.keyboard.press("Escape");
+    await expect(topBar(page)).not.toHaveAttribute("data-visible", "");
+    await page.keyboard.press("Escape");
+    await expect(topBar(page)).toHaveAttribute("data-visible", "");
+    await screenshot(page, "reader-focus-mode-390", { fullPage: false });
+  });
+
+  test("auto-next is off by default: the end of a chapter never opens the next", async ({ page, baseURL }) => {
+    await openReader(page, baseURL, BOOK, LONG);
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await expect(page.locator('section a[rel="next"]')).toContainText(`الفصل التالي: ${BLOCKS.title}`);
+    await page.waitForTimeout(6500);
+    expect(new URL(page.url()).pathname).toBe(decodeURI(readerPath(BOOK, LONG)).replace(BOOK.slug, encodeURIComponent(BOOK.slug)));
+    await expect(page.locator("h1")).toHaveText(LONG.title);
+  });
+
+  test("auto-next on: a visible countdown on the next button, a cancel, then the next chapter", async ({ page, baseURL }) => {
+    await openReader(page, baseURL, BOOK, LONG, { storage: { "sard-reader": JSON.stringify({ autoNext: true }) } });
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    const next = page.locator('section a[rel="next"]');
+    await expect(next).toContainText("الفصل التالي خلال");
+    await screenshot(page, "reader-auto-next-390", { fullPage: false });
+    // Opening something over the page (the comments, from the card) stops it: it never leaves a sheet she is using.
+    await page.locator("section").getByRole("button", { name: /تعليق/ }).click();
+    await expect(page.getByRole("dialog", { name: /تعليقات/ })).toBeVisible();
+    await page.waitForTimeout(6000);
+    await expect(page.locator("h1")).toHaveText(LONG.title);
+    await page.keyboard.press("Escape");
+    await expect(next).toContainText(`الفصل التالي: ${BLOCKS.title}`);
+    // Back to the card after scrolling away: it counts again; «إلغاء» stops it for this chapter.
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.waitForTimeout(300);
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await expect(next).toContainText("الفصل التالي خلال");
+    await page.locator("section").getByRole("button", { name: "إلغاء" }).click();
+    await expect(next).toContainText(`الفصل التالي: ${BLOCKS.title}`);
+    await page.waitForTimeout(6000);
+    await expect(page.locator("h1")).toHaveText(LONG.title);
+
+    await page.reload();
+    await expect(page.locator("h1")).toHaveText(LONG.title);
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await expect(next).toContainText("الفصل التالي خلال");
+    await expect(page.locator("h1")).toHaveText(BLOCKS.title, { timeout: 9000 });
+  });
+
+  test("the settings change the page at once and are saved; a weak custom pair is warned about", async ({ page, baseURL }) => {
+    await openReader(page, baseURL, BOOK, LONG);
+    await page.getByRole("button", { name: "إعدادات القراءة" }).click();
+    const sheet = page.getByRole("dialog", { name: "إعدادات القراءة" });
+    await sheet.getByRole("radio", { name: /ورقي/ }).click();
+    await expect(readerRoot(page)).toHaveAttribute("data-reader-theme", "sepia");
+    await sheet.getByRole("button", { name: "تكبير الخط" }).click();
+    await sheet.getByRole("button", { name: "زيادة تباعد الأسطر" }).click();
+    await expect(page.locator(".sard-block p").first()).toHaveCSS("font-size", "21px");
+    await expect(page.locator(".sard-block p").first()).toHaveCSS("line-height", "42px");
+    await sheet.getByRole("radio", { name: "أميري" }).click();
+    await expect(page.locator(".sard-block p").first()).toHaveCSS("font-size", "22.7px");
+    await sheet.getByRole("switch", { name: "الانتقال التلقائي للفصل التالي" }).click();
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem("sard-reader")))).toMatchObject({ theme: "sepia", font: "amiri", size: 21, lineHeight: 2, autoNext: true });
+
+    await sheet.getByRole("radio", { name: /مخصص/ }).click();
+    await sheet.getByRole("textbox", { name: "رمز لون الخلفية" }).fill("#777777");
+    await sheet.getByRole("textbox", { name: "رمز لون النص" }).fill("#999999");
+    await sheet.getByRole("textbox", { name: "رمز لون النص" }).press("Enter");
+    await expect(sheet.getByText("أقل من 4.5:1")).toBeVisible();
+    await expect(readerRoot(page)).toHaveCSS("background-color", "rgb(119, 119, 119)");
+    await screenshot(page, "reader-custom-warning-390", { fullPage: false });
+  });
+
+  test("paragraph comments: the marker opens its thread; a member posts, likes, replies, deletes and reports", async ({ page, context, baseURL }) => {
+    await signIn(context, baseURL);
+    const state = readerState();
+    const mine = { id: "cc000000-0000-4000-8000-0000000000aa", user: { id: ME.id, userName: ME.userName, displayName: ME.displayName, profilePhoto: null }, content: "تعليقي القديم", attachedImageUrl: null, likesCount: 0, isLikedByCurrentUser: false, createdAt: "2026-12-13T21:00:00.0000000Z", totalRepliesCount: 0, hasMoreReplies: false };
+    state.threads[LONG.id] = [...state.threads[LONG.id], mine];
+    await openReader(page, baseURL, BOOK, LONG, { state });
+
+    // The marker of the paragraph with three comments: its thread, the paragraph quoted.
+    await page.getByRole("button", { name: "3 تعليقات على الفقرة" }).click();
+    const thread = page.getByRole("dialog", { name: "تعليقات الفقرة" });
+    await expect(thread).toBeVisible();
+    await expect(thread.locator("blockquote")).toContainText(LONG.paragraphs[2].content.slice(0, 20));
+    await expect(thread.getByText("هذه الجملة أبكتني.")).toBeVisible();
+    await expect(thread.getByText("الكاتب")).toBeVisible();
+    await screenshot(page, "reader-paragraph-thread-390", { fullPage: false });
+
+    await thread.getByRole("textbox", { name: "اكتب تعليقًا…" }).fill("أجمل فقرة في الفصل");
+    await thread.getByRole("button", { name: "إرسال" }).click();
+    await expect(page.locator("[data-sonner-toast]").filter({ hasText: "نُشر تعليقك" })).toBeVisible();
+    expect(state.writes).toContain(`POST /api/comment/paragraph/${LONG.paragraphs[2].id}`);
+    // Its marker counts her comment.
+    // (The page behind the open sheet is inert, out of the accessibility tree: found by its label.)
+    await expect(page.locator('button[aria-label="4 تعليقات على الفقرة"]')).toBeAttached();
+
+    // Like, then the chapter's comments: replies, a reply, delete her own, report someone else's.
+    await thread.getByRole("button", { name: /^إعجاب/ }).first().click();
+    expect(state.writes).toContain("POST /api/comment/cc000000-0000-4000-8000-000000000021/like");
+    await page.keyboard.press("Escape");
+    await expect(thread).toBeHidden();
+
+    await bottomBar(page).getByRole("button", { name: /^تعليقات الفصل/ }).click();
+    const chapterComments = page.getByRole("dialog", { name: /تعليقات$/ });
+    await chapterComments.getByRole("button", { name: "عرض ردّين" }).click();
+    await expect(chapterComments.getByText("يوم الجمعة إن شاء الله.")).toBeVisible();
+    await chapterComments.getByRole("button", { name: "رد" }).first().click();
+    await expect(chapterComments.getByText("الرد على")).toBeVisible();
+    await expect.poll(() => focused(page)).toMatchObject({ tag: "textarea" });
+    await page.keyboard.type("وأنا أنتظره");
+    await chapterComments.getByRole("button", { name: "إرسال" }).click();
+    await expect(page.locator("[data-sonner-toast]").filter({ hasText: "نُشر ردّك" })).toBeVisible();
+    expect(state.writes).toContain(`POST /api/comment/chapter/${LONG.id}`);
+
+    const own = chapterComments.locator("article").filter({ hasText: "تعليقي القديم" });
+    await own.getByRole("button", { name: "خيارات التعليق" }).click();
+    await page.getByRole("menuitem", { name: "حذف التعليق" }).click();
+    await page.getByRole("alertdialog", { name: "حذف التعليق؟" }).getByRole("button", { name: "حذف التعليق" }).click();
+    await expect(page.locator("[data-sonner-toast]").filter({ hasText: "حُذف التعليق" })).toBeVisible();
+    expect(state.writes).toContain("DELETE /api/comment/cc000000-0000-4000-8000-0000000000aa");
+    await expect(chapterComments.getByText("تعليقي القديم")).toHaveCount(0);
+
+    const other = chapterComments.locator("article").filter({ hasText: "This chapter was beautiful" });
+    await other.getByRole("button", { name: "خيارات التعليق" }).click();
+    await page.getByRole("menuitem", { name: "الإبلاغ عن التعليق" }).click();
+    await expect(page.getByRole("dialog", { name: "الإبلاغ عن تعليق" })).toBeVisible();
+  });
+
+  test("a guest is asked to sign in to comment or like; a locked chapter asks her to sign in, a member to subscribe", async ({ page, context, baseURL }) => {
+    const { state } = await openReader(page, baseURL, BOOK, LONG);
+    await page.getByRole("button", { name: "12 تعليقًا على الفقرة" }).click();
+    const thread = page.getByRole("dialog", { name: "تعليقات الفقرة" });
+    await thread.getByRole("textbox", { name: "اكتب تعليقًا…" }).fill("تعليق");
+    await thread.getByRole("button", { name: "إرسال" }).click();
+    await expect(page.getByRole("dialog", { name: "يجب تسجيل الدخول" })).toBeVisible();
+    expect(state.writes).toEqual([]);
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+
+    // The locked next chapter goes through the gate: sign in first.
+    await bottomBar(page).locator('a[rel="next"]').click();
+    await openReader(page, baseURL, BOOK, BLOCKS);
+    await bottomBar(page).locator('a[rel="next"]').click();
+    await expect(page.getByRole("dialog", { name: "يجب تسجيل الدخول" })).toBeVisible();
+    await expect(page.locator("h1")).toHaveText(BLOCKS.title);
+
+    // A member subscribes from the locked chapter; its text then loads.
+    await signIn(context, baseURL);
+    const member = await openReader(page, baseURL, BOOK, LOCKED);
+    await page.getByRole("button", { name: "اشترك الآن" }).click();
+    const unlock = page.getByRole("dialog", { name: "الوصول المبكر" });
+    await expect(unlock).toBeVisible();
+    await unlock.getByRole("button", { name: /^اشترك/ }).click();
+    await expect.poll(() => member.state.writes).toContain(`POST /api/novel/${BOOK.id}/privilege/subscribe`);
+    await expect(page.locator(".sard-block p").first()).toBeVisible({ timeout: 15000 });
+  });
+
+  test("reading progress is sent for a member after a few seconds (mocked); never for a guest or a locked chapter", async ({ page, context, baseURL }) => {
+    const guest = await openReader(page, baseURL, BOOK, LONG);
+    await page.waitForTimeout(3600);
+    expect(guest.state.writes).toEqual([]);
+
+    await signIn(context, baseURL);
+    const member = await openReader(page, baseURL, BOOK, LONG);
+    await expect.poll(() => member.state.writes, { timeout: 8000 }).toContain(`POST /api/library/track-progress/${LONG.id}`);
+    const locked = await openReader(page, baseURL, BOOK, LOCKED);
+    await page.waitForTimeout(3600);
+    expect(locked.state.writes.filter((write) => write.includes("track-progress"))).toEqual([]);
+  });
+
+  test("links from notifications: ?p= opens the paragraph's thread at it, ?comments the chapter's", async ({ page, baseURL }) => {
+    await openReader(page, baseURL, BOOK, LONG, { search: `?p=${LONG.paragraphs[15].id}` });
+    const thread = page.getByRole("dialog", { name: "تعليقات الفقرة" });
+    await expect(thread).toBeVisible();
+    await page.keyboard.press("Escape");
+    const top = await page.locator(`[data-paragraph-id="${LONG.paragraphs[15].id}"]`).evaluate((el) => el.getBoundingClientRect().top);
+    expect(top).toBeGreaterThan(40);
+    expect(top).toBeLessThan(200);
+
+    await openReader(page, baseURL, BOOK, LONG, { search: "?comments=1" });
+    await expect(page.getByRole("dialog", { name: "3 تعليقات" })).toBeVisible();
+  });
+
+  test("a long chapter list has a search by title (diacritics and alef forms don't matter); an empty thread says so", async ({ page, baseURL }) => {
+    await preparePage(page, baseURL);
+    const state = readerState();
+    await readerApi(page, state);
+    const many = Array.from({ length: 30 }, (_, i) => ({ ...BOOK_CHAPTERS[1], id: i === 0 ? LONG.id : `c1a2b3c4-0000-4000-8000-${String(100 + i).padStart(12, "0")}`, title: i === 0 ? LONG.title : i === 17 ? "أسرار الإسكندرية" : `فصل رقم ${i + 1}`, isLocked: false }));
+    await page.route(new RegExp(`/api/novel/${BOOK.id}/chapter$`), (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(many) }));
+    await page.goto(readerPath(BOOK, LONG));
+    await expect(page.locator("h1")).toHaveText(LONG.title);
+    await page.getByRole("button", { name: "قائمة الفصول" }).click();
+    const list = page.getByRole("dialog", { name: "30 فصلًا" });
+    await expect(list).toBeVisible();
+    await list.getByRole("searchbox", { name: "ابحث في عناوين الفصول" }).fill("اسرار الاسكندريه");
+    await expect(list.getByRole("link")).toHaveCount(1);
+    await expect(list.getByRole("link")).toContainText("أسرار الإسكندرية");
+    await screenshot(page, "reader-list-search-390", { fullPage: false });
+    await list.getByRole("searchbox", { name: "ابحث في عناوين الفصول" }).fill("لا يوجد");
+    await expect(list.getByText("لا فصل بهذا العنوان")).toBeVisible();
+    await page.keyboard.press("Escape");
+
+    await page.goto(readerPath(BOOK, BLOCKS));
+    await expect(page.locator("h1")).toHaveText(BLOCKS.title);
+    await page.locator("section").getByRole("button", { name: /تعليقات/ }).click();
+    const empty = page.getByRole("dialog", { name: /تعليقات/ });
+    await expect(empty.getByText("لا توجد تعليقات بعد")).toBeVisible();
+    await expect(empty.getByText("كن أول من يشارك رأيه.")).toBeVisible();
+  });
+
+  test("weak custom colours: the settings stay legible on a built-in page", async ({ page, baseURL }) => {
+    await openReader(page, baseURL, BOOK, LONG, { storage: { "sard-reader": JSON.stringify({ theme: "custom", custom: { page: "#777777", ink: "#999999" } }) } });
+    await page.getByRole("button", { name: "إعدادات القراءة" }).click();
+    const sheet = page.getByRole("dialog", { name: "إعدادات القراءة" });
+    await expect(sheet).toHaveAttribute("data-reader-theme", "light");
+    await expect(sheet.getByText("أقل من 4.5:1")).toBeVisible();
+    await animationsDone(sheet);
+    await screenshot(page, "reader-custom-weak-settings-390", { fullPage: false });
+  });
+
+  test("a chapter that doesn't exist, and an id that can't be one: one h1, the way back", async ({ page, baseURL }) => {
+    const guard = await preparePage(page, baseURL);
+    await readerApi(page, readerState());
+    await page.goto(`/novel/${encodeURIComponent(BOOK.slug)}/chapter/ffffffff-0000-4000-8000-000000000000`);
+    await expect(page.getByRole("heading", { level: 1, name: "الفصل غير موجود" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "صفحة الرواية" })).toHaveAttribute("href", `/novel/${encodeURIComponent(BOOK.slug)}`);
+    await expectOneH1(page);
+    await page.goto(`/novel/${encodeURIComponent(BOOK.slug)}/chapter/1`);
+    await expect(page.getByRole("heading", { level: 1, name: "الفصل غير موجود" })).toBeVisible();
+    await screenshot(page, "reader-not-found-390", { fullPage: false });
+    expect(guard.network.unmocked).toEqual([]);
+  });
+
+  test("a renamed novel's old address goes to the same chapter at the current one", async ({ page, baseURL }) => {
+    await preparePage(page, baseURL);
+    await readerApi(page, readerState());
+    await page.goto(`/novel/${encodeURIComponent("b00c0-اسم-قديم")}/chapter/${BLOCKS.id}?comments=1`);
+    await expect(page.locator("h1")).toHaveText(BLOCKS.title);
+    expect(decodeURIComponent(new URL(page.url()).pathname)).toBe(`/novel/${BOOK.slug}/chapter/${BLOCKS.id}`);
+    expect(new URL(page.url()).search).toBe("?comments=1");
+  });
+});
+
+test.describe("reader keyboard and motion, desktop", () => {
+  test.use(contextOptions({ width: 1440, height: 900, theme: "dark" }));
+
+  test("C10: the bars first, the arrows turn the page, Escape closes and gives focus back", async ({ page, baseURL }) => {
+    await openReader(page, baseURL, NOVEL, NOVEL_CHAPTER);
+    await page.keyboard.press("Tab");
+    expect((await focused(page)).name).toBe("تخطَّ إلى المحتوى");
+    await page.keyboard.press("Tab");
+    expect(await focused(page)).toMatchObject({ tag: "a", name: "العودة إلى الرواية" });
+
+    for (const [label, opens] of [["قائمة الفصول", /فصول/], ["إعدادات القراءة", "إعدادات القراءة"]]) {
+      await page.getByRole("button", { name: label }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("dialog", { name: opens })).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("dialog", { name: opens })).toBeHidden();
+      await expect.poll(async () => (await focused(page))?.name).toBe(label);
+    }
+
+    // In RTL the left arrow is the next chapter, the right arrow the previous one; a locked next goes through the gate.
+    await openReader(page, baseURL, BOOK, LONG);
+    await page.keyboard.press("ArrowLeft");
+    await expect(page.locator("h1")).toHaveText(BLOCKS.title);
+    await page.keyboard.press("ArrowRight");
+    await expect(page.locator("h1")).toHaveText(LONG.title);
+    await page.keyboard.press("ArrowRight");
+    await expect(page.locator("h1")).toHaveText(LONG.title);
+    await page.keyboard.press("ArrowLeft");
+    await expect(page.locator("h1")).toHaveText(BLOCKS.title);
+    await page.keyboard.press("ArrowLeft");
+    await expect(page.getByRole("dialog", { name: "يجب تسجيل الدخول" })).toBeVisible();
+    await expect(page.locator("h1")).toHaveText(BLOCKS.title);
+  });
+
+  test("C11: under reduced motion the bars and sheets don't slide and nothing shimmers", async ({ page, baseURL }) => {
+    await openReader(page, baseURL, BOOK, LONG, { reducedMotion: "reduce" });
+    const duration = await topBar(page).evaluate((bar) => getComputedStyle(bar).transitionDuration);
+    expect(parseFloat(duration)).toBeLessThanOrEqual(0.001);
+    await scrollBy(page, 800);
+    await expect(topBar(page)).not.toHaveAttribute("data-visible", "");
+    await bottomBar(page).getByRole("button", { name: /^تعليقات الفصل/ }).click();
+    const sheet = page.locator("dialog[open]");
+    expect(parseFloat(await sheet.evaluate((el) => getComputedStyle(el).transitionDuration))).toBeLessThanOrEqual(0.001);
+  });
+
+  test("the chapter list drawer is at the start edge, the current chapter in view; a locked chapter goes through the gate", async ({ page, baseURL }) => {
+    await openReader(page, baseURL, BOOK, LONG);
+    await page.getByRole("button", { name: "قائمة الفصول" }).click();
+    const list = page.getByRole("dialog", { name: /فصول/ });
+    await animationsDone(list);
+    const box = await list.boundingBox();
+    // On the right (the inline start in RTL), 360 wide, as tall as the screen.
+    expect(box.x).toBeGreaterThan(1440 / 2);
+    expect(Math.round(box.width)).toBe(360);
+    expect(Math.round(box.height)).toBe(900);
+    const rows = list.getByRole("link");
+    await expect(rows).toHaveCount(BOOK_CHAPTERS.length);
+    await expect(rows.last()).toHaveAttribute("href", readerPath(BOOK, LOCKED));
+    await rows.last().click();
+    await expect(page.getByRole("dialog", { name: "يجب تسجيل الدخول" })).toBeVisible();
+    await expect(page.locator("h1")).toHaveText(LONG.title);
+  });
+});

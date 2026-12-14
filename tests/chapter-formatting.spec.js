@@ -137,7 +137,9 @@ for (const width of [390, 1440]) {
       await expect(page.locator('p[data-paragraph-kind="center"]')).toHaveCSS("text-align", "center");
       await expect(page.locator('blockquote[data-paragraph-kind="quote"]')).toContainText("لا تنتظرني.");
       await expect(page.locator('blockquote[data-paragraph-kind="quote"] br')).toHaveCount(1);
-      await expect(page.locator('[data-paragraph-kind="break"]')).toHaveText("* * *");
+      // A scene break: three quiet dots, a separator (design system §6; it was «* * *» before Phase 1C).
+      await expect(page.locator('[data-paragraph-kind="break"]')).toHaveText("· · ·");
+      await expect(page.locator('[data-paragraph-kind="break"]')).toHaveAttribute("role", "separator");
       await expect(page.locator('p[data-paragraph-kind="text"] strong')).toHaveText("الليل");
       // A kind this web doesn't know yet is shown as text.
       await expect(page.getByText("نوع جديد يُعرض نصًا")).toBeVisible();

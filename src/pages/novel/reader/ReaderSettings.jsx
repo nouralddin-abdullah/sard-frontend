@@ -9,7 +9,7 @@ import { anchor, preloadFloating } from "../../../ui/floating";
 import { rovingIndex } from "../../../ui/keys";
 import useMediaQuery, { WIDE, supportsPopover } from "../../../ui/useMediaQuery";
 import { cx } from "../../../utils/cx";
-import { MIN_CONTRAST, contrastRatio, customTokens, shownRatio } from "./reader-colors";
+import { MIN_CONTRAST, contrastRatio, customTokens, isLightPage, shownRatio } from "./reader-colors";
 import { FONTS, LINE_HEIGHT, SIZE, THEMES, normalizeHex } from "./reader-settings";
 
 const FONT_CLASS = { naskh: "font-reading", tajawal: "font-sans", amiri: "font-amiri" };
@@ -75,7 +75,7 @@ const ThemeChoices = ({ theme, custom, onChange }) => {
 };
 
 /** One custom colour: the system colour picker and its #hex, which she can type too (applied once it is valid). */
-const ColourField = ({ label, value, onChange }) => {
+const ColourField = ({ label, codeLabel, value, onChange }) => {
   const id = useId();
   return (
     <div className="flex items-center gap-3">
@@ -94,7 +94,7 @@ const ColourField = ({ label, value, onChange }) => {
         dir="ltr"
         inputMode="text"
         spellCheck={false}
-        aria-label={label}
+        aria-label={codeLabel}
         defaultValue={value}
         key={value}
         maxLength={7}
@@ -119,8 +119,18 @@ const CustomColours = ({ custom, onChange }) => {
   const weak = ratio < MIN_CONTRAST;
   return (
     <div className="flex flex-col gap-3 rounded-card bg-surface-container p-4">
-      <ColourField label={t("reader.settings.pageColour")} value={custom.page} onChange={(page) => onChange({ custom: { page } })} />
-      <ColourField label={t("reader.settings.inkColour")} value={custom.ink} onChange={(ink) => onChange({ custom: { ink } })} />
+      <ColourField
+        label={t("reader.settings.pageColour")}
+        codeLabel={t("reader.settings.pageColourCode")}
+        value={custom.page}
+        onChange={(page) => onChange({ custom: { page } })}
+      />
+      <ColourField
+        label={t("reader.settings.inkColour")}
+        codeLabel={t("reader.settings.inkColourCode")}
+        value={custom.ink}
+        onChange={(ink) => onChange({ custom: { ink } })}
+      />
       <p aria-live="polite" className={cx("flex gap-2 text-body-sm", weak ? "text-error" : "text-on-surface-variant")}>
         {weak && <Icon icon={CircleAlert} size={16} className="mt-0.5" />}
         <span>
@@ -252,7 +262,7 @@ const SettingsBody = ({ settings, theme, onChange }) => {
  * non-modal, so the page shows each change at once; light dismiss, Escape and × close it, and focus goes back to the
  * button.
  */
-const SettingsPopover = ({ open, onClose, anchorRef, children }) => {
+const SettingsPopover = ({ open, onClose, anchorRef, panelTheme, children }) => {
   const { t } = useTranslation();
   const titleId = useId();
   const panel = useRef(null);
@@ -299,6 +309,7 @@ const SettingsPopover = ({ open, onClose, anchorRef, children }) => {
       popover="auto"
       role="dialog"
       aria-labelledby={titleId}
+      data-reader-theme={panelTheme || undefined}
       className={cx(
         "inset-auto m-0 max-h-[calc(100dvh-88px)] w-90 overflow-y-auto overscroll-contain rounded-card border border-outline-variant bg-surface-container-low p-4 text-on-surface shadow-floating",
         "-translate-y-1 opacity-0 transition-[opacity,translate,display,overlay] transition-discrete duration-200 ease-out-cubic",
@@ -335,15 +346,27 @@ const ReaderSettings = ({ open, onClose, anchorRef, settings, theme, onChange })
     if (wide) preloadFloating();
   }, [wide]);
   const body = <SettingsBody settings={settings} theme={theme} onChange={onChange} />;
+  // Her custom colours dress the settings too, unless they are hard to read: the settings that fix them must stay
+  // legible, so then they take the built-in light or dark page.
+  const custom = settings.custom;
+  const panelTheme =
+    theme === "custom" && contrastRatio(custom.page, custom.ink) < MIN_CONTRAST ? (isLightPage(custom.page) ? "light" : "dark") : null;
   if (wide) {
     return (
-      <SettingsPopover open={open} onClose={onClose} anchorRef={anchorRef}>
+      <SettingsPopover open={open} onClose={onClose} anchorRef={anchorRef} panelTheme={panelTheme}>
         {body}
       </SettingsPopover>
     );
   }
   return (
-    <Sheet open={open} onClose={onClose} title={t("reader.settings.title")} scrim="clear" initialFocus='[role="radio"][tabindex="0"]'>
+    <Sheet
+      open={open}
+      onClose={onClose}
+      title={t("reader.settings.title")}
+      scrim="clear"
+      readerTheme={panelTheme}
+      initialFocus='[role="radio"][tabindex="0"]'
+    >
       <div className="pb-2">{body}</div>
     </Sheet>
   );

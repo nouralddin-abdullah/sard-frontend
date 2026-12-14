@@ -1,6 +1,6 @@
 {
   "_about": "Head tags of each route in tests/seo-meta/harness.js as react-helmet-async leaves them, with the API mocked by tests/seo-meta/fixtures. Compared by tests/seo-meta.build.spec.js; rewritten only by UPDATE_SEO_GOLDEN=1.",
-  "_capturedFrom": "commit 1bdbad0 (the design docs commit, before the redesign changed any page), vite build + vite preview; then genre, genre-page-2 from the working tree of claude/beautiful-goodall-m3r4zp (SEO batch 2026-12-13: genre titles and descriptions from src/content/genre-pages.js); then authorsbenefits, earnings from Phase 6B writer pages (working tree); then authorsbenefits, earnings from the working tree; then novel from Phase 1B novel page (working tree of claude/beautiful-goodall-m3r4zp): novelTitle/novelDescription, og:title displayNovelTitle, canonical = encoded API slug, no keywords; then leaderboard from Phase 2A (working tree): robots noindex, follow, as public/_headers sends it (docs/seo/spa-followups.md §1a); then help, help-article from Phase 6A: /help and its articles say noindex, follow (docs/seo/spa-followups.md §1a)",
+  "_capturedFrom": "commit 1bdbad0 (the design docs commit, before the redesign changed any page), vite build + vite preview; then genre, genre-page-2 from the working tree of claude/beautiful-goodall-m3r4zp (SEO batch 2026-12-13: genre titles and descriptions from src/content/genre-pages.js); then authorsbenefits, earnings from Phase 6B writer pages (working tree); then authorsbenefits, earnings from the working tree; then novel from Phase 1B novel page (working tree of claude/beautiful-goodall-m3r4zp): novelTitle/novelDescription, og:title displayNovelTitle, canonical = encoded API slug, no keywords; then leaderboard from Phase 2A (working tree): robots noindex, follow, as public/_headers sends it (docs/seo/spa-followups.md §1a); then help, help-article from Phase 6A: /help and its articles say noindex, follow (docs/seo/spa-followups.md §1a); then chapter from Phase 1C chapter reader (working tree of claude/beautiful-goodall-m3r4zp): title and description from chapterPageTitle/chapterDescription as the worker, og:title the title, og:image:alt, canonical and og:url the encoded API slug and lower-case id, the worker's Chapter + BreadcrumbList JSON-LD, no keywords or article:author",
   "about": {
     "canonical": "https://www.sardnovels.com/about",
     "description": "سرد منصة عربية لقراءة الروايات وكتابتها: روايات أصلية يكتبها كتّاب عرب في الفانتازيا والرومانسية والغموض والأكشن والخيال العلمي، تُنشر فصلاً بعد فصل.",
@@ -171,8 +171,8 @@
     }
   },
   "chapter": {
-    "canonical": "https://www.sardnovels.com/novel/3f9a2-ظل-الأمير-الأخير/chapter/8d2e4f6a-1b3c-4d5e-8f90-a1b2c3d4e5f2",
-    "description": "اقرأ الفصل الثاني: الصحراء الحمراء من رواية ظل الأمير الأخير بقلم ليلى نور. ...",
+    "canonical": "https://www.sardnovels.com/novel/3f9a2-%D8%B8%D9%84-%D8%A7%D9%84%D8%A3%D9%85%D9%8A%D8%B1-%D8%A7%D9%84%D8%A3%D8%AE%D9%8A%D8%B1/chapter/8d2e4f6a-1b3c-4d5e-8f90-a1b2c3d4e5f2",
+    "description": "الفصل الثاني: الصحراء الحمراء من رواية ظل الأمير الأخير: كانت الرمال تحت قدمي سيف تلمع كالجمر، والريح تحمل معها همساتٍ لم يفهم منها شيئاً. ثلاثة أيامٍ مضت منذ…",
     "h1": {
       "logo": [],
       "page": [
@@ -186,50 +186,73 @@
     "jsonLd": [
       {
         "@context": "https://schema.org",
-        "@type": "Article",
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          {
+            "@type": "ListItem",
+            "item": "https://www.sardnovels.com/",
+            "name": "سرد",
+            "position": 1
+          },
+          {
+            "@type": "ListItem",
+            "item": "https://www.sardnovels.com/novel/3f9a2-%D8%B8%D9%84-%D8%A7%D9%84%D8%A3%D9%85%D9%8A%D8%B1-%D8%A7%D9%84%D8%A3%D8%AE%D9%8A%D8%B1",
+            "name": "ظل الأمير الأخير",
+            "position": 2
+          },
+          {
+            "@type": "ListItem",
+            "item": "https://www.sardnovels.com/novel/3f9a2-%D8%B8%D9%84-%D8%A7%D9%84%D8%A3%D9%85%D9%8A%D8%B1-%D8%A7%D9%84%D8%A3%D8%AE%D9%8A%D8%B1/chapter/8d2e4f6a-1b3c-4d5e-8f90-a1b2c3d4e5f2",
+            "name": "الفصل الثاني: الصحراء الحمراء",
+            "position": 3
+          }
+        ]
+      },
+      {
+        "@context": "https://schema.org",
+        "@type": "Chapter",
         "author": {
           "@type": "Person",
           "name": "ليلى نور",
           "url": "https://www.sardnovels.com/profile/layla-noor"
         },
         "datePublished": "2026-06-10T09:00:00.000Z",
-        "description": "اقرأ الفصل الثاني: الصحراء الحمراء من رواية ظل الأمير الأخير",
-        "headline": "الفصل الثاني: الصحراء الحمراء",
-        "image": "https://pub-2da766ccb48c485895ae36b58be35142.r2.dev/novel-covers/3f9a2c71-8b4e-4d1a-9c6f-2e7b5a1d0c84/4c1d8e2f9a7b4c3d8e1f2a3b4c5d6e7f/512.webp",
         "inLanguage": "ar",
+        "isAccessibleForFree": true,
         "isPartOf": {
           "@type": "Book",
           "name": "ظل الأمير الأخير",
-          "url": "https://www.sardnovels.com/novel/3f9a2-ظل-الأمير-الأخير"
+          "url": "https://www.sardnovels.com/novel/3f9a2-%D8%B8%D9%84-%D8%A7%D9%84%D8%A3%D9%85%D9%8A%D8%B1-%D8%A7%D9%84%D8%A3%D8%AE%D9%8A%D8%B1"
         },
-        "url": "https://www.sardnovels.com/novel/3f9a2-ظل-الأمير-الأخير/chapter/8d2e4f6a-1b3c-4d5e-8f90-a1b2c3d4e5f2"
+        "name": "الفصل الثاني: الصحراء الحمراء",
+        "position": 2,
+        "url": "https://www.sardnovels.com/novel/3f9a2-%D8%B8%D9%84-%D8%A7%D9%84%D8%A3%D9%85%D9%8A%D8%B1-%D8%A7%D9%84%D8%A3%D8%AE%D9%8A%D8%B1/chapter/8d2e4f6a-1b3c-4d5e-8f90-a1b2c3d4e5f2"
       }
     ],
     "og": {
-      "og:description": "اقرأ الفصل الثاني: الصحراء الحمراء من رواية ظل الأمير الأخير",
+      "og:description": "الفصل الثاني: الصحراء الحمراء من رواية ظل الأمير الأخير: كانت الرمال تحت قدمي سيف تلمع كالجمر، والريح تحمل معها همساتٍ لم يفهم منها شيئاً. ثلاثة أيامٍ مضت منذ…",
       "og:image": "https://www.sardnovels.com/api/og/novel/3f9a2-%D8%B8%D9%84-%D8%A7%D9%84%D8%A3%D9%85%D9%8A%D8%B1-%D8%A7%D9%84%D8%A3%D8%AE%D9%8A%D8%B1?v=4c1d8e2f9a7b4c3d8e1f2a3b4c5d6e7f",
+      "og:image:alt": "غلاف رواية ظل الأمير الأخير",
       "og:image:height": "630",
       "og:image:type": "image/jpeg",
       "og:image:width": "1200",
       "og:locale": "ar_AR",
       "og:site_name": "سرد",
-      "og:title": "الفصل الثاني: الصحراء الحمراء - ظل الأمير الأخير",
+      "og:title": "الفصل الثاني: الصحراء الحمراء - ظل الأمير الأخير | سرد",
       "og:type": "article",
-      "og:url": "https://www.sardnovels.com/novel/3f9a2-ظل-الأمير-الأخير/chapter/8d2e4f6a-1b3c-4d5e-8f90-a1b2c3d4e5f2"
+      "og:url": "https://www.sardnovels.com/novel/3f9a2-%D8%B8%D9%84-%D8%A7%D9%84%D8%A3%D9%85%D9%8A%D8%B1-%D8%A7%D9%84%D8%A3%D8%AE%D9%8A%D8%B1/chapter/8d2e4f6a-1b3c-4d5e-8f90-a1b2c3d4e5f2"
     },
     "otherHelmetTags": {
-      "meta article:author": "ليلى نور",
-      "meta article:published_time": "2026-06-10T09:00:00.000Z",
-      "meta keywords": "ظل الأمير الأخير, الفصل الثاني: الصحراء الحمراء, فصل, رواية, ليلى نور"
+      "meta article:published_time": "2026-06-10T09:00:00.000Z"
     },
     "path": "/novel/3f9a2-%D8%B8%D9%84-%D8%A7%D9%84%D8%A3%D9%85%D9%8A%D8%B1-%D8%A7%D9%84%D8%A3%D8%AE%D9%8A%D8%B1/chapter/8d2e4f6a-1b3c-4d5e-8f90-a1b2c3d4e5f2",
     "robots": null,
     "title": "الفصل الثاني: الصحراء الحمراء - ظل الأمير الأخير | سرد",
     "twitter": {
       "twitter:card": "summary_large_image",
-      "twitter:description": "اقرأ الفصل الثاني: الصحراء الحمراء من رواية ظل الأمير الأخير",
+      "twitter:description": "الفصل الثاني: الصحراء الحمراء من رواية ظل الأمير الأخير: كانت الرمال تحت قدمي سيف تلمع كالجمر، والريح تحمل معها همساتٍ لم يفهم منها شيئاً. ثلاثة أيامٍ مضت منذ…",
       "twitter:image": "https://www.sardnovels.com/api/og/novel/3f9a2-%D8%B8%D9%84-%D8%A7%D9%84%D8%A3%D9%85%D9%8A%D8%B1-%D8%A7%D9%84%D8%A3%D8%AE%D9%8A%D8%B1?v=4c1d8e2f9a7b4c3d8e1f2a3b4c5d6e7f",
-      "twitter:title": "الفصل الثاني: الصحراء الحمراء - ظل الأمير الأخير"
+      "twitter:title": "الفصل الثاني: الصحراء الحمراء - ظل الأمير الأخير | سرد"
     }
   },
   "contest-im-special": {

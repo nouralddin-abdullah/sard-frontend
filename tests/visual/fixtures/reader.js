@@ -210,7 +210,15 @@ export const readerApi = async (page, state) => {
 
     if (method === "GET") {
       state.reads.push(`${path}${url.search}`);
+      // Every public novel (the renamed-novel look-up, useOldSlugRedirect).
+      if (path === "/api/novel") {
+        const items = [NOVEL, BOOK].map(({ id, slug, title, createdAt }) => ({ id, slug, title, createdAt }));
+        return json(route, { items, totalPages: 1, totalItemsCount: items.length, itemsFrom: 1, itemsTo: items.length });
+      }
       if (path === `/api/novel/${BOOK.slug}`) return json(route, BOOK);
+      if ((m = path.match(/^\/api\/novel\/([^/]+)$/)) && m[1] !== NOVEL.slug && !/^[0-9a-f-]{36}$/.test(m[1])) {
+        return route.fulfill({ status: 404, contentType: "text/plain", body: "This novel wasn't found" });
+      }
       if (path === `/api/novel/${BOOK.id}/chapter`) {
         return json(route, state.subscribed ? BOOK_CHAPTERS.map((c) => ({ ...c, isLocked: false })) : BOOK_CHAPTERS);
       }

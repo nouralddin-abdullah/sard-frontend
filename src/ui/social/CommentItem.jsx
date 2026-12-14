@@ -44,11 +44,11 @@ const CommentItem = ({
   return (
     <article className={cx("flex gap-3 py-3", className)} aria-busy={pending || undefined}>
       {profile ? (
-        <Anchor href={profile} tabIndex={-1} aria-hidden="true" className="shrink-0">
+        <Anchor href={profile} tabIndex={-1} aria-hidden="true" className="relative shrink-0 self-start rounded-full hit-target">
           {avatar}
         </Anchor>
       ) : (
-        <span className="shrink-0">{avatar}</span>
+        <span className="shrink-0 self-start">{avatar}</span>
       )}
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">

@@ -45,8 +45,10 @@ test("only the reader's route: the decoded slug and the chapter id", () => {
   assert.deepEqual(chapterRouteOf(`${PATH}/`), { slug: NOVEL.slug, chapterId: CHAPTER_ID });
   assert.equal(chapterRouteOf(`/novel/${NOVEL.slug}`), null);
   assert.equal(chapterRouteOf("/novel/x/supporters"), null);
-  assert.equal(chapterRouteOf("/novel/%E0%A4%A/chapter/1"), null);
-  assert.equal(chapterRouteOf("/novel/%20/chapter/1"), null);
+  assert.equal(chapterRouteOf(`/novel/%E0%A4%A/chapter/${CHAPTER_ID}`), null);
+  assert.equal(chapterRouteOf(`/novel/%20/chapter/${CHAPTER_ID}`), null);
+  // Not a chapter id: the not-found view, nothing asked early.
+  assert.equal(chapterRouteOf(`/novel/${NOVEL.slug}/chapter/1`), null);
 });
 
 test("the URLs are the hooks' own", () => {

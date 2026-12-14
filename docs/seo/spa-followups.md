@@ -24,6 +24,9 @@ and only the app's `noindex` keeps it out of the index.
 
 Already right: the global not-found page, genre not found, wiki entry error, help article not found, unknown profiles.
 
+**Done for the chapter reader in Phase 1C:** a chapter that doesn't exist, an id that can't be a chapter's and a chapter
+that fails to load show one h1 and say `noindex`, with no canonical (`src/pages/novel/reader/ReaderStates.jsx`).
+
 **Done for the help centre in Phase 6A:** `/help` and `/help/article/:id` say `noindex, follow` (the SEO meta golden was
 updated on purpose for these two routes); the leaderboard did in 2A.
 
@@ -146,6 +149,14 @@ status in the header stats, the download question and answer, «روايات أ�
 view of a novel is `noindex`. Still open: the Book JSON-LD is the app's old one (url aligned only), not the worker's.
 
 ### 5c. Chapter reader
+
+**Done in Phase 1C** (`src/pages/novel/reader/ReaderMeta.jsx`): the title (`chapterPageTitle`, now in `seo.js` and used
+by the worker too), the description and og/twitter description (`chapterDescription`), og:title the title,
+`og:image:alt`, `noindex, follow` for a thin chapter (not a locked one), the canonical and og:url the API's slug,
+encoded, with the chapter id in lower case, no keywords or `article:author`, and the worker's `Chapter` and
+`BreadcrumbList` JSON-LD (`chapterJsonLd`, `breadcrumbListJsonLd`, moved into `seo.js` from the worker, which renders
+the same bytes with them). Compared with the worker's page for the same data: title, description, canonical, og tags and
+both JSON-LD blocks are equal (the app adds no robots tag when indexable; the worker says `index, follow`).
 
 - description and og/twitter description: `chapterDescription({ novel, title, position, texts: chapterTexts(chapter.paragraphs), locked })`
   («{chapter} من رواية {novel}: {the story's first words}», author's notes before the story skipped, no writer);
