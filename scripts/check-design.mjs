@@ -96,6 +96,13 @@ const MIGRATED = [
   "src/pages/profile/settings/**",
   "src/pages/profile/delete-account.jsx",
   "src/pages/profile/delete-account/**",
+  // Phase 2B: a novel's wiki and its entries, their parts, and the section and entry sheets.
+  "src/pages/novel/wikipedia.jsx",
+  "src/pages/novel/entity-details.jsx",
+  "src/pages/novel/wiki/**",
+  "src/components/novel/CreateCategoryModal.jsx",
+  "src/components/novel/CreateEntityModal.jsx",
+  "src/constants/category-icons.js",
 ];
 
 /** Where italic is part of the content (the chapter reader and editor, §6). None migrated yet. */

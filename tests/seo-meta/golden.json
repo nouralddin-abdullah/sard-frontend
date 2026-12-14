@@ -1,6 +1,6 @@
 {
   "_about": "Head tags of each route in tests/seo-meta/harness.js as react-helmet-async leaves them, with the API mocked by tests/seo-meta/fixtures. Compared by tests/seo-meta.build.spec.js; rewritten only by UPDATE_SEO_GOLDEN=1.",
-  "_capturedFrom": "commit 1bdbad0 (the design docs commit, before the redesign changed any page), vite build + vite preview; then genre, genre-page-2 from the working tree of claude/beautiful-goodall-m3r4zp (SEO batch 2026-12-13: genre titles and descriptions from src/content/genre-pages.js); then authorsbenefits, earnings from Phase 6B writer pages (working tree); then authorsbenefits, earnings from the working tree; then novel from Phase 1B novel page (working tree of claude/beautiful-goodall-m3r4zp): novelTitle/novelDescription, og:title displayNovelTitle, canonical = encoded API slug, no keywords; then leaderboard from Phase 2A (working tree): robots noindex, follow, as public/_headers sends it (docs/seo/spa-followups.md §1a); then help, help-article from Phase 6A: /help and its articles say noindex, follow (docs/seo/spa-followups.md §1a); then chapter from Phase 1C chapter reader (working tree of claude/beautiful-goodall-m3r4zp): title and description from chapterPageTitle/chapterDescription as the worker, og:title the title, og:image:alt, canonical and og:url the encoded API slug and lower-case id, the worker's Chapter + BreadcrumbList JSON-LD, no keywords or article:author; then chapter from Phase 1C review fixes (working tree of claude/beautiful-goodall-m3r4zp): chapter robots = the worker's index, follow, max-image-preview:large",
+  "_capturedFrom": "commit 1bdbad0 (the design docs commit, before the redesign changed any page), vite build + vite preview; then genre, genre-page-2 from the working tree of claude/beautiful-goodall-m3r4zp (SEO batch 2026-12-13: genre titles and descriptions from src/content/genre-pages.js); then authorsbenefits, earnings from Phase 6B writer pages (working tree); then authorsbenefits, earnings from the working tree; then novel from Phase 1B novel page (working tree of claude/beautiful-goodall-m3r4zp): novelTitle/novelDescription, og:title displayNovelTitle, canonical = encoded API slug, no keywords; then leaderboard from Phase 2A (working tree): robots noindex, follow, as public/_headers sends it (docs/seo/spa-followups.md §1a); then help, help-article from Phase 6A: /help and its articles say noindex, follow (docs/seo/spa-followups.md §1a); then chapter from Phase 1C chapter reader (working tree of claude/beautiful-goodall-m3r4zp): title and description from chapterPageTitle/chapterDescription as the worker, og:title the title, og:image:alt, canonical and og:url the encoded API slug and lower-case id, the worker's Chapter + BreadcrumbList JSON-LD, no keywords or article:author; then chapter from Phase 1C review fixes (working tree of claude/beautiful-goodall-m3r4zp): chapter robots = the worker's index, follow, max-image-preview:large; then wiki-empty from c806443 (before Phase 2B)",
   "about": {
     "canonical": "https://www.sardnovels.com/about",
     "description": "سرد منصة عربية لقراءة الروايات وكتابتها: روايات أصلية يكتبها كتّاب عرب في الفانتازيا والرومانسية والغموض والأكشن والخيال العلمي، تُنشر فصلاً بعد فصل.",
@@ -1166,6 +1166,40 @@
       "twitter:description": "موسوعة الرواية على سرد: سيف بن الحدّاد، الساحرة نوار، الصحراء الحمراء.",
       "twitter:image": "https://www.sardnovels.com/og-default.jpg",
       "twitter:title": "موسوعة الرواية: سيف بن الحدّاد، الساحرة نوار، الصحراء الحمراء | سرد"
+    }
+  },
+  "wiki-empty": {
+    "canonical": "https://www.sardnovels.com/novel/a7c3e9d1-2f4b-4c6d-8e0a-1b3c5d7e9f02/wikipedia",
+    "description": "موسوعة الرواية على سرد.",
+    "h1": {
+      "logo": [],
+      "page": [
+        "موسوعة الرواية"
+      ]
+    },
+    "html": {
+      "dir": "rtl",
+      "lang": "ar"
+    },
+    "jsonLd": [],
+    "og": {
+      "og:description": "موسوعة الرواية على سرد.",
+      "og:image": "https://www.sardnovels.com/og-default.jpg",
+      "og:locale": "ar_AR",
+      "og:site_name": "سرد",
+      "og:title": "موسوعة الرواية | سرد",
+      "og:type": "website",
+      "og:url": "https://www.sardnovels.com/novel/a7c3e9d1-2f4b-4c6d-8e0a-1b3c5d7e9f02/wikipedia"
+    },
+    "otherHelmetTags": {},
+    "path": "/novel/a7c3e9d1-2f4b-4c6d-8e0a-1b3c5d7e9f02/wikipedia",
+    "robots": "noindex, follow",
+    "title": "موسوعة الرواية | سرد",
+    "twitter": {
+      "twitter:card": "summary_large_image",
+      "twitter:description": "موسوعة الرواية على سرد.",
+      "twitter:image": "https://www.sardnovels.com/og-default.jpg",
+      "twitter:title": "موسوعة الرواية | سرد"
     }
   },
   "wiki-entry": {

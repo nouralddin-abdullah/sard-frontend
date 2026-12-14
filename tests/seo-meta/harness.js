@@ -24,6 +24,9 @@ const COMPETITION = fixture("competition-im-special");
 const GIFT_LEADERBOARD = fixture("gift-leaderboard");
 const REVIEWS = fixture("reviews");
 
+// A published novel whose wiki is still empty (no sections, no entries): its wiki page is noindex, follow.
+const EMPTY_WIKI_NOVEL = NOVELS.find((novel) => novel.id === "a7c3e9d1-2f4b-4c6d-8e0a-1b3c5d7e9f02");
+
 // The genre page claims more pages than the fixture has novels, so page 2 is a real page with its own title.
 const GENRE_TOTAL_PAGES = 3;
 
@@ -45,6 +48,7 @@ export const ROUTES = [
   { name: "novel", path: `/novel/${encodeURIComponent(NOVEL.slug)}` },
   { name: "chapter", path: `/novel/${encodeURIComponent(NOVEL.slug)}/chapter/${CHAPTER.id}` },
   { name: "wiki", path: `/novel/${NOVEL.id}/wikipedia` },
+  { name: "wiki-empty", path: `/novel/${EMPTY_WIKI_NOVEL.id}/wikipedia` },
   { name: "wiki-entry", path: `/novel/${NOVEL.id}/wikipedia/${WIKI_ENTITY.id}` },
   { name: "wiki-entry-thin", path: `/novel/${NOVEL.id}/wikipedia/${WIKI_ENTITY_THIN.id}` },
   { name: "profile", path: `/profile/${USER.userName}` },
@@ -131,6 +135,9 @@ const API_ROUTES = [
   // The novel page's «داعمو الكاتب» (Phase 1B): the leaderboard's supporters, as GET /api/gift/novel/{id}/top-supporters lists them.
   ["GET", /^\/api\/gift\/novel\/([^/]+)\/top-supporters$/, () => GIFT_LEADERBOARD.supporters],
   ["GET", /^\/api\/novel\/([^/]+)$/, ([, slug]) => (slug === NOVEL.slug ? NOVEL : { status: 404, body: {} })],
+  // The novel by its id (the wiki pages, for their trail): as the API, 404 NovelNotFound for any other id.
+  ["GET", /^\/api\/novel\/by-id\/([^/]+)$/, ([, id]) =>
+    same(id, NOVEL.id) ? NOVEL : same(id, EMPTY_WIKI_NOVEL.id) ? EMPTY_WIKI_NOVEL : { status: 404, body: { code: "NovelNotFound", message: "الرواية غير موجودة" } }],
   ["GET", /^\/api\/novel\/([^/]+)\/chapter$/, ([, id]) => (id === NOVEL.id ? CHAPTERS : { status: 404, body: {} })],
   ["GET", /^\/api\/novel\/([^/]+)\/recommendations$/, ([, id], url) =>
     NOVELS.filter((novel) => novel.id !== id)
@@ -148,8 +155,10 @@ const API_ROUTES = [
       }))],
   ["GET", /^\/api\/novel\/([^/]+)\/chapter\/([^/]+)$/, ([, id, chapterId]) =>
     id === NOVEL.id && same(chapterId, CHAPTER.id) ? CHAPTER : { status: 404, body: {} }],
-  ["GET", /^\/api\/novels\/([^/]+)\/entities\/sections$/, ([, id]) => (id === NOVEL.id ? WIKI_SECTIONS : { status: 404, body: {} })],
+  ["GET", /^\/api\/novels\/([^/]+)\/entities\/sections$/, ([, id]) =>
+    id === NOVEL.id ? WIKI_SECTIONS : id === EMPTY_WIKI_NOVEL.id ? { sections: [], isOwner: false } : { status: 404, body: {} }],
   ["GET", /^\/api\/novels\/([^/]+)\/entities$/, ([, id], url) => {
+    if (id === EMPTY_WIKI_NOVEL.id) return paged([], 1, queryNumber(url, ["pageSize", "PageSize"], 50), 0, 0);
     if (id !== NOVEL.id) return { status: 404, body: {} };
     const section = url.searchParams.get("section") || url.searchParams.get("Section");
     const items = WIKI_ENTITIES.items.filter((entry) => !section || entry.section === section);
