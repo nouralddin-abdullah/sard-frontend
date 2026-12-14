@@ -28,6 +28,9 @@ const dates = new Intl.DateTimeFormat(LOCALE, {
   month: "long",
   year: "numeric",
 });
+const dayTimeParts = { numberingSystem: DIGITS, day: "numeric", month: "long", hour: "numeric", minute: "2-digit" };
+const dayTimes = new Intl.DateTimeFormat(LOCALE, dayTimeParts);
+const dayTimesWithYear = new Intl.DateTimeFormat(LOCALE, { ...dayTimeParts, year: "numeric" });
 
 const toNumber = (value) => {
   const number = Number(value);
@@ -84,3 +87,22 @@ export const formatDate = (value) => {
 
 /** formatDate for inside a sentence: no-break spaces, so the day, month and year stay on one line (the app's). */
 export const formatDateInline = (value) => formatDate(value).replace(/ /g, "\u00A0");
+
+/**
+ * A moment to come, with its hour, as one unbreakable unit: «20 ديسمبر في 9:00 م» (the year only when it isn't this
+ * year's), in the reader's time zone: when a scheduled chapter publishes itself, when a locked one opens. Takes what
+ * formatDate takes; `now` (a timestamp) is for tests. Anything that is not a date gives "".
+ */
+export const formatDayTime = (value, now = Date.now()) => {
+  let time = NaN;
+  if (value instanceof Date) time = value.getTime();
+  else if (typeof value === "number") time = value;
+  else if (value && !String(value).startsWith("0001-01-01")) time = Date.parse(toUtcIso(value) ?? "");
+  if (!Number.isFinite(time)) return "";
+  try {
+    const sameYear = new Date(time).getFullYear() === new Date(now).getFullYear();
+    return (sameYear ? dayTimes : dayTimesWithYear).format(time).replace(/ /g, "\u00A0");
+  } catch {
+    return "";
+  }
+};

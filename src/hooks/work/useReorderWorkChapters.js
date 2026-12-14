@@ -2,7 +2,12 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import Cookies from "js-cookie";
 import { BASE_URL } from "../../constants/base-url";
 import { TOKEN_KEY } from "../../constants/token-key";
+import { apiError } from "../../utils/api-error";
 
+// PATCH /api/myworks/{workId}/chapters { orderedChapterIds }: every chapter of the novel, drafts too, each once, in the
+// new order. 200 with no body; 400 InvalidChapterOrder «يجب أن يضم ترتيب الفصول كل فصل من فصول الرواية مرة واحدة» when
+// the ids aren't exactly the novel's chapters (one deleted or added elsewhere meanwhile). The error carries the code,
+// the status and the API's Arabic message.
 const patchChapterOrder = async ({ workId, orderedChapterIds }) => {
 	if (!workId) throw new Error("Missing work identifier");
 	if (!Array.isArray(orderedChapterIds)) throw new Error("Missing chapter ordering");
@@ -22,7 +27,7 @@ const patchChapterOrder = async ({ workId, orderedChapterIds }) => {
 	});
 
 	if (!response.ok) {
-		throw new Error("Failed to reorder chapters");
+		throw await apiError(response, "تعذّر حفظ ترتيب الفصول. حاول مرة أخرى.");
 	}
 
 	// Handle 204 No Content or any empty response body
@@ -49,6 +54,8 @@ export const useReorderWorkChapters = () => {
 		onSuccess: (_data, variables) => {
 			if (variables?.workId) {
 				queryClient.invalidateQueries({ queryKey: ["my-works", variables.workId, "chapters"] });
+				// Readers' chapter list follows her order.
+				queryClient.invalidateQueries({ queryKey: ["novel", variables.workId, "chapters"] });
 			}
 		},
 	});

@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 // A fixed zone east of UTC, so an API date late in the UTC day lands on the next local day. Set before format.js
 // builds its Intl formatters, hence the dynamic import.
 process.env.TZ = "Asia/Riyadh";
-const { formatCompact, formatDate, formatDateInline, formatNumber, formatScore } = await import("./format.js");
+const { formatCompact, formatDate, formatDateInline, formatDayTime, formatNumber, formatScore } = await import("./format.js");
 
 const NBSP = "\u00A0";
 
@@ -80,4 +80,12 @@ test("formatDate writes the day, the month's name and the year", () => {
 test("formatDateInline keeps the date on one line", () => {
   assert.equal(formatDateInline(new Date(2025, 11, 25, 12)), `25${NBSP}ديسمبر${NBSP}2025`);
   assert.equal(formatDateInline(null), "");
+});
+
+test("formatDayTime: the day and the hour to come, one unit, the year only when it isn't this one", () => {
+  const now = Date.parse("2026-12-14T12:00:00Z");
+  assert.equal(formatDayTime("2026-12-20T18:00:00Z", now), `20${NBSP}ديسمبر${NBSP}في${NBSP}9:00${NBSP}م`);
+  assert.equal(formatDayTime("2027-01-02T06:05:00Z", now), `2${NBSP}يناير${NBSP}2027${NBSP}في${NBSP}9:05${NBSP}ص`);
+  assert.equal(formatDayTime(null, now), "");
+  assert.equal(formatDayTime("not a date", now), "");
 });

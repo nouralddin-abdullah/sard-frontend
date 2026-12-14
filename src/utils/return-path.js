@@ -4,8 +4,9 @@
 const KEY = "sard-return-path";
 const MAX_AGE_MS = 15 * 60 * 1000;
 // The member pages a guest is asked to sign in for (the shell's sign-in state, src/ui/layout/GuestEmptyState.jsx), and
-// the writer studio, where the writer pages' «ابدأ الكتابة الآن» takes a guest after she signs up (pages/writers).
-const ALLOWED = new Set(["/delete-account", "/notifications", "/settings", "/library", "/dashboard/works"]);
+// the writer studio, where the writer pages' «ابدأ الكتابة الآن» takes a guest after she signs up (pages/writers), and
+// a new novel's form, which sends a guest to sign in first (components/auth/protected-route.jsx).
+const ALLOWED = new Set(["/delete-account", "/notifications", "/settings", "/library", "/dashboard/works", "/novel/create"]);
 
 export const rememberReturnPath = (path) => {
   if (!ALLOWED.has(path)) return;

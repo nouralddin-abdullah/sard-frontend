@@ -1,0 +1,95 @@
+import { BookOpen, Eye, EyeOff, ListOrdered, PenLine, Star } from "lucide-react";
+import { useTranslation } from "react-i18next";
+import Breadcrumbs from "../../../ui/Breadcrumbs";
+import Button from "../../../ui/Button";
+import Icon from "../../../ui/Icon";
+import Pill from "../../../ui/Pill";
+import { formatCompact, formatScore } from "../../../ui/format";
+import { STUDIO_PATH } from "../../../ui/layout/nav";
+import NovelCover from "../../../ui/novel/NovelCover";
+import Stat from "../../../ui/novel/Stat";
+import StatusPill from "../../../ui/novel/StatusPill";
+import { isHidden, workStatus } from "../studio/works-filter.js";
+
+/**
+ * The top of the work page (the app's workspace header): «استوديو الكتابة › {title}», the cover, the h1 (the novel's
+ * saved title, as before), «مخفية» for a novel hidden from readers (#76) and its status, her numbers (published
+ * chapters, views, rating once rated, words once counted, #77), and «صفحة الرواية» (as readers see it). A hidden novel
+ * says what that means.
+ */
+const WorkHeader = ({ work, title }) => {
+  const { t } = useTranslation();
+  const hidden = isHidden(work);
+  const chapters = Number(work.chapterCount ?? 0) || 0;
+  const views = Number(work.totalViews ?? 0) || 0;
+  const score = Number(work.totalAverageScore ?? 0) || 0;
+  const words = Number.isFinite(work.wordsCount) ? work.wordsCount : null;
+
+  return (
+    <header className="flex flex-col gap-4">
+      <Breadcrumbs items={[{ label: t("ui.shell.studio"), href: STUDIO_PATH }, { label: title }]} />
+      <div className="flex items-start gap-4">
+        <NovelCover
+          src={work.coverImageUrl}
+          title={title}
+          alt=""
+          sizes="(min-width:1024px) 96px, 72px"
+          priority
+          className="w-18 shrink-0 lg:w-24"
+        />
+        <div className="flex min-w-0 flex-1 flex-col gap-2">
+          <h1 className="text-headline-sm text-on-surface lg:text-headline-md">{title}</h1>
+          {(hidden || workStatus(work)) && (
+            <div className="flex flex-wrap gap-1">
+              {hidden && (
+                <Pill icon={EyeOff}>
+                  <span aria-hidden="true">{t("studio.work.hidden")}</span>
+                  <span className="sr-only">{t("studio.work.hiddenLabel")}</span>
+                </Pill>
+              )}
+              <StatusPill status={workStatus(work)} />
+            </div>
+          )}
+          <p className="flex flex-wrap gap-x-4 gap-y-1">
+            <Stat
+              icon={ListOrdered}
+              value={formatCompact(chapters)}
+              label={t("studio.work.chapters", { count: chapters, formatted: formatCompact(chapters) })}
+            />
+            <Stat icon={Eye} value={formatCompact(views)} label={t("ui.novel.views", { count: views, formatted: formatCompact(views) })} />
+            {score > 0 && (
+              <Stat icon={Star} value={formatScore(score)} label={t("studio.work.rating", { score: formatScore(score) })} />
+            )}
+            {words !== null && (
+              <Stat icon={PenLine} value={formatCompact(words)} label={t("studio.work.words", { count: words, formatted: formatCompact(words) })} />
+            )}
+          </p>
+        </div>
+        {work.slug && (
+          <span className="hidden shrink-0 sm:block">
+            <Button variant="tonal" size="compact" icon={BookOpen} href={`/novel/${work.slug}`}>
+              {t("studio.edit.novelPage")}
+            </Button>
+          </span>
+        )}
+      </div>
+      {work.slug && (
+        <span className="sm:hidden">
+          <Button variant="tonal" size="compact" icon={BookOpen} href={`/novel/${work.slug}`}>
+            {t("studio.edit.novelPage")}
+          </Button>
+        </span>
+      )}
+      {hidden && (
+        <p className="flex items-start gap-2 rounded-input bg-surface-container p-3 text-body-md text-on-surface">
+          <Icon icon={EyeOff} size={20} className="mt-0.5 text-on-surface-variant" />
+          <span>
+            <span className="font-bold">{t("studio.edit.hiddenTitle")}</span> {t("studio.edit.hiddenMessage")}
+          </span>
+        </p>
+      )}
+    </header>
+  );
+};
+
+export default WorkHeader;
