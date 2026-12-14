@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { setSession } from "./fixtures/api.js";
-import { LISTS, LIST_ID, OTHER_LIST_ID, memberApi, memberState } from "./fixtures/member.js";
+import { LISTS, LIST_ID, OTHER_LIST_ID, PRIVATE_LIST_ID, memberApi, memberState } from "./fixtures/member.js";
 import { contextOptions, expectClean, preparePage, VARIANTS } from "./harness.js";
 
 // The head of the Phase 3A member pages on a production build (the dev server's StrictMode drops react-helmet-async's
@@ -71,7 +71,7 @@ for (const signedIn of [false, true]) {
   });
 }
 
-test("a reading list that isn't there, or failed: still noindex, follow, without a canonical", async ({ page, context, baseURL }) => {
+test("a reading list that isn't there, private or failed: still noindex, follow, without a canonical", async ({ page, context, baseURL }) => {
   setSession({});
   await context.addCookies([{ name: TOKEN, value: "visual-token", url: baseURL }]);
   const guard = await preparePage(page, baseURL);
@@ -79,9 +79,12 @@ test("a reading list that isn't there, or failed: still noindex, follow, without
   await page.goto("/reading-list/7a1c2e3f-0000-4000-8000-0000000000ff");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("القائمة غير موجودة");
   await expectHead(page, { title: "القائمة غير موجودة | سرد", robots: "noindex, follow" });
+  await page.goto(`/reading-list/${PRIVATE_LIST_ID}`);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("هذه القائمة خاصة");
+  await expectHead(page, { title: "قائمة خاصة | سرد", robots: "noindex, follow" });
   state.fail.add("list");
   await page.goto(`/reading-list/${OTHER_LIST_ID}`);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("قائمة القراءة", { timeout: 20000 });
   await expectHead(page, { title: "قائمة القراءة | سرد", robots: "noindex, follow" });
-  expect(guard.errors.filter((error) => !error.includes("404") && !error.includes("503"))).toEqual([]);
+  expect(guard.errors.filter((error) => !/status of (403|404|503)/.test(error))).toEqual([]);
 });

@@ -20,7 +20,7 @@ import SkeletonRegion from "../../ui/SkeletonRegion";
 import { errorMessage } from "../../ui/error-message";
 import GuestEmptyState from "../../ui/layout/GuestEmptyState";
 import NotificationRow from "./NotificationRow";
-import { groupNotifications, monthHeading } from "./notification-list";
+import { groupNotifications, monthHeading, uniqueNotifications } from "./notification-list";
 
 /** The list's shape while the first page loads: a group heading, then rows, so nothing moves when it arrives. */
 const NotificationsSkeleton = () => (
@@ -75,15 +75,13 @@ const NotificationsList = () => {
   const markAll = useMarkAllNotificationsRead();
   const [reportTarget, setReportTarget] = useState(null);
 
-  const items = useMemo(() => query.data?.pages.flatMap((page) => page?.notifications ?? []) ?? [], [query.data]);
+  const items = useMemo(() => uniqueNotifications(query.data?.pages), [query.data]);
   const groups = useMemo(() => groupNotifications(items), [items]);
   const hasUnread = (Number(unread.data?.unreadCount) || 0) > 0 || items.some((item) => !item.isRead);
 
+  // A refusal is said by the hook (a toast), as the page she opened has usually replaced this one by then.
   const open = (notification) => {
-    if (notification.isRead) return;
-    markRead.mutate(notification.id, {
-      onError: (error) => toast.error(errorMessage(error) ?? t("ui.loadFailed")),
-    });
+    if (!notification.isRead) markRead.mutate(notification.id);
   };
 
   const markAllRead = () => {

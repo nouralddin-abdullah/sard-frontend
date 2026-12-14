@@ -32,7 +32,8 @@ const fetchNotifications = async ({ pageParam = 1, unreadOnly = false }) => {
     }
   );
 
-  if (!response.ok) throw await apiError(response, "تعذّر تحميل الإشعارات.");
+  // The same words as the page's own (notifications.loadFailed), for a lost connection too.
+  if (!response.ok) throw await apiError(response, "تعذّر تحميل الإشعارات");
 
   return response.json();
 };

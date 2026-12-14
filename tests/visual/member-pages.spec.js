@@ -10,6 +10,7 @@ import {
   NOTIFICATIONS,
   NOTIFICATION_TYPES,
   OTHER_LIST_ID,
+  PRIVATE_LIST_ID,
   memberApi,
   memberState,
 } from "./fixtures/member.js";
@@ -82,6 +83,10 @@ const expectStructure = async (page, variant, h1) => {
   await expectNoHorizontalScroll(page);
   if (variant.width < 600) expect(await smallTargets(page, { root: "main" }), "touch targets under 44×44").toEqual([]);
 };
+
+/** What has focus, read again until it matches: Menu moves focus in the popover's async toggle event. */
+const focusName = (page) => async () => (await focused(page))?.name;
+const focusInDialog = (page) => async () => Boolean((await focused(page))?.inDialog);
 
 const libraryRows = (page) => page.getByRole("list", { name: "روايات مكتبتك" }).getByRole("listitem");
 const notificationLinks = (page) => page.locator("main section ul > li a[href]");
@@ -293,6 +298,24 @@ for (const variant of VARIANTS) {
       await expectStructure(page, variant, "القائمة غير موجودة");
       await shot(page, `member-list-not-found-${variant.name}`);
 
+      // An id that can't be one (400) is not found too, asked once, never retried.
+      await open(page, "/reading-list/abc", page.getByRole("heading", { level: 1, name: "القائمة غير موجودة" }));
+      await expect(page.getByRole("button", { name: "إعادة المحاولة" })).toHaveCount(0);
+      expect(state.requests.filter((request) => request === "/api/readinglist/abc")).toHaveLength(1);
+
+      // Someone else's private list (403 ReadingListPrivate): its own state at once, the ways home and to the library,
+      // no retry, asked once.
+      const started = Date.now();
+      await open(page, `/reading-list/${PRIVATE_LIST_ID}`, page.getByRole("heading", { level: 1, name: "هذه القائمة خاصة" }));
+      expect(Date.now() - started, "no retries before it shows").toBeLessThan(4000);
+      await expectStructure(page, variant, "هذه القائمة خاصة");
+      await expect(page.getByText("لا يراها إلا صاحبها.")).toBeVisible();
+      await expect(page.locator("main").getByRole("link", { name: "الصفحة الرئيسية", exact: true })).toHaveAttribute("href", "/");
+      await expect(page.locator("main").getByRole("link", { name: "مكتبتي" })).toHaveAttribute("href", "/library");
+      await expect(page.getByRole("button", { name: "إعادة المحاولة" })).toHaveCount(0);
+      expect(state.requests.filter((request) => request === `/api/readinglist/${PRIVATE_LIST_ID}`)).toHaveLength(1);
+      await shot(page, `member-list-private-${variant.name}`);
+
       state.fail.add("list");
       await open(page, `/reading-list/${OTHER_LIST_ID}`, page.getByRole("alert").filter({ hasText: "تعذّر تحميل القائمة" }));
       await expectStructure(page, variant, "قائمة القراءة");
@@ -300,7 +323,15 @@ for (const variant of VARIANTS) {
       state.fail.delete("list");
       await page.getByRole("button", { name: "إعادة المحاولة" }).click();
       await expect(page.getByRole("heading", { level: 1 })).toHaveText(LISTS[OTHER_LIST_ID].name);
-      expect(guard.errors.filter((error) => !error.includes("503") && !error.includes("404"))).toEqual([]);
+      expect(guard.errors.filter((error) => !/status of (503|404|403|400)/.test(error))).toEqual([]);
+    });
+
+    test("a private list, for a guest: the same state, and the sign-in isn't asked for", async ({ page, baseURL }) => {
+      const { guard } = await prepare(page, baseURL);
+      await open(page, `/reading-list/${PRIVATE_LIST_ID}`, page.getByRole("heading", { level: 1, name: "هذه القائمة خاصة" }));
+      await expectStructure(page, variant, "هذه القائمة خاصة");
+      await shot(page, `member-list-private-guest-${variant.name}`);
+      expect(guard.errors.filter((error) => !error.includes("status of 403"))).toEqual([]);
     });
   });
 }
@@ -360,12 +391,15 @@ test.describe("notifications: where each leads, and the unread dot", () => {
 
       test("refused: the dots come back and the reason is said, with a retry", async ({ page, context, baseURL }) => {
         await signIn(context, baseURL);
-        const { guard, state } = await prepare(page, baseURL, {}, { refuse: new Set(["read", "readAll"]) });
+        // The read's refusal comes 1.5 s later, once the opened list has replaced the notifications: still said.
+        const { guard, state } = await prepare(page, baseURL, {}, { refuse: new Set(["read", "readAll"]), readDelay: 1500 });
         await open(page, "/notifications", notificationLinks(page).first());
         const followed = NOTIFICATION_TYPES.find((entry) => entry.item.type === "ReadingListFollowed").item;
         await page.locator("main a[href]").filter({ hasText: followed.message }).click();
+        await expect(page.getByRole("heading", { level: 1 })).toHaveText(LISTS[LIST_ID].name);
         await expect(page.locator("[data-sonner-toast]").filter({ hasText: "تعذّر تحديد الإشعار كمقروء." })).toBeVisible();
         await expect(bell(page)).toHaveAttribute("aria-label", bellLabel(UNREAD));
+        state.readDelay = 0;
         await page.goBack();
         await expect(page.locator("main a[href]").filter({ hasText: followed.message })).toContainText("غير مقروء");
 
@@ -382,6 +416,27 @@ test.describe("notifications: where each leads, and the unread dot", () => {
         await expect(bell(page)).toHaveAttribute("aria-label", bellLabel(0));
         expect(state.writes.filter((write) => write.endsWith("read-all"))).toHaveLength(2);
         expect(guard.errors.filter((error) => !error.includes("500"))).toEqual([]);
+      });
+
+      test("a notification that arrives before «عرض المزيد» doesn't repeat a row; year-old ones are dated in Arabic", async ({ page, context, baseURL }) => {
+        await signIn(context, baseURL);
+        const arrival = { ...NOTIFICATIONS[6], id: "e0000000-0000-4000-8000-000000000999", message: "سلمى بدأ بمتابعتك", actorDisplayName: "سلمى" };
+        const { guard } = await prepare(page, baseURL, {}, { arrival });
+        await open(page, "/notifications", notificationLinks(page).first());
+        await expect(notificationLinks(page)).toHaveCount(20);
+        const more = page.getByRole("button", { name: "عرض المزيد" });
+        if (await more.isVisible()) await more.click();
+        // Page 2 (by offset) starts with page 1's last again: it is listed once (25 rows, the 25 there were).
+        await expect(notificationLinks(page)).toHaveCount(25);
+        const messages = await notificationLinks(page).allTextContents();
+        expect(new Set(messages).size, "no row twice").toBe(messages.length);
+        // The two oldest (over a year): a date with an Arabic month, no Latin letters.
+        const oldest = page.locator("main section ul > li").last();
+        await expect(oldest.locator("time")).toHaveText(/^\d{1,2}\s[\u0600-\u06FF]+\s\d{4}$/);
+        await expect(oldest).not.toContainText(/[A-Za-z]/);
+        await screenshot(page, `member-notifications-old-dates-${variant.name}`, { locator: page.locator("main section").last(), margin: 8 });
+        // No "two children with the same key" from React, nothing else on the console.
+        expectClean(guard);
       });
 
       test("the gift's message is reported by the gift's id, without opening the notification", async ({ page, context, baseURL }) => {
@@ -432,7 +487,7 @@ test.describe("library and list actions", () => {
         const dialog = page.getByRole("alertdialog", { name: "إزالة من المكتبة؟" });
         await expect(dialog).toBeVisible();
         await expect(dialog).toContainText(`ستُزال «${item.title}» من مكتبتك`);
-        expect((await focused(page)).name).toBe("إلغاء");
+        await expect.poll(focusName(page)).toBe("إلغاء");
         await animationsDone(dialog);
         await screenshot(page, `member-library-remove-confirm-${variant.name}`, { fullPage: false });
         await page.keyboard.press("Escape");
@@ -448,7 +503,76 @@ test.describe("library and list actions", () => {
         await expect(page.getByText("23 رواية")).toBeVisible();
         await expect(libraryRows(page).filter({ hasText: item.title })).toHaveCount(0);
         // Its «⋮» is gone with it: focus is on the list's heading, not lost to the page.
-        await expect.poll(async () => (await focused(page))?.name).toBe("كل الروايات في مكتبتك");
+        await expect.poll(focusName(page)).toBe("كل الروايات في مكتبتك");
+        expectClean(guard);
+      });
+
+      test("new-chapter notifications: turned off and on from the «⋮», at once; a refusal flips back and says why", async ({ page, context, baseURL }) => {
+        await signIn(context, baseURL);
+        const { guard, state } = await prepare(page, baseURL);
+        await open(page, "/library", libraryRows(page).first());
+        const item = LIBRARY[0];
+        const row = libraryRows(page).first();
+        const trigger = row.getByRole("button", { name: `خيارات «${item.title}»` });
+        const muted = row.getByRole("img", { name: "إشعارات الفصول الجديدة متوقفة" });
+        await expect(muted).toHaveCount(0);
+
+        // Off: the crossed bell shows at once, the PATCH says false, and a toast says what it means.
+        await trigger.click();
+        await page.getByRole("menuitem", { name: "إيقاف إشعارات الفصول الجديدة" }).click();
+        await expect(muted).toBeVisible();
+        await expect(page.locator("[data-sonner-toast]").filter({ hasText: `لن تصلك إشعارات فصول «${item.title}» الجديدة` })).toBeVisible();
+        expect(state.writes).toEqual([`PATCH /api/library/novel/${item.novelId} {"notifyNewChapters":false}`]);
+        await screenshot(page, `member-library-muted-${variant.name}`, { fullPage: false });
+
+        // The «⋮» now offers to turn them back on.
+        await trigger.click();
+        const unmute = page.getByRole("menuitem", { name: "تشغيل إشعارات الفصول الجديدة" });
+        await expect(unmute).toBeVisible();
+        await animationsDone(page.getByRole("menu", { name: `خيارات «${item.title}»` }));
+        await screenshot(page, `member-library-unmute-menu-${variant.name}`, { fullPage: false });
+
+        // Refused (500): the bell flips back to muted, and the toast says what failed, with a retry.
+        state.refuse.add("notify");
+        await unmute.click();
+        const failed = page.locator("[data-sonner-toast]").filter({ hasText: "تعذّر تشغيل إشعارات الفصول الجديدة. حاول مرة أخرى." });
+        await expect(failed).toBeVisible();
+        await expect(muted).toBeVisible();
+        await screenshot(page, `member-library-unmute-refused-${variant.name}`, { fullPage: false });
+        state.refuse.delete("notify");
+        await failed.getByRole("button", { name: "إعادة المحاولة" }).click();
+        await expect(muted).toHaveCount(0);
+        await expect(page.locator("[data-sonner-toast]").filter({ hasText: `ستصلك إشعارات فصول «${item.title}» الجديدة` })).toBeVisible();
+        expect(state.writes.slice(1)).toEqual([
+          `PATCH /api/library/novel/${item.novelId} {"notifyNewChapters":true}`,
+          `PATCH /api/library/novel/${item.novelId} {"notifyNewChapters":true}`,
+        ]);
+
+        // Not in her library any more (404 NotInLibrary): the API's reason, and no retry.
+        state.refuse.add("notInLibrary");
+        await trigger.click();
+        await page.getByRole("menuitem", { name: "إيقاف إشعارات الفصول الجديدة" }).click();
+        const gone = page.locator("[data-sonner-toast]").filter({ hasText: "هذه الرواية ليست في مكتبتك." });
+        await expect(gone).toBeVisible();
+        await expect(gone.getByRole("button", { name: "إعادة المحاولة" })).toHaveCount(0);
+        expect(guard.errors.filter((error) => !/status of (500|404)/.test(error))).toEqual([]);
+        expect(guard.network.unmocked).toEqual([]);
+      });
+
+      test("the last novel removed: the empty state, with focus on its heading; a year-old read is dated in Arabic", async ({ page, context, baseURL }) => {
+        await signIn(context, baseURL);
+        const { guard } = await prepare(page, baseURL, {}, { library: [LIBRARY[23]] });
+        const item = LIBRARY[23];
+        await open(page, "/library", libraryRows(page).first());
+        const facts = libraryRows(page).first();
+        await expect(facts).toContainText(/آخر قراءة \d{1,2}\s[\u0600-\u06FF]+\s\d{4}/);
+        await expect(facts).not.toContainText(/[A-Za-z]/);
+        await screenshot(page, `member-library-old-date-${variant.name}`, { locator: facts, margin: 8 });
+        await facts.getByRole("button", { name: `خيارات «${item.title}»` }).click();
+        await page.getByRole("menuitem", { name: "إزالة من المكتبة" }).click();
+        await page.getByRole("alertdialog", { name: "إزالة من المكتبة؟" }).getByRole("button", { name: "إزالة" }).click();
+        await expect(page.getByRole("heading", { level: 2, name: "لم تبدأ بقراءة أي رواية بعد" })).toBeVisible();
+        await expect.poll(focusName(page)).toBe("لم تبدأ بقراءة أي رواية بعد");
         expectClean(guard);
       });
 
@@ -500,7 +624,7 @@ test.describe("library and list actions", () => {
         const patches = state.writes.filter((write) => write.startsWith("PATCH"));
         expect(patches).toHaveLength(2);
         expect(JSON.parse(patches[1].slice(patches[1].indexOf("{")))).toEqual({ name: "روايات لا تُنسى", isPublic: "false" });
-        expect((await focused(page))?.name).toBe("تعديل القائمة");
+        await expect.poll(focusName(page)).toBe("تعديل القائمة");
 
         // Remove a novel (confirmed).
         const novel = LISTS[LIST_ID].novels[2];
@@ -511,7 +635,7 @@ test.describe("library and list actions", () => {
         await expect(confirm).toBeHidden();
         await expect(page.locator("[data-sonner-toast]").filter({ hasText: "أُزيلت الرواية من القائمة" })).toBeVisible();
         await expect(page.getByRole("link", { name: new RegExp(novel.title) })).toHaveCount(0);
-        await expect.poll(async () => (await focused(page))?.name).toBe("الروايات في هذه القائمة");
+        await expect.poll(focusName(page)).toBe("الروايات في هذه القائمة");
         expect(state.writes.at(-1)).toBe(`DELETE /api/readinglist/${LIST_ID}/novels/${novel.novelId}`);
 
         // Delete the list (confirmed): back to her profile.
@@ -547,7 +671,17 @@ test.describe("library and list actions", () => {
         await page.getByRole("button", { name: "متابعة القائمة" }).click();
         await expect(page.locator("[data-sonner-toast]").filter({ hasText: "تعذّرت متابعة القائمة. حاول مرة أخرى." })).toBeVisible();
         await expect(page.getByRole("button", { name: "متابعة القائمة" })).toBeVisible();
-        expect(guard.errors.filter((error) => !error.includes("500"))).toEqual([]);
+        // The follow goes through but the list's refetch after it fails: the list on screen stays (never the error).
+        state.refuse.delete("follow");
+        state.fail.add("list");
+        await page.getByRole("button", { name: "متابعة القائمة" }).click();
+        await expect.poll(() => state.writes.filter((write) => write.endsWith("/follow"))).toHaveLength(3);
+        await page.waitForLoadState("networkidle");
+        await expect(page.getByRole("heading", { level: 1 })).toHaveText(LISTS[OTHER_LIST_ID].name);
+        await expect(page.getByRole("list", { name: `روايات قائمة «${LISTS[OTHER_LIST_ID].name}»` }).getByRole("listitem")).toHaveCount(3);
+        await expect(page.getByText("تعذّر تحميل القائمة")).toHaveCount(0);
+        expect(state.requests.filter((request) => request === `/api/readinglist/${OTHER_LIST_ID}`).length).toBeGreaterThan(3);
+        expect(guard.errors.filter((error) => !/status of (500|503)/.test(error))).toEqual([]);
       });
     });
   }
@@ -569,30 +703,30 @@ test.describe("keyboard (1440)", () => {
     await page.keyboard.press("Enter");
     const menu = page.getByRole("menu", { name: `خيارات «${item.title}»` });
     await expect(menu).toBeVisible();
-    expect((await focused(page)).name).toBe("أكمل القراءة");
+    await expect.poll(focusName(page)).toBe("أكمل القراءة");
     await page.keyboard.press("ArrowDown");
-    expect((await focused(page)).name).toBe("صفحة الرواية");
+    await expect.poll(focusName(page)).toBe("صفحة الرواية");
     await page.keyboard.press("End");
-    expect((await focused(page)).name).toBe("إزالة من المكتبة");
+    await expect.poll(focusName(page)).toBe("إزالة من المكتبة");
     await page.keyboard.press("ArrowDown");
-    expect((await focused(page)).name).toBe("أكمل القراءة");
+    await expect.poll(focusName(page)).toBe("أكمل القراءة");
     await page.keyboard.press("Escape");
     await expect(menu).toBeHidden();
-    expect((await focused(page)).name).toBe(`خيارات «${item.title}»`);
+    await expect.poll(focusName(page)).toBe(`خيارات «${item.title}»`);
     // The confirm: focus on «إلغاء», Escape closes it and focus is back on the «⋮».
     await page.keyboard.press("ArrowUp");
-    expect((await focused(page)).name).toBe("إزالة من المكتبة");
+    await expect.poll(focusName(page)).toBe("إزالة من المكتبة");
     await page.keyboard.press("Enter");
     const dialog = page.getByRole("alertdialog", { name: "إزالة من المكتبة؟" });
     await expect(dialog).toBeVisible();
-    expect((await focused(page)).name).toBe("إلغاء");
+    await expect.poll(focusName(page)).toBe("إلغاء");
     await page.keyboard.press("Tab");
-    expect((await focused(page)).name).toBe("إزالة");
+    await expect.poll(focusName(page)).toBe("إزالة");
     await page.keyboard.press("Tab");
-    expect((await focused(page)).inDialog).toBe(true);
+    await expect.poll(focusInDialog(page)).toBe(true);
     await page.keyboard.press("Escape");
     await expect(dialog).toBeHidden();
-    expect((await focused(page)).name).toBe(`خيارات «${item.title}»`);
+    await expect.poll(focusName(page)).toBe(`خيارات «${item.title}»`);
     expectClean(guard);
   });
 
@@ -604,12 +738,12 @@ test.describe("keyboard (1440)", () => {
     await markAll.focus();
     await page.keyboard.press("Tab");
     const first = NOTIFICATION_TYPES[0];
-    expect((await focused(page)).name).toContain(first.item.message);
+    await expect.poll(focusName(page)).toContain(first.item.message);
     // The row shows the focus ring (the link's ::before, around the row).
     const ring = await page.evaluate(() => getComputedStyle(document.activeElement, "::before").outlineStyle);
     expect(ring).toBe("solid");
     await page.keyboard.press("Tab");
-    expect((await focused(page)).name).toContain(NOTIFICATION_TYPES[1].item.message);
+    await expect.poll(focusName(page)).toContain(NOTIFICATION_TYPES[1].item.message);
     // Enter on a row opens it and marks it read (the followed list: a page with fixtures).
     const followed = NOTIFICATION_TYPES.find((entry) => entry.item.type === "ReadingListFollowed").item;
     await page.locator("main a[href]").filter({ hasText: followed.message }).focus();
@@ -629,11 +763,11 @@ test.describe("keyboard (1440)", () => {
     await expect(sheet.getByRole("textbox", { name: "اسم القائمة" })).toBeFocused();
     for (let i = 0; i < 8; i += 1) {
       await page.keyboard.press("Tab");
-      expect((await focused(page)).inDialog, "Tab stays in the sheet").toBe(true);
+      await expect.poll(focusInDialog(page), "Tab stays in the sheet").toBe(true);
     }
     await page.keyboard.press("Escape");
     await expect(sheet).toBeHidden();
-    expect((await focused(page)).name).toBe("تعديل القائمة");
+    await expect.poll(focusName(page)).toBe("تعديل القائمة");
     expectClean(guard);
   });
 });

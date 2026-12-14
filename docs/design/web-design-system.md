@@ -814,8 +814,8 @@ The Tailwind default breakpoints are kept.
 | Class | Max width | Use |
 |---|---|---|
 | `max-w-page` | 1200 | Header, footer, home, discover, genre, profile, studio dashboard |
-| `max-w-content` | 960 | Novel page body, settings, studio forms, notifications, library |
-| `max-w-text` | 720 | Legal, help article, about copy |
+| `max-w-content` | 960 | Novel page body, settings, studio forms, library, reading lists |
+| `max-w-text` | 720 | Legal, help article, about copy, notifications, leaderboard |
 | `max-w-reader` | 680 | Chapter text, chapter editor text |
 | `max-w-form` | 440 | Login, register, password, delete-account form |
 
@@ -1616,8 +1616,13 @@ full-screen spinner. `PageErrorBoundary` wraps the `<Outlet>`, keyed by pathname
 - Then sections with `gap-7 lg:gap-10`.
 - The footer sits `mt-16` from the content.
 
-**Content page** (novel, settings, notifications): the same shell with `max-w-content`. Desktop pages may use a
+**Content page** (novel, settings, library, reading lists): the same shell with `max-w-content`. Desktop pages may use a
 two-column grid inside it, for example the novel page `lg:grid-cols-[280px_1fr] gap-10`.
+
+**Notifications** use `max-w-text` (Phase 3A): its rows are one sentence long, and at 960 the unread dot at the row's
+end sits far from the words it marks. The h1 and «تحديد الكل كمقروء» share one row at every width (the app's bar), so
+the list starts higher. A list of one-line rows (notifications, the leaderboard) takes the text width; a list of novel
+rows with covers and progress (library, reading lists) takes the content width.
 
 **Text page** (legal, help article, about): `max-w-text`.
 

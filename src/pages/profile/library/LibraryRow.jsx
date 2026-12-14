@@ -16,7 +16,7 @@ import { continueHref, percentOf } from "./library-items";
  * accent dot; the server's count), her progress (the accent bar and the percentage), and the chapter she is on with when
  * she read it. A crossed bell marks a novel whose new chapters don't notify her. The «⋮» sits outside the link.
  */
-const LibraryRow = ({ item, onAddToList, onRemove }) => {
+const LibraryRow = ({ item, onAddToList, onToggleNotifications, onRemove }) => {
   const { t } = useTranslation();
   const percent = percentOf(item);
   const newChapters = Number(item.newChaptersCount) || 0;
@@ -60,7 +60,7 @@ const LibraryRow = ({ item, onAddToList, onRemove }) => {
         </span>
       </Anchor>
       <div className="shrink-0 pt-2">
-        <LibraryActions item={item} onAddToList={onAddToList} onRemove={onRemove} />
+        <LibraryActions item={item} onAddToList={onAddToList} onToggleNotifications={onToggleNotifications} onRemove={onRemove} />
       </div>
     </div>
   );
