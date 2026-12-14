@@ -65,8 +65,13 @@ const TopicCard = ({ topic }) => {
  */
 const HelpCenterPage = () => {
   const { t } = useTranslation();
-  const [params] = useSearchParams();
-  const [query, setQuery] = useState(() => params.get("q") ?? "");
+  const [params, setParams] = useSearchParams();
+  const [query, setQueryState] = useState(() => params.get("q") ?? "");
+  // The query is mirrored in ?q=, so a reload (a chunk that failed after a deploy) keeps what the visitor typed.
+  const setQuery = (next) => {
+    setQueryState(next);
+    setParams(next ? { q: next } : {}, { replace: true });
+  };
   const [texts, setTexts] = useState(null);
   const input = useRef(null);
   const searching = searchTerms(query).length > 0;

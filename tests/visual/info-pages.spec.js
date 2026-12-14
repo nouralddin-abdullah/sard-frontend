@@ -282,7 +282,8 @@ test.describe("help centre", () => {
     // Enter doesn't leave the page.
     await field.fill("المحفظة");
     await field.press("Enter");
-    await expect(page).toHaveURL(/\/help$/);
+    // Enter doesn't leave the page; the query is mirrored in ?q= so a reload keeps it.
+    await expect(page).toHaveURL(/\/help\?q=/);
     await expect(results.locator("a")).toHaveCount(2);
     expectClean(guard);
   });

@@ -22,6 +22,13 @@ const useCurrentSection = (sections) => {
         const heading = document.getElementById(section.id);
         if (heading && heading.getBoundingClientRect().top <= READING_LINE) found = section.id;
       }
+      // At the end of the page the last headings can't reach the reading line: the last section is the one being read
+      // (or the one the address names, after a jump to it).
+      const root = document.documentElement;
+      if (sections.length && window.scrollY + window.innerHeight >= root.scrollHeight - 2) {
+        const named = decodeURIComponent(window.location.hash.slice(1));
+        found = sections.some((section) => section.id === named) ? named : sections[sections.length - 1].id;
+      }
       setCurrent(found);
     };
     const schedule = () => {
@@ -79,7 +86,7 @@ const TableOfContents = ({ sections, variant = "aside", className }) => {
                   onClick={() => {
                     if (details.current) details.current.open = false;
                   }}
-                  className="relative flex min-h-11 items-center px-4 py-2 text-body-md text-on-surface-variant state-layer hover:text-on-surface"
+                  className="relative flex min-h-12 items-center px-4 py-2 text-body-md text-on-surface-variant state-layer hover:text-on-surface"
                 >
                   {section.title}
                 </a>
@@ -111,6 +118,7 @@ const TableOfContents = ({ sections, variant = "aside", className }) => {
               <a
                 href={`#${section.id}`}
                 aria-current={here ? "location" : undefined}
+                ref={here ? (link) => link?.scrollIntoView?.({ block: "nearest", inline: "nearest" }) : undefined}
                 className={cx(
                   "relative flex min-h-10 items-center rounded-badge py-2 ps-4 pe-2 text-body-md state-layer",
                   "before:absolute before:inset-y-2.5 before:start-0 before:w-[3px] before:rounded-full",

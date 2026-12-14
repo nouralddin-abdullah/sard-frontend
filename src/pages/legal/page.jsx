@@ -1,3 +1,4 @@
+import { cx } from "../../utils/cx";
 import { useMemo } from "react";
 import PageMeta from "../../components/common/PageMeta";
 import Container from "../../ui/Container";
@@ -32,7 +33,7 @@ const LegalPage = ({ pageKey }) => {
         <aside className="hidden lg:block">
           <TableOfContents sections={sections} />
         </aside>
-        <article className={PROSE_CLASS}>
+        <article className={cx(PROSE_CLASS, "mx-auto w-full max-w-text lg:mx-0")}>
           <ProseMarkdown>{head}</ProseMarkdown>
           <TableOfContents sections={sections} variant="disclosure" className="lg:hidden" />
           <ProseMarkdown>{body}</ProseMarkdown>
