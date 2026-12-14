@@ -58,6 +58,9 @@ import {
   chapterTexts,
   chapterDescription,
   isThinChapter,
+  chapterPageTitle,
+  chapterJsonLd,
+  breadcrumbListJsonLd,
 } from '../src/utils/seo.js';
 
 // Search engines, Search Console's live test, link-preview bots, and the AI search and answer engines that cite and
@@ -1173,19 +1176,16 @@ async function renderChapter(slug, chapterId, requestUrl, env, ctx) {
     ? `<p>${escapeHtml(chapter.lockMessage || 'هذا الفصل متاح للمشتركين.')}</p>`
     : paragraphs.map((p) => `<p>${escapeHtml(p)}</p>`).join('\n    ');
 
-  const jsonLd = {
-    '@context': 'https://schema.org',
-    '@type': 'Chapter',
-    name: chapter.title,
+  // The same Chapter the reader page gives people (src/utils/seo.js, shared with the app).
+  const jsonLd = chapterJsonLd({
+    chapter,
+    novel,
     url,
-    position: position >= 0 ? position + 1 : undefined,
-    inLanguage: 'ar',
-    author: { '@type': 'Person', name: author, url: authorPath ? `${SITE}${authorPath}` : undefined },
-    isPartOf: { '@type': 'Book', name: novel.title, url: novelUrl },
-    isAccessibleForFree: !chapter.isLocked,
-    datePublished: published ?? undefined,
-    dateModified: modified ?? undefined,
-  };
+    novelUrl,
+    position: position >= 0 ? position + 1 : null,
+    published,
+    modified,
+  });
 
   // Every paragraph kind a reader sees (src/utils/seo.js chapterTexts), for the description and the thin-page rule.
   const texts = chapterTexts(chapter.paragraphs);
@@ -1204,7 +1204,7 @@ async function renderChapter(slug, chapterId, requestUrl, env, ctx) {
   ].filter(Boolean).join(' | ');
 
   return html({
-    title: `${chapter.title} - ${novel.title} | سرد`,
+    title: chapterPageTitle({ chapter, novel }),
     description,
     url,
     canonical: keptChapter ? `${SITE}${novelPath(duplicate.kept.slug)}/chapter/${keptChapter}` : undefined,
@@ -1513,17 +1513,9 @@ function notFound() {
   });
 }
 
+/** The page's trail as a BreadcrumbList (src/utils/seo.js, shared with the app's reader page). */
 function breadcrumbs(items) {
-  return {
-    '@context': 'https://schema.org',
-    '@type': 'BreadcrumbList',
-    itemListElement: [{ name: SITE_NAME, url: `${SITE}/` }, ...items].map((item, i) => ({
-      '@type': 'ListItem',
-      position: i + 1,
-      name: item.name,
-      item: item.url,
-    })),
-  };
+  return breadcrumbListJsonLd(items);
 }
 
 function novelPath(slug) {

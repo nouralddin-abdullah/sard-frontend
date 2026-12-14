@@ -1,4 +1,4 @@
-/* global __SARD_SHELL_CHUNKS__, __SARD_HOME_CHUNKS__ */
+/* global __SARD_SHELL_CHUNKS__, __SARD_HOME_CHUNKS__, __SARD_READER_CHUNKS__, __SARD_READER_STYLES__, __SARD_READER_FONTS__ */
 import { featuredDay } from "../pages/home/home-composition.js";
 import { startEarly } from "./early.js";
 
@@ -10,6 +10,7 @@ try {
     doc: document,
     shellChunks: __SARD_SHELL_CHUNKS__,
     homeChunks: __SARD_HOME_CHUNKS__,
+    reader: { chunks: __SARD_READER_CHUNKS__, styles: __SARD_READER_STYLES__, fonts: __SARD_READER_FONTS__ },
     day: featuredDay(),
   });
 } catch {

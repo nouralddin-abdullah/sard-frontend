@@ -61,6 +61,10 @@ const MIGRATED = [
   "src/pages/not-found/**",
   "src/components/common/NotFoundPage.jsx",
   "src/pages/android/**",
+  // Phase 1C: the chapter reader (its parts, settings, chapter list and comments; CommentItem is under src/ui) and its
+  // early requests.
+  "src/pages/novel/reader/**",
+  "src/utils/chapter-early.js",
 ];
 
 /** Where italic is part of the content (the chapter reader and editor, §6). None migrated yet. */
