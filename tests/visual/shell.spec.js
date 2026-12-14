@@ -38,15 +38,15 @@ const LAYOUT = {
 
 // The pages the phase is checked on (the lead's list): the layout each uses, whether it needs a member, and whether a
 // later phase has moved it onto the tokens (`migrated`: it follows the theme instead of staying dark; the home since 1A,
-// the novel page since 1B).
+// the novel page since 1B, /android and /privacy since 6A).
 const PAGES = [
   { name: "home", path: "/", layout: "standard", migrated: true },
   { name: "novel", path: `/novel/${encodeURIComponent(NOVEL_SLUG)}`, layout: "standard", migrated: true },
   { name: "chapter", path: `/novel/${encodeURIComponent(NOVEL_SLUG)}/chapter/${CHAPTER_ID}`, layout: "reader" },
   { name: "login", path: "/login", layout: "auth" },
   { name: "dashboard", path: "/dashboard/works", layout: "studio", member: true },
-  { name: "android", path: "/android", layout: "standard" },
-  { name: "privacy", path: "/privacy", layout: "standard" },
+  { name: "android", path: "/android", layout: "standard", migrated: true },
+  { name: "privacy", path: "/privacy", layout: "standard", migrated: true },
 ];
 
 // /__shell (dev only): a page on the tokens in each shell, so the shell itself is seen in light and dark.
@@ -549,9 +549,10 @@ test.describe("keyboard on a desktop", () => {
     expect((await skip.boundingBox()).y).toBeGreaterThanOrEqual(0);
     await page.keyboard.press("Enter");
     await expect(page.locator("main#main")).toBeFocused();
-    // The next stop is the page's first link, past the whole header.
+    // The next stop is the page's first link, past the whole header (since Phase 6A the page's table of contents, in
+    // its start column, comes before the text).
     await page.keyboard.press("Tab");
-    expect(await page.evaluate(() => Boolean(document.activeElement.closest("main article")))).toBe(true);
+    expect(await page.evaluate(() => Boolean(document.activeElement.closest("main aside, main article")))).toBe(true);
     expectClean(guard);
   });
 

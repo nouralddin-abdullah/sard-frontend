@@ -53,6 +53,14 @@ const MIGRATED = [
   "src/pages/authorsbenefits/**",
   "src/pages/earnings/**",
   "src/pages/writers/**",
+  // Phase 6A (information pages): the legal pages, the help centre and its articles, the not-found page, /android, and
+  // the text-page pieces they share.
+  "src/pages/legal/**",
+  "src/pages/help/**",
+  "src/pages/info/**",
+  "src/pages/not-found/**",
+  "src/components/common/NotFoundPage.jsx",
+  "src/pages/android/**",
 ];
 
 /** Where italic is part of the content (the chapter reader and editor, §6). None migrated yet. */

@@ -82,6 +82,23 @@ export const ANDROID_BETA_PAGE = {
     cta: "حمّل التطبيق من Google Play",
   },
 
+  // For iPhone visitors, who land here from search (about 220 in the 28 days to 2026-12-13, docs/reports in sard-app):
+  // the app is Android-only, so the honest way is the website, added to the home screen. Not the owner's text: written
+  // in Phase 6A from the weekly report's recommendation. It promises no iPhone app and no date. The steps name Safari's
+  // own Arabic labels. (The crawler page doesn't show this section yet.)
+  iphone: {
+    id: "iphone",
+    heading: "تستخدم آيفون؟",
+    heroLink: "تستخدم آيفون؟ اقرأ على الموقع",
+    text: "تطبيق سرد متاح لأندرويد فقط حاليًا. على الآيفون تقرأ في موقع سرد نفسه، بحسابك ومكتبتك وقوائم قراءتك، ويمكنك إضافته إلى الشاشة الرئيسية ليفتح بلمسة كأي تطبيق.",
+    steps: [
+      { key: "open", text: "افتح www.sardnovels.com في Safari." },
+      { key: "share", text: "اضغط زر المشاركة، وقد تجده داخل زر «المزيد» (•••)." },
+      { key: "add", text: "اختر «إضافة إلى الشاشة الرئيسية»، ثم «إضافة»." },
+    ],
+    cta: "ابدأ القراءة على الموقع",
+  },
+
   faq: {
     heading: "أسئلة شائعة",
     // owner

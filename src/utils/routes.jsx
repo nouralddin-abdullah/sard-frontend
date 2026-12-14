@@ -178,19 +178,16 @@ const routes = [
   {
     url: "/privacy",
     layout: "standard",
-    legacy: true,
     component: <LegalPage pageKey="privacy" />,
   },
   {
     url: "/terms",
     layout: "standard",
-    legacy: true,
     component: <LegalPage pageKey="terms" />,
   },
   {
     url: "/guidelines",
     layout: "standard",
-    legacy: true,
     component: <LegalPage pageKey="guidelines" />,
   },
   // Join the Android beta (closed testing on Google Play). The site banner links here; the SEO worker serves the same
@@ -198,7 +195,6 @@ const routes = [
   {
     url: "/android",
     layout: "standard",
-    legacy: true,
     component: <AndroidBetaPage />,
   },
   {
@@ -291,13 +287,11 @@ const routes = [
   {
     url: "/help",
     layout: "standard",
-    legacy: true,
     component: <HelpCenterPage />,
   },
   {
     url: "/help/article/:articleId",
     layout: "standard",
-    legacy: true,
     component: <HelpArticlePage />,
   },
   {
@@ -341,7 +335,6 @@ const routes = [
   {
     url: "*",
     layout: "standard",
-    legacy: true,
     component: <GlobalNotFoundPage />,
   },
 ];

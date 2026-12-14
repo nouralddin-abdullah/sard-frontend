@@ -105,7 +105,8 @@ const banner = (page) => page.getByRole("complementary", { name: "تطبيق س�
 
 // Above 0, the page scrolls sideways. Pages on the design tokens keep a scrollbar gutter (theme.css), which headless
 // Chromium leaves empty, so their content is narrower than the viewport and this is negative: still no sideways scroll
-// (the home is one of them since Phase 1A), hence the checks below are "at most 0".
+// (the home is one of them since Phase 1A; /android and the legal pages since Phase 6A), hence the checks below are
+// "at most 0".
 const sidewaysOverflow = (page) =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
@@ -402,7 +403,7 @@ for (const width of [320, 390, 1440]) {
           ? page.getByRole("heading", { level: 1, name: /اكتشف عالماً من/ })
           : page.locator("main").first();
         await expect(ready).toBeVisible();
-        expect(await sidewaysOverflow(page), `${path} scrolls sideways`).toBe(0);
+        expect(await sidewaysOverflow(page), `${path} scrolls sideways`).toBeLessThanOrEqual(0);
       }
 
       await page.goto("/android");

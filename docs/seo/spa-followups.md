@@ -24,6 +24,9 @@ and only the app's `noindex` keeps it out of the index.
 
 Already right: the global not-found page, genre not found, wiki entry error, help article not found, unknown profiles.
 
+**Done for the help centre in Phase 6A:** `/help` and `/help/article/:id` say `noindex, follow` (the SEO meta golden was
+updated on purpose for these two routes); the leaderboard did in 2A.
+
 ### 1b. A real 404 status for unknown paths (needs the build)
 
 Pages serves `index.html` with 200 for any path it has no file for, because the project has no `404.html` (Pages then
@@ -44,6 +47,10 @@ rewrite for each, and run the crawl compare plus a browser pass over every route
 under a wildcard route (`/novel/x/foo`) stay 200 for people; crawlers on `/novel/*` get the worker's answer.
 
 The longer-term fix is server rendering (the SSR plan in the `sard` skill's roadmap).
+
+Phase 6A (the not-found page) changed only the view: the new design, `noindex` as before, search, home, Discover and
+popular links. The three steps above are build and Pages configuration and must ship together (a `404.html` without the
+rewrites would answer 404 for every app route), so they were left for their own change.
 
 ## 2. Titles, descriptions and structured data that differ between the app and the crawler HTML
 

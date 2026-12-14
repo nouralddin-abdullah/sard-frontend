@@ -1086,5 +1086,63 @@
       "title": "تعذّر تحميل الرواية",
       "message": "تحقّق من اتصالك ثم أعد المحاولة."
     }
+  },
+  "info": {
+    "toc": {
+      "title": "المحتويات",
+      "label": "محتويات الصفحة",
+      "count_zero": "لا أقسام",
+      "count_one": "قسم واحد",
+      "count_two": "قسمان",
+      "count_few": "{{count}} أقسام",
+      "count_many": "{{count}} قسمًا",
+      "count_other": "{{count}} قسم"
+    },
+    "table": "جدول يمكن تمريره أفقيًا",
+    "help": {
+      "label": "مركز المساعدة",
+      "title": "تحتاج مساعدة؟",
+      "titleLine2": "نحن هنا من أجلك.",
+      "lead": "من إعدادات الحساب إلى أدوات الكتابة، اعثر على المساعدة لكل ما يتعلق بـ سرد",
+      "searchPlaceholder": "ابحث عن مقالات المساعدة...",
+      "searchLabel": "ابحث في مقالات المساعدة",
+      "popular": "بحث شائع:",
+      "resultsTitle": "نتائج البحث عن \"{{query}}\"",
+      "resultCount_zero": "لا نتائج",
+      "resultCount_one": "نتيجة واحدة",
+      "resultCount_two": "نتيجتان",
+      "resultCount_few": "{{count}} نتائج",
+      "resultCount_many": "{{count}} نتيجة",
+      "resultCount_other": "{{count}} نتيجة",
+      "noResults": "لم نعثر على أي نتائج",
+      "noResultsHint": "جرب البحث بمصطلحات مختلفة أو تصفح الفئات أدناه",
+      "clear": "مسح البحث",
+      "articleCount_zero": "لا مقالات",
+      "articleCount_one": "مقال واحد",
+      "articleCount_two": "مقالان",
+      "articleCount_few": "{{count}} مقالات",
+      "articleCount_many": "{{count}} مقالًا",
+      "articleCount_other": "{{count}} مقال",
+      "contact": {
+        "title": "لم تجد ما تبحث عنه؟",
+        "text": "فريقنا جاهز للإجابة على جميع استفساراتك. لا تتردد في التواصل معنا!",
+        "button": "تواصل مع فريق الدعم"
+      }
+    },
+    "article": {
+      "notFound": "المقال غير موجود",
+      "notFoundText": "عذراً، لم نتمكن من العثور على هذا المقال",
+      "loadFailed": "حدث خطأ في تحميل المقال",
+      "back": "العودة إلى مركز المساعدة",
+      "related": "مقالات ذات صلة"
+    },
+    "notFound": {
+      "title": "الصفحة غير موجودة",
+      "message": "عذراً، الصفحة التي تبحث عنها غير موجودة أو تم نقلها أو حذفها.",
+      "home": "الصفحة الرئيسية",
+      "discover": "اكتشف الروايات",
+      "back": "العودة للخلف",
+      "links": "روابط مفيدة"
+    }
   }
 }
