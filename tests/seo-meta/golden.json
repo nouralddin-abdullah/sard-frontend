@@ -1,6 +1,6 @@
 {
   "_about": "Head tags of each route in tests/seo-meta/harness.js as react-helmet-async leaves them, with the API mocked by tests/seo-meta/fixtures. Compared by tests/seo-meta.build.spec.js; rewritten only by UPDATE_SEO_GOLDEN=1.",
-  "_capturedFrom": "commit 1bdbad0 (the design docs commit, before the redesign changed any page), vite build + vite preview; then genre, genre-page-2 from the working tree of claude/beautiful-goodall-m3r4zp (SEO batch 2026-12-13: genre titles and descriptions from src/content/genre-pages.js); then authorsbenefits, earnings from Phase 6B writer pages (working tree)",
+  "_capturedFrom": "commit 1bdbad0 (the design docs commit, before the redesign changed any page), vite build + vite preview; then genre, genre-page-2 from the working tree of claude/beautiful-goodall-m3r4zp (SEO batch 2026-12-13: genre titles and descriptions from src/content/genre-pages.js); then authorsbenefits, earnings from Phase 6B writer pages (working tree); then authorsbenefits, earnings from the working tree",
   "about": {
     "canonical": "https://www.sardnovels.com/about",
     "description": "سرد منصة عربية لقراءة الروايات وكتابتها: روايات أصلية يكتبها كتّاب عرب في الفانتازيا والرومانسية والغموض والأكشن والخيال العلمي، تُنشر فصلاً بعد فصل.",
@@ -75,7 +75,7 @@
   },
   "authorsbenefits": {
     "canonical": "https://www.sardnovels.com/authorsbenefits",
-    "description": "منصة عربية لكتابة الروايات ونشرها فصلًا بفصل: قرّاء على الموقع والتطبيق، وتعليقات على كل فقرة، وأرباح من الهدايا والوصول المبكر، وروايتك ملكك. انضم لأكثر من 400,000 كاتب عربي.",
+    "description": "اكتب روايتك وانشرها فصلًا بفصل على سرد: قرّاء على الموقع والتطبيق، وتعليقات على كل فقرة، وأرباح من الهدايا والوصول المبكر. انضم لأكثر من 400,000 كاتب عربي.",
     "h1": {
       "logo": [],
       "page": [
@@ -151,7 +151,7 @@
       }
     ],
     "og": {
-      "og:description": "منصة عربية لكتابة الروايات ونشرها فصلًا بفصل: قرّاء على الموقع والتطبيق، وتعليقات على كل فقرة، وأرباح من الهدايا والوصول المبكر، وروايتك ملكك. انضم لأكثر من 400,000 كاتب عربي.",
+      "og:description": "اكتب روايتك وانشرها فصلًا بفصل على سرد: قرّاء على الموقع والتطبيق، وتعليقات على كل فقرة، وأرباح من الهدايا والوصول المبكر. انضم لأكثر من 400,000 كاتب عربي.",
       "og:image": "https://www.sardnovels.com/og-default.jpg",
       "og:locale": "ar_AR",
       "og:site_name": "سرد",
@@ -165,7 +165,7 @@
     "title": "مميزات الكتّاب في سرد: اكتب روايتك وانشرها واربح من قرّائك",
     "twitter": {
       "twitter:card": "summary_large_image",
-      "twitter:description": "منصة عربية لكتابة الروايات ونشرها فصلًا بفصل: قرّاء على الموقع والتطبيق، وتعليقات على كل فقرة، وأرباح من الهدايا والوصول المبكر، وروايتك ملكك. انضم لأكثر من 400,000 كاتب عربي.",
+      "twitter:description": "اكتب روايتك وانشرها فصلًا بفصل على سرد: قرّاء على الموقع والتطبيق، وتعليقات على كل فقرة، وأرباح من الهدايا والوصول المبكر. انضم لأكثر من 400,000 كاتب عربي.",
       "twitter:image": "https://www.sardnovels.com/og-default.jpg",
       "twitter:title": "مميزات الكتّاب في سرد: اكتب روايتك وانشرها واربح من قرّائك"
     }
@@ -408,7 +408,7 @@
   },
   "earnings": {
     "canonical": "https://www.sardnovels.com/earnings",
-    "description": "حوّل كلماتك إلى مصدر دخل: هدايا القرّاء واشتراكاتهم في الوصول المبكر تصلك كاملة بالنقاط، وتسحبها بعد 30 يومًا عبر فودافون كاش أو إنستاباي أو باي بال، ابتداءً من 1000 نقطة.",
+    "description": "حوّل كلماتك إلى مصدر دخل: هدايا القرّاء واشتراكاتهم في الوصول المبكر تصلك كاملة، وتسحب أرباحك بفودافون كاش أو إنستاباي أو باي بال ابتداءً من 1000 نقطة.",
     "h1": {
       "logo": [],
       "page": [
@@ -452,7 +452,7 @@
             "@type": "Question",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "لأن عملية الشراء التي جاءت منها النقاط قد تُسترد خلال هذه المدة، وعندها تُلغى الأرباح المعلّقة التي جاءت منها. بعد 30 يومًا من كسبها تصبح قابلة للسحب."
+              "text": "لأن عملية الشراء التي جاءت منها النقاط قد تُسترد خلال هذه المدة، وقد تُلغى عندها الأرباح المعلّقة التي جاءت منها. بعد 30 يومًا من كسبها تصبح قابلة للسحب."
             },
             "name": "لماذا تبقى الأرباح معلّقة 30 يومًا؟"
           },
@@ -492,7 +492,7 @@
       }
     ],
     "og": {
-      "og:description": "حوّل كلماتك إلى مصدر دخل: هدايا القرّاء واشتراكاتهم في الوصول المبكر تصلك كاملة بالنقاط، وتسحبها بعد 30 يومًا عبر فودافون كاش أو إنستاباي أو باي بال، ابتداءً من 1000 نقطة.",
+      "og:description": "حوّل كلماتك إلى مصدر دخل: هدايا القرّاء واشتراكاتهم في الوصول المبكر تصلك كاملة، وتسحب أرباحك بفودافون كاش أو إنستاباي أو باي بال ابتداءً من 1000 نقطة.",
       "og:image": "https://www.sardnovels.com/og-default.jpg",
       "og:locale": "ar_AR",
       "og:site_name": "سرد",
@@ -506,7 +506,7 @@
     "title": "الربح من كتابة الروايات على سرد | نظام أرباح الكتّاب",
     "twitter": {
       "twitter:card": "summary_large_image",
-      "twitter:description": "حوّل كلماتك إلى مصدر دخل: هدايا القرّاء واشتراكاتهم في الوصول المبكر تصلك كاملة بالنقاط، وتسحبها بعد 30 يومًا عبر فودافون كاش أو إنستاباي أو باي بال، ابتداءً من 1000 نقطة.",
+      "twitter:description": "حوّل كلماتك إلى مصدر دخل: هدايا القرّاء واشتراكاتهم في الوصول المبكر تصلك كاملة، وتسحب أرباحك بفودافون كاش أو إنستاباي أو باي بال ابتداءً من 1000 نقطة.",
       "twitter:image": "https://www.sardnovels.com/og-default.jpg",
       "twitter:title": "الربح من كتابة الروايات على سرد | نظام أرباح الكتّاب"
     }

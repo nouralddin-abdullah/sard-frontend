@@ -88,6 +88,6 @@ test("the descriptions keep the pages' searches and the owner's claim, at a leng
   assert.ok(earnings.META.description.startsWith(earnings.HERO.title));
   for (const meta of [authors.META, earnings.META]) {
     assert.ok(meta.title.length <= 65, meta.title);
-    assert.ok(meta.description.length <= 175, meta.description);
+    assert.ok(meta.description.length <= 160, meta.description);
   }
 });

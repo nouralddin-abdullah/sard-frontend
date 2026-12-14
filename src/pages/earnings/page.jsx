@@ -165,6 +165,7 @@ const EarningsPage = () => {
                     </li>
                   ))}
                 </ul>
+                <p className="text-body-sm text-on-surface-variant">{WITHDRAW.methodsNote}</p>
               </div>
               <div className="flex flex-col gap-3">
                 <h3 className="text-title-md text-on-surface">القواعد كاملة</h3>
