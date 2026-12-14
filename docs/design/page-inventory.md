@@ -555,6 +555,9 @@ not. Swiper is removed from home. `AuthRequiredModal` and `AddNovelToReadingList
   - links to delete-account and the legal pages.
 - `/delete-account`: text in `max-w-text`, then the form in `max-w-form`, with the destructive confirm.
 - Add `PageMeta` titles with `noindex` to auth and settings (D10).
+  - Except `/login` and `/register`: they stay indexable with the site's default head (the lead's decision in
+    `docs/seo/indexing-decisions.md`; their golden values are in `tests/seo-meta`). Phase 4 gave titles and `noindex` to
+    `/forgot-password`, `/change-password`, `/auth/success`, `/auth/error` and `/settings` only.
 
 **Extra checks:**
 - The login, register, reset and Google flows work against mocks.

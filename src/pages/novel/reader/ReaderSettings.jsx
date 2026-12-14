@@ -336,8 +336,9 @@ const SettingsPopover = ({ open, onClose, anchorRef, panelTheme, children }) => 
 };
 
 /**
- * The reading settings (docs/design/web-design-system.md §6 and §12): a sheet on phones (the page stays in view
- * behind it), a popover anchored to «إعدادات القراءة» from 768. Every change applies to the page at once and is saved.
+ * The reading settings (docs/design/web-design-system.md §6 and §12): a short sheet on phones (half the screen at most,
+ * the page in view above it with no scrim, so a new size or line height is seen as it is set; its body scrolls), a
+ * popover anchored to «إعدادات القراءة» from 768. Every change applies to the page at once and is saved.
  */
 const ReaderSettings = ({ open, onClose, anchorRef, settings, theme, onChange }) => {
   const { t } = useTranslation();
@@ -365,6 +366,7 @@ const ReaderSettings = ({ open, onClose, anchorRef, settings, theme, onChange })
       title={t("reader.settings.title")}
       scrim="clear"
       readerTheme={panelTheme}
+      className="sard-reader-settings"
       initialFocus='[role="radio"][tabindex="0"]'
     >
       <div className="pb-2">{body}</div>

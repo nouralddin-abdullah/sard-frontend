@@ -1,10 +1,13 @@
+import { useCallback, useEffect, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Settings } from "lucide-react";
 import Cookies from "js-cookie";
 import { useTranslation } from "react-i18next";
 import BlockedUsers from "../../components/profile/BlockedUsers";
 import PageMeta from "../../components/common/PageMeta";
 import { TOKEN_KEY } from "../../constants/token-key";
-import { useGetLoggedInUser } from "../../hooks/user/useGetLoggedInUser";
+import { useMyProfile } from "../../hooks/user/useMyProfile";
+import useAuthStore from "../../store/authTokenStore";
 import Container from "../../ui/Container";
 import ErrorState from "../../ui/ErrorState";
 import PageHeader from "../../ui/PageHeader";
@@ -15,6 +18,7 @@ import { useTheme } from "../../ui/theme/useTheme";
 import { AppearanceSection, DeleteAccountSection, HelpSection } from "./settings/OtherSections";
 import PasswordSection from "./settings/PasswordSection";
 import ProfileSection from "./settings/ProfileSection";
+import SectionNav from "./settings/SectionNav";
 import SettingsSection from "./settings/SettingsSection";
 
 /** The page's shape while her profile loads: the profile card's pictures and fields, then a second card. */
@@ -46,21 +50,27 @@ const SECTIONS = [
 
 /**
  * The member's settings (docs/design/page-inventory.md Phase 4): the h1 «الإعدادات», then a card per section: the
- * profile (pictures, names, bio, links), «المظهر» (only while theme switching is on), the password (change it, or
- * set a first one for an account made with Google), the blocked members, help and the legal pages, and «حذف الحساب»
- * (its own page). From 1024 a list of the sections stays beside them. A skeleton while her profile loads, the error
- * with a retry if it can't, and the sign-in state for a guest (no member request is made then).
+ * profile (pictures, names, bio, links, «عرض ملفي»), «المظهر» (only while theme switching is on), the password (change
+ * it, or set a first one for an account made with Google), the blocked members, help and the legal pages, and «حذف
+ * الحساب» (its own page). From 1024 a list of the sections stays beside them, marking the one being read. Her profile
+ * is read with its status (useMyProfile): a skeleton while it loads, the error with a retry if it failed, and when the
+ * session has ended (401) `onSessionEnded`, which signs this browser out and asks her to sign in again.
  */
-const SettingsForm = () => {
+const SettingsForm = ({ onSessionEnded }) => {
   const { t } = useTranslation();
-  const me = useGetLoggedInUser();
+  const token = useAuthStore((state) => state.token);
+  const me = useMyProfile(token);
   const themed = useTheme((state) => state.enabled);
   const user = me.data?.userName ? me.data : null;
+  const ended = me.error?.status === 401;
+
+  useEffect(() => {
+    if (ended) onSessionEnded();
+  }, [ended, onSessionEnded]);
 
   let body;
-  if (me.isPending) body = <SettingsSkeleton />;
+  if (me.isPending || ended) body = <SettingsSkeleton />;
   else if (!user) {
-    // useGetLoggedInUser answers nothing (or the error's body) when my-profile fails.
     body = (
       <ErrorState
         error={me.error}
@@ -72,22 +82,13 @@ const SettingsForm = () => {
   } else {
     const passwordTitle =
       user.hasPassword === false ? t("account.settings.password.setTitle") : t("account.settings.password.changeTitle");
+    const sections = SECTIONS.filter((section) => !section.themed || themed).map((section) => ({
+      id: section.id,
+      title: section.key ? t(section.key) : passwordTitle,
+    }));
     body = (
       <div className="lg:grid lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-10">
-        <nav aria-label={t("account.settings.sections")} className="hidden self-start lg:sticky lg:top-24 lg:block">
-          <ul className="flex flex-col gap-1">
-            {SECTIONS.filter((section) => !section.themed || themed).map((section) => (
-              <li key={section.id}>
-                <a
-                  href={`#${section.id}`}
-                  className="flex min-h-10 items-center rounded-full px-4 text-label-lg text-on-surface-variant state-layer hover:text-on-surface"
-                >
-                  {section.key ? t(section.key) : passwordTitle}
-                </a>
-              </li>
-            ))}
-          </ul>
-        </nav>
+        <SectionNav sections={sections} />
         <div className="flex min-w-0 flex-col gap-6">
           {/* A new account (or another one in this tab) starts from its own profile. */}
           <ProfileSection key={user.id} id="profile" user={user} />
@@ -116,20 +117,34 @@ const SettingsForm = () => {
 };
 
 // A guest has nothing to set: the sign-in state, instead of a spinner that never ends (the member query never runs
-// without a token). Never a search result: its own title and noindex (D10; public/_headers sends the same).
+// without a token). A session that ended (my-profile answered 401) is signed out here (the stale cookie removed, the
+// shell's cached profile reset) and gets the same state, saying so. Never a search result: its own title and noindex
+// (D10; public/_headers sends the same).
 const SettingsPage = () => {
   const { t } = useTranslation();
+  const queryClient = useQueryClient();
+  const deleteToken = useAuthStore((state) => state.deleteToken);
+  const [sessionEnded, setSessionEnded] = useState(false);
+  const endSession = useCallback(() => {
+    deleteToken();
+    // This page's own read of the profile goes (it would only ask again with the refused token); the shell's starts
+    // over without a token, so the header shows a guest.
+    queryClient.removeQueries({ queryKey: ["me", "settings"] });
+    queryClient.resetQueries({ queryKey: ["me"], exact: true });
+    setSessionEnded(true);
+  }, [deleteToken, queryClient]);
+
   return (
     <>
       <PageMeta title={t("account.settings.metaTitle")} robots="noindex" />
-      {Cookies.get(TOKEN_KEY) ? (
-        <SettingsForm />
+      {Cookies.get(TOKEN_KEY) && !sessionEnded ? (
+        <SettingsForm onSessionEnded={endSession} />
       ) : (
         <GuestEmptyState
           path="/settings"
           icon={Settings}
           title={t("ui.shell.account.settings")}
-          message={t("ui.shell.guest.settings.message")}
+          message={sessionEnded ? t("account.settings.sessionEnded") : t("ui.shell.guest.settings.message")}
           description={t("ui.shell.guest.settings.description")}
         />
       )}

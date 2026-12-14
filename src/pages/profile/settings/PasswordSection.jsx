@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import FormAlert from "../../../components/auth/FormAlert";
 import GoogleAuthButton from "../../../components/auth/GoogleAuthButton";
+import SignInAgainLink from "../../../components/auth/SignInAgainLink";
 import {
   PASSWORD_MIN,
   confirmationIssue,
@@ -127,7 +128,9 @@ const ChangePassword = ({ id }) => {
         />
         <NewPasswordFields values={values} onChange={change} issues={issues} submitted={submitted} />
         {update.isError && !wrongCurrent && (
-          <FormAlert>{errorMessage(update.error) ?? t("account.settings.password.changeFailed")}</FormAlert>
+          <FormAlert action={update.error?.status === 401 && <SignInAgainLink path="/settings" />}>
+            {errorMessage(update.error) ?? t("account.settings.password.changeFailed")}
+          </FormAlert>
         )}
         <div className="mt-2">
           <Button type="submit" loading={update.isPending} className="w-full sm:w-auto">
@@ -211,7 +214,14 @@ const SetPassword = ({ id }) => {
         <div className="flex flex-col gap-4">
           <p className="text-body-md text-on-surface">{proofMessage ?? t("account.settings.password.googleNeeded")}</p>
           <div className="flex flex-col gap-2 sm:max-w-sm">
-            <GoogleAuthButton label={t("account.settings.password.googleButton")} returnTo="/settings" selectAccount />
+            {/* askConsent: the picker may be given another Google account, and the API's callback makes an account for
+                an address that has none, so the 13+ terms come first here too (once per browser). */}
+            <GoogleAuthButton
+              label={t("account.settings.password.googleButton")}
+              returnTo="/settings"
+              selectAccount
+              askConsent
+            />
             <p className="text-body-sm text-on-surface-variant">{t("account.settings.password.googleConfirm")}</p>
           </div>
           {linkInstead}
@@ -220,7 +230,9 @@ const SetPassword = ({ id }) => {
         <form ref={form} onSubmit={submit} noValidate className="flex flex-col gap-4">
           <NewPasswordFields values={values} onChange={change} issues={issues} submitted={submitted} />
           {setPassword.isError && setPassword.error?.code !== "PasswordAlreadySet" && (
-            <FormAlert>{errorMessage(setPassword.error) ?? t("account.settings.password.setFailed")}</FormAlert>
+            <FormAlert action={setPassword.error?.status === 401 && <SignInAgainLink path="/settings" />}>
+              {errorMessage(setPassword.error) ?? t("account.settings.password.setFailed")}
+            </FormAlert>
           )}
           <div className="mt-2">
             <Button type="submit" loading={setPassword.isPending} className="w-full sm:w-auto">

@@ -152,11 +152,13 @@ view of a novel is `noindex`. Still open: the Book JSON-LD is the app's old one 
 
 **Done in Phase 1C** (`src/pages/novel/reader/ReaderMeta.jsx`): the title (`chapterPageTitle`, now in `seo.js` and used
 by the worker too), the description and og/twitter description (`chapterDescription`), og:title the title,
-`og:image:alt`, `noindex, follow` for a thin chapter (not a locked one), the canonical and og:url the API's slug,
+`og:image:alt`, robots `noindex, follow` for a thin chapter (not a locked one) and otherwise the worker's
+`index, follow, max-image-preview:large`, the canonical and og:url the API's slug,
 encoded, with the chapter id in lower case, no keywords or `article:author`, and the worker's `Chapter` and
 `BreadcrumbList` JSON-LD (`chapterJsonLd`, `breadcrumbListJsonLd`, moved into `seo.js` from the worker, which renders
 the same bytes with them). Compared with the worker's page for the same data: title, description, canonical, og tags and
-both JSON-LD blocks are equal (the app adds no robots tag when indexable; the worker says `index, follow`).
+both JSON-LD blocks are equal, and so is robots: the worker sends `index, follow, max-image-preview:large` for an
+indexable chapter (in the meta tag and in `X-Robots-Tag`), and since the Phase 1C review the app writes the same string.
 
 - description and og/twitter description: `chapterDescription({ novel, title, position, texts: chapterTexts(chapter.paragraphs), locked })`
   («{chapter} من رواية {novel}: {the story's first words}», author's notes before the story skipped, no writer);

@@ -4,6 +4,7 @@ import { Trans, useTranslation } from "react-i18next";
 import Avatar from "../../../ui/Avatar";
 import Button from "../../../ui/Button";
 import Icon from "../../../ui/Icon";
+import { canDecodeImage } from "./decode-image";
 import { IMAGE_TYPES, imageIssue, megabytes } from "./profile-form";
 
 /** A chosen file as an object URL for its preview, released when the file changes or the form goes. */
@@ -22,10 +23,10 @@ const usePreview = (file) => {
 };
 
 /**
- * The profile's pictures in the settings: the banner (3:1) with the avatar (96) over its edge, as the profile page
- * shows them, and a button for each that opens the file picker. A new picture shows at once and is sent with «حفظ
- * التعديلات»; one that isn't JPEG, PNG or WebP, or is over 5 MB, is refused here with the reason under the buttons
- * (`error`: the server's reason for an upload it refused).
+ * The profile's pictures in the settings: the banner (3:1, 4:1 from 640) with the avatar (96) over its edge, as the
+ * profile page shows them, and a button for each that opens the file picker. A new picture shows at once and is sent
+ * with «حفظ التعديلات»; one that isn't JPEG, PNG or WebP, is over 5 MB, or can't be opened (damaged) is refused here
+ * with the reason under the buttons (`errors`: the server's reason for an upload it refused).
  */
 const ProfilePictures = ({ user, name, photo, banner, onPhoto, onBanner, errors = {} }) => {
   const { t } = useTranslation();
@@ -38,21 +39,18 @@ const ProfilePictures = ({ user, name, photo, banner, onPhoto, onBanner, errors 
   const photoSrc = photoPreview ?? user.profilePhoto ?? null;
   const bannerSrc = bannerPreview ?? user.profileBanner ?? null;
 
-  const pick = (kind, onPick) => (event) => {
+  const pick = (kind, onPick) => async (event) => {
     const file = event.target.files?.[0];
     // The same file can be picked again after a refusal.
     event.target.value = "";
     if (!file) return;
-    const issue = imageIssue(file);
-    setRefused((current) => ({
-      ...current,
-      [kind]:
-        issue === "type"
-          ? t("account.settings.profile.imageType")
-          : issue === "size"
-            ? t("account.settings.profile.imageSize", { size: megabytes(file.size) })
-            : null,
-    }));
+    const issue = imageIssue(file) ?? ((await canDecodeImage(file)) ? null : "unreadable");
+    const reason = {
+      type: t("account.settings.profile.imageType"),
+      size: t("account.settings.profile.imageSize", { size: megabytes(file.size) }),
+      unreadable: t("account.settings.profile.imageUnreadable"),
+    }[issue];
+    setRefused((current) => ({ ...current, [kind]: reason ?? null }));
     if (!issue) onPick(file);
   };
 

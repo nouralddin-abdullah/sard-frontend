@@ -97,6 +97,14 @@ const CommentsPanel = ({ open, onClose, chapterId, chapterQueryKey, novelAuthorI
     setReplyTo(null);
   }, [paragraphId]);
 
+  // The thread closed under its own dialogs (Back closes everything over the page): the delete question and the
+  // report go with it.
+  useEffect(() => {
+    if (open) return;
+    setDeleting(null);
+    setReportTarget(null);
+  }, [open]);
+
   const focusTitle = () => document.querySelector("dialog[open] h2[tabindex='-1']")?.focus();
 
   const toggleLike = async (comment) => {

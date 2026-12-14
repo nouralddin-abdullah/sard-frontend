@@ -8,6 +8,7 @@ import AuthStatus from "../../components/auth/AuthStatus";
 import useAuthStore from "../../store/authTokenStore";
 import Button from "../../ui/Button";
 import Spinner from "../../ui/Spinner";
+import { rememberSignIn } from "../../utils/recent-sign-in";
 import { peekReturnPath, takeReturnPath } from "../../utils/return-path";
 
 // The API redirects here with the JWT in the URL fragment (#token=...), which browsers never
@@ -26,9 +27,10 @@ const COUNTDOWN_SECONDS = 3;
 
 /**
  * /auth/success (docs/design/page-inventory.md Phase 4): where Google's sign-in comes back. It stores the token from the
- * hash (or the query), strips it from the address bar, and goes back to the page that sent the reader to sign in
- * (utils/return-path) or home, after a 3-second countdown («المتابعة الآن» goes at once). When the sign-in removed a
- * password (passwordReset=1) it says so and waits for «متابعة». A centered state page, noindex.
+ * hash (or the query), notes when this browser received it (utils/recent-sign-in), strips it from the address bar, and
+ * goes back to the page that sent the reader to sign in (utils/return-path) or home, after a 3-second countdown that
+ * says which («المتابعة الآن» goes at once). When the sign-in removed a password (passwordReset=1) it says so and waits
+ * for «متابعة». A centered state page, noindex.
  */
 const AuthSuccess = () => {
   const { t } = useTranslation();
@@ -38,13 +40,11 @@ const AuthSuccess = () => {
   // Read before the effect strips the fragment from the address bar.
   const [passwordReset] = useState(readPasswordResetFromUrl);
   // A page that sent the reader to sign in (/delete-account, /settings…) gets them back; everyone else goes home. Peeked
-  // while rendering, taken when leaving.
+  // while rendering (React may render twice), taken once the page is up: leaving it any other way (the header, «تعيين
+  // كلمة مرور جديدة») must not leave it behind for the next sign-in in this tab.
   const [returnTo] = useState(() => peekReturnPath() ?? "/");
 
-  const leave = () => {
-    takeReturnPath();
-    navigate(returnTo, { replace: true });
-  };
+  const leave = () => navigate(returnTo, { replace: true });
 
   useEffect(() => {
     const token = readTokenFromUrl();
@@ -62,8 +62,11 @@ const AuthSuccess = () => {
       }
     }
 
+    takeReturnPath();
+
     if (token) {
       setToken(token);
+      rememberSignIn(token);
     }
 
     // Strip the token from the address bar and history so it can't be copied, shared or leaked.
@@ -80,7 +83,6 @@ const AuthSuccess = () => {
 
   useEffect(() => {
     if (passwordReset || countdown > 0) return;
-    takeReturnPath();
     navigate(returnTo, { replace: true });
   }, [countdown, passwordReset, navigate, returnTo]);
 
@@ -118,13 +120,10 @@ const AuthSuccess = () => {
               </Button>
             }
           >
-            <p>{t("auth.success.message")}</p>
+            <p>{t("account.success.message")}</p>
             <p className="flex items-center justify-center gap-2 text-on-surface">
               <Spinner size={16} />
-              <span>
-                {t("auth.success.redirecting")} {countdown}{" "}
-                {countdown !== 1 ? t("auth.success.seconds") : t("auth.success.second")}...
-              </span>
+              <span>{t(returnTo === "/" ? "account.success.toHome" : "account.success.toPage", { count: countdown })}</span>
             </p>
           </AuthStatus>
         )}

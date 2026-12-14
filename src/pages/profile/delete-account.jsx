@@ -179,6 +179,8 @@ const DeleteAccountPage = () => {
         <p className="text-body-lg text-on-surface-variant">
           {isAuthenticated ? t("deleteAccount.confirm.sessionEnded") : t("deleteAccount.signedOut.text")}
         </p>
+        {/* A deletion refused with 401 signed this browser out: the reason stays, above the way back in. */}
+        {error && <FormAlert className="w-full">{error}</FormAlert>}
         <Button
           href="/login"
           icon={LogIn}
@@ -240,7 +242,14 @@ const DeleteAccountPage = () => {
           <div className="flex flex-col gap-3">
             <p className="text-body-md text-on-surface">{t("deleteAccount.confirm.googleNeeded")}</p>
             <div className="sm:max-w-sm">
-              <GoogleAuthButton label={t("deleteAccount.confirm.googleButton")} returnTo={PATH} selectAccount />
+              {/* askConsent: the picker may be given another Google account, and the API's callback makes an account
+                  for an address that has none, so the 13+ terms come first here too (once per browser). */}
+              <GoogleAuthButton
+                label={t("deleteAccount.confirm.googleButton")}
+                returnTo={PATH}
+                selectAccount
+                askConsent
+              />
             </div>
           </div>
         )}

@@ -21,7 +21,11 @@ const setPassword = async ({ newPassword }) => {
 
   if (!response.ok) {
     const fallback =
-      response.status === 429 ? i18n.t("auth.errors.tooManyRequests") : i18n.t("account.settings.password.setFailed");
+      response.status === 401
+        ? i18n.t("account.sessionEnded")
+        : response.status === 429
+          ? i18n.t("auth.errors.tooManyRequests")
+          : i18n.t("account.settings.password.setFailed");
     throw await apiErrorWithDetails(response, fallback);
   }
 };

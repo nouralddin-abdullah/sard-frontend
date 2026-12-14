@@ -670,3 +670,193 @@ test.describe("reader keyboard and motion, desktop", () => {
     await expect(page.locator("h1")).toHaveText(LONG.title);
   });
 });
+
+// ---------------------------------------------------------------------------------------------------------------------
+// The Phase 1C review's fixes (qa/phase1c/review): the chapter's own comment count, the end card without the chapter
+// list, the offline view, the short settings sheet, the hidden «+» that takes no taps, Back closing what is open, and
+// «مكتبتي» in «المزيد».
+
+const chapterReads = (state, chapter) => state.reads.filter((read) => read === `/api/novel/${BOOK.id}/chapter/${chapter.id}`).length;
+const endCard = (page) => page.getByRole("region", { name: "نهاية الفصل" });
+
+for (const variant of [{ name: "390", width: 390, height: 844 }, { name: "1440", width: 1440, height: 900 }]) {
+  test.describe(`review fixes at ${variant.name}`, () => {
+    test.use(contextOptions({ width: variant.width, height: variant.height, theme: "dark" }));
+
+    test("the comments button and the end card count the chapter's own thread, not its paragraphs'", async ({ page, baseURL }) => {
+      // LONG: 3 comments of its own, 18 with its paragraphs'.
+      const { guard } = await openReader(page, baseURL, BOOK, LONG);
+      await expect(bottomBar(page).getByRole("button", { name: "تعليقات الفصل، 3 تعليقات" })).toBeVisible();
+      await endCard(page).scrollIntoViewIfNeeded();
+      await expect(endCard(page).getByRole("button", { name: "3 تعليقات" })).toBeVisible();
+      await settle(page);
+      await screenshot(page, `review-counts-${variant.name}`, { fullPage: false });
+      await endCard(page).getByRole("button", { name: "3 تعليقات" }).click();
+      await expect(page.getByRole("dialog", { name: "3 تعليقات" })).toBeVisible();
+
+      // BLOCKS: none of its own (4 on its paragraphs): no count, «اكتب أول تعليق», and its thread is empty.
+      await openReader(page, baseURL, BOOK, BLOCKS);
+      await expect(bottomBar(page).getByRole("button", { name: "تعليقات الفصل", exact: true })).toBeVisible();
+      await expect(endCard(page).getByRole("button", { name: "اكتب أول تعليق" })).toBeVisible();
+      expectClean(guard);
+    });
+
+    test("without the chapter list the end card says so and retries; it never says this is the last chapter", async ({ page, baseURL }) => {
+      const state = readerState({ listDelayMs: 2500 });
+      const { guard } = await openReader(page, baseURL, BOOK, LONG, { state });
+      // While the list comes: a line where the next button goes, and nothing about the last chapter.
+      await expect(endCard(page).locator('[aria-busy="true"]')).toBeAttached();
+      await expect(page.getByText("وصلت إلى آخر فصل منشور")).toHaveCount(0);
+      await expect(endCard(page).getByRole("link", { name: /^الفصل التالي/ })).toBeVisible({ timeout: 10000 });
+
+      // The list fails (500, then the one retry): the end card says it and offers a retry that asks again.
+      state.listDelayMs = 0;
+      state.listFails = true;
+      await page.evaluate(() => window.__sardQueryClientForTests?.clear?.());
+      await openReader(page, baseURL, BOOK, LONG, { state });
+      const card = endCard(page);
+      await expect(card.getByText("تعذّر تحميل قائمة الفصول، فلا نعرف الفصل التالي بعد.")).toBeVisible({ timeout: 10000 });
+      await expect(page.getByText("وصلت إلى آخر فصل منشور")).toHaveCount(0);
+      await card.scrollIntoViewIfNeeded();
+      await settle(page);
+      await screenshot(page, `review-list-failed-${variant.name}`, { fullPage: false });
+      state.listFails = false;
+      await card.getByRole("button", { name: "إعادة المحاولة" }).click();
+      await expect(card.getByRole("link", { name: `الفصل التالي: ${BLOCKS.title}` })).toBeVisible();
+      await expect(bottomBar(page).locator('a[rel="next"]')).toHaveAttribute("href", readerPath(BOOK, BLOCKS));
+      expectClean(guard, { allow: [/500/, /Failed to load chapters/] });
+    });
+
+    test("offline: the next chapter says there is no connection (with the way back), and loads when it is back", async ({ page, context, baseURL }) => {
+      const { state } = await openReader(page, baseURL, BOOK, LONG);
+      await settle(page);
+      await context.setOffline(true);
+      await bottomBar(page).locator('a[rel="next"]').click();
+      await expect(page.getByRole("heading", { level: 1, name: "تعذّر تحميل الفصل" })).toBeVisible();
+      await expect(page.getByText("لا يوجد اتصال بالإنترنت.", { exact: false })).toBeVisible();
+      await expect(page.getByRole("link", { name: "العودة إلى الرواية" }).first()).toHaveAttribute("href", `/novel/${encodeURIComponent(BOOK.slug)}`);
+      await settle(page);
+      await screenshot(page, `review-offline-${variant.name}`, { fullPage: false });
+      expect(chapterReads(state, BLOCKS)).toBe(0);
+      await context.setOffline(false);
+      await expect(page.locator("h1")).toHaveText(BLOCKS.title);
+      expect(chapterReads(state, BLOCKS)).toBe(1);
+    });
+
+    test("a migrated reader at the old 18 / 2.0", async ({ page, baseURL }) => {
+      await openReader(page, baseURL, BOOK, LONG, { storage: { readerTheme: "dark", readerFontFamily: "noto", readerFontSize: "18", readerContinueReading: "false" } });
+      const text = page.locator(".sard-block p").first();
+      await expect(text).toHaveCSS("font-size", "18px");
+      await expect(text).toHaveCSS("line-height", "36px");
+      await settle(page);
+      await screenshot(page, `review-migrated-18-${variant.name}`, { fullPage: false });
+    });
+  });
+}
+
+test.describe("review fixes, phone", () => {
+  test.use(contextOptions({ width: 390, height: 844, theme: "dark" }));
+
+  test("the settings sheet takes half the screen at most: the text shows above it and changes as she sets it", async ({ page, baseURL }) => {
+    await openReader(page, baseURL, BOOK, LONG);
+    await page.getByRole("button", { name: "إعدادات القراءة" }).click();
+    const sheet = page.getByRole("dialog", { name: "إعدادات القراءة" });
+    await animationsDone(sheet);
+    const box = await sheet.boundingBox();
+    expect(box.height).toBeLessThanOrEqual(844 / 2 + 1);
+    const text = page.locator(".sard-block p").first();
+    const textBox = await text.boundingBox();
+    expect(textBox.y + 40, "the first lines show above the sheet").toBeLessThan(box.y);
+    await sheet.getByRole("button", { name: /^تكبير/ }).click();
+    await expect(text).toHaveCSS("font-size", "21px");
+    await screenshot(page, "review-settings-short-390", { fullPage: false });
+    // Its body scrolls to the last setting.
+    await sheet.getByRole("switch", { name: /وضع التركيز/ }).scrollIntoViewIfNeeded();
+    await expect(sheet.getByRole("switch", { name: /وضع التركيز/ })).toBeInViewport();
+  });
+
+  test("the hidden «+» takes no tap (the tap shows or hides the bars); shown on the tapped paragraph, it opens the thread", async ({ page, baseURL }) => {
+    await openReader(page, baseURL, BOOK, LONG);
+    await settle(page);
+    const block = page.locator(".sard-block[data-paragraph-id]").filter({ has: page.locator('button[aria-label="تعليق على الفقرة"]') }).nth(1);
+    await block.scrollIntoViewIfNeeded();
+    const marker = block.locator('button[aria-label="تعليق على الفقرة"]');
+    expect(await marker.evaluate((el) => [getComputedStyle(el).opacity, getComputedStyle(el).pointerEvents])).toEqual(["0", "none"]);
+    const at = await marker.boundingBox();
+    const before = await topBar(page).getAttribute("data-visible");
+    await page.touchscreen.tap(at.x + at.width / 2, at.y + at.height / 2);
+    await expect(page.locator("dialog[open]")).toHaveCount(0);
+    await expect.poll(() => topBar(page).getAttribute("data-visible")).not.toBe(before);
+
+    // A tap on the paragraph that brings the bars back shows its «+»; that one opens the paragraph's thread.
+    if ((await topBar(page).getAttribute("data-visible")) === "") await page.touchscreen.tap(at.x + at.width / 2, at.y + at.height / 2);
+    const textBox = await block.locator("p").boundingBox();
+    await page.touchscreen.tap(textBox.x + textBox.width / 2, textBox.y + 12);
+    await expect(topBar(page)).toHaveAttribute("data-visible", "");
+    await expect.poll(() => marker.evaluate((el) => getComputedStyle(el).pointerEvents)).toBe("auto");
+    await marker.tap();
+    await expect(page.getByRole("dialog", { name: "تعليقات الفقرة" })).toBeVisible();
+  });
+
+  test("Back closes the open sheet and stays on the chapter; a sheet closed otherwise leaves no extra step", async ({ page, baseURL }) => {
+    const { state } = await openReader(page, baseURL, BOOK, LONG);
+    await bottomBar(page).locator('a[rel="next"]').click();
+    await expect(page.locator("h1")).toHaveText(BLOCKS.title);
+    const blocksUrl = page.url();
+
+    // Back with the chapter list, the settings or the comments open: it closes, the chapter and its address stay.
+    for (const [open, sheet] of [
+      [() => page.getByRole("button", { name: "قائمة الفصول" }).click(), page.getByRole("dialog", { name: /فصول/ })],
+      [() => page.getByRole("button", { name: "إعدادات القراءة" }).click(), page.getByRole("dialog", { name: "إعدادات القراءة" })],
+      [() => bottomBar(page).getByRole("button", { name: /^تعليقات الفصل/ }).click(), page.getByRole("dialog", { name: /تعليقات/ })],
+    ]) {
+      await open();
+      await expect(sheet).toBeVisible();
+      await page.goBack();
+      await expect(sheet).toBeHidden();
+      await expect(page.locator("h1")).toHaveText(BLOCKS.title);
+      expect(page.url()).toBe(blocksUrl);
+    }
+
+    // Closed with × or Escape, the sheet takes its step off: the next Back goes to the chapter before.
+    await page.getByRole("button", { name: "قائمة الفصول" }).click();
+    await page.getByRole("dialog", { name: /فصول/ }).getByRole("button", { name: "إغلاق" }).click();
+    await bottomBar(page).getByRole("button", { name: /^تعليقات الفصل/ }).click();
+    await page.keyboard.press("Escape");
+    await expect(page.locator("dialog[open]")).toHaveCount(0);
+    await page.goBack();
+    await expect(page.locator("h1")).toHaveText(LONG.title);
+
+    // A chapter picked in the list: Back returns to the chapter with its list open again, then closes it.
+    await page.goForward();
+    await expect(page.locator("h1")).toHaveText(BLOCKS.title);
+    await page.getByRole("button", { name: "قائمة الفصول" }).click();
+    await page.getByRole("dialog", { name: /فصول/ }).getByRole("link", { name: new RegExp(LONG.title) }).click();
+    await expect(page.locator("h1")).toHaveText(LONG.title);
+    await page.goBack();
+    await expect(page.locator("h1")).toHaveText(BLOCKS.title);
+    await expect(page.getByRole("dialog", { name: /فصول/ })).toBeVisible();
+    await page.goBack();
+    await expect(page.getByRole("dialog", { name: /فصول/ })).toBeHidden();
+    await expect(page.locator("h1")).toHaveText(BLOCKS.title);
+    await page.goBack();
+    await expect(page.locator("h1")).toHaveText(LONG.title);
+
+    // Each chapter was read once: closing sheets and going back refetched nothing.
+    expect(chapterReads(state, LONG)).toBe(1);
+    expect(chapterReads(state, BLOCKS)).toBe(1);
+  });
+
+  test("«المزيد» has «مكتبتي» for a member, not for a guest", async ({ page, context, baseURL }) => {
+    await openReader(page, baseURL, BOOK, LONG);
+    await page.getByRole("button", { name: "المزيد" }).click();
+    await expect(page.getByRole("menuitem", { name: "صفحة الرواية" })).toBeVisible();
+    await expect(page.getByRole("menuitem", { name: "مكتبتي" })).toHaveCount(0);
+    await page.keyboard.press("Escape");
+
+    await signIn(context, baseURL);
+    await openReader(page, baseURL, BOOK, LONG);
+    await page.getByRole("button", { name: "المزيد" }).click();
+    await expect(page.getByRole("menuitem", { name: "مكتبتي" })).toHaveAttribute("href", "/library");
+  });
+});

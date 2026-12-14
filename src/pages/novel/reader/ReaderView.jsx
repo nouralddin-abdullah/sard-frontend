@@ -9,6 +9,7 @@ import { useGetNovelPrivilege } from "../../../hooks/novel/useGetNovelPrivilege"
 import { useTrackReadingProgress } from "../../../hooks/novel/useTrackReadingProgress";
 import { useGetLoggedInUser } from "../../../hooks/user/useGetLoggedInUser";
 import Anchor from "../../../ui/Anchor";
+import useMediaQuery, { WIDE, supportsPopover } from "../../../ui/useMediaQuery";
 import { coverThumbnailUrl } from "../../../utils/cover-image";
 import { htmlToText } from "../../../utils/safe-html";
 import { paragraphPreviewText } from "../../../utils/chapter-paragraphs";
@@ -30,6 +31,7 @@ import {
   pageTurn,
   chapterComments,
 } from "./reader";
+import useBackClosesPanels from "./useBackClosesPanels";
 import useReaderBars from "./useReaderBars";
 
 // What the first screen doesn't need loads when first opened: the reader's own chunk stays small.
@@ -150,6 +152,38 @@ const ReaderView = ({ novel, chapter, chapterKey, settings, onSettingsChange, th
   const openAddToList = needsMember(t("novel.auth.addToList"), () => setAddToListOpen(true));
 
   const openComments = useCallback((paragraph = null) => setThread({ open: true, paragraph }), []);
+
+  // Back closes what is open over the page (useBackClosesPanels). The settings take an entry only as a sheet (phones):
+  // from 768 they are a popover over a page that stays in use, and Back leaves as it does elsewhere.
+  const settingsSheet = !(useMediaQuery(WIDE) && supportsPopover);
+  const openOverPage = thread.open
+    ? { name: "comments", paragraphId: thread.paragraph?.id ?? null }
+    : listOpen
+      ? { name: "list" }
+      : settingsOpen && settingsSheet
+        ? { name: "settings" }
+        : auth.open || unlockOpen || giftOpen || addToListOpen || shareOpen
+          ? { name: "dialog" }
+          : null;
+  const closeAll = () => {
+    setListOpen(false);
+    setSettingsOpen(false);
+    setThread((current) => ({ ...current, open: false }));
+    setAuth((current) => ({ ...current, open: false }));
+    setUnlockOpen(false);
+    setGiftOpen(false);
+    setAddToListOpen(false);
+    setShareOpen(false);
+  };
+  const reopen = ({ name, paragraphId }) => {
+    if (name === "list") setListOpen(true);
+    else if (name === "settings") setSettingsOpen(true);
+    else if (name === "comments") {
+      const paragraph = paragraphId ? (chapter.paragraphs ?? []).find((item) => String(item.id) === String(paragraphId)) : null;
+      openComments(paragraph ?? null);
+    }
+  };
+  useBackClosesPanels(openOverPage, closeAll, reopen);
   const onParagraphComment = useCallback((paragraph) => openComments(paragraph), [openComments]);
 
   const shareUrl = chapterCanonical(novel.slug, chapter.id);

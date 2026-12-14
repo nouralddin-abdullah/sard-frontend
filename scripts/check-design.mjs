@@ -85,6 +85,7 @@ const MIGRATED = [
   "src/components/auth/GoogleMark.jsx",
   "src/components/auth/LoginForm.jsx",
   "src/components/auth/RegisterForm.jsx",
+  "src/components/auth/SignInAgainLink.jsx",
   "src/components/auth/TermsConsent.jsx",
   "src/components/auth/TermsConsentSheet.jsx",
   "src/components/auth/account-rules.js",

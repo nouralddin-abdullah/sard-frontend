@@ -66,3 +66,9 @@ html:has(.sard-reader-root) {
 [data-markers="hidden"] .sard-marker {
   visibility: hidden;
 }
+
+/* The reading settings as a sheet (phones, below 768; ReaderSettings): half the screen at most, so the chapter stays
+   in view above it (the sheet has no scrim) and a new size or line height shows as it is set. Its body scrolls. */
+.sard-sheet.sard-reader-settings {
+  max-height: 50dvh;
+}

@@ -1,8 +1,10 @@
 import { useId, useRef, useState } from "react";
+import { ChevronRight } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import FormAlert from "../../../components/auth/FormAlert";
+import SignInAgainLink from "../../../components/auth/SignInAgainLink";
 import {
   BIO_MAX,
   DISPLAY_NAME_MAX,
@@ -26,7 +28,8 @@ import { ISSUE_KIND, changedProfileFields, profileIssues, profileValues } from "
  * «الملف الشخصي» in the settings (PATCH /api/User/update-me), the app's edit-profile screen: the pictures, the display
  * name, the user name, the bio and the links, with «حفظ التعديلات» (only what changed is sent) and «تراجع عن
  * التعديلات». The rules are checked on save, then as she fixes them; the API's refusals go under their fields (a user
- * name in use, an upload that failed), else in the banner. Saved, it says so and opens her profile, as before.
+ * name in use, an upload that failed), else in the banner (a 401 offers to sign in again). Saved, it says so and opens
+ * her profile, as before; «عرض ملفي» at the card's top opens it at any time.
  */
 const ProfileSection = ({ user, id }) => {
   const { t } = useTranslation();
@@ -105,6 +108,17 @@ const ProfileSection = ({ user, id }) => {
       id={id}
       title={t("account.settings.profile.title")}
       description={t("account.settings.profile.note")}
+      action={
+        <Button
+          variant="text"
+          size="compact"
+          href={`/profile/${encodeURIComponent(user.userName)}`}
+          trailingIcon={ChevronRight}
+          mirror
+        >
+          {t("account.settings.profile.view")}
+        </Button>
+      }
     >
       <form ref={form} onSubmit={submit} noValidate className="flex flex-col gap-4">
         <ProfilePictures
@@ -213,7 +227,11 @@ const ProfileSection = ({ user, id }) => {
           />
         </div>
 
-        {bannerShown && <FormAlert>{errorMessage(update.error) ?? t("account.settings.profile.failed")}</FormAlert>}
+        {bannerShown && (
+          <FormAlert action={update.error?.status === 401 && <SignInAgainLink path="/settings" />}>
+            {errorMessage(update.error) ?? t("account.settings.profile.failed")}
+          </FormAlert>
+        )}
 
         <div className="mt-2 flex flex-col gap-2 sm:flex-row">
           <Button type="submit" loading={update.isPending} className="w-full sm:w-auto">

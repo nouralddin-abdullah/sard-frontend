@@ -221,6 +221,9 @@ export const readerApi = async (page, state) => {
         return route.fulfill({ status: 404, contentType: "text/plain", body: "This novel wasn't found" });
       }
       if (path === `/api/novel/${BOOK.id}/chapter`) {
+        // A test can hold the chapter list back (state.listDelayMs) or make it fail (state.listFails).
+        if (state.listDelayMs) await new Promise((resolve) => setTimeout(resolve, state.listDelayMs));
+        if (state.listFails) return json(route, { message: "حدث خطأ في الخادم" }, 500);
         return json(route, state.subscribed ? BOOK_CHAPTERS.map((c) => ({ ...c, isLocked: false })) : BOOK_CHAPTERS);
       }
       if ((m = path.match(/^\/api\/novel\/([^/]+)\/chapter\/([^/]+)$/)) && m[1] === BOOK.id) {
