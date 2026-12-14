@@ -8,6 +8,8 @@ import { AVAILABLE_ICONS, DEFAULT_ICON, VALID_ICON_IDS } from "../../constants/c
 import { BASE_URL } from "../../constants/base-url";
 import { TOKEN_KEY } from "../../constants/token-key";
 import { useCreateEntity } from "../../hooks/entity/useCreateEntity";
+import { fetchEntities } from "../../hooks/entity/useGetEntities";
+import { sameSectionName, sectionChanges } from "../../pages/novel/wiki/wiki";
 import { apiError, arabicMessage } from "../../utils/api-error";
 import Button from "../../ui/Button";
 import ChoiceChips from "../../ui/ChoiceChips";
@@ -24,13 +26,17 @@ const knownIcon = (icon) => (VALID_ICON_IDS.includes(String(icon ?? "").toLowerC
 
 /**
  * A wiki section, new or edited (docs/design/page-inventory.md Phase 2B: the old modal as a Sheet, same props, plus
- * `sectionNames` (the wiki's sections, so a name isn't taken twice), `changes` (what may change, src/pages/novel/wiki
- * wiki.js sectionChanges) and `onSaved(name)` / `onDeleted()` for the page). The novel's author only, as the API allows.
+ * `sectionNames` (the wiki's sections, so a name isn't taken twice), `changes` (what may change, as the page knew it
+ * when the sheet opened: src/pages/novel/wiki/wiki.js sectionChanges) and `onSaved(name)` / `onDeleted()` for the
+ * page). The novel's author only, as the API allows.
  *
  * - New: POST /api/novels/{novelId}/entities with Name "_section_{name}", Section and Icon (useCreateEntity).
- * - Edit: PATCH /api/novels/{novelId}/entities/{id} with Section, Icon and Name "_section_{name}"; the name only while
- *   the section is empty, else the icon alone (renaming moves the placeholder row, not the entries).
- * - Delete (edit, an empty section): DELETE /api/novels/{novelId}/entities/{id}, after a ConfirmDialog.
+ * - Edit: PATCH /api/novels/{novelId}/entities/{id} with what changed only (the API applies only the fields sent): Icon
+ *   alone for a new icon; Section and Name "_section_{name}" for a new name, which only an empty section with its own
+ *   placeholder row may take (renaming moves that row, not the entries).
+ * - Delete (an empty section with its placeholder): DELETE /api/novels/{novelId}/entities/{id}, after a ConfirmDialog.
+ * Before a rename or a delete the section is asked again (its first entry, GET …/entities?section&pageSize=1): one added
+ * meanwhile (another tab, a refresh still on its way) refuses it, says so, and locks those fields.
  * Then the sections and entries are refetched (by their query keys: before the redesign a bare array refreshed every
  * query on the site). A refusal is said in the sheet (role="alert") and the form keeps what she typed; a backdrop click
  * doesn't close it once something changed.
@@ -57,6 +63,8 @@ const CreateCategoryModal = ({
   const [saving, setSaving] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  // What the API said when asked again before a write (it overrides `changes` from then on).
+  const [latest, setLatest] = useState(null);
   const nameInput = useRef(null);
   const formId = useId();
   const iconLabelId = useId();
@@ -72,6 +80,7 @@ const CreateCategoryModal = ({
     setNameError(null);
     setSubmitError(null);
     setConfirmOpen(false);
+    setLatest(null);
     // Only on opening: a refetch while it is open must not wipe what she typed.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen]);
@@ -80,12 +89,18 @@ const CreateCategoryModal = ({
 
   const original = { name: editMode ? sectionData?.name ?? "" : "", icon: editMode ? knownIcon(sectionData?.icon) : DEFAULT_ICON };
   const trimmed = name.trim();
-  // What she may change: everything in a new section; in an existing one what `changes` allows (nothing when unknown).
+  const known = latest ?? changes;
+  // What she may change: everything in a new section; in an existing one the icon (sent alone, always safe), and the
+  // name and delete when the section allows them (never while that is unknown).
   const allowed = editMode
-    ? { rename: Boolean(changes?.editable && changes?.rename), icon: Boolean(changes?.editable), remove: Boolean(changes?.editable && changes?.remove) }
-    : { rename: true, icon: true, remove: false };
-  const changed = editMode ? trimmed !== original.name.trim() || icon !== original.icon : trimmed !== "" || icon !== DEFAULT_ICON;
+    ? { rename: Boolean(known?.rename), remove: Boolean(known?.remove) }
+    : { rename: true, remove: false };
+  const renamed = editMode && allowed.rename && trimmed !== original.name.trim();
+  const iconChanged = icon !== original.icon;
+  const changed = editMode ? renamed || iconChanged : trimmed !== "" || iconChanged;
   const busy = saving || deleting;
+  // Why the name and delete are locked: the section came from an entry (no row of its own), or it has entries.
+  const lockedReason = known && !known.placeholder ? t("wiki.sectionSheet.noPlaceholder") : null;
 
   const refresh = () =>
     Promise.all([
@@ -98,6 +113,22 @@ const CreateCategoryModal = ({
     return token ? { Authorization: `Bearer ${token}` } : {};
   };
 
+  /** Asks the API for the section's first entry: what may change now (null when that can't be told). */
+  const askAgain = async () => {
+    const page = await fetchEntities(novelId, { section: original.name, pageNumber: 1, pageSize: 1 });
+    return sectionChanges(sectionData, page?.items ?? [], Number(page?.totalItemsCount));
+  };
+
+  /** True when the section still allows `what` ("rename", "remove"); otherwise says why and locks it. */
+  const stillAllows = async (what) => {
+    const now = await askAgain();
+    if (now?.[what]) return true;
+    setLatest(now ?? { placeholder: true, empty: false, icon: true, rename: false, remove: false });
+    setSubmitError(t("wiki.sectionSheet.changedMeanwhile"));
+    queryClient.invalidateQueries({ queryKey: ["entities", novelId] });
+    return false;
+  };
+
   const submit = async (event) => {
     event.preventDefault();
     if (busy) return;
@@ -106,7 +137,7 @@ const CreateCategoryModal = ({
       nameInput.current?.focus();
       return;
     }
-    if (trimmed !== original.name.trim() && sectionNames.some((other) => String(other).trim() === trimmed)) {
+    if ((!editMode || renamed) && sectionNames.some((other) => sameSectionName(other, trimmed) && other !== original.name)) {
       setNameError(t("wiki.sectionSheet.nameTaken"));
       nameInput.current?.focus();
       return;
@@ -116,11 +147,15 @@ const CreateCategoryModal = ({
     setSaving(true);
     try {
       const formData = new FormData();
-      formData.append("Section", trimmed);
-      formData.append("Icon", icon);
-      // Keep the name pattern for section entities
-      formData.append("Name", `${PLACEHOLDER}${trimmed}`);
-      if (editMode && sectionData?.id) {
+      if (editMode) {
+        // Only what changed: the API applies only the fields sent.
+        if (renamed) {
+          if (!(await stillAllows("rename"))) return;
+          formData.append("Section", trimmed);
+          // Keep the name pattern for section entities
+          formData.append("Name", `${PLACEHOLDER}${trimmed}`);
+        }
+        if (iconChanged) formData.append("Icon", icon);
         const response = await fetch(`${BASE_URL}/api/novels/${novelId}/entities/${sectionData.id}`, {
           method: "PATCH",
           headers: authHeaders(),
@@ -128,11 +163,14 @@ const CreateCategoryModal = ({
         });
         if (!response.ok) throw await apiError(response, t("wiki.sectionSheet.failed"));
       } else {
+        formData.append("Name", `${PLACEHOLDER}${trimmed}`);
+        formData.append("Section", trimmed);
+        formData.append("Icon", icon);
         await createEntity.mutateAsync({ novelId, data: formData });
       }
       await refresh();
       toast.success(t(editMode ? "wiki.sectionSheet.saved" : "wiki.sectionSheet.created"));
-      onSaved?.(trimmed);
+      onSaved?.(renamed || !editMode ? trimmed : original.name);
       onClose();
     } catch (error) {
       // The API's Arabic message; a lost connection ("Failed to fetch") gets ours.
@@ -146,6 +184,10 @@ const CreateCategoryModal = ({
     if (!sectionData?.id || !allowed.remove) return;
     setDeleting(true);
     try {
+      if (!(await stillAllows("remove"))) {
+        setConfirmOpen(false);
+        return;
+      }
       const response = await fetch(`${BASE_URL}/api/novels/${novelId}/entities/${sectionData.id}`, {
         method: "DELETE",
         headers: authHeaders(),
@@ -181,16 +223,27 @@ const CreateCategoryModal = ({
         }
       >
         <form id={formId} onSubmit={submit} noValidate className="flex flex-col gap-5 pt-1">
+          {lockedReason && (
+            <p id={`${formId}-locked`} className="rounded-input bg-surface-container-high p-3 text-body-md text-on-surface-variant">
+              {lockedReason}
+            </p>
+          )}
           <TextField
             ref={nameInput}
             label={t("wiki.sectionSheet.name")}
-            value={name}
+            value={allowed.rename ? name : original.name}
             maxLength={NAME_MAX}
             showCount={allowed.rename}
             required
             disabled={!allowed.rename}
             error={nameError}
-            helper={allowed.rename ? t("wiki.sectionSheet.nameHelper") : t("wiki.sectionSheet.nameLocked")}
+            helper={
+              allowed.rename
+                ? t("wiki.sectionSheet.nameHelper")
+                : lockedReason
+                  ? undefined
+                  : t("wiki.sectionSheet.nameLocked")
+            }
             onChange={(event) => {
               setName(event.target.value);
               if (nameError) setNameError(null);
@@ -200,13 +253,11 @@ const CreateCategoryModal = ({
             <span id={iconLabelId} className="text-title-sm text-on-surface">
               {t("wiki.sectionSheet.icon")}
             </span>
-            {allowed.icon ? (
-              <ChoiceChips labelledBy={iconLabelId} value={icon} onChange={setIcon} options={iconOptions} />
-            ) : (
-              <p className="text-body-sm text-on-surface-variant">{t("wiki.sectionSheet.locked")}</p>
-            )}
+            <ChoiceChips labelledBy={iconLabelId} value={icon} onChange={setIcon} options={iconOptions} />
           </div>
-          {editMode && !changed && <p className="text-body-sm text-on-surface-variant">{t("wiki.sectionSheet.noChanges")}</p>}
+          {editMode && !changed && !submitError && (
+            <p className="text-body-sm text-on-surface-variant">{t("wiki.sectionSheet.noChanges")}</p>
+          )}
           {submitError && (
             <p role="alert" className="rounded-input bg-error-container p-3 text-body-md text-on-error-container">
               {submitError}
@@ -219,13 +270,13 @@ const CreateCategoryModal = ({
                 size="compact"
                 icon={Trash2}
                 disabled={!allowed.remove || busy}
-                aria-describedby={allowed.remove ? undefined : `${formId}-delete-note`}
+                aria-describedby={allowed.remove ? undefined : lockedReason ? `${formId}-locked` : `${formId}-delete-note`}
                 onClick={() => setConfirmOpen(true)}
                 className="-ms-3"
               >
                 {t("wiki.sectionSheet.delete")}
               </Button>
-              {!allowed.remove && (
+              {!allowed.remove && !lockedReason && (
                 <p id={`${formId}-delete-note`} className="text-body-sm text-on-surface-variant">
                   {t("wiki.sectionSheet.deleteLocked")}
                 </p>

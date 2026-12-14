@@ -22,7 +22,7 @@ const EntryAttributes = ({ rows }) => {
             key={`${index}-${row.label}`}
             className="grid grid-cols-[minmax(0,7rem)_minmax(0,1fr)] gap-x-4 py-3 last:pb-0 sm:grid-cols-[minmax(0,11rem)_minmax(0,1fr)]"
           >
-            <dt className="pt-0.5 text-body-md text-on-surface-variant">
+            <dt className="break-words pt-0.5 text-body-md text-on-surface-variant">
               <bdi>{row.label}</bdi>
             </dt>
             <dd className="min-w-0 break-words text-body-lg text-on-surface">

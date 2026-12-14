@@ -8,7 +8,6 @@ import PageMeta from "../../components/common/PageMeta";
 import { DEFAULT_ICON_COMPONENT, ICON_COMPONENTS } from "../../constants/category-icons";
 import { useGetCategories } from "../../hooks/entity/useGetCategories";
 import { useGetEntities, useGetSectionEntries } from "../../hooks/entity/useGetEntities";
-import { useNovelById } from "../../hooks/novel/useNovelById";
 import Anchor from "../../ui/Anchor";
 import Button from "../../ui/Button";
 import ChoiceChips from "../../ui/ChoiceChips";
@@ -20,8 +19,10 @@ import PageHeader from "../../ui/PageHeader";
 import { clip } from "../../utils/seo";
 import { hasRealWikiName, isIndexableWikiListEntry } from "../../utils/wiki-pages";
 import EntryPicture from "./wiki/EntryPicture";
+import { useWikiNovel } from "./wiki/useWikiNovel";
 import { ENTRY_GRID, EntryGridSkeleton, WikiNovelNotFound, WikiPageSkeleton } from "./wiki/WikiStates";
 import {
+  entryName,
   entryPath,
   sectionChanges,
   sectionIconId,
@@ -29,44 +30,44 @@ import {
   sectionNames,
   shownSection,
   wikiBreadcrumbs,
+  wikiPath,
 } from "./wiki/wiki";
 
-const isMissing = (error) => error?.status === 404 || error?.status === 400;
+// The entries the head tags read, as the SEO worker reads them (WIKI_LIST_SIZE; the API's largest page).
+const META_ENTRIES = 100;
 
 /**
  * The wiki's head tags, as before the redesign and as the SEO worker decides for crawlers: the first entries' names in
- * the title, indexable once one entry is worth it (src/utils/wiki-pages.js), otherwise noindex, follow. (The same query
- * as the whole wiki's first 50 entries, so nothing extra is fetched for it.)
+ * the title, indexable once one of the first 100 entries is worth it (src/utils/wiki-pages.js; the worker reads as
+ * many), otherwise noindex, follow. The canonical's id is in lower case, as the worker writes it.
  */
 const WikiMeta = ({ novelId }) => {
-  const { data: allEntries } = useGetEntities(novelId, { section: null, pageSize: 50 });
+  const { data: allEntries } = useGetEntities(novelId, { section: null, pageSize: META_ENTRIES });
   const wikiNames = (allEntries?.items || []).filter((e) => hasRealWikiName(e.name)).map((e) => e.name.trim());
   return (
     <PageMeta
       title={wikiNames.length ? `موسوعة الرواية: ${wikiNames.slice(0, 3).join("، ")} | سرد` : "موسوعة الرواية | سرد"}
       description={clip(wikiNames.length ? `موسوعة الرواية على سرد: ${wikiNames.join("، ")}.` : "موسوعة الرواية على سرد.")}
-      path={`/novel/${novelId}/wikipedia`}
+      path={wikiPath(novelId)}
       robots={allEntries && !(allEntries.items || []).some(isIndexableWikiListEntry) ? "noindex, follow" : undefined}
     />
   );
 };
 
-/** One entry in the grid: its picture, its name and short description, all one link to the entry. */
+/**
+ * One entry in the grid: its picture, its name (a placeholder name such as «.» reads «مدخل بلا اسم», as on its page) and
+ * short description, all one link to the entry. Hovering shades the picture, as the novel page's wiki tab does. Long
+ * words break rather than lose their start.
+ */
 const EntryCard = ({ novelId, entry }) => {
-  const name = hasRealWikiName(entry.name) ? entry.name.trim() : null;
   const summary = String(entry.shortDescription ?? "").trim();
   return (
     <Anchor href={entryPath(novelId, entry.id)} className="group block min-w-0 rounded-input">
-      <EntryPicture src={entry.imageUrl}>
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-on-surface opacity-0 transition-opacity duration-150 ease-out-cubic group-hover:opacity-8 group-active:opacity-12"
-        />
-      </EntryPicture>
-      <span className="mt-2 line-clamp-2 text-title-sm text-on-surface">
-        <bdi>{name ?? entry.name}</bdi>
+      <EntryPicture src={entry.imageUrl} hover />
+      <span className="mt-2 line-clamp-2 break-words text-title-sm text-on-surface">
+        <bdi>{entryName(entry)}</bdi>
       </span>
-      {summary && <span className="line-clamp-2 text-body-sm text-on-surface-variant">{summary}</span>}
+      {summary && <span className="line-clamp-2 break-words text-body-sm text-on-surface-variant">{summary}</span>}
     </Anchor>
   );
 };
@@ -128,22 +129,24 @@ const SectionEntries = ({ novelId, section, query, isOwner, onAdd }) => {
  * the redesign: the section shown, the first by default, or «موسوعة الرواية» while there is none), a line about the
  * wiki, the sections as chips, and the section's entries as a grid of cards, each a link to its page. The novel's
  * author («isOwner» from the API) gets «إضافة مدخل», «تعديل القسم» and «قسم جديد», which open sheets.
+ * The novel's name for the trail comes with the sections (or from a novel the app already holds; useWikiNovel), never
+ * from a request of its own, which would count a novel view.
  * States: loading (a skeleton), the sections failing (an error with a retry), an empty wiki, an empty section, and a
- * novel that doesn't exist (noindex).
+ * novel the API says doesn't exist (noindex).
  */
 const NovelWikipediaPage = () => {
   const { novelId } = useParams();
-  const novelQuery = useNovelById(novelId);
   const sectionsQuery = useGetCategories(novelId);
+  const { novel, missing } = useWikiNovel(novelId, sectionsQuery.data);
 
-  if (isMissing(novelQuery.error)) return <WikiNovelNotFound />;
+  if (missing) return <WikiNovelNotFound />;
   return (
     <>
       <WikiMeta novelId={novelId} />
-      {sectionsQuery.isPending || novelQuery.isPending ? (
+      {sectionsQuery.isPending ? (
         <WikiPageSkeleton />
       ) : (
-        <WikiContent novelId={novelId} novel={novelQuery.data ?? null} sectionsQuery={sectionsQuery} />
+        <WikiContent novelId={novelId} novel={novel} sectionsQuery={sectionsQuery} />
       )}
     </>
   );
@@ -160,17 +163,22 @@ const WikiContent = ({ novelId, novel, sectionsQuery }) => {
   const selectedRow = sections.find((section) => sectionName(section) === selected);
   const entriesQuery = useGetSectionEntries(novelId, selected);
   const firstPage = entriesQuery.data?.pages?.[0];
+  // What may change of the section shown, from its first entries; unknown (null) while they load or refresh (a write
+  // just made, another tab), so a stale "empty" never allows a rename. The sheet asks the API again before writing.
   const changes =
-    selectedRow && typeof selectedRow === "object" && firstPage
+    selectedRow && typeof selectedRow === "object" && firstPage && !entriesQuery.isFetching
       ? sectionChanges(selectedRow, firstPage.items ?? [], Number(firstPage.totalItemsCount))
       : null;
   // Which sheet is open: "newSection", "editSection" or "newEntry"; each renders from its first opening on. The section
-  // being edited is kept as it was when the sheet opened, so a rename or a delete doesn't change the sheet as it closes.
+  // being edited is kept as it was when the sheet opened (with what it allowed then), so a rename or a delete doesn't
+  // change the sheet as it closes.
   const [sheet, setSheet] = useState(null);
   const [opened, setOpened] = useState({});
   const [editing, setEditing] = useState(null);
   const openSheet = (name) => {
-    if (name === "editSection") setEditing({ id: selectedRow?.id, name: selected, icon: selectedRow?.icon ?? null });
+    if (name === "editSection") {
+      setEditing({ section: { id: selectedRow?.id, name: selected, icon: selectedRow?.icon ?? null }, changes });
+    }
     setOpened((current) => ({ ...current, [name]: true }));
     setSheet(name);
   };
@@ -183,17 +191,28 @@ const WikiContent = ({ novelId, novel, sectionsQuery }) => {
       title={selected || t("wiki.title")}
       description={novelTitle ? t("wiki.description", { title: novelTitle }) : t("wiki.descriptionNoNovel")}
       actions={
+        // The author's actions on the section shown, then «قسم جديد»; under the h1 on a phone (wrapping), at the end of
+        // its row from lg. «تعديل القسم» waits (a spinner) while the section's entries load or refresh.
         isOwner &&
         selected && (
           <>
             <Button size="compact" icon={Plus} onClick={() => openSheet("newEntry")}>
               {t("wiki.add")}
             </Button>
-            {changes?.editable && (
-              <Button variant="tonal" size="compact" icon={Pencil} onClick={() => openSheet("editSection")}>
+            {typeof selectedRow === "object" && !entriesQuery.isError && (
+              <Button
+                variant="tonal"
+                size="compact"
+                icon={Pencil}
+                loading={!changes}
+                onClick={() => openSheet("editSection")}
+              >
                 {t("wiki.editSection")}
               </Button>
             )}
+            <Button variant="tonal" size="compact" icon={FolderPlus} onClick={() => openSheet("newSection")}>
+              {t("wiki.newSection")}
+            </Button>
           </>
         )
       }
@@ -232,23 +251,10 @@ const WikiContent = ({ novelId, novel, sectionsQuery }) => {
     });
     body = (
       <>
-        <div className="flex items-center gap-2">
-          <span id={chipsLabelId} className="sr-only">
-            {t("wiki.sections")}
-          </span>
-          <ChoiceChips
-            labelledBy={chipsLabelId}
-            layout="scroll"
-            value={selected}
-            onChange={setChosen}
-            options={options}
-          />
-          {isOwner && (
-            <Button variant="tonal" size="compact" icon={FolderPlus} onClick={() => openSheet("newSection")} className="shrink-0">
-              {t("wiki.newSection")}
-            </Button>
-          )}
-        </div>
+        <span id={chipsLabelId} className="sr-only">
+          {t("wiki.sections")}
+        </span>
+        <ChoiceChips labelledBy={chipsLabelId} layout="scroll" value={selected} onChange={setChosen} options={options} />
         <SectionEntries
           novelId={novelId}
           section={selected}
@@ -282,9 +288,9 @@ const WikiContent = ({ novelId, novel, sectionsQuery }) => {
           onClose={closeSheet}
           novelId={novelId}
           editMode
-          sectionData={editing}
+          sectionData={editing.section}
           sectionNames={names}
-          changes={changes}
+          changes={editing.changes}
           onSaved={setChosen}
           onDeleted={() => setChosen(null)}
         />

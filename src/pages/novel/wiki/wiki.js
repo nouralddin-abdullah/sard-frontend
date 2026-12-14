@@ -1,3 +1,4 @@
+import { normalizeArabic } from "../../../utils/arabic-text.js";
 import { hasRealWikiName } from "../../../utils/wiki-pages.js";
 import { novelPath } from "../details/novel-page.js";
 
@@ -6,17 +7,48 @@ import { novelPath } from "../details/novel-page.js";
 // entry shows (its description's paragraphs, attributes, gallery, relationships, articles). The SEO worker
 // (cloudflare-worker/seo-worker.js) renders the same pages for crawlers with the same filters.
 
-/** The wiki of a novel (its id, as the API and the worker use it). */
-export const wikiPath = (novelId) => `/novel/${novelId}/wikipedia`;
+/** The wiki of a novel (its id in lower case, as the API sends ids and the worker writes them). */
+export const wikiPath = (novelId) => `/novel/${String(novelId ?? "").toLowerCase()}/wikipedia`;
 
 /** One entry of the wiki. */
-export const entryPath = (novelId, entityId) => `${wikiPath(novelId)}/${entityId}`;
+export const entryPath = (novelId, entityId) => `${wikiPath(novelId)}/${String(entityId ?? "").toLowerCase()}`;
 
 /** The entry's editor (Phase 5C). */
 export const entryEditPath = (novelId, entityId) => `${entryPath(novelId, entityId)}/edit`;
 
 /** Ids from the API and from the address compare case-insensitively (GUIDs). */
 export const sameId = (a, b) => a != null && b != null && String(a).toLowerCase() === String(b).toLowerCase();
+
+const novelRef = (value) =>
+  value && typeof value === "object" && value.id && typeof value.slug === "string" && value.slug && String(value.title ?? "").trim()
+    ? { id: value.id, slug: value.slug, title: String(value.title).trim() }
+    : null;
+
+/**
+ * The wiki's novel as the API's answer gives it (backend #98: `novel: { id, slug, title }` on GET …/entities/sections
+ * and on GET …/entities/{entityId}; null when there is no such novel for this reader: none, deleted, or someone else's
+ * draft). `present` tells an answer that says so (the field is there, maybe null) from an older API's (no field).
+ */
+export const responseNovel = (data) => {
+  const present = Boolean(data) && typeof data === "object" && Object.prototype.hasOwnProperty.call(data, "novel");
+  return { present, novel: present ? novelRef(data.novel) : null };
+};
+
+/**
+ * A novel the app already holds, by its id, from the query cache's [key, data] pairs: the novel page's and the reader's
+ * ["novel", slug] (the novel itself) and the public list ["novel-list", …] (its items). Never a request.
+ */
+export const cachedNovel = (entries, novelId) => {
+  for (const [key, data] of Array.isArray(entries) ? entries : []) {
+    const candidates = Array.isArray(data) ? (key?.[0] === "novel-list" ? data : []) : key?.length === 2 ? [data] : [];
+    const found = candidates.find((item) => sameId(item?.id, novelId) && novelRef(item));
+    if (found) return novelRef(found);
+  }
+  return null;
+};
+
+/** Whether two section names are the same to a reader: case, tashkeel, tatweel and alef/teh marbuta/yeh forms aside. */
+export const sameSectionName = (a, b) => normalizeArabic(a) !== "" && normalizeArabic(a) === normalizeArabic(b);
 
 /**
  * The trail above the h1, as the worker's BreadcrumbList: سرد › {novel} › موسوعة الرواية (› {entry}). The novel's item
@@ -65,21 +97,20 @@ export const sectionNames = (sections) => [
 export const shownSection = (names, chosen) => (names.includes(chosen) ? chosen : names[0] ?? null);
 
 /**
- * What the author may change of a section here, and why not (the API keeps a section as a "_section_" placeholder row
- * plus its entries, each with its own Section field; PATCH and DELETE act on one row, the section's `id`):
- *   - `id` is the section's first row. When that is one of its entries (no placeholder: the section came from an entry
- *     moved into it), saving would rename that entry "_section_…" and hide it, and deleting would delete it: nothing
- *     may be changed here (`editable` false).
- *   - Otherwise the icon may change. The name only while the section is empty: renaming moves the placeholder alone,
- *     and the entries would stay behind under the old name. Deleting likewise only while empty (with entries it would
- *     only remove the placeholder, and the section would stay).
- * entries: the section's first page of entries (oldest first); total: how many it has. Unknown (not loaded): null.
+ * What the author may change of a section here (the API keeps a section as a "_section_" placeholder row plus its
+ * entries, each with its own Section field; PATCH and DELETE act on one row, the section's `id`, its oldest):
+ *   - The icon, always: it is sent alone (PATCH applies only the fields sent), and a section's icon is its first row's.
+ *   - The name and delete only with a placeholder (`placeholder`: the id is not one of its entries; without one the
+ *     section came from an entry moved into it, and its id is that entry's) and while the section is empty (`empty`):
+ *     renaming moves the placeholder alone and the entries would stay behind under the old name, and deleting a
+ *     section with entries would only remove the placeholder.
+ * entries: the section's first page of entries (oldest first; one is enough); total: how many it has. Unknown: null.
  */
 export const sectionChanges = (section, entries, total) => {
   if (!section?.id || !Array.isArray(entries) || !Number.isFinite(total)) return null;
   const placeholder = !entries.some((entry) => sameId(entry?.id, section.id));
   const empty = total === 0;
-  return { editable: placeholder, rename: placeholder && empty, remove: placeholder && empty };
+  return { placeholder, empty, icon: true, rename: placeholder && empty, remove: placeholder && empty };
 };
 
 /** The description's paragraphs: split at blank lines (as the worker), trimmed, empty ones dropped. */

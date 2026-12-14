@@ -19,9 +19,9 @@ const WikiPanel = ({ novel, entries, total }) => {
               href={`/novel/${novel.id}/wikipedia/${entry.id}`}
               className="group relative flex flex-col gap-2 rounded-input"
             >
-              <EntryPicture src={entry.imageUrl} />
+              <EntryPicture src={entry.imageUrl} hover />
               <span className="flex flex-col">
-                <span className="line-clamp-2 text-title-sm text-on-surface group-hover:underline">
+                <span className="line-clamp-2 break-words text-title-sm text-on-surface">
                   <bdi>{entry.name.trim()}</bdi>
                 </span>
                 {entry.section && <span className="truncate text-body-sm text-on-surface-variant">{entry.section}</span>}

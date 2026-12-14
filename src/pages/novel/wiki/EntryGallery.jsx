@@ -64,7 +64,7 @@ const GalleryViewer = ({ images, index, onMove, onClose, name }) => {
           className="max-h-[60dvh] w-full rounded-input bg-surface-container object-contain"
         />
         {image.caption && (
-          <figcaption id={captionId} className="text-body-md text-on-surface-variant">
+          <figcaption id={captionId} className="break-words text-body-md text-on-surface-variant">
             {image.caption}
           </figcaption>
         )}
@@ -118,7 +118,7 @@ const EntryGallery = ({ images, name }) => {
                 />
               </button>
               {image.caption && (
-                <figcaption id={`${captionBase}-${at}`} className="line-clamp-2 text-body-sm text-on-surface-variant">
+                <figcaption id={`${captionBase}-${at}`} className="line-clamp-2 break-words text-body-sm text-on-surface-variant">
                   {image.caption}
                 </figcaption>
               )}

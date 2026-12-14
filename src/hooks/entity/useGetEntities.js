@@ -7,7 +7,7 @@ import { apiError } from '../../utils/api-error';
  * were written (no "_section_" placeholder rows), shaped { items, totalPages, totalItemsCount, itemsFrom, itemsTo }.
  * The API pages at most 100 entries. A failure is an Error with the HTTP `status` and the API's Arabic message.
  */
-const fetchEntities = async (novelId, { section, pageNumber = 1, pageSize = 20 }) => {
+export const fetchEntities = async (novelId, { section, pageNumber = 1, pageSize = 20 }) => {
   const params = new URLSearchParams({
     pageNumber: pageNumber.toString(),
     pageSize: pageSize.toString()

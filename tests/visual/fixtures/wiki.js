@@ -1,11 +1,13 @@
 import { readFileSync } from "node:fs";
 
 // Phase 2B, the wiki pages (tests/visual/wiki.spec.js): a novel's wiki (GET /api/novels/{id}/entities/sections and
-// /entities?section&pageNumber&pageSize), its entries (GET /api/novels/{id}/entities/{entityId}) and the novel by id
-// (GET /api/novel/by-id/{id}), shaped as the backend's SectionsResponseDTO, PagedResult<EntityListDTO>, EntityDTO and
-// NovelsDTO (Sareed-novels-backend, read-only: Controllers/EntityController.cs, Application/Entities). Every write the
-// pages make (a section or an entry created, a section saved or deleted) is answered as the API does and recorded in
-// state.writes; nothing reaches the real API. The data is real-shaped: Arabic names, a long article with the editor's
+// /entities?section&pageNumber&pageSize) and its entries (GET /api/novels/{id}/entities/{entityId}), shaped as the
+// backend's SectionsResponseDTO, PagedResult<EntityListDTO> and EntityDTO (Sareed-novels-backend, read-only:
+// Controllers/EntityController.cs, Application/Entities). Both API shapes are served: with `novel: { id, slug, title }`
+// on the sections and the entry (backend #98; null for a novel the reader may not see), and without it (today's API):
+// state.novelField. GET /api/novel/by-id is deliberately not served (it counts a novel view; the pages must not call
+// it): the harness's guard then fails the test. Every write the pages make (a section or an entry created, a section
+// saved or deleted) is answered as the API does and recorded in state.writes; nothing reaches the real API. The data is real-shaped: Arabic names, a long article with the editor's
 // own headings, lists and a quote, many attributes, a gallery with captions, relationships (one to an entry since
 // deleted), a thin entry, an empty section, a section without its placeholder row, and a section of 56 entries.
 
@@ -23,8 +25,13 @@ export const EMPTY_NOVEL = {
   reviewCount: 0,
   chapterCount: 1,
 };
-/** A novel id the API doesn't know (deleted, or someone's draft): by-id answers 404 NovelNotFound. */
+/** A novel id the API doesn't know (deleted, or never was): no sections, and `novel: null` with backend #98. */
 export const MISSING_NOVEL_ID = "9e8d7c6b-5a4f-4e3d-8c2b-1a0f9e8d7c6b";
+/** Someone else's draft: its wiki has a section and an entry, but `novel` is null for anyone but its author. */
+export const DRAFT_NOVEL_ID = "7d6c5b4a-3f2e-4d1c-8b0a-9f8e7d6c5b4a";
+
+/** The `novel` the API sends with the wiki (backend #98's WikiNovelDTO). */
+const wikiNovel = (novel) => ({ id: novel.id, slug: novel.slug, title: novel.title });
 
 const R2 = "https://pub-2da766ccb48c485895ae36b58be35142.r2.dev/entity-gallery";
 const id = (n) => `1e2f3a4b-5c6d-4e7f-8a9b-${String(n).padStart(12, "0")}`;
@@ -38,6 +45,8 @@ export const DELETED_ID = id(99);
 export const FOREIGN_ID = id(77);
 /** An entry the API fails to serve (503): the error state. */
 export const FAILING_ID = id(503);
+/** The draft novel's entry. */
+export const DRAFT_ENTRY_ID = id(88);
 
 const listItem = (entry) => ({
   id: entry.id,
@@ -180,12 +189,18 @@ export const SECTIONS = [
 
 /** An entry of another novel (the API finds it by its id alone). */
 const FOREIGN = { ...THIN, id: FOREIGN_ID, novelId: EMPTY_NOVEL.id, name: "تاجر الملح" };
+/** The draft novel's one entry. */
+const DRAFT_ENTRY = { ...THIN, id: DRAFT_ENTRY_ID, novelId: DRAFT_NOVEL_ID, section: "مسودة", name: "شخصية من مسودة" };
 
-/** What a run serves and what it saw. author: the signed-in reader wrote the novel (isOwner). */
+/**
+ * What a run serves and what it saw. author: the signed-in reader wrote the novel (isOwner). novelField: the answers
+ * carry `novel` (backend #98), or not (the API before it).
+ */
 export const wikiState = (overrides = {}) => ({
   sections: SECTIONS.map((section) => ({ ...section })),
   entries: ENTRIES.map((entry) => structuredClone(entry)),
   author: false,
+  novelField: true,
   // Names of endpoints answered 503: "sections", "entries", "entry", "novel".
   fail: new Set(),
   // Writes answered with the API's refusal: "createEntry", "createSection", "patch", "delete".
@@ -221,27 +236,27 @@ export const wikiApi = async (page, state = wikiState()) => {
     const path = decodeURIComponent(url.pathname);
     const signedIn = Boolean(request.headers().authorization);
     const owner = signedIn && state.author;
-    let m;
     if (method === "GET") state.requests.push(`${path}${url.search}`);
-
-    // The novel by id.
-    if (method === "GET" && (m = path.match(/^\/api\/novel\/by-id\/([^/]+)$/))) {
-      if (state.hold.novel) await state.hold.novel;
-      if (state.fail.has("novel")) return json(route, { code: "ServerError", message: "حدث خطأ في الخادم." }, 503);
-      const novel = [NOVEL, EMPTY_NOVEL].find((item) => item.id === m[1].toLowerCase());
-      return novel ? json(route, novel) : json(route, { code: "NovelNotFound", message: "الرواية غير موجودة" }, 404);
-    }
 
     const wiki = path.match(/^\/api\/novels\/([^/]+)\/entities(?:\/(.+))?$/);
     if (!wiki) return route.fallback();
     const [, novelId, rest] = wiki;
     const ours = novelId === NOVEL.id;
+    // backend #98's `novel`: the novel when this reader may see it (a draft only for its author), else null.
+    const novelFor = (id) => {
+      const known = [NOVEL, EMPTY_NOVEL].find((item) => item.id === String(id).toLowerCase());
+      return known ? wikiNovel(known) : null;
+    };
+    const withNovel = (body, id) => (state.novelField ? { ...body, novel: novelFor(id) } : body);
 
     if (method === "GET" && rest === "sections") {
       if (state.hold.sections) await state.hold.sections;
       if (state.fail.has("sections")) return json(route, { code: "ServerError", message: "تعذّر تحميل الموسوعة الآن." }, 503);
       // As GetSectionsQueryHandler: any novel id answers, an unknown one with no sections.
-      return json(route, { sections: ours ? state.sections : [], isOwner: ours && owner });
+      if (novelId === DRAFT_NOVEL_ID) {
+        return json(route, withNovel({ sections: [{ id: DRAFT_ENTRY_ID, name: "مسودة", icon: null }], isOwner: false }, novelId));
+      }
+      return json(route, withNovel({ sections: ours ? state.sections : [], isOwner: ours && owner }, novelId));
     }
     if (method === "GET" && rest === undefined) {
       if (state.hold.entries) await state.hold.entries;
@@ -251,7 +266,8 @@ export const wikiApi = async (page, state = wikiState()) => {
       if (state.fail.has("entries") || (number > 1 && state.fail.has("nextPage"))) {
         return json(route, { code: "ServerError", message: "حدث خطأ في الخادم." }, 503);
       }
-      const all = ours ? state.entries.filter((entry) => !entry.name.startsWith(SECTION_ROW) && (!section || entry.section === section)) : [];
+      const pool = ours ? state.entries : novelId === DRAFT_NOVEL_ID ? [DRAFT_ENTRY] : [];
+      const all = pool.filter((entry) => !entry.name.startsWith(SECTION_ROW) && (!section || entry.section === section));
       const items = all.slice((number - 1) * size, number * size).map(listItem);
       return json(route, {
         items,
@@ -267,9 +283,9 @@ export const wikiApi = async (page, state = wikiState()) => {
         return json(route, { code: "ValidationFailed", message: "البيانات المرسلة غير صالحة.", errors: { entityId: ["القيمة المرسلة غير صالحة"] } }, 400);
       }
       if (state.fail.has("entry") || rest === FAILING_ID) return json(route, { code: "ServerError", message: "حدث خطأ في الخادم." }, 503);
-      const entry = rest === FOREIGN_ID ? FOREIGN : state.entries.find((item) => item.id === rest);
+      const entry = rest === FOREIGN_ID ? FOREIGN : rest === DRAFT_ENTRY_ID ? DRAFT_ENTRY : state.entries.find((item) => item.id === rest);
       if (!entry) return json(route, { code: "EntityNotFound", message: "هذا المدخل غير موجود" }, 404);
-      return json(route, { ...entry, isOwner: entry.novelId === NOVEL.id && owner });
+      return json(route, withNovel({ ...entry, isOwner: entry.novelId === NOVEL.id && owner }, entry.novelId));
     }
 
     // Writes: the author only, as the API.

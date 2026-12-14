@@ -5,7 +5,7 @@ import { ArrowLeft, FileText, SquarePen } from "lucide-react";
 import PageMeta from "../../components/common/PageMeta";
 import { ICON_COMPONENTS } from "../../constants/category-icons";
 import { useGetEntity } from "../../hooks/entity/useGetEntity";
-import { useNovelById } from "../../hooks/novel/useNovelById";
+import Anchor from "../../ui/Anchor";
 import Breadcrumbs from "../../ui/Breadcrumbs";
 import Button from "../../ui/Button";
 import Container from "../../ui/Container";
@@ -20,12 +20,14 @@ import EntryAttributes from "./wiki/EntryAttributes";
 import EntryGallery from "./wiki/EntryGallery";
 import EntryPicture from "./wiki/EntryPicture";
 import EntryRelationships from "./wiki/EntryRelationships";
+import { useWikiNovel } from "./wiki/useWikiNovel";
 import { EntryLoadError, EntryNotFound, EntryPageSkeleton, WikiNovelNotFound } from "./wiki/WikiStates";
 import {
   attributeRows,
   descriptionParagraphs,
   entryArticles,
   entryEditPath,
+  entryPath,
   galleryImages,
   relationshipRows,
   sameId,
@@ -35,6 +37,20 @@ import {
 } from "./wiki/wiki";
 
 const isMissing = (error) => error?.status === 404 || error?.status === 400;
+
+/**
+ * Back to the wiki, at the end of the entry: a text link with the mirrored back arrow (a text button's look), whose label
+ * (it names the novel) wraps on a phone instead of widening the page.
+ */
+const BackLink = ({ href, children }) => (
+  <Anchor
+    href={href}
+    className="relative -ms-3 inline-flex min-h-12 max-w-full items-center gap-2 self-start rounded-input px-3 py-2 text-label-lg text-on-surface state-layer"
+  >
+    <Icon icon={ArrowLeft} size={20} mirror />
+    <span className="min-w-0 break-words">{children}</span>
+  </Anchor>
+);
 
 /** A section of the entry: its h2 (the section header's type and spacing), then its content. */
 const EntrySection = ({ title, children }) => {
@@ -53,7 +69,8 @@ const EntrySection = ({ title, children }) => {
  * the short description and, for the novel's author, «تعديل المدخل» (the editor, Phase 5C). Then the attributes (a
  * definition list in a card), the description, the articles (the author's HTML, sanitised as before, in the text
  * type), the gallery (larger on a click or Enter) and the relationships (linked rows). An entry with nothing of that
- * says so. Without a picture the column is the text's alone.
+ * says so. Without a picture the column is the text's alone, at most max-w-text (720) wide. Long words and addresses in
+ * the author's text break rather than widen the page.
  */
 const EntryView = ({ novelId, entityId, novel, entity, name }) => {
   const { t } = useTranslation();
@@ -90,17 +107,23 @@ const EntryView = ({ novelId, entityId, novel, entity, name }) => {
           </div>
         )}
 
-        <div className="flex min-w-0 flex-col gap-7 lg:gap-8">
+        <div className={cx("flex min-w-0 flex-col gap-7 lg:gap-8", !picture && "max-w-text")}>
           <header
             className={cx(
               "flex flex-col gap-3",
               picture ? "items-center text-center lg:items-start lg:text-start" : "items-start"
             )}
           >
-            {section && <Pill icon={sectionIcon}>{section}</Pill>}
+            {section && (
+              <Pill icon={sectionIcon} className="max-w-full">
+                <span className="min-w-0 truncate">{section}</span>
+              </Pill>
+            )}
             <h1 className="max-w-full break-words text-headline-sm text-on-surface lg:text-headline-lg">{name}</h1>
-            {role && <p className="text-title-sm text-on-surface-variant">{t("wiki.entry.role", { role })}</p>}
-            {summary && <p className="max-w-text text-body-lg text-on-surface-variant">{summary}</p>}
+            {role && (
+              <p className="max-w-full break-words text-title-sm text-on-surface-variant">{t("wiki.entry.role", { role })}</p>
+            )}
+            {summary && <p className="max-w-full break-words text-body-lg text-on-surface-variant">{summary}</p>}
             {isOwner && (
               <Button
                 href={entryEditPath(novelId, entityId)}
@@ -134,7 +157,7 @@ const EntryView = ({ novelId, entityId, novel, entity, name }) => {
                 <ArticleBody html={article.content} />
               </EntrySection>
             ) : (
-              <ArticleBody key={article.id} html={article.content} />
+              <ArticleBody key={article.id} html={article.content} titled={false} />
             )
           )}
 
@@ -164,9 +187,9 @@ const EntryView = ({ novelId, entityId, novel, entity, name }) => {
             </div>
           )}
 
-          <Button href={wikiPath(novelId)} variant="text" icon={ArrowLeft} mirror className="-ms-3 self-start">
+          <BackLink href={wikiPath(novelId)}>
             {novelTitle ? t("wiki.back", { title: novelTitle }) : t("wiki.backNoNovel")}
-          </Button>
+          </BackLink>
         </div>
       </div>
     </Container>
@@ -174,20 +197,22 @@ const EntryView = ({ novelId, entityId, novel, entity, name }) => {
 };
 
 /**
- * A wiki entry (docs/design/page-inventory.md Phase 2B): loads the entry and the novel (by id, for the trail and to
- * know it exists) side by side. States: loading (a skeleton), the novel not found (noindex), the entry not found (or
- * an entry of another novel, as the SEO worker treats it: noindex), a failure (the reason and a retry), and the entry.
- * The head tags are as before the redesign.
+ * A wiki entry (docs/design/page-inventory.md Phase 2B). The novel's name for the trail comes with the entry (or from
+ * a novel the app already holds; useWikiNovel), never from a request of its own, which would count a novel view.
+ * States: loading (a skeleton), the novel not found (when the API says so: noindex), the entry not found (or an entry
+ * of another novel, as the SEO worker treats it: noindex), a failure (the reason and a retry), and the entry. The head
+ * tags are as before the redesign (the canonical's ids in lower case, as the worker writes them).
  */
 const EntityDetailsPage = () => {
   const { t } = useTranslation();
   const { novelId, entityId } = useParams();
-  const novelQuery = useNovelById(novelId);
 
   // API hook
   const { data: entityData, isLoading, error, refetch, isFetching } = useGetEntity(novelId, entityId);
   // The API finds an entry by its own id alone: one of another novel doesn't belong under this novel's address.
   const otherNovel = Boolean(entityData?.novelId) && !sameId(entityData.novelId, novelId);
+  // The novel the entry's answer names (not when the entry is another novel's), else one already in the app.
+  const { novel, missing: novelMissing } = useWikiNovel(novelId, otherNovel ? undefined : entityData);
 
   // Page meta, as the SEO worker renders this entry for crawlers: entries without real content are noindex.
   const entityName = hasRealWikiName(entityData?.name) ? entityData.name.trim() : "مدخل بلا اسم";
@@ -196,7 +221,7 @@ const EntityDetailsPage = () => {
       <PageMeta
         title={`${entityName} - موسوعة الرواية | سرد`}
         description={clip(entityData.shortDescription || entityData.description || `${entityName} في موسوعة الرواية على سرد.`)}
-        path={`/novel/${novelId}/wikipedia/${entityId}`}
+        path={entryPath(novelId, entityId)}
         robots={isIndexableWikiEntity(entityData) ? undefined : "noindex, follow"}
         image={entityData.imageUrl || undefined}
         type="article"
@@ -205,20 +230,13 @@ const EntityDetailsPage = () => {
       <PageMeta title="موسوعة الرواية | سرد" robots={error || otherNovel ? "noindex" : undefined} />
     );
 
-  if (isMissing(novelQuery.error)) return <WikiNovelNotFound />;
+  if (novelMissing) return <WikiNovelNotFound />;
 
-  const novel = novelQuery.data ?? null;
-  const novelTitle = String(novel?.title ?? "").trim();
   let body;
-  if (isLoading || novelQuery.isPending) {
+  if (isLoading) {
     body = <EntryPageSkeleton />;
   } else if (isMissing(error) || otherNovel || (!error && !entityData)) {
-    body = (
-      <EntryNotFound
-        wikiHref={wikiPath(novelId)}
-        backLabel={novelTitle ? t("wiki.back", { title: novelTitle }) : t("wiki.backNoNovel")}
-      />
-    );
+    body = <EntryNotFound wikiHref={wikiPath(novelId)} backLabel={t("wiki.backNoNovel")} />;
   } else if (error) {
     body = <EntryLoadError error={error} onRetry={() => refetch()} retrying={isFetching} />;
   } else {

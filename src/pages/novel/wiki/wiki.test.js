@@ -3,6 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   attributeRows,
+  cachedNovel,
   descriptionParagraphs,
   entryArticles,
   entryEditPath,
@@ -10,7 +11,9 @@ import {
   entryPath,
   galleryImages,
   relationshipRows,
+  responseNovel,
   sameId,
+  sameSectionName,
   sectionChanges,
   sectionIconId,
   sectionName,
@@ -24,10 +27,47 @@ const NOVEL_ID = "3f9a2c71-8b4e-4d1a-9c6f-2e7b5a1d0c84";
 const ENTRY_ID = "1e2f3a4b-5c6d-4e7f-8a9b-0c1d2e3f4a51";
 const novel = { id: NOVEL_ID, slug: "3f9a2-ظل-الأمير-الأخير", title: " ظل الأمير الأخير " };
 
-test("addresses: the wiki, an entry and its editor, by the novel's id", () => {
+test("addresses: the wiki, an entry and its editor, by the novel's id in lower case (as the worker writes them)", () => {
   assert.equal(wikiPath(NOVEL_ID), `/novel/${NOVEL_ID}/wikipedia`);
+  assert.equal(wikiPath(NOVEL_ID.toUpperCase()), `/novel/${NOVEL_ID}/wikipedia`);
   assert.equal(entryPath(NOVEL_ID, ENTRY_ID), `/novel/${NOVEL_ID}/wikipedia/${ENTRY_ID}`);
+  assert.equal(entryPath(NOVEL_ID.toUpperCase(), ENTRY_ID.toUpperCase()), `/novel/${NOVEL_ID}/wikipedia/${ENTRY_ID}`);
   assert.equal(entryEditPath(NOVEL_ID, ENTRY_ID), `/novel/${NOVEL_ID}/wikipedia/${ENTRY_ID}/edit`);
+});
+
+test("the novel from the API's answer: present (an object or null) or absent (an older API)", () => {
+  assert.deepEqual(responseNovel({ sections: [], novel: { id: NOVEL_ID, slug: novel.slug, title: " ظل " } }), {
+    present: true,
+    novel: { id: NOVEL_ID, slug: novel.slug, title: "ظل" },
+  });
+  assert.deepEqual(responseNovel({ sections: [], novel: null }), { present: true, novel: null });
+  assert.deepEqual(responseNovel({ sections: [] }), { present: false, novel: null });
+  assert.deepEqual(responseNovel(undefined), { present: false, novel: null });
+  // A malformed one (no slug) is no novel to link to, but the field is there.
+  assert.deepEqual(responseNovel({ novel: { id: NOVEL_ID, title: "ظل" } }), { present: true, novel: null });
+});
+
+test("the novel from the cache: the novel page's ['novel', slug], or the public list; nothing else", () => {
+  const entries = [
+    [["novel", NOVEL_ID, "chapters"], [{ id: NOVEL_ID, title: "فصل" }]],
+    [["novel", NOVEL_ID, "chapter", "c1"], { id: NOVEL_ID, title: "فصل", slug: "x" }],
+    [["novel", "3f9a2-ظل"], { id: NOVEL_ID.toUpperCase(), slug: novel.slug, title: "ظل الأمير الأخير", summary: "…" }],
+  ];
+  assert.deepEqual(cachedNovel(entries, NOVEL_ID), { id: NOVEL_ID.toUpperCase(), slug: novel.slug, title: "ظل الأمير الأخير" });
+  assert.equal(cachedNovel(entries.slice(0, 2), NOVEL_ID), null);
+  const list = [[["novel-list", "all"], [{ id: "other", slug: "a", title: "أ" }, { id: NOVEL_ID, slug: novel.slug, title: "ظل" }]]];
+  assert.deepEqual(cachedNovel(list, NOVEL_ID), { id: NOVEL_ID, slug: novel.slug, title: "ظل" });
+  assert.equal(cachedNovel([], NOVEL_ID), null);
+  assert.equal(cachedNovel(undefined, NOVEL_ID), null);
+});
+
+test("section names compare as a reader reads them: case, tashkeel, tatweel, hamza forms aside", () => {
+  assert.equal(sameSectionName("أماكن", "اماكن"), true);
+  assert.equal(sameSectionName("الشخصيّات", "الشخصيات"), true);
+  assert.equal(sameSectionName("مدينة", "مدينه"), true);
+  assert.equal(sameSectionName("Places", " places "), true);
+  assert.equal(sameSectionName("أماكن", "أشياء"), false);
+  assert.equal(sameSectionName("", ""), false);
 });
 
 test("ids compare case-insensitively; a missing one never matches", () => {
@@ -76,13 +116,15 @@ test("the section shown: the chosen one while it exists, else the first, else no
   assert.equal(shownSection([], "أ"), null);
 });
 
-test("a section's changes: only with its placeholder; the name and delete only while it is empty", () => {
+test("a section's changes: the icon always; the name and delete only with its placeholder and while it is empty", () => {
   const placeholder = { id: "aaaa", name: "شخصيات" };
   const entries = [{ id: "bbbb" }, { id: "cccc" }];
-  assert.deepEqual(sectionChanges(placeholder, entries, 2), { editable: true, rename: false, remove: false });
-  assert.deepEqual(sectionChanges(placeholder, [], 0), { editable: true, rename: true, remove: true });
-  // The section's id is one of its entries (no placeholder): saving would hide that entry, deleting would delete it.
-  assert.deepEqual(sectionChanges({ id: "BBBB", name: "شخصيات" }, entries, 2), { editable: false, rename: false, remove: false });
+  assert.deepEqual(sectionChanges(placeholder, entries, 2), { placeholder: true, empty: false, icon: true, rename: false, remove: false });
+  assert.deepEqual(sectionChanges(placeholder, [], 0), { placeholder: true, empty: true, icon: true, rename: true, remove: true });
+  // The section's id is one of its entries (no placeholder): a rename would hide that entry, a delete would delete it.
+  assert.deepEqual(sectionChanges({ id: "BBBB", name: "شخصيات" }, entries, 2), { placeholder: false, empty: false, icon: true, rename: false, remove: false });
+  // One entry is enough to tell (the re-check before a write asks for one).
+  assert.deepEqual(sectionChanges(placeholder, [{ id: "bbbb" }], 7).rename, false);
   // Not known yet.
   assert.equal(sectionChanges(placeholder, undefined, 2), null);
   assert.equal(sectionChanges(placeholder, entries, Number.NaN), null);

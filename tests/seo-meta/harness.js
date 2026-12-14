@@ -135,9 +135,6 @@ const API_ROUTES = [
   // The novel page's «داعمو الكاتب» (Phase 1B): the leaderboard's supporters, as GET /api/gift/novel/{id}/top-supporters lists them.
   ["GET", /^\/api\/gift\/novel\/([^/]+)\/top-supporters$/, () => GIFT_LEADERBOARD.supporters],
   ["GET", /^\/api\/novel\/([^/]+)$/, ([, slug]) => (slug === NOVEL.slug ? NOVEL : { status: 404, body: {} })],
-  // The novel by its id (the wiki pages, for their trail): as the API, 404 NovelNotFound for any other id.
-  ["GET", /^\/api\/novel\/by-id\/([^/]+)$/, ([, id]) =>
-    same(id, NOVEL.id) ? NOVEL : same(id, EMPTY_WIKI_NOVEL.id) ? EMPTY_WIKI_NOVEL : { status: 404, body: { code: "NovelNotFound", message: "الرواية غير موجودة" } }],
   ["GET", /^\/api\/novel\/([^/]+)\/chapter$/, ([, id]) => (id === NOVEL.id ? CHAPTERS : { status: 404, body: {} })],
   ["GET", /^\/api\/novel\/([^/]+)\/recommendations$/, ([, id], url) =>
     NOVELS.filter((novel) => novel.id !== id)

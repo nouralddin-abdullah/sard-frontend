@@ -2,7 +2,10 @@
 import { expect, test } from "@playwright/test";
 import { setSession } from "./fixtures/api.js";
 import {
+  DRAFT_ENTRY_ID,
+  DRAFT_NOVEL_ID,
   EMPTY_NOVEL,
+  ENTRIES,
   ENTRY_ID,
   FAILING_ID,
   FOREIGN_ID,
@@ -13,6 +16,7 @@ import {
   wikiApi,
   wikiState,
 } from "./fixtures/wiki.js";
+import { novelApi, novelState } from "./fixtures/novel-page.js";
 import {
   VARIANTS,
   badLinks,
@@ -259,7 +263,7 @@ for (const variant of VARIANTS) {
       const { guard, state } = await prepare(page, baseURL);
       await open(page, `${WIKI}/1e2f3a4b-5c6d-4e7f-8a9b-000000000999`, h1(page));
       await expect(page.getByText("ربما حذفه مؤلف الرواية أو تغيّر رابطه.")).toBeVisible();
-      await expect(page.getByRole("link", { name: `العودة إلى موسوعة رواية ${NOVEL.title}` })).toHaveAttribute("href", WIKI);
+      await expect(page.getByRole("link", { name: "العودة إلى موسوعة الرواية" })).toHaveAttribute("href", WIKI);
       await expectStructure(page, variant, "المدخل غير موجود");
       await shot(page, `wiki-entry-missing-${variant.name}`);
 
@@ -274,8 +278,12 @@ for (const variant of VARIANTS) {
       await expectStructure(page, variant, "تعذّر تحميل المدخل");
       await shot(page, `wiki-entry-error-${variant.name}`);
 
-      await open(page, `/novel/${MISSING_NOVEL_ID}/wikipedia/${ENTRY_ID}`, h1(page));
+      // An entry of a novel the API says the reader may not see (someone else's draft): «الرواية غير موجودة». An entry
+      // asked for under an unknown novel's address is another novel's entry: «المدخل غير موجود».
+      await open(page, `/novel/${DRAFT_NOVEL_ID}/wikipedia/${DRAFT_ENTRY_ID}`, h1(page));
       await expect(h1(page)).toHaveText("الرواية غير موجودة");
+      await open(page, `/novel/${MISSING_NOVEL_ID}/wikipedia/${ENTRY_ID}`, h1(page));
+      await expect(h1(page)).toHaveText("المدخل غير موجود");
 
       let release;
       state.hold.entry = new Promise((resolve) => {
@@ -343,6 +351,12 @@ for (const variant of [VARIANTS[2], VARIANTS[1]]) {
       await sheet.getByRole("textbox", { name: "اسم القسم" }).fill("أماكن");
       await sheet.getByRole("button", { name: "إنشاء القسم" }).click();
       await expect(sheet.getByText("في الموسوعة قسم بهذا الاسم")).toBeVisible();
+      // The same name as a reader reads it: without the hamza, with tashkeel, or with tatweel.
+      for (const same of ["اماكن", "أمَاكِن", "أمـاكن"]) {
+        await sheet.getByRole("textbox", { name: "اسم القسم" }).fill(same);
+        await sheet.getByRole("button", { name: "إنشاء القسم" }).click();
+        await expect(sheet.getByText("في الموسوعة قسم بهذا الاسم")).toBeVisible();
+      }
       expect(state.writes).toEqual([]);
 
       // The icons are a radio group (the arrows move, in RTL the left arrow to the next).
@@ -359,7 +373,7 @@ for (const variant of [VARIANTS[2], VARIANTS[1]]) {
       await expect(sheet).toBeHidden();
       await expect(page.locator("[data-sonner-toast]").filter({ hasText: "أُنشئ القسم" })).toBeVisible();
       expect(state.writes).toEqual([
-        `POST /api/novels/${NOVEL.id}/entities ${JSON.stringify({ Section: "تعويذات", Icon: "sparkles", Name: "_section_تعويذات" })}`,
+        `POST /api/novels/${NOVEL.id}/entities ${JSON.stringify({ Name: "_section_تعويذات", Section: "تعويذات", Icon: "sparkles" })}`,
       ]);
       // The new section is shown (the h1 follows it), empty, with «إضافة مدخل».
       await expect(h1(page)).toHaveText("تعويذات");
@@ -443,7 +457,7 @@ for (const variant of [VARIANTS[2], VARIANTS[1]]) {
       expectCleanBut(guard, /status of 400|net::ERR_FAILED/);
     });
 
-    test("a section's edits: the icon while it has entries; renamed and deleted once empty; none without its placeholder", async ({ page, context, baseURL }) => {
+    test("a section's edits: the icon alone while it has entries; renamed and deleted once empty; without its placeholder, the icon and the reason", async ({ page, context, baseURL }) => {
       await signIn(context, baseURL, { author: true });
       const { guard, state } = await prepare(page, baseURL, {}, { author: true });
       await open(page, WIKI, page.getByRole("button", { name: "تعديل القسم" }));
@@ -461,15 +475,26 @@ for (const variant of [VARIANTS[2], VARIANTS[1]]) {
       await screenshot(page, `wiki-sheet-edit-section-${variant.name}`, { fullPage: false });
       await sheet.getByRole("button", { name: "حفظ التغييرات" }).click();
       await expect(sheet).toBeHidden();
-      expect(state.writes).toEqual([
-        `PATCH /api/novels/${NOVEL.id}/entities/${SECTIONS[0].id} ${JSON.stringify({ Section: "شخصيات", Icon: "flag", Name: "_section_شخصيات" })}`,
-      ]);
+      // The icon alone: the API applies only the fields sent, so the name can't move.
+      expect(state.writes).toEqual([`PATCH /api/novels/${NOVEL.id}/entities/${SECTIONS[0].id} ${JSON.stringify({ Icon: "flag" })}`]);
       await expect(h1(page)).toHaveText("شخصيات");
 
-      // «فصيل الظل» has no placeholder row (its id is an entry's): nothing to edit here.
+      // «فصيل الظل» has no placeholder row (its id is an entry's): the sheet says why its name and delete are locked,
+      // and the icon still changes (sent alone, it changes that first entry's icon only).
       await chips(page).getByRole("radio", { name: "فصيل الظل" }).click();
       await expect(cards(page, "فصيل الظل")).toHaveCount(1);
-      await expect(page.getByRole("button", { name: "تعديل القسم" })).toHaveCount(0);
+      await page.getByRole("button", { name: "تعديل القسم" }).click();
+      sheet = page.getByRole("dialog", { name: "تعديل القسم" });
+      await expect(sheet.getByText("نشأ هذا القسم من مدخل نُقل إليه، فلا يتغيّر اسمه ولا يُحذف من هنا. تتغيّر أيقونته فقط.")).toBeVisible();
+      await expect(sheet.getByRole("textbox", { name: "اسم القسم" })).toBeDisabled();
+      await expect(sheet.getByRole("button", { name: "حذف القسم" })).toBeDisabled();
+      await settle(page);
+      await screenshot(page, `wiki-sheet-no-placeholder-${variant.name}`, { fullPage: false });
+      await sheet.getByRole("radio", { name: "سحر" }).click();
+      await sheet.getByRole("button", { name: "حفظ التغييرات" }).click();
+      await expect(sheet).toBeHidden();
+      expect(state.writes[1]).toBe(`PATCH /api/novels/${NOVEL.id}/entities/${SECTIONS[3].id} ${JSON.stringify({ Icon: "sparkles" })}`);
+      await expect(cards(page, "فصيل الظل").first()).toContainText("رسول الظل");
 
       // «الأشياء» is empty: renamed, then deleted after a confirmation.
       await chips(page).getByRole("radio", { name: "الأشياء" }).click();
@@ -479,9 +504,11 @@ for (const variant of [VARIANTS[2], VARIANTS[1]]) {
       await sheet.getByRole("button", { name: "حفظ التغييرات" }).click();
       await expect(sheet).toBeHidden();
       await expect(h1(page)).toHaveText("الأدوات");
-      expect(state.writes[1]).toBe(
-        `PATCH /api/novels/${NOVEL.id}/entities/${SECTIONS[2].id} ${JSON.stringify({ Section: "الأدوات", Icon: "shield", Name: "_section_الأدوات" })}`
+      // Asked again first (the section's first entry), then only the name: Section and the placeholder's Name.
+      expect(state.writes[2]).toBe(
+        `PATCH /api/novels/${NOVEL.id}/entities/${SECTIONS[2].id} ${JSON.stringify({ Section: "الأدوات", Name: "_section_الأدوات" })}`
       );
+      expect(state.requests).toContain(`/api/novels/${NOVEL.id}/entities?pageNumber=1&pageSize=1&section=${encodeURIComponent("الأشياء").replace(/%20/g, "+")}`);
 
       await page.getByRole("button", { name: "تعديل القسم" }).click();
       await sheet.getByRole("button", { name: "حذف القسم" }).click();
@@ -493,7 +520,7 @@ for (const variant of [VARIANTS[2], VARIANTS[1]]) {
       await confirm.getByRole("button", { name: "حذف القسم" }).click();
       await expect(confirm).toBeHidden();
       await expect(sheet).toBeHidden();
-      expect(state.writes[2]).toBe(`DELETE /api/novels/${NOVEL.id}/entities/${SECTIONS[2].id}`);
+      expect(state.writes[3]).toBe(`DELETE /api/novels/${NOVEL.id}/entities/${SECTIONS[2].id}`);
       await expect(page.locator("[data-sonner-toast]").filter({ hasText: "حُذف القسم" })).toBeVisible();
       await expect(h1(page)).toHaveText("شخصيات");
       await expect(chips(page).getByRole("radio")).toHaveText(["شخصيات", "أماكن", "فصيل الظل", "سكان المدينة"]);
@@ -644,3 +671,348 @@ for (const width of [768, 1024]) {
     });
   });
 }
+
+// ---------------------------------------------------------------------------------------------------------------------
+// The novel's name for the trail, from the API's answer (backend #98), from a novel the app already holds, or none; and
+// never GET /api/novel/by-id (or /api/novel/{slug}) from the wiki pages: those count a novel view, which feeds rankings
+// and contest standings.
+
+/** Every request for a novel itself (the ones that count a view) the page makes from now on. */
+const novelRequests = (page) => {
+  const seen = [];
+  page.on("request", (request) => {
+    const url = new URL(request.url());
+    const path = decodeURIComponent(url.pathname);
+    if (url.host === "api-sareed.runasp.net" && (/^\/api\/novel\/by-id\//.test(path) || /^\/api\/novel\/[^/]+$/.test(path))) seen.push(path);
+  });
+  return seen;
+};
+
+test.describe("the novel's name for the trail, never by a request of its own", () => {
+  test.use(contextOptions(VARIANTS[2]));
+
+  test("(a) from the API's answer: the sections and the entry name it; null says the novel isn't there", async ({ page, baseURL }) => {
+    const { guard } = await prepare(page, baseURL);
+    const counted = novelRequests(page);
+    await open(page, WIKI, cards(page, "شخصيات").first());
+    await expect(trail(page).getByRole("link")).toHaveText(["سرد", NOVEL.title]);
+    await expect(page.getByText(`شخصيات عالم رواية ${NOVEL.title} وأماكنه وتفاصيله، كما كتبها مؤلفها.`)).toBeVisible();
+    await cards(page, "شخصيات").first().click();
+    await expect(h1(page)).toHaveText("سيف بن الحدّاد");
+    await expect(trail(page).getByRole("link")).toHaveText(["سرد", NOVEL.title, "موسوعة الرواية"]);
+    await page.goto(ENTRY);
+    await expect(trail(page).getByRole("link")).toHaveText(["سرد", NOVEL.title, "موسوعة الرواية"]);
+    // `novel: null`: someone else's draft (its wiki has a section) and an unknown novel.
+    await open(page, `/novel/${DRAFT_NOVEL_ID}/wikipedia`, h1(page));
+    await expect(h1(page)).toHaveText("الرواية غير موجودة");
+    await open(page, `/novel/${DRAFT_NOVEL_ID}/wikipedia/${DRAFT_ENTRY_ID}`, h1(page));
+    await expect(h1(page)).toHaveText("الرواية غير موجودة");
+    expect(counted, "requests that count a novel view").toEqual([]);
+    expectClean(guard);
+  });
+
+  test("(b) from the novel page's cache, with an API that doesn't send `novel`: no request for it", async ({ page, baseURL }) => {
+    const guard = await preparePage(page, baseURL);
+    await novelApi(page, novelState());
+    const state = await wikiApi(page, wikiState({ novelField: false }));
+    const counted = novelRequests(page);
+    await page.goto(`/novel/${NOVEL.slug}`);
+    await expect(h1(page)).toHaveText(NOVEL.title);
+    await page.waitForLoadState("networkidle");
+    expect(counted, "the novel page's own request").toEqual([`/api/novel/${NOVEL.slug}`]);
+    // The novel page's wiki tab: its cards shade the picture on hover, as the wiki's grid does (no underline).
+    await page.getByRole("tab", { name: /الموسوعة/ }).click();
+    const tabCard = page.getByRole("tabpanel").getByRole("link").first();
+    await tabCard.hover();
+    await expect(tabCard.locator("span.bg-on-surface")).toHaveCSS("opacity", "0.08");
+    await expect(tabCard.locator(".text-title-sm")).toHaveCSS("text-decoration-line", "none");
+    // In the app to the wiki and an entry: the novel's name from the cache.
+    await page.getByRole("link", { name: /عرض الموسوعة كاملة/ }).click();
+    await expect(h1(page)).toHaveText("شخصيات");
+    await expect(trail(page).getByRole("link")).toHaveText(["سرد", NOVEL.title]);
+    const card = cards(page, "شخصيات").first();
+    await card.hover();
+    await expect(card.locator("span.bg-on-surface")).toHaveCSS("opacity", "0.08");
+    await expect(card.locator(".text-title-sm")).toHaveCSS("text-decoration-line", "none");
+    await card.click();
+    await expect(h1(page)).toHaveText("سيف بن الحدّاد");
+    await expect(trail(page).getByRole("link")).toHaveText(["سرد", NOVEL.title, "موسوعة الرواية"]);
+    await page.waitForLoadState("networkidle");
+    expect(counted, "no request for the novel after the novel page's own").toEqual([`/api/novel/${NOVEL.slug}`]);
+    expect(state.requests.filter((request) => request.startsWith("/api/novel/by-id/"))).toEqual([]);
+    expectClean(guard);
+  });
+
+  test("(c) none: an API without `novel` and no novel in the app: the trail skips it; an unknown novel's wiki is empty, as before", async ({ page, baseURL }) => {
+    const { guard } = await prepare(page, baseURL, {}, { novelField: false });
+    const counted = novelRequests(page);
+    await open(page, WIKI, cards(page, "شخصيات").first());
+    await expect(trail(page).getByRole("link")).toHaveText(["سرد"]);
+    await expect(trail(page).locator('[aria-current="page"]')).toHaveText("موسوعة الرواية");
+    await expect(page.getByText("شخصيات عالم الرواية وأماكنه وتفاصيله، كما كتبها مؤلفها.")).toBeVisible();
+    await page.goto(ENTRY);
+    await expect(h1(page)).toHaveText("سيف بن الحدّاد");
+    await expect(trail(page).getByRole("link")).toHaveText(["سرد", "موسوعة الرواية"]);
+    await expect(page.getByRole("link", { name: "العودة إلى موسوعة الرواية" })).toHaveAttribute("href", WIKI);
+    await screenshot(page, "wiki-entry-no-novel-1440", { fullPage: false });
+    // Without the field nothing says a novel is missing: an unknown or draft novel's wiki shows what the API gives.
+    await open(page, `/novel/${MISSING_NOVEL_ID}/wikipedia`, h1(page));
+    await expect(h1(page)).toHaveText("موسوعة الرواية");
+    await expect(page.getByText("لا توجد مداخل في هذه الموسوعة بعد")).toBeVisible();
+    await open(page, `/novel/${DRAFT_NOVEL_ID}/wikipedia`, h1(page));
+    await expect(h1(page)).toHaveText("مسودة");
+    expect(counted, "requests that count a novel view").toEqual([]);
+    expectClean(guard);
+  });
+});
+
+// ---------------------------------------------------------------------------------------------------------------------
+// The section guard: a stale "empty" never allows a rename or a delete.
+
+test.describe("the section guard", () => {
+  test.use(contextOptions(VARIANTS[2]));
+
+  test("while the section's entries refresh after its first entry, «تعديل القسم» waits; then the name is locked", async ({ page, context, baseURL }) => {
+    await signIn(context, baseURL, { author: true });
+    const { guard, state } = await prepare(page, baseURL, {}, { author: true });
+    await open(page, WIKI, chips(page));
+    await chips(page).getByRole("radio", { name: "الأشياء" }).click();
+    await expect(page.getByText("لا توجد مداخل في هذا القسم بعد")).toBeVisible();
+    let release;
+    state.hold.entries = new Promise((resolve) => {
+      release = resolve;
+    });
+    await page.getByRole("button", { name: "إضافة مدخل" }).first().click();
+    const sheet = page.getByRole("dialog", { name: "مدخل جديد في «الأشياء»" });
+    await sheet.getByRole("textbox", { name: "الاسم" }).fill("سيف النار");
+    await sheet.getByRole("button", { name: "إضافة المدخل" }).click();
+    await expect(sheet).toBeHidden();
+    // The refresh is still on its way: the section's state is unknown, so the button waits.
+    const edit = page.getByRole("button", { name: "تعديل القسم" });
+    await expect(edit).toBeDisabled();
+    await expect(edit).toHaveAttribute("aria-busy", "true");
+    await screenshot(page, "wiki-edit-section-waiting-1440", { fullPage: false });
+    state.hold.entries = null;
+    release();
+    await expect(edit).toBeEnabled();
+    await edit.click();
+    const editSheet = page.getByRole("dialog", { name: "تعديل القسم" });
+    await expect(editSheet.getByRole("textbox", { name: "اسم القسم" })).toBeDisabled();
+    await expect(editSheet.getByRole("button", { name: "حذف القسم" })).toBeDisabled();
+    expect(state.writes.filter((write) => !write.startsWith("POST"))).toEqual([]);
+    expectClean(guard);
+  });
+
+  test("an entry added meanwhile (another tab): asked again before writing, the rename and the delete are refused", async ({ page, context, baseURL }) => {
+    await signIn(context, baseURL, { author: true });
+    const { guard, state } = await prepare(page, baseURL, {}, { author: true });
+    await open(page, WIKI, chips(page));
+    await chips(page).getByRole("radio", { name: "الأشياء" }).click();
+    await expect(page.getByText("لا توجد مداخل في هذا القسم بعد")).toBeVisible();
+    await page.getByRole("button", { name: "تعديل القسم" }).click();
+    const sheet = page.getByRole("dialog", { name: "تعديل القسم" });
+    const nameField = sheet.getByRole("textbox", { name: "اسم القسم" });
+    await expect(nameField).toBeEnabled();
+    // Another tab adds an entry to the section; this page doesn't know.
+    state.entries.push({ ...structuredClone(ENTRIES[1]), id: "1e2f3a4b-5c6d-4e7f-8a9b-000000000700", section: "الأشياء", name: "خنجر الصمت" });
+    await nameField.fill("الأدوات");
+    await sheet.getByRole("button", { name: "حفظ التغييرات" }).click();
+    await expect(sheet.getByRole("alert")).toHaveText("أُضيفت إلى هذا القسم مداخل منذ فتحت النافذة، فلا يتغيّر اسمه ولا يُحذف الآن.");
+    await expect(nameField).toBeDisabled();
+    await expect(nameField).toHaveValue("الأشياء");
+    await expect(sheet.getByRole("button", { name: "حذف القسم" })).toBeDisabled();
+    await screenshot(page, "wiki-edit-section-refused-1440", { fullPage: false });
+    expect(state.writes).toEqual([]);
+    await page.keyboard.press("Escape");
+    await expect(cards(page, "الأشياء")).toHaveCount(1);
+
+    // The same for a delete confirmed after an entry came in.
+    state.entries = state.entries.filter((entry) => entry.section !== "الأشياء");
+    await page.reload();
+    await chips(page).getByRole("radio", { name: "الأشياء" }).click();
+    await expect(page.getByText("لا توجد مداخل في هذا القسم بعد")).toBeVisible();
+    await page.getByRole("button", { name: "تعديل القسم" }).click();
+    await sheet.getByRole("button", { name: "حذف القسم" }).click();
+    state.entries.push({ ...structuredClone(ENTRIES[1]), id: "1e2f3a4b-5c6d-4e7f-8a9b-000000000701", section: "الأشياء", name: "درع الرمل" });
+    await page.getByRole("alertdialog", { name: "حذف القسم؟" }).getByRole("button", { name: "حذف القسم" }).click();
+    await expect(sheet.getByRole("alert")).toHaveText("أُضيفت إلى هذا القسم مداخل منذ فتحت النافذة، فلا يتغيّر اسمه ولا يُحذف الآن.");
+    expect(state.writes).toEqual([]);
+    expectClean(guard);
+  });
+});
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Unbroken text, the text column without a picture, the headings of untitled articles, and the author's chip row.
+
+const LATIN = "Supercalifragilisticexpialidocious-Kingdom-of-the-North";
+const URL_TEXT = "اقرأ القصة كاملة هنا: https://www.sardnovels.com/novel/3f9a2-%D8%B8%D9%84-%D8%A7%D9%84%D8%A3%D9%85%D9%8A%D8%B1/chapter/8d2e4f6a-1b3c-4d5e-8f90-000000000001";
+const edgeEntries = () => {
+  const entries = ENTRIES.map((entry) => structuredClone(entry));
+  const base = structuredClone(entries[1]);
+  entries.push(
+    { ...base, id: "1e2f3a4b-5c6d-4e7f-8a9b-000000000081", section: "أماكن", name: LATIN, shortDescription: URL_TEXT, imageUrl: null },
+    { ...base, id: "1e2f3a4b-5c6d-4e7f-8a9b-000000000082", section: "أماكن", name: ".", shortDescription: "مدخل اسمه نقطة", imageUrl: null },
+    {
+      ...base,
+      id: "1e2f3a4b-5c6d-4e7f-8a9b-000000000083",
+      section: "أماكن",
+      name: "بوابة_المدينة_البيضاء_الشمالية_القديمة_المهجورة",
+      role: "مكان_مقدّس_في_الجزء_الأول_والثاني_والثالث_من_السلسلة_الطويلة",
+      shortDescription: URL_TEXT,
+      attributes: { "الرابط_الرسمي_للخريطة_الكاملة": URL_TEXT },
+      galleryImages: [{ id: "x", imageUrl: "https://images.test/x.png", caption: "تعليق_طويل_بلا_مسافات_".repeat(6) }],
+    }
+  );
+  return entries;
+};
+
+for (const variant of [VARIANTS[1], VARIANTS[3]]) {
+  test.describe(`unbroken text at ${variant.name}`, () => {
+    test.use(contextOptions(variant));
+
+    test("long Latin names, addresses and underscored words break; «.» reads «مدخل بلا اسم»", async ({ page, baseURL }) => {
+      const { guard } = await prepare(page, baseURL, {}, { entries: edgeEntries() });
+      await open(page, WIKI, chips(page));
+      await chips(page).getByRole("radio", { name: "أماكن" }).click();
+      await expect(cards(page, "أماكن")).toHaveCount(6);
+      await expectNoHorizontalScroll(page);
+      const latin = cards(page, "أماكن").filter({ hasText: "Kingdom" });
+      // The whole name is there, from its first letter (nothing pushed out of the card's start).
+      expect(await latin.locator(".text-title-sm").innerText()).toBe(LATIN);
+      const box = await latin.boundingBox();
+      const nameBox = await latin.locator(".text-title-sm").boundingBox();
+      expect(nameBox.x).toBeGreaterThanOrEqual(box.x - 1);
+      expect(nameBox.x + nameBox.width).toBeLessThanOrEqual(box.x + box.width + 1);
+      await expect(cards(page, "أماكن").filter({ hasText: "مدخل اسمه نقطة" }).locator(".text-title-sm")).toHaveText("مدخل بلا اسم");
+      await shot(page, `wiki-unbroken-${variant.name}`);
+
+      await open(page, `${WIKI}/1e2f3a4b-5c6d-4e7f-8a9b-000000000083`, h1(page));
+      await expectNoHorizontalScroll(page);
+      await page.getByRole("button", { name: "عرض الصورة 1 من 1" }).click();
+      await expect(page.getByRole("dialog", { name: "صورة 1 من 1" })).toBeVisible();
+      await expectNoHorizontalScroll(page);
+      await page.keyboard.press("Escape");
+      await shot(page, `wiki-entry-unbroken-${variant.name}`);
+      await open(page, `${WIKI}/1e2f3a4b-5c6d-4e7f-8a9b-000000000081`, h1(page));
+      await expectNoHorizontalScroll(page);
+      expectClean(guard);
+    });
+  });
+}
+
+test.describe("the text column at 1440", () => {
+  test.use(contextOptions(VARIANTS[3]));
+
+  test("without a picture, the header, attributes and articles stay within max-w-text (720)", async ({ page, baseURL }) => {
+    const entries = ENTRIES.map((entry) => structuredClone(entry));
+    entries[0].imageUrl = null;
+    const { guard } = await prepare(page, baseURL, {}, { entries });
+    await open(page, ENTRY, h1(page));
+    for (const locator of [page.getByRole("region", { name: "السمات" }), page.locator("[data-entry-prose]").first(), page.locator("main header").first()]) {
+      expect((await locator.boundingBox()).width).toBeLessThanOrEqual(720);
+    }
+    await shot(page, "wiki-entry-no-picture-1440-light");
+    expectClean(guard);
+  });
+
+  test("an untitled article's headings start at h2, not under the article before it", async ({ page, baseURL }) => {
+    const entries = ENTRIES.map((entry) => structuredClone(entry));
+    entries[0].articles = [
+      { id: "a1", title: "الختم", content: "<h1>الختم الملكي</h1><p>نص.</p><h3>تفصيل</h3><p>نص.</p>" },
+      { id: "a2", title: "", content: "<h1>بلا عنوان</h1><p>نص مقالة بلا عنوان.</p><h2>فرع</h2><h3>فرع الفرع</h3><p>نص.</p>" },
+    ];
+    entries[0].galleryImages = [];
+    entries[0].relationships = [];
+    const { guard } = await prepare(page, baseURL, {}, { entries });
+    await open(page, ENTRY, h1(page));
+    const outline = await page.evaluate(() =>
+      [...document.querySelectorAll("main h1, main h2, main h3, main h4")].map((h) => `${h.tagName}:${h.textContent.trim()}`)
+    );
+    expect(outline).toEqual([
+      "H1:سيف بن الحدّاد",
+      "H2:السمات",
+      "H2:نبذة",
+      "H2:الختم",
+      "H3:الختم الملكي",
+      "H4:تفصيل",
+      "H2:بلا عنوان",
+      "H2:فرع",
+      "H3:فرع الفرع",
+    ]);
+    expectClean(guard);
+  });
+});
+
+test.describe("the author's actions at 390", () => {
+  test.use(contextOptions(VARIANTS[0]));
+
+  test("«قسم جديد» sits with the other actions; the section chips keep the row's whole width", async ({ page, context, baseURL }) => {
+    await signIn(context, baseURL, { author: true });
+    const { guard } = await prepare(page, baseURL, {}, { author: true });
+    await open(page, WIKI, page.getByRole("button", { name: "قسم جديد" }));
+    const actions = page.locator("main header").first();
+    for (const name of ["إضافة مدخل", "تعديل القسم", "قسم جديد"]) await expect(actions.getByRole("button", { name })).toBeVisible();
+    const row = await chips(page).boundingBox();
+    expect(row.width).toBeGreaterThanOrEqual(350);
+    expect(await smallControls(page)).toEqual([]);
+    await expectNoHorizontalScroll(page);
+    await screenshot(page, "wiki-author-actions-390", { fullPage: false });
+    expectClean(guard);
+  });
+});
+
+// ---------------------------------------------------------------------------------------------------------------------
+// The article sanitiser in the browser (src/utils/safe-html.js safeArticleHtml): no author style, id or borrowed class.
+
+test.describe("the article sanitiser", () => {
+  test.use(contextOptions(VARIANTS[2]));
+
+  test("overlay and clobbering attempts lose their style, id and classes; the editor's font class stays", async ({ page, baseURL }) => {
+    const guard = await preparePage(page, baseURL);
+    await page.goto("/");
+    const results = await page.evaluate(async () => {
+      const { safeArticleHtml } = await import("/src/utils/safe-html.js");
+      const clean = (html) => safeArticleHtml(html);
+      return {
+        style: clean('<p style="position:fixed;inset:0;z-index:9999;background:red">غطاء</p>'),
+        classes: clean('<p class="fixed inset-0 z-50 bg-error text-on-error p-8">صنف</p>'),
+        sheet: clean('<div class="sard-sheet" open>نافذة</div>'),
+        id: clean('<p id="main">معرّف</p><form id="x" name="y"><input name="z"></form>'),
+        styleTag: clean("<style>body{display:none}</style><p>نص</p>"),
+        link: clean('<a href="https://evil.test" style="position:fixed;inset:0" class="fixed inset-0">رابط</a>'),
+        font: clean('<p>عادي <span class="noto-sans-arabic-extrabold fixed">كبير</span> <span class="noto-sans-arabic-regular">ص</span></p>'),
+        script: clean('<p>أ</p><script>window.__x=1</script><img src=x onerror="window.__x=2">'),
+      };
+    });
+    expect(results.style).toBe("<p>غطاء</p>");
+    expect(results.classes).toBe("<p>صنف</p>");
+    expect(results.sheet).not.toContain("sard-sheet");
+    expect(results.id).not.toMatch(/\sid=/);
+    expect(results.styleTag).toBe("<p>نص</p>");
+    expect(results.link).toBe('<a href="https://evil.test">رابط</a>');
+    expect(results.font).toBe('<p>عادي <span class="noto-sans-arabic-extrabold">كبير</span> <span class="noto-sans-arabic-regular">ص</span></p>');
+    expect(results.script).not.toMatch(/script|onerror/);
+    expect(await page.evaluate(() => window.__x ?? null)).toBeNull();
+    expectClean(guard);
+  });
+
+  test("on an entry, an article's overlay covers nothing", async ({ page, baseURL }) => {
+    const entries = ENTRIES.map((entry) => structuredClone(entry));
+    entries[0].articles = [
+      {
+        id: "o",
+        title: "غطاء",
+        content: '<p style="position:fixed;inset:0;z-index:9999;background:rgba(255,0,0,.5)" class="fixed inset-0 z-50 bg-error" id="overlay">غطاء</p>',
+      },
+    ];
+    const { guard } = await prepare(page, baseURL, {}, { entries });
+    await open(page, ENTRY, h1(page));
+    const paragraph = page.locator("[data-entry-prose] p").first();
+    await expect(paragraph).toHaveText("غطاء");
+    expect(await paragraph.evaluate((element) => [element.getAttribute("style"), element.getAttribute("class"), element.id])).toEqual([null, null, ""]);
+    expect(await paragraph.evaluate((element) => getComputedStyle(element).position)).toBe("static");
+    // The middle of the screen is the page, not the article's paragraph.
+    expect(await page.evaluate(() => document.elementFromPoint(innerWidth / 2, innerHeight / 2)?.closest("[data-entry-prose]") === null)).toBe(true);
+    expectClean(guard);
+  });
+});
