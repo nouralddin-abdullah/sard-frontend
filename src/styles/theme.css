@@ -38,6 +38,7 @@
   --on-accent: #FFFFFF;
   --scrim: rgb(0 0 0 / 0.6);
   --floating-shadow: 0 8px 24px rgb(0 0 0 / 0.45);
+  --cover-wash: 0.12;                   /* web: a cover's blurred wash behind text (on-surface-variant >= 4.5:1) */
 }
 
 [data-theme="light"] {
@@ -67,6 +68,7 @@
   --on-accent: #FFFFFF;
   --scrim: rgb(0 0 0 / 0.4);
   --floating-shadow: 0 4px 16px rgb(0 0 0 / 0.08), 0 1px 3px rgb(0 0 0 / 0.06);
+  --cover-wash: 0.1;                    /* web: 0.12 would leave 4.41:1 over a black cover */
 }
 
 /* 3. Reader page themes: on the reader root only (§6). Tones are the app's
@@ -340,6 +342,10 @@
   mask-image: linear-gradient(to right, transparent 0, #000 var(--fade-start, 0px), #000 calc(100% - var(--fade-end, 0px)), transparent 100%);
   &:where([dir="rtl"] *, [dir="rtl"]) {
     mask-image: linear-gradient(to left, transparent 0, #000 var(--fade-start, 0px), #000 calc(100% - var(--fade-end, 0px)), transparent 100%);
+  }
+  /* While the keyboard is in the row, no fade: a focus ring at the edge stays whole (Phase 1A-b, L4). */
+  &:has(:focus-visible) {
+    mask-image: none;
   }
 }
 

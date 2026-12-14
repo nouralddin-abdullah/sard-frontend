@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
-import { MY_LISTS, setSession } from "./fixtures/api.js";
+import { dailyFeatured, featuredDay } from "../../src/pages/home/home-composition.js";
+import { setSession } from "./fixtures/api.js";
 import { HOME_NOVELS, READING_PROGRESS } from "./fixtures/home.js";
 import {
   VARIANTS,
@@ -17,18 +18,35 @@ import {
   smallTargets,
 } from "./harness.js";
 
-// Phase 1A, the home (docs/design/page-inventory.md §5.0 and "Phase 1A"). C4 screenshots in four variants (the home
-// follows the theme now: no longer legacy) plus 768 and 1024, C5 a clean console, C7 one h1, C8 real links, C10 the
-// rails and sheets by keyboard, C11 reduced motion, C12 touch targets, and the phase's own checks: the featured heading,
-// no rotation, every featured novel still linked, the LCP cover eager and high priority with every other image lazy,
-// independent sections (a failed one says so, an empty one is hidden), the sign-in and add-to-list sheets.
+// Phase 1A, the home (docs/design/page-inventory.md §5.0 and "Phase 1A"), and 1A-b. C4 screenshots in four variants
+// (the home follows the theme now: no longer legacy) plus 768 and 1024, C5 a clean console, C7 one h1, C8 real links,
+// C10 the rails by keyboard, C11 reduced motion, C12 touch targets, and the phase's own checks: «مميزة اليوم» (six
+// novels a day, seeded by the date, each a real link, none repeated in the picks or the trending shelf, nothing moving
+// by itself, every card reached by Tab and by the arrows), the LCP image eager and high priority with every image below
+// the first screen lazy, and independent sections (a failed one says so, an empty one is hidden). The add-to-list and
+// sign-in sheets, which the home no longer opens, are checked on the novel page (reading-lists.spec.js).
 
 const TOKEN = "sard-auth-token";
 const H1 = "اكتشف الروايات العربية على سرد";
-const FEATURED = "رواية الأسبوع المميزة";
+const FEATURED = "مميزة اليوم";
 const API = "https://api-sareed.runasp.net";
+const REASONS = { trending: "الأكثر رواجًا", new: "جديدة", rising: "صاعدة", topRated: "الأعلى تقييمًا" };
 
-const novelHref = (novel) => `/novel/${novel.slug}`;
+// The two lists the fixtures serve (fixtures/api.js): trending in fixture order, the new arrivals reversed.
+const TRENDING = HOME_NOVELS.slice(0, 26);
+const NEW_ARRIVALS = [...HOME_NOVELS].reverse().slice(0, 12);
+
+/** The day's featured set as the page computes it, for today and for yesterday (a run that crosses midnight, Riyadh). */
+const expectedFeatured = () => {
+  const today = featuredDay();
+  return [today, today - 1].map((day) =>
+    dailyFeatured({ trending: TRENDING, newArrivals: NEW_ARRIVALS }, day).map(({ novel, reason }) => ({
+      href: `/novel/${novel.slug}`,
+      title: novel.title,
+      reason: REASONS[reason],
+    }))
+  );
+};
 
 const signIn = async (context, baseURL, session = {}) => {
   setSession(session);
@@ -48,17 +66,38 @@ const openHome = async (page, before) => {
   await settle(page);
 };
 
-/** Every <img> in <main>: its loading attributes, and whether it is the featured cover. */
+/**
+ * Every <img> in <main>: its loading attributes and where it is: `featured` (its card's index in «مميزة اليوم») or
+ * `picksTall` (the index of the picks group whose tall cover it is: 0 is the page's LCP image).
+ */
 const mainImages = (page) =>
-  page.locator("main img").evaluateAll((nodes) =>
-    nodes.map((img) => ({
-      loading: img.getAttribute("loading"),
-      priority: img.getAttribute("fetchpriority"),
-      width: img.getAttribute("width"),
-      height: img.getAttribute("height"),
-      inHero: Boolean(img.closest("article")) && img.closest("a")?.getAttribute("aria-hidden") === "true",
-    }))
-  );
+  page.locator("main img").evaluateAll((nodes) => {
+    const tall = [...document.querySelectorAll('main [role="group"][aria-label="مختارات لك"] > ul > li:first-child img')];
+    return nodes.map((img) => {
+      const section = img.closest("section");
+      const inFeatured = section?.querySelector("h2")?.textContent === "مميزة اليوم";
+      const item = img.closest("li");
+      return {
+        loading: img.getAttribute("loading"),
+        priority: img.getAttribute("fetchpriority"),
+        featured: inFeatured && item ? [...item.parentElement.children].indexOf(item) : null,
+        picksTall: tall.includes(img) ? tall.indexOf(img) : null,
+      };
+    });
+  });
+
+/** The cards of «مميزة اليوم»: href, accessible name (the title) and the reason in its pill. */
+const featuredCards = (page) =>
+  page
+    .getByRole("region", { name: FEATURED })
+    .locator("li > a")
+    .evaluateAll((links) =>
+      links.map((link) => ({
+        href: link.getAttribute("href"),
+        title: document.getElementById(link.getAttribute("aria-labelledby"))?.textContent.trim(),
+        reason: document.getElementById(link.getAttribute("aria-describedby").split(" ")[0])?.textContent.trim(),
+      }))
+    );
 
 /** The hrefs of the novel links in <main>, in page order. */
 const novelLinks = (page) =>
@@ -92,36 +131,61 @@ for (const variant of VARIANTS) {
       // No «أكمل القراءة» for a guest.
       expect(headings).not.toContain("أكمل القراءة");
 
-      // The featured card: the week's top novel, its title a link, «ابدأ القراءة» to the same page.
-      const hero = page.locator("main article").first();
-      await expect(hero.getByRole("heading", { level: 3 })).toHaveText(HOME_NOVELS[0].title);
-      await expect(hero.getByRole("link", { name: "ابدأ القراءة" })).toHaveAttribute("href", novelHref(HOME_NOVELS[0]));
+      // «مميزة اليوم»: the day's six novels, as home-composition.js picks them for the date, each card one real link
+      // named by its title and saying why it is featured.
+      const cards = await featuredCards(page);
+      expect(cards).toHaveLength(6);
+      const [today, yesterday] = expectedFeatured();
+      expect([today, yesterday]).toContainEqual(cards);
+      expect(new Set(cards.map((card) => card.href)).size).toBe(6);
 
-      // Every link is real; every novel tile is an <a href="/novel/…">; the week's top six (the old rotating
-      // carousel) are all still on the page.
+      // Every link is real; every novel tile is an <a href="/novel/…">. The featured novels are not repeated in the
+      // picks or the trending shelf under them.
       expect(await badLinks(page), "links without a real href").toEqual([]);
       const links = await novelLinks(page);
-      for (const novel of HOME_NOVELS.slice(0, 6)) expect(links, novel.title).toContain(novelHref(novel));
       expect(links.length).toBeGreaterThan(40);
+      const hrefsIn = (locator) => locator.locator('a[href^="/novel/"]').evaluateAll((all) => all.map((a) => a.getAttribute("href")));
+      const below = [
+        ...(await hrefsIn(page.getByRole("group", { name: "مختارات لك" }))),
+        ...(await hrefsIn(page.getByRole("region", { name: "الأكثر رواجًا", exact: true }))),
+      ];
+      for (const card of cards) expect(below, card.title).not.toContain(card.href);
       await expect(page.locator('main a[href^="/genre/"]').first()).toBeVisible();
       for (const path of ["/earnings", "/authorsbenefits", "/metwekpeida"]) {
         await expect(page.locator(`main a[href="${path}"]`)).toHaveCount(1);
       }
 
-      // The LCP image: the featured cover, eager, high priority, a fixed 2:3 box; every other image is lazy.
+      // The LCP image: the picks' first tall cover, eager and high priority; the second tall cover (beside it from lg)
+      // eager at normal priority, and the first three featured covers (a desktop's first screen) too. Every other
+      // image lazy.
       expect(images.length).toBeGreaterThan(40);
-      const heroImages = images.filter((img) => img.inHero);
-      expect(heroImages).toEqual([{ loading: "eager", priority: "high", width: "320", height: "480", inHero: true }]);
-      expect(images.filter((img) => !img.inHero).every((img) => img.loading === "lazy" && !img.priority)).toBe(true);
-      const coverBox = await hero.locator("img").first().evaluate((img) => {
-        const box = img.parentElement.getBoundingClientRect();
-        return Math.round((box.width / box.height) * 1000) / 1000;
-      });
+      expect(images.filter((img) => img.picksTall !== null).map((img) => [img.picksTall, img.loading, img.priority])).toEqual([
+        [0, "eager", "high"],
+        [1, "eager", null],
+      ]);
+      const featuredImages = images.filter((img) => img.featured !== null);
+      expect(featuredImages.map((img) => [img.featured, img.loading, img.priority])).toEqual(
+        [0, 1, 2, 3, 4, 5].map((index) => [index, index < 3 ? "eager" : "lazy", null])
+      );
+      const rest = images.filter((img) => img.picksTall === null && img.featured === null);
+      expect(rest.every((img) => img.loading === "lazy" && !img.priority)).toBe(true);
+      // The covers keep their 2:3 box.
+      const coverBox = await page
+        .getByRole("region", { name: FEATURED })
+        .locator("img")
+        .first()
+        .evaluate((img) => {
+          const box = img.parentElement.getBoundingClientRect();
+          return Math.round((box.width / box.height) * 1000) / 1000;
+        });
       expect(coverBox).toBeCloseTo(2 / 3, 2);
 
-      // No rotation: the featured card is the same a few seconds later.
+      // Nothing moves by itself: the rail is where it was a few seconds later, with the same cards.
+      const railList = page.getByRole("region", { name: FEATURED }).locator("ul");
+      const position = await railList.evaluate((element) => element.scrollLeft);
       await page.waitForTimeout(phone ? 1500 : 500);
-      await expect(hero.getByRole("heading", { level: 3 })).toHaveText(HOME_NOVELS[0].title);
+      expect(await railList.evaluate((element) => element.scrollLeft)).toBe(position);
+      expect(await featuredCards(page)).toEqual(cards);
 
       await expectNoHorizontalScroll(page);
       if (phone) expect(await smallTargets(page, { root: "main" }), "touch targets under 44×44 in the page").toEqual([]);
@@ -177,7 +241,7 @@ for (const width of [768, 1024]) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-// C10: the rails and the sheets by keyboard.
+// C10: the rails by keyboard.
 
 test.describe("home by keyboard", () => {
   test.use(contextOptions(VARIANTS[2])); // 1440 dark
@@ -218,77 +282,70 @@ test.describe("home by keyboard", () => {
     expectClean(guard);
   });
 
-  test("guest: «أضف إلى قائمة قراءة» opens the sign-in sheet; Escape closes it and gives focus back", async ({ page, baseURL }) => {
+  test("«مميزة اليوم»: the arrows scroll it, and Tab reaches every card in order, each brought fully into view", async ({ page, baseURL }) => {
     const guard = await preparePage(page, baseURL);
     await openHome(page);
-    const add = page.getByRole("button", { name: "أضف إلى قائمة قراءة" });
-    await add.focus();
-    await page.keyboard.press("Enter");
-    const sheet = page.getByRole("dialog", { name: "يجب تسجيل الدخول" });
-    await expect(sheet).toBeVisible();
-    await expect(sheet).toContainText("لإضافة الرواية إلى قائمة القراءة");
-    await expect(sheet.getByRole("link", { name: "تسجيل الدخول" })).toHaveAttribute("href", "/login");
-    await expect(sheet.getByRole("link", { name: "إنشاء حساب جديد" })).toHaveAttribute("href", "/register");
-    expect((await focused(page)).inDialog).toBe(true);
-    await screenshot(page, "homepage-auth-sheet-1440", { fullPage: false });
-    await page.keyboard.press("Escape");
-    await expect(sheet).toBeHidden();
-    expect((await focused(page)).name).toBe("أضف إلى قائمة قراءة");
+    const rail = page.getByRole("region", { name: FEATURED });
+    const list = rail.locator("ul");
+    const next = rail.getByRole("button", { name: "التالي" });
+    const previous = rail.getByRole("button", { name: "السابق" });
+    await expect(previous).toBeDisabled();
+    await next.click();
+    await expect.poll(() => list.evaluate((element) => Math.abs(element.scrollLeft))).toBeGreaterThan(300);
+    await previous.click();
+    await expect.poll(() => list.evaluate((element) => Math.abs(element.scrollLeft))).toBeLessThan(2);
+
+    const cards = await featuredCards(page);
+    await next.focus();
+    for (const card of cards) {
+      await page.keyboard.press("Tab");
+      await expect(page.locator(":focus")).toHaveAttribute("href", card.href);
+      await expect
+        .poll(() =>
+          page.evaluate(() => {
+            const box = document.activeElement.getBoundingClientRect();
+            const port = document.activeElement.closest("ul").getBoundingClientRect();
+            return box.left >= port.left - 1 && box.right <= port.right + 1;
+          })
+        )
+        .toBe(true);
+    }
+    await screenshot(page, "homepage-featured-focus-1440", { locator: rail, margin: 8 });
     expectClean(guard);
   });
+});
 
-  test("member: add the featured novel to a list, and make a new list from the sheet (writes mocked)", async ({ page, context, baseURL }) => {
-    await signIn(context, baseURL);
+test.describe("home by keyboard on a phone", () => {
+  test.use(contextOptions(VARIANTS[0])); // 390 dark
+
+  test("«مميزة اليوم»: Tab reaches all six cards, each scrolled fully into view, its focus ring uncut", async ({ page, baseURL }) => {
     const guard = await preparePage(page, baseURL);
-    const writes = [];
-    // The writes, answered here (the harness refuses every non-GET to the API).
-    await page.route(`${API}/api/readinglist/*/novels/*`, (route) => {
-      writes.push(`${route.request().method()} ${new URL(route.request().url()).pathname}`);
-      return route.fulfill({ status: 200, contentType: "application/json", body: "{}" });
-    });
-    await page.route(`${API}/api/readinglist`, (route) => {
-      if (route.request().method() !== "POST") return route.fallback();
-      writes.push("POST /api/readinglist");
-      return route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: JSON.stringify({ id: "7a1c2e3f-0000-4000-8000-000000000003", name: "قائمة جديدة للاختبار" }),
-      });
-    });
     await openHome(page);
-
-    await page.getByRole("button", { name: "أضف إلى قائمة قراءة" }).click();
-    const sheet = page.getByRole("dialog", { name: "إضافة إلى قائمة قراءة" });
-    await expect(sheet).toBeVisible();
-    await expect(sheet.getByRole("radio")).toHaveCount(MY_LISTS.length);
-    const add = sheet.getByRole("button", { name: "إضافة", exact: true });
-    await expect(add).toBeDisabled();
-    await expect(sheet).toContainText("اختر قائمة لتضيف إليها الرواية.");
-    await screenshot(page, "homepage-list-sheet-1440", { fullPage: false });
-
-    // A new list, from the sheet: the create sheet opens over it, focus in its name field.
-    await sheet.getByRole("button", { name: "قائمة جديدة" }).click();
-    const create = page.getByRole("dialog", { name: "قائمة قراءة جديدة" });
-    await expect(create).toBeVisible();
-    await expect(create.getByRole("textbox", { name: "اسم القائمة" })).toBeFocused();
-    await create.getByRole("button", { name: "إنشاء القائمة" }).click();
-    await expect(create.getByText("اكتب اسم القائمة.")).toBeVisible();
-    await create.getByRole("textbox", { name: "اسم القائمة" }).fill("قائمة جديدة للاختبار");
-    await screenshot(page, "homepage-create-list-sheet-1440", { fullPage: false });
-    await create.getByRole("button", { name: "إنشاء القائمة" }).click();
-    await expect(create).toBeHidden();
-    await expect(page.locator("[data-sonner-toast]").filter({ hasText: "تم إنشاء القائمة" })).toBeVisible();
-
-    // Choose a list and add.
-    await sheet.getByRole("radio", { name: new RegExp(MY_LISTS[0].name) }).check();
-    await expect(add).toBeEnabled();
-    await add.click();
-    await expect(sheet).toBeHidden();
-    await expect(page.locator("[data-sonner-toast]").filter({ hasText: "تمت إضافة الرواية" })).toBeVisible();
-    expect(writes).toEqual([
-      "POST /api/readinglist",
-      `POST /api/readinglist/${MY_LISTS[0].id}/novels/${HOME_NOVELS[0].id}`,
-    ]);
+    const cards = await featuredCards(page);
+    // From the page's start: Tab until the first card has focus.
+    await page.evaluate(() => window.scrollTo(0, 0));
+    for (let index = 0; index < 40; index += 1) {
+      await page.keyboard.press("Tab");
+      if ((await page.locator(":focus").getAttribute("href")) === cards[0].href) break;
+    }
+    for (const [index, card] of cards.entries()) {
+      if (index) await page.keyboard.press("Tab");
+      await expect(page.locator(":focus")).toHaveAttribute("href", card.href);
+      // Fully inside the rail, with room for the 2px ring and its 2px offset on both sides.
+      await expect
+        .poll(() =>
+          page.evaluate(() => {
+            const box = document.activeElement.getBoundingClientRect();
+            const port = document.activeElement.closest("ul").getBoundingClientRect();
+            return box.left - 4 >= port.left - 0.5 && box.right + 4 <= port.right + 0.5;
+          })
+        )
+        .toBe(true);
+    }
+    await screenshot(page, "homepage-featured-focus-390", {
+      locator: page.getByRole("region", { name: FEATURED }),
+      margin: 8,
+    });
     expectClean(guard);
   });
 });
@@ -299,7 +356,7 @@ test.describe("home by keyboard", () => {
 test.describe("home sections fail and empty on their own", () => {
   test.use(contextOptions(VARIANTS[0])); // 390 dark
 
-  test("trending fails: the featured card says so and retries; new arrivals empty: hidden", async ({ page, baseURL }) => {
+  test("trending fails and new arrivals are empty: «مميزة اليوم» says so and retries; the empty shelf is hidden", async ({ page, baseURL }) => {
     const guard = await preparePage(page, baseURL);
     let trendingFails = true;
     await page.route(`${API}/api/rankings/site-wide/Trending*`, (route) =>
@@ -322,7 +379,10 @@ test.describe("home sections fail and empty on their own", () => {
 
     trendingFails = false;
     await featured.getByRole("button", { name: "إعادة المحاولة" }).click();
-    await expect(featured.getByRole("heading", { level: 3 })).toHaveText(HOME_NOVELS[0].title);
+    // Featured from the trending list alone now (the new arrivals are still empty).
+    await expect(featured.locator("li > a")).toHaveCount(6);
+    const hrefs = await featured.locator("li > a").evaluateAll((links) => links.map((link) => link.getAttribute("href")));
+    for (const href of hrefs) expect(TRENDING.map((novel) => `/novel/${novel.slug}`)).toContain(href);
     // The app logs the failed requests (503) itself; nothing else may reach the console.
     guard.errors.splice(0, guard.errors.length, ...guard.errors.filter((line) => !/503/.test(line)));
     expectClean(guard);
@@ -330,12 +390,12 @@ test.describe("home sections fail and empty on their own", () => {
 });
 
 // ---------------------------------------------------------------------------------------------------------------------
-// C11: reduced motion: the rail jumps instead of sliding, the sheet appears without its slide.
+// C11: reduced motion: the rails jump instead of sliding, and nothing animates (the sheets: reading-lists.spec.js).
 
 test.describe("home with reduced motion", () => {
   test.use(contextOptions(VARIANTS[2]));
 
-  test("rails scroll instantly and sheets don't slide", async ({ page, baseURL }) => {
+  test("rails scroll instantly and nothing animates", async ({ page, baseURL }) => {
     const guard = await preparePage(page, baseURL, { reducedMotion: "reduce" });
     await openHome(page);
     const rail = page.getByRole("region", { name: "الأكثر رواجًا", exact: true });
@@ -350,8 +410,6 @@ test.describe("home with reduced motion", () => {
     expect(await list.evaluate((element) => Math.abs(element.scrollLeft))).toBe(position);
 
     await page.evaluate(() => window.scrollTo(0, 0));
-    await page.getByRole("button", { name: "أضف إلى قائمة قراءة" }).click();
-    await expect(page.getByRole("dialog", { name: "يجب تسجيل الدخول" })).toBeVisible();
     const longest = await page.evaluate(() =>
       Math.max(0, ...document.getAnimations().map((animation) => Number(animation.effect?.getTiming().duration) || 0))
     );

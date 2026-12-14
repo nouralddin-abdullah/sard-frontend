@@ -35,7 +35,8 @@ const currentRoute = (location) => {
 const SHELL_LAYOUTS = new Set(["standard", "auth", "studio"]);
 if (typeof window !== "undefined" && SHELL_LAYOUTS.has(currentRoute(window.location)?.layout ?? "standard")) {
   loadShell().catch(() => {
-    // The layout's own import tries again (and its error shows); nothing to do here.
+    // Nothing to do here: the lazy parts ask for the chunk themselves, and if it still can't load they fall back to a
+    // minimal header instead of failing the page (lazy-shell.jsx).
   });
 }
 

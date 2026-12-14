@@ -29,33 +29,11 @@
     <!-- Every page asks the API and most show covers: open both connections while the app's code downloads. -->
     <link rel="preconnect" href="https://api-sareed.runasp.net" crossorigin />
     <link rel="preconnect" href="https://pub-2da766ccb48c485895ae36b58be35142.r2.dev" />
-    <!-- The home's featured novel is its largest image (LCP). On the home only: ask for the trending list now instead of
-         after the app's code has loaded (useGetRankings takes this answer, src/utils/early-fetch.js; main.jsx preloads
-         the cover as soon as it is in, src/pages/home/hero-preload.js), and fetch the home page's own code alongside
-         the main bundle (the build fills in the list, vite.config.js; empty in dev). The URL must stay equal to
-         HOME_TRENDING_URL in hero-preload.js (a unit test checks it). -->
-    <script>
-      (function () {
-        if (location.pathname !== "/") return;
-        var chunks = /*sard:home-chunks*/[];
-        for (var i = 0; i < chunks.length; i++) {
-          var link = document.createElement("link");
-          link.rel = "modulepreload";
-          link.crossOrigin = "";
-          link.href = chunks[i];
-          document.head.appendChild(link);
-        }
-        if (!window.fetch) return;
-        var url = "https://api-sareed.runasp.net/api/rankings/site-wide/Trending?PageSize=26&PageNumber=1";
-        var request = fetch(url).then(function (response) {
-          if (!response.ok) throw new Error("rankings " + response.status);
-          return response.json();
-        });
-        request.catch(function () {});
-        window.__sardEarly = window.__sardEarly || {};
-        window.__sardEarly[url] = request;
-      })();
-    </script>
+    <!-- Before the app's code arrives: on pages with the site's shell, fetch the shell's code alongside the entry; on the
+         home, fetch its own code, ask for the two lists its first screen is made from, and for a guest preload the
+         largest cover of that screen (the LCP image). Built from src/early/entry.js by vite.config.js, which puts it in
+         place of the marker (with the chunk lists in a build; empty in dev). Only hints: the app does it all again. -->
+    <script>/*sard:early*/</script>
     <link rel="icon" href="/favicon.ico" sizes="48x48" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />

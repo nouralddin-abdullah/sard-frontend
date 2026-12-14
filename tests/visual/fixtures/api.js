@@ -92,6 +92,8 @@ const ROUTES = [
   // A signed-in home: nothing read yet, or three novels in progress (session.reading).
   [/^\/api\/library\/reading-progress$/, (_, url) =>
     session.reading ? paged(READING_PROGRESS, 1, size(url, 6)) : paged([], 1, size(url, 6), 0, 0)],
+  // Her progress in one novel (the novel page, signed in): not started.
+  [/^\/api\/library\/novel\/[^/]+\/progress$/, () => ({ hasProgress: false, progress: null })],
   [/^\/api\/User\/([^/]+)$/, ([, name]) =>
     String(name).toLowerCase() === USER.userName.toLowerCase() ? USER : { status: 404, body: {} }],
 ];

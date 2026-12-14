@@ -7,7 +7,8 @@ import LogoMark from "../brand/LogoMark";
 /**
  * A novel cover, the same way everywhere (docs/design/web-design-system.md §11.8): a fixed 2:3 frame (no layout shift,
  * nothing stretched), radius 6 (`rounded="rounded-cover-sm"` below 48 wide), the 6% image frame, the right file for
- * the slot (srcset + `sizes`), lazy unless it is the page's main image (`priority`), a skeleton while it loads, and the
+ * the slot (srcset + `sizes`), lazy unless it is the page's main image (`priority`: eager and fetchpriority high) or
+ * `loading="eager"` (on the first screen, at the normal priority), a skeleton while it loads, and the
  * logo mark on surface-container-highest when there is no cover or it fails to load.
  *
  * Size the frame with `className` (a width such as "w-28"; the height follows from 2:3), or `fill` its box. The alt
@@ -18,6 +19,7 @@ const NovelCover = ({
   title = "",
   sizes = "160px",
   priority = false,
+  loading = "lazy",
   fill = false,
   className = "",
   rounded = "rounded-cover",
@@ -45,6 +47,7 @@ const NovelCover = ({
           sources={sources}
           sizes={sizes}
           priority={priority}
+          loading={loading}
           alt={label}
           imgClassName={imgClassName}
         />
@@ -56,7 +59,7 @@ const NovelCover = ({
   );
 };
 
-const CoverImage = ({ sources, sizes, priority, alt, imgClassName }) => {
+const CoverImage = ({ sources, sizes, priority, loading, alt, imgClassName }) => {
   const [status, setStatus] = useState("loading");
   const imgRef = useRef(null);
 
@@ -79,7 +82,7 @@ const CoverImage = ({ sources, sizes, priority, alt, imgClassName }) => {
         width={320}
         height={480}
         alt={alt}
-        loading={priority ? "eager" : "lazy"}
+        loading={priority ? "eager" : loading}
         fetchPriority={priority ? "high" : undefined}
         decoding="async"
         draggable={false}

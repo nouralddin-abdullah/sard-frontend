@@ -1,16 +1,17 @@
 import { cx } from "../../utils/cx";
 import Anchor from "../Anchor";
+import { COVER_SIZES } from "./cover-sizes";
 import NovelCover from "./NovelCover";
-
-const LARGE = "(min-width:1024px) 300px, 50vw";
-const SMALL = "(min-width:1024px) 140px, 25vw";
 
 /**
  * The home's «مختارات لك» (docs/design/web-design-system.md §11.8), as in the app: groups of five covers, a tall one
  * spanning two rows at the start and a 2×2 of small ones beside it. Groups stack on mobile and sit side by side from lg.
- * `items` are { href, title, coverUrl }; each cover is a link named by its title.
+ * `items` are { href, title, coverUrl }; each cover is a link named by its title. `priority`: the first group's tall cover
+ * is the page's largest image on the first screen (the home's LCP at every common size), so it loads eagerly with a
+ * high fetch priority. From lg the second group's tall cover sits beside it, as large and also on the first screen, so
+ * it loads eagerly too (at normal priority: below lg it is under the fold); the others stay lazy.
  */
-const PicksMosaic = ({ items, label, className }) => {
+const PicksMosaic = ({ items, label, priority = false, className }) => {
   const groups = [];
   for (let i = 0; i < items.length; i += 5) groups.push(items.slice(i, i + 5));
 
@@ -29,7 +30,9 @@ const PicksMosaic = ({ items, label, className }) => {
                   src={item.coverUrl}
                   title={item.title}
                   alt=""
-                  sizes={index === 0 ? LARGE : SMALL}
+                  sizes={index === 0 ? COVER_SIZES.picksLarge : COVER_SIZES.picksSmall}
+                  priority={priority && groupIndex === 0 && index === 0}
+                  loading={priority && groupIndex === 1 && index === 0 ? "eager" : "lazy"}
                   fill={index === 0}
                   className={index === 0 ? undefined : "w-full"}
                 >

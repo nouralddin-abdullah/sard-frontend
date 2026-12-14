@@ -5,17 +5,20 @@ import { cx } from "../../utils/cx";
 import IconButton from "../IconButton";
 import SectionHeader from "../SectionHeader";
 import { scrollBehavior } from "../useMediaQuery";
-import { edgeFade, useScrollEdges } from "../useScrollEdges";
+import { edgeFade, revealFocusedItem, useScrollEdges } from "../useScrollEdges";
 
 /**
  * A horizontal rail of novels (docs/design/web-design-system.md §11.8), replacing Swiper: a CSS scroll-snap row that
- * runs into the page gutters, items 112 wide (128 from md, 148 from lg), fading the edge where more hide. On desktop
- * two circle buttons in the section header scroll by 80% of the width (Previous at the inline start), each disabled
- * at its end. Children are the items (NovelTile); each goes in an <li>.
+ * runs into the page gutters, items 112 wide (128 from md, 148 from lg; `itemClassName` sets other widths), fading the
+ * edge where more hide. On desktop, and wherever the pointer is a mouse, two circle buttons in the section header
+ * scroll by 80% of the width (Previous at the inline start), each disabled at its end; on touch the row is swiped, and
+ * Tab brings each item fully into view (revealFocusedItem). Children are the items (NovelTile); each goes in an <li>.
  *
  *   <Shelf title="الأكثر رواجًا" href="/search?sort=trending">{novels.map((n) => <NovelTile … />)}</Shelf>
  */
-const Shelf = ({ title, href, seeAllLabel, as, className, children }) => {
+const ITEM = "w-28 md:w-32 lg:w-37";
+
+const Shelf = ({ title, href, seeAllLabel, as, itemClassName = ITEM, className, children }) => {
   const { t } = useTranslation();
   const headingId = useId();
   const scroller = useRef(null);
@@ -40,7 +43,7 @@ const Shelf = ({ title, href, seeAllLabel, as, className, children }) => {
         seeAllLabel={seeAllLabel}
         actions={
           scrollable && (
-            <div className="ms-2 hidden gap-2 lg:flex">
+            <div className="ms-2 hidden gap-2 lg:flex [@media(pointer:fine)]:flex">
               <IconButton
                 icon={ChevronLeft}
                 mirror
@@ -66,6 +69,7 @@ const Shelf = ({ title, href, seeAllLabel, as, className, children }) => {
       <ul
         ref={scroller}
         style={fade.style}
+        onFocus={revealFocusedItem}
         className={cx(
           "-mx-4 -my-1 flex snap-x snap-mandatory gap-3 overflow-x-auto scroll-px-4 px-4 py-1 scrollbar-none",
           "md:-mx-6 md:gap-4 md:scroll-px-6 md:px-6 lg:-mx-8 lg:scroll-px-8 lg:px-8",
@@ -73,7 +77,7 @@ const Shelf = ({ title, href, seeAllLabel, as, className, children }) => {
         )}
       >
         {Children.toArray(children).map((child, index) => (
-          <li key={child.key ?? index} className="w-28 shrink-0 snap-start md:w-32 lg:w-37">
+          <li key={child.key ?? index} className={cx("shrink-0 snap-start", itemClassName)}>
             {child}
           </li>
         ))}

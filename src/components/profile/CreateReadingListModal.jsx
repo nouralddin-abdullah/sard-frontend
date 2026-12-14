@@ -32,6 +32,7 @@ const CreateReadingListModal = ({ isOpen, onClose, onCreated }) => {
   const [coverError, setCoverError] = useState(null);
   const [submitError, setSubmitError] = useState(null);
   const fileInput = useRef(null);
+  const nameInput = useRef(null);
   const coverLabelId = useId();
   const createList = useCreateReadingList();
   // Rendered from its first opening on (closed until then), so it can close with its animation and return focus.
@@ -76,6 +77,8 @@ const CreateReadingListModal = ({ isOpen, onClose, onCreated }) => {
     const trimmed = name.trim();
     if (!trimmed) {
       setNameError(t("readingLists.nameRequired"));
+      // The field says what's missing under it; focus goes there, so a screen reader hears it and she can type at once.
+      nameInput.current?.focus();
       return;
     }
     setSubmitError(null);
@@ -87,9 +90,10 @@ const CreateReadingListModal = ({ isOpen, onClose, onCreated }) => {
         coverImage: cover,
       },
       {
-        onSuccess: (list) => {
+        onSuccess: (data) => {
           toast.success(t("readingLists.created"));
-          onCreated?.(list);
+          // POST /api/readinglist answers { success, message, readingList: {...} }.
+          onCreated?.(data?.readingList ?? data);
           onClose();
         },
         onError: (error) => {
@@ -167,6 +171,7 @@ const CreateReadingListModal = ({ isOpen, onClose, onCreated }) => {
         </div>
 
         <TextField
+          ref={nameInput}
           label={t("readingLists.name")}
           value={name}
           maxLength={NAME_MAX}

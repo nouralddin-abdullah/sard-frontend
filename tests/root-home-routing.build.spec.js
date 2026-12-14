@@ -41,7 +41,7 @@ test.beforeEach(async ({ page }) => mockApi(page));
 test("root serves Home directly to guests and signed-in readers", async ({ page, context, baseURL }) => {
   await page.goto("/");
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByRole("heading", { name: "رواية الأسبوع المميزة" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "مميزة اليوم" })).toBeVisible();
   await expectMeta(page, { title: HOME_TITLE, description: HOME_DESCRIPTION, path: "/" });
   const website = await page.locator('script[type="application/ld+json"]').evaluateAll((nodes) => nodes.map((node) => JSON.parse(node.textContent)));
   expect(website).toHaveLength(1);
@@ -51,7 +51,7 @@ test("root serves Home directly to guests and signed-in readers", async ({ page,
   await signIn(context, baseURL);
   await page.reload();
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByRole("heading", { name: "رواية الأسبوع المميزة" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "مميزة اليوم" })).toBeVisible();
 });
 
 test("About is the unchanged Landing and never redirects signed-in readers", async ({ page, context, baseURL }) => {
@@ -78,7 +78,7 @@ for (const width of [390, 1440]) {
       await expect(page.locator("#site-banner")).toBeVisible();
       await expect(
         path === "/"
-          ? page.getByRole("heading", { name: "رواية الأسبوع المميزة" })
+          ? page.getByRole("heading", { name: "مميزة اليوم" })
           : page.getByRole("heading", { name: /اكتشف عالماً من/ })
       ).toBeVisible();
       await page.waitForLoadState("networkidle");
@@ -91,7 +91,7 @@ test("legacy client routes replace history, render Home, and preserve queries", 
   for (const path of ["/home", "/home/"]) {
     await page.goto(`${path}?from=legacy`);
     await expect(page).toHaveURL(/\/\?from=legacy$/);
-    await expect(page.getByRole("heading", { name: "رواية الأسبوع المميزة" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "مميزة اليوم" })).toBeVisible();
   }
 });
 
