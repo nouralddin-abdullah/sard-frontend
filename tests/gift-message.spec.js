@@ -123,6 +123,8 @@ const mockApi = async (page, { signedIn = true, messageMaxLength = 200, sendAnsw
     if (path === `/api/novel/${NOVEL.id}/chapter`) return json(route, []);
     if (path === `/api/novel/${NOVEL.id}/recommendations`) return json(route, []);
     if (path === `/api/library/novel/${NOVEL.id}/progress`) return json(route, {}, 404);
+    // The novel page's «داعمو الكاتب» (Phase 1B): none yet.
+    if (path === `/api/gift/novel/${NOVEL.id}/top-supporters`) return json(route, []);
     if (path === `/api/gift/novel/${NOVEL.id}`)
       return json(route, { items: gifts, totalPages: 1, totalItemsCount: gifts.length, itemsFrom: 1, itemsTo: gifts.length });
     if (path === "/api/wallet") return json(route, { currentBalance: 5000, withdrawable: 0, pendingEarnings: 0, nextReleaseAt: null });
@@ -166,7 +168,8 @@ const recentGifts = (page) => page.getByRole("heading", { name: "الهدايا 
 
 const openGiftDialog = async (page) => {
   await page.goto(`/novel/${NOVEL.slug}`);
-  await page.getByRole("button", { name: "إرسال الهدية" }).first().click();
+  // The page's gift button (Phase 1B: a circle button «إرسال هدية» beside «ابدأ القراءة»).
+  await page.getByRole("button", { name: "إرسال هدية", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: /إرسال هدية إلى/ });
   await expect(dialog).toBeVisible();
   // The rose.
@@ -216,7 +219,7 @@ for (const width of [390, 1440]) {
       expect(api.sends).toEqual([{ giftId: ROSE.id, novelId: NOVEL.id, count: 1, message: "شكراً على الفصل الأخير 🌹" }]);
 
       // A blank message is none: not sent at all.
-      await page.getByRole("button", { name: "إرسال الهدية" }).first().click();
+      await page.getByRole("button", { name: "إرسال هدية", exact: true }).click();
       await dialog.getByText("وردة", { exact: true }).click();
       await expect(box).toHaveValue(""); // every opening starts without one
       await box.fill("   \n  ");

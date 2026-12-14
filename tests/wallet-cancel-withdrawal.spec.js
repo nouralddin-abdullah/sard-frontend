@@ -101,7 +101,7 @@ test.describe("Cancelling a pending withdrawal request", () => {
     expect(api.deletes).toHaveLength(0);
 
     await buttons.click();
-    await page.locator("div.fixed").getByRole("button", { name: "إلغاء الطلب" }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "إلغاء الطلب" }).click();
 
     await expect(page.getByText("أُلغي طلب السحب، وعادت نقاطه متاحة للسحب.")).toBeVisible();
     expect(api.deletes).toEqual(["Bearer test-token"]);
@@ -116,7 +116,7 @@ test.describe("Cancelling a pending withdrawal request", () => {
     await openWithdrawalHistory(page, context);
 
     await page.getByRole("button", { name: "إلغاء الطلب" }).click();
-    await page.locator("div.fixed").getByRole("button", { name: "إلغاء الطلب" }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "إلغاء الطلب" }).click();
 
     await expect(page.getByText("قُبل طلب السحب هذا من قبل، فلا يمكن إلغاؤه.")).toBeVisible();
   });
@@ -126,7 +126,7 @@ test.describe("Cancelling a pending withdrawal request", () => {
     await openWithdrawalHistory(page, context);
 
     await page.getByRole("button", { name: "إلغاء الطلب" }).click();
-    await page.locator("div.fixed").getByRole("button", { name: "إلغاء الطلب" }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "إلغاء الطلب" }).click();
 
     await expect(page.getByText("طلب السحب غير موجود")).toBeVisible();
   });

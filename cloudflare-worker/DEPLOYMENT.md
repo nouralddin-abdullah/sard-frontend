@@ -32,12 +32,32 @@ npx wrangler deploy
 | `www.sardnovels.com/profile/*` | member profiles |
 | `www.sardnovels.com/novel/*` | novels, chapters and novel wikis |
 | `www.sardnovels.com/api/og/*` | share images |
+| `www.sardnovels.com/cdn/covers/*` | the novels' standard covers for the web app (`serveCover`: the bucket's file, a year in the edge cache) |
 | `www.sardnovels.com/sitemap*` | `sitemap.xml` (and `sitemap-N.xml` past 50,000 URLs) |
 | `www.sardnovels.com/privacy*` | the privacy policy |
 | `www.sardnovels.com/terms*` | the terms of use |
 | `www.sardnovels.com/guidelines*` | the community guidelines |
 | `www.sardnovels.com/android*` | the Android app's production page |
 | `www.sardnovels.com/delete-account*` | what deleting an account does (texts from `src/locale/ar/translation.json`) |
+
+### Order with the web app: the worker first (cover proxy)
+
+The web app asks for every standard cover at `www.sardnovels.com/cdn/covers/...` from its first deploy with Phase 1B
+(`COVER_PROXY_ENABLED` in `src/utils/cover-image.js`); there is no switch to turn on later. Until this worker's route
+answers, each cover fails once in the browser and the page falls back to the bucket's r2.dev URL: the covers still
+show, but later than before. So, in this order:
+
+1. Deploy the worker: `npx wrangler deploy` (from `cloudflare-worker/`).
+2. Check that a real cover comes through the site as WebP:
+
+   ```bash
+   curl -sI https://www.sardnovels.com/cdn/covers/novel-covers/9a38d320-0b80-440c-9631-bfd16b39fafd/93d70e30d6824cf2bf5ca9a9569b405c/320.webp
+   # HTTP/2 200, content-type: image/webp, cache-control: public, max-age=31536000, immutable,
+   # content-security-policy: default-src 'none', x-rendered-by: Cloudflare-Worker
+   ```
+
+   Any other answer (404, 502, or a page without `x-rendered-by`): don't deploy the app; fix the route first.
+3. Then deploy the web app.
 
 The worker imports the genre names, the wiki thin-page rule, the legal pages' titles and the Android beta page's texts
 from `../src/utils/`, so deploy from a full checkout. Before bundling, wrangler runs `build-legal-pages.mjs` (`[build]`
@@ -58,6 +78,12 @@ curl -s -A "$UA" https://www.sardnovels.com/delete-account | grep -E "<title>|ca
 curl -s -A "$UA" -o /dev/null -w "%{http_code} %{redirect_url}\n" http://www.sardnovels.com/genre/fantasy   # 301 https://...
 curl -s -A "$UA" -o /dev/null -w "%{http_code}\n" "https://www.sardnovels.com/novel/%20"                  # 404
 curl -sI https://www.sardnovels.com/genre/fantasy       # a normal visitor: the app, no X-Rendered-By header
+# A cover through the site (Phase 1B; the app asks for covers here from its first deploy with 1B, and falls back to the
+# bucket's r2.dev URL if this fails; see "Order with the web app"): 200 image/webp, Cache-Control "public,
+# max-age=31536000, immutable"; the second request is served from the edge cache. Anything that isn't a standard cover
+# file is a 404; a file the bucket doesn't have is a 404 cached for a minute.
+curl -sI https://www.sardnovels.com/cdn/covers/novel-covers/9a38d320-0b80-440c-9631-bfd16b39fafd/93d70e30d6824cf2bf5ca9a9569b405c/320.webp
+curl -s -o /dev/null -w "%{http_code}\n" https://www.sardnovels.com/cdn/covers/profile-images/x.webp           # 404
 ```
 
 Since SEO batch 2 the crawler pages also go to the AI search and answer crawlers (OAI-SearchBot, ChatGPT-User,

@@ -1,157 +1,103 @@
-import React from 'react';
-import { Link } from 'react-router-dom';
-import { Trophy } from 'lucide-react';
-import { useGetGlobalLeaderboard } from '../../hooks/gift/useGetGlobalLeaderboard';
-import PageMeta from '../../components/common/PageMeta';
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+import { Gift } from "lucide-react";
+import PageMeta from "../../components/common/PageMeta";
+import { useGetGlobalLeaderboard } from "../../hooks/gift/useGetGlobalLeaderboard";
+import { useGetLoggedInUser } from "../../hooks/user/useGetLoggedInUser";
+import Container from "../../ui/Container";
+import EmptyState from "../../ui/EmptyState";
+import ErrorState from "../../ui/ErrorState";
+import PageHeader from "../../ui/PageHeader";
+import SegmentedControl from "../../ui/SegmentedControl";
+import SupporterRow from "../../ui/SupporterRow";
+import SupporterRowsSkeleton from "../../ui/SupporterRowsSkeleton";
+import { getTimeAgo } from "../../utils/date";
 
-const LeaderboardPage = () => {
-  // Fetch All Time leaderboard (10 users)
-  const { data: allTimeData, isLoading: allTimeLoading } = useGetGlobalLeaderboard('AllTime', 1, 10);
-  
-  // Fetch Weekly leaderboard (10 users)
-  const { data: weeklyData, isLoading: weeklyLoading } = useGetGlobalLeaderboard('Weekly', 1, 10);
+const PERIODS = ["AllTime", "Weekly"];
+const TOP = 10;
 
-  const getRankColor = (rank) => {
-    switch(rank) {
-      case 1: return '#FFD700'; // Gold
-      case 2: return '#C0C0C0'; // Silver
-      case 3: return '#CD7F32'; // Bronze
-      default: return '#888888';
-    }
-  };
-
-  const getMedalEmoji = (rank) => {
-    switch(rank) {
-      case 1: return '🥇';
-      case 2: return '🥈';
-      case 3: return '🥉';
-      default: return null;
-    }
-  };
-
-  const LeaderboardCard = ({ title, subtitle, leaders, isLoading }) => (
-    <div className="flex flex-col bg-[#3C3C3C] rounded-xl border border-[#4A4A4A]">
-      {/* Header */}
-      <div className="p-6 border-b border-[#4A4A4A]">
-        <h2 className="text-white text-[22px] font-bold noto-sans-arabic-extrabold">
-          {title}
-        </h2>
-        <p className="text-[#AAAAAA] text-sm noto-sans-arabic-medium pt-1">
-          {subtitle}
+/** One period's ranking: its rows, a skeleton of the same shape, its error with a retry, or why it is empty. */
+const Board = ({ period, query, me }) => {
+  const { t } = useTranslation();
+  const leaders = query.data?.supporters ?? [];
+  if (query.isPending) return <SupporterRowsSkeleton rows={TOP} />;
+  if (query.error) return <ErrorState error={query.error} onRetry={() => query.refetch()} retrying={query.isFetching} />;
+  if (leaders.length === 0) {
+    return (
+      <EmptyState
+        icon={Gift}
+        title={period === "Weekly" ? t("leaderboard.emptyWeekly") : t("leaderboard.empty")}
+        description={t("leaderboard.emptyMessage")}
+      />
+    );
+  }
+  return (
+    <>
+      <ol aria-label={t("leaderboard.list", { period: t(`leaderboard.period.${period}`) })}>
+        {leaders.map((leader, index) => (
+          <SupporterRow
+            key={leader.userId ?? leader.userName ?? index}
+            rank={Number(leader.rank) || index + 1}
+            userName={leader.userName}
+            displayName={leader.displayName}
+            photo={leader.profilePhoto}
+            points={leader.totalPointsGifted}
+            gifts={leader.totalGiftsCount}
+            isMe={Boolean(me?.id) && me.id === leader.userId}
+          />
+        ))}
+      </ol>
+      {query.data?.lastUpdated && (
+        <p className="mt-4 text-body-sm text-on-surface-variant">
+          {t("leaderboard.updated", { time: getTimeAgo(query.data.lastUpdated) })}
         </p>
-      </div>
-
-      {/* Table */}
-      <div className="p-4">
-        {isLoading ? (
-          <div className="flex items-center justify-center py-10">
-            <p className="text-white text-lg noto-sans-arabic-extrabold">جاري التحميل...</p>
-          </div>
-        ) : !leaders || leaders.length === 0 ? (
-          <div className="flex items-center justify-center py-10">
-            <p className="text-[#AAAAAA] text-lg noto-sans-arabic-extrabold">لا يوجد بيانات حالياً</p>
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead>
-                <tr className="border-b border-[#4A4A4A]">
-                  <th className="px-4 py-3 text-right text-[#888888] text-xs font-medium uppercase tracking-wider w-16 noto-sans-arabic-medium">
-                    الترتيب
-                  </th>
-                  <th className="px-4 py-3 text-right text-[#888888] text-xs font-medium uppercase tracking-wider noto-sans-arabic-medium">
-                    المستخدم
-                  </th>
-                  <th className="px-4 py-3 text-right text-[#888888] text-xs font-medium uppercase tracking-wider noto-sans-arabic-medium">
-                    الهدايا
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {leaders.map((leader) => (
-                  <tr 
-                    key={leader.userId}
-                    className="border-b border-[#4A4A4A]"
-                  >
-                    <td 
-                      className="h-[72px] px-4 py-2 font-bold text-lg noto-sans-arabic-bold text-right"
-                      style={{ color: getRankColor(leader.rank) }}
-                    >
-                      #{leader.rank}
-                    </td>
-                    <td className="h-[72px] px-4 py-2 text-white text-sm font-medium noto-sans-arabic-medium">
-                      <Link 
-                        to={`/profile/${leader.userName}`}
-                        className="flex items-center gap-3 hover:text-[#4A9EFF] transition-colors"
-                      >
-                        <img 
-                          src={
-                            leader.profilePhoto || 
-                            `https://ui-avatars.com/api/?name=${encodeURIComponent(leader.displayName)}&background=4A9EFF&color=fff`
-                          } 
-                          alt={leader.displayName}
-                          className="w-10 h-10 rounded-full object-cover"
-                        />
-                        <span>{leader.displayName}</span>
-                        {getMedalEmoji(leader.rank) && (
-                          <span className="text-xl">{getMedalEmoji(leader.rank)}</span>
-                        )}
-                      </Link>
-                    </td>
-                    <td className={`h-[72px] px-4 py-2 text-sm font-medium text-right noto-sans-arabic-medium ${
-                      leader.rank <= 3 ? 'text-white' : 'text-[#AAAAAA]'
-                    }`}>
-                      {leader.totalPointsGifted.toLocaleString('ar-SA')}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
-    </div>
+      )}
+    </>
   );
+};
+
+/**
+ * The site-wide leaderboard (docs/design/page-inventory.md Phase 2A; the app's «كبار الداعمين»): the members who gave
+ * writers the most points, all time or this week. The period is in-page state, as before (no URL parameter): a
+ * SegmentedControl, all time first as the old page showed it. Both lists load at once, so switching is instant. Ranked
+ * rows: rank by weight, avatar, name and @handle, points and gifts; her own row is marked.
+ *
+ * Not indexed: public/_headers sends noindex, follow (docs/seo/indexing-decisions.md), and the page now says the same.
+ */
+const LeaderboardPage = () => {
+  const { t } = useTranslation();
+  const [period, setPeriod] = useState("AllTime");
+  const allTime = useGetGlobalLeaderboard("AllTime", 1, TOP);
+  const weekly = useGetGlobalLeaderboard("Weekly", 1, TOP);
+  const { data: me } = useGetLoggedInUser();
+  const queries = { AllTime: allTime, Weekly: weekly };
 
   return (
-    <div className="min-h-screen bg-[#1A1A1A]" dir="rtl">
+    <>
       <PageMeta
         title="لوحة المتصدرين | سرد"
         description="أكثر أعضاء سرد دعماً للكتّاب بالهدايا: المتصدرون على مر الزمان وهذا الأسبوع."
         path="/leaderboard"
+        robots="noindex, follow"
       />
-      
-      <div className="px-4 sm:px-10 lg:px-20 py-10">
-        <div className="max-w-7xl mx-auto">
-          {/* Page Heading */}
-          <div className="flex items-center gap-4 mb-8">
-            <Trophy className="text-[#4A9EFF]" size={40} />
-            <h1 className="text-white text-4xl font-black noto-sans-arabic-extrabold">
-              لوحة المتصدرين
-            </h1>
-          </div>
-
-          {/* Leaderboards Grid */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-            {/* All-Time Leaderboard */}
-            <LeaderboardCard
-              title="المتصدرون على مر الزمان"
-              subtitle="تكريم أكثر الأعضاء سخاءً"
-              leaders={allTimeData?.supporters || []}
-              isLoading={allTimeLoading}
+      <Container width="text" className="flex flex-col gap-6 pt-6 lg:gap-8 lg:pt-8">
+        <PageHeader
+          title={t("leaderboard.title")}
+          description={t("leaderboard.description")}
+          actions={
+            <SegmentedControl
+              label={t("leaderboard.periodLabel")}
+              value={period}
+              onChange={setPeriod}
+              options={PERIODS.map((value) => ({ value, label: t(`leaderboard.period.${value}`) }))}
             />
-
-            {/* Weekly Leaderboard */}
-            <LeaderboardCard
-              title="المتصدرون الأسبوعيون"
-              subtitle="قادة هذا الأسبوع!"
-              leaders={weeklyData?.supporters || []}
-              isLoading={weeklyLoading}
-            />
-          </div>
-        </div>
-      </div>
-    </div>
+          }
+        />
+        <section aria-label={t(`leaderboard.period.${period}`)}>
+          <Board period={period} query={queries[period]} me={me} />
+        </section>
+      </Container>
+    </>
   );
 };
 

@@ -1,78 +1,39 @@
-import { X } from "lucide-react";
-import { createPortal } from "react-dom";
+import { useState } from "react";
+import ConfirmDialog from "../../ui/ConfirmDialog";
 
-const ConfirmModal = ({ 
-  isOpen, 
-  onClose, 
-  onConfirm, 
-  title, 
-  message, 
-  confirmText = "تأكيد", 
+/**
+ * The old confirmation's props on the new ConfirmDialog (docs/design/page-inventory.md §2, Phase 1B: a thin wrapper
+ * until its last user moves): a small centered dialog with the title, the message, `cancelText` and `confirmText`. Every
+ * use confirms something destructive (delete, block, cancel a request), which is the default; a `confirmButtonClass`
+ * without red makes it a primary button. While `isLoading` the confirm button shows a spinner (the label stays, so
+ * `loadingText` is no longer shown) and nothing closes the dialog. Rendered from its first opening on.
+ */
+const ConfirmModal = ({
+  isOpen,
+  onClose,
+  onConfirm,
+  title,
+  message,
+  confirmText = "تأكيد",
   cancelText = "إلغاء",
-  confirmButtonClass = "bg-red-500 hover:bg-red-600",
+  confirmButtonClass,
   isLoading = false,
-  loadingText = "جاري الحذف..."
 }) => {
-  if (!isOpen) return null;
-
-  return createPortal(
-    <div 
-      data-legacy=""
-      className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/70 backdrop-blur-sm"
-      onClick={onClose}
-    >
-      <div 
-        className="bg-[#2C2C2C] rounded-lg shadow-2xl w-full max-w-md mx-4 border border-[#5A5A5A]"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Header */}
-        <div className="flex items-center justify-between p-5 border-b border-[#5A5A5A]">
-          <h3 className="text-white noto-sans-arabic-bold text-lg">
-            {title}
-          </h3>
-          <button aria-label="إغلاق"
-            onClick={onClose}
-            disabled={isLoading}
-            className="text-[#B8B8B8] hover:text-white transition-colors disabled:opacity-50"
-          >
-            <X size={20} />
-          </button>
-        </div>
-
-        {/* Content */}
-        <div className="p-5">
-          <p className="text-[#B8B8B8] noto-sans-arabic-medium text-sm leading-relaxed">
-            {message}
-          </p>
-        </div>
-
-        {/* Actions */}
-        <div className="flex items-center justify-end gap-3 p-5 border-t border-[#5A5A5A]">
-          <button
-            onClick={onClose}
-            disabled={isLoading}
-            className="px-5 py-2.5 rounded-lg bg-[#3C3C3C] text-white noto-sans-arabic-medium text-sm hover:bg-[#4C4C4C] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            {cancelText}
-          </button>
-          <button
-            onClick={onConfirm}
-            disabled={isLoading}
-            className={`px-5 py-2.5 rounded-lg text-white noto-sans-arabic-medium text-sm transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2 ${confirmButtonClass}`}
-          >
-            {isLoading ? (
-              <>
-                <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                {loadingText}
-              </>
-            ) : (
-              confirmText
-            )}
-          </button>
-        </div>
-      </div>
-    </div>,
-    document.body
+  const [opened, setOpened] = useState(Boolean(isOpen));
+  if (isOpen && !opened) setOpened(true);
+  if (!opened) return null;
+  return (
+    <ConfirmDialog
+      open={Boolean(isOpen)}
+      onClose={onClose}
+      onConfirm={onConfirm}
+      title={title}
+      message={message}
+      confirmLabel={confirmText}
+      cancelLabel={cancelText}
+      destructive={!confirmButtonClass || /\bred\b|red-/.test(confirmButtonClass)}
+      loading={isLoading}
+    />
   );
 };
 

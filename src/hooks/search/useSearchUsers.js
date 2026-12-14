@@ -1,20 +1,22 @@
-import { useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery } from "@tanstack/react-query";
 import Cookies from "js-cookie";
 import { BASE_URL } from "../../constants/base-url";
 import { TOKEN_KEY } from "../../constants/token-key";
+import { nextPageOf } from "./useSearchNovels";
 
-export const useSearchUsers = ({ query, pageNumber = 1, pageSize = 20, enabled = true }) => {
+/** GET /api/search/users, page by page (the search page's «أشخاص» tab). Only with a query. */
+export const useSearchUsers = ({ query, pageSize = 20, enabled = true }) => {
   const trimmedQuery = query?.trim() ?? "";
   // Signed in, the API also says whom the caller already follows (isFollowing), so the key depends on it.
   const accessToken = Cookies.get(TOKEN_KEY);
 
-  return useQuery({
-    queryKey: ["searchUsers", trimmedQuery, pageNumber, pageSize, !!accessToken],
-    queryFn: async () => {
+  return useInfiniteQuery({
+    queryKey: ["searchUsers", trimmedQuery, pageSize, !!accessToken],
+    queryFn: async ({ pageParam }) => {
       const params = new URLSearchParams({
         query: trimmedQuery,
-        pageNumber: pageNumber.toString(),
-        pageSize: pageSize.toString(),
+        pageNumber: String(pageParam),
+        pageSize: String(pageSize),
       });
 
       const headers = { accept: "*/*" };
@@ -33,6 +35,8 @@ export const useSearchUsers = ({ query, pageNumber = 1, pageSize = 20, enabled =
 
       return response.json();
     },
+    initialPageParam: 1,
+    getNextPageParam: nextPageOf,
     staleTime: 2 * 60 * 1000, // 2 minutes
     enabled: enabled && trimmedQuery.length > 0,
   });

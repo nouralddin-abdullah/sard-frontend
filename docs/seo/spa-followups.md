@@ -24,6 +24,9 @@ and only the app's `noindex` keeps it out of the index.
 
 Already right: the global not-found page, genre not found, wiki entry error, help article not found, unknown profiles.
 
+**Done for the help centre in Phase 6A:** `/help` and `/help/article/:id` say `noindex, follow` (the SEO meta golden was
+updated on purpose for these two routes); the leaderboard did in 2A.
+
 ### 1b. A real 404 status for unknown paths (needs the build)
 
 Pages serves `index.html` with 200 for any path it has no file for, because the project has no `404.html` (Pages then
@@ -44,6 +47,10 @@ rewrite for each, and run the crawl compare plus a browser pass over every route
 under a wildcard route (`/novel/x/foo`) stay 200 for people; crawlers on `/novel/*` get the worker's answer.
 
 The longer-term fix is server rendering (the SSR plan in the `sard` skill's roadmap).
+
+Phase 6A (the not-found page) changed only the view: the new design, `noindex` as before, search, home, Discover and
+popular links. The three steps above are build and Pages configuration and must ship together (a `404.html` without the
+rewrites would answer 404 for every app route), so they were left for their own change.
 
 ## 2. Titles, descriptions and structured data that differ between the app and the crawler HTML
 
@@ -116,6 +123,8 @@ to the old one (and browsers keep a 301). The app has fresh data and only needs 
 - Never navigate to the slug that was asked for (no loop when the API can't find its own slug).
 - A small backend endpoint (`GET /api/novel/by-prefix/{5 hex}` returning the current slug) would save the list
   request; the list works today.
+- **Done in Phase 1B** (`useOldSlugRedirect`, used by the novel page and the chapter reader; the rule is
+  `findRenamedSlug` in `src/pages/novel/details/novel-page.js`, unit-tested).
 
 ### 5b. Novel page
 
@@ -129,6 +138,12 @@ to the old one (and browsers keep a 301). The app has fresh data and only needs 
 | links to other novels | «روايات أخرى نشرها {account display name}» (the account's other novels with chapters, newest first, up to 12) and «روايات مشابهة» (6 novels with chapters sharing a genre, the main genre first, not the author's own), as real `<a href>` links with `displayNovelTitle` as text. The worker picks the similar ones from `/api/seo/sitemap` + `/api/novel`; the app can use the same lists, or `GET /api/novel/{id}/recommendations?count=6` (exists, not checked against the worker's choice) | none |
 
 No `FAQPage` JSON-LD: Google no longer shows FAQ rich results, and the visible text is what search and AI answers read.
+
+**Done in Phase 1B** (`src/pages/novel/page.jsx`, `details/NovelMeta.jsx`): title, description (with `free`), og:title,
+`noindex, follow` without a published chapter, the canonical and og:url as the encoded API slug, no keywords; the
+status in the header stats, the download question and answer, «روايات أخرى نشرها …» (the account's works) and «روايات
+مشابهة» (the recommendations, without the author's own; near-duplicates are not filtered as the worker does). The not-found
+view of a novel is `noindex`. Still open: the Book JSON-LD is the app's old one (url aligned only), not the worker's.
 
 ### 5c. Chapter reader
 

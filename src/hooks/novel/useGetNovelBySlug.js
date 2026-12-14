@@ -13,7 +13,12 @@ const getNovel = async (novelSlug) => {
       },
     });
 
-    if (!response.ok) throw new Error("Error loading novel");
+    if (!response.ok) {
+      // The status tells a missing novel (404/400: maybe a renamed novel's old slug, useOldSlugRedirect) from a failure.
+      const error = new Error("Error loading novel");
+      error.status = response.status;
+      throw error;
+    }
 
     const data = await response.json();
     return data;
@@ -27,5 +32,6 @@ export const useGetNovelBySlug = (slug) => {
   return useQuery({
     queryKey: ["novel", slug],
     queryFn: () => getNovel(slug),
+    retry: (failures, error) => error?.status !== 404 && error?.status !== 400 && failures < 1,
   });
 };

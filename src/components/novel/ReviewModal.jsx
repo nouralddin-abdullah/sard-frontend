@@ -1,301 +1,138 @@
-import React, { useState, useMemo } from "react";
-import { X } from "lucide-react";
-import StarRating from "../common/StarRating";
-import ReviewStar from "../common/ReviewStar";
+import { useState } from "react";
+import { toast } from "sonner";
 import { useCreateReview } from "../../hooks/novel/useCreateReview";
+import Button from "../../ui/Button";
+import Sheet from "../../ui/Sheet";
+import StarRating from "../../ui/StarRating";
+import Switch from "../../ui/Switch";
+import TextArea from "../../ui/TextArea";
+import { formatScore } from "../../ui/format";
 
+// The four criteria the API scores and averages (POST /api/{novelId}; sard-app docs/api-contract.md §2.10).
+const CRITERIA = [
+  { key: "writingQualityScore", label: "جودة الكتابة" },
+  { key: "updatingStabilityScore", label: "استقرار التحديثات" },
+  { key: "characterDevelopmentScore", label: "بناء الشخصيات" },
+  { key: "worldBuildingScore", label: "بناء العالم القصصي" },
+];
+const EMPTY = Object.fromEntries(CRITERIA.map(({ key }) => [key, 0]));
+
+// The text is optional; when written, 5 to 2000 characters (the API's rule).
+const CONTENT_MIN = 5;
+const CONTENT_MAX = 2000;
+
+/**
+ * Review a novel (docs/design/page-inventory.md Phase 1B: the old modal on a Sheet, as the app's review sheet): a star
+ * input for each of the four criteria the API averages, the average as she goes, her words (optional), «تحتوي على حرق
+ * للأحداث», and «نشر المراجعة» once every criterion has its stars. Same props and the same request as before
+ * (useCreateReview); her draft stays if she closes it, and is cleared once published.
+ */
 const ReviewModal = ({ isOpen, onClose, novelTitle, novelId }) => {
-  const { mutate: createReview, isPending, isError, error } = useCreateReview();
-  const [ratings, setRatings] = useState({
-    writingQuality: 0,
-    updateStability: 0,
-    storyDevelopment: 0,
-    characterDesign: 0,
-    worldBuilding: 0,
-  });
-  const [reviewText, setReviewText] = useState("");
+  const { mutate: createReview, isPending, error } = useCreateReview();
+  const [scores, setScores] = useState(EMPTY);
+  const [text, setText] = useState("");
   const [isSpoiler, setIsSpoiler] = useState(false);
-  const [hoveredRating, setHoveredRating] = useState({});
-  const [isTextFocused, setIsTextFocused] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [opened, setOpened] = useState(Boolean(isOpen));
+  if (isOpen && !opened) setOpened(true);
+  if (!opened) return null;
 
-  // Validation rules for review content
-  const validationRules = {
-    content: { min: 5, max: 2000, label: "المحتوى" },
-  };
+  const content = text.trim();
+  const tooShort = content.length > 0 && content.length < CONTENT_MIN;
+  const tooLong = content.length > CONTENT_MAX;
+  const rated = CRITERIA.every(({ key }) => scores[key] > 0);
+  const given = Object.values(scores).filter((score) => score > 0);
+  const average = given.length ? given.reduce((sum, score) => sum + score, 0) / given.length : 0;
+  const dirty = given.length > 0 || content !== "";
 
-  // Validation helper function
-  const getFieldValidation = (value) => {
-    const rules = validationRules.content;
-    const length = value?.length || 0;
-    const isValid = length >= rules.min && length <= rules.max;
-    const isTooShort = length > 0 && length < rules.min;
-    const isTooLong = length > rules.max;
-    
-    return { isValid, isTooShort, isTooLong, length, min: rules.min, max: rules.max };
-  };
-
-  const contentValidation = getFieldValidation(reviewText);
-
-  // Calculate overall rating (average of all categories)
-  const overallRating = useMemo(() => {
-    const ratingValues = Object.values(ratings);
-    const filledRatings = ratingValues.filter((r) => r > 0);
-    if (filledRatings.length === 0) return 0;
-    const sum = filledRatings.reduce((acc, val) => acc + val, 0);
-    return (sum / filledRatings.length).toFixed(1);
-  }, [ratings]);
-
-  if (!isOpen) return null;
-
-  const ratingCategories = [
-    {
-      key: "writingQuality",
-      label: "جودة الكتابة",
-      apiKey: "writingQualityScore",
-    },
-    {
-      key: "updateStability",
-      label: "استقرار التحديثات",
-      apiKey: "updatingStabilityScore",
-    },
-    {
-      key: "storyDevelopment",
-      label: "تطور القصة",
-      apiKey: "storyDevelopmentScore",
-    },
-    {
-      key: "characterDesign",
-      label: "بناء الشخصيات",
-      apiKey: "characterDevelopmentScore",
-    },
-    {
-      key: "worldBuilding",
-      label: "بناء العالم القصصي",
-      apiKey: "worldBuildingScore",
-    },
-  ];
-
-  const handleStarClick = (category, starIndex) => {
-    setRatings((prev) => ({
-      ...prev,
-      [category]: starIndex + 1,
-    }));
-  };
-
-  const handleStarHover = (category, starIndex) => {
-    setHoveredRating((prev) => ({
-      ...prev,
-      [category]: starIndex + 1,
-    }));
-  };
-
-  const handleStarLeave = (category) => {
-    setHoveredRating((prev) => ({
-      ...prev,
-      [category]: 0,
-    }));
-  };
-
-  const handleSubmit = () => {
-    // Prepare API payload
-    const payload = {
-      writingQualityScore: ratings.writingQuality,
-      updatingStabilityScore: ratings.updateStability,
-      storyDevelopmentScore: ratings.storyDevelopment,
-      characterDevelopmentScore: ratings.characterDesign,
-      worldBuildingScore: ratings.worldBuilding,
-      isSpoiler: isSpoiler,
-      content: reviewText,
-    };
-
+  const submit = () => {
+    if (!rated || tooShort || tooLong || isPending) return;
+    setFailed(false);
     createReview(
-      { novelId, payload },
+      { novelId, payload: { ...scores, isSpoiler, content: content || null } },
       {
         onSuccess: () => {
-          // Reset form
-          setRatings({
-            writingQuality: 0,
-            updateStability: 0,
-            storyDevelopment: 0,
-            characterDesign: 0,
-            worldBuilding: 0,
-          });
-          setReviewText("");
+          setScores(EMPTY);
+          setText("");
           setIsSpoiler(false);
-          // Close modal
+          toast.success("تم نشر مراجعتك");
           onClose();
         },
+        onError: () => setFailed(true),
       }
     );
   };
 
-  const getDisplayRating = (category) => {
-    return hoveredRating[category] || ratings[category] || 0;
-  };
-
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50"
-      dir="rtl"
+    <Sheet
+      open={Boolean(isOpen)}
+      onClose={onClose}
+      title="قيّم الرواية"
+      closeOnBackdrop={!dirty && !isPending}
+      dismissible={!isPending}
+      footer={
+        <>
+          <Button variant="text" onClick={onClose} disabled={isPending}>
+            إلغاء
+          </Button>
+          <Button onClick={submit} disabled={!rated || tooShort || tooLong} loading={isPending}>
+            نشر المراجعة
+          </Button>
+        </>
+      }
     >
-      <div className="bg-[#2C2C2C] rounded-2xl w-full max-w-[1000px] max-h-[90vh] overflow-y-auto m-4 shadow-[0px_4px_4px_rgba(0,0,0,0.25)] scrollbar-hide [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none] relative">
-        {/* Header - Novel Title and Close Button */}
-        <button aria-label="إغلاق"
-          onClick={onClose}
-          className="absolute right-6 top-6 text-white hover:text-[#AAAAAA] transition-colors cursor-pointer z-50"
-        >
-          <X className="w-8 h-8 cursor-pointers" />
-        </button>
-        <div className="relative flex items-center justify-center p-6 pb-0">
-          <p className="text-white noto-sans-arabic-extrabold text-[22px] mt-11 md:mt-0">
-            {novelTitle}
+      <div className="flex flex-col gap-5 pb-2">
+        <div>
+          {novelTitle && <p className="text-title-sm text-on-surface">{novelTitle}</p>}
+          <p className="text-body-md text-on-surface-variant">قيّم كل معيار من 1 إلى 5 نجوم. كلماتك تصل إلى الكاتب والقرّاء.</p>
+        </div>
+
+        <div className="flex items-center gap-4 rounded-card bg-surface-container p-4">
+          <span className="text-headline-md text-on-surface tabular-nums">{formatScore(average)}</span>
+          <span className="flex flex-col gap-1">
+            <span className="text-title-sm text-on-surface">التقييم الكلي</span>
+            <StarRating value={average} showScore={false} />
+          </span>
+        </div>
+
+        <div className="flex flex-col divide-y divide-outline-variant">
+          {CRITERIA.map(({ key, label }) => (
+            <div key={key} className="flex flex-col gap-1 py-2 sm:flex-row sm:items-center sm:justify-between">
+              <span className="text-title-sm text-on-surface">{label}</span>
+              <StarRating
+                value={scores[key]}
+                onChange={(value) => setScores((current) => ({ ...current, [key]: value }))}
+                label={label}
+                className="-ms-2"
+              />
+            </div>
+          ))}
+        </div>
+
+        <TextArea
+          label="اكتب رأيك (اختياري)"
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+          maxLength={CONTENT_MAX}
+          showCount
+          dir="auto"
+          error={tooShort ? `اكتب ${CONTENT_MIN} أحرف على الأقل، أو اترك النص فارغًا` : undefined}
+          helper="نرجو أن يكون رأيك موضوعيًا وبنّاءً."
+          disabled={isPending}
+        />
+
+        <Switch label="تحتوي على حرق للأحداث" description="تُخفى مراجعتك حتى يختار القارئ عرضها." checked={isSpoiler} onChange={setIsSpoiler} />
+
+        {!rated && <p className="text-body-sm text-on-surface-variant">قيّم المعايير الأربعة لنشر مراجعتك.</p>}
+        {failed && (
+          <p role="alert" className="rounded-input bg-error-container p-3 text-body-md text-on-error-container">
+            {error?.message && /[؀-ۿ]/.test(error.message)
+              ? error.message
+              : "حدث خطأ أثناء نشر التقييم. يرجى المحاولة مرة أخرى."}
           </p>
-        </div>
-
-        {/* Content */}
-        <div className="p-6 space-y-6">
-          {/* Rating Section - Side by Side Layout */}
-          <div className="grid md:grid-cols-[1fr_2fr] gap-6">
-            {/* Overall Rating Display - Left Side */}
-            <div className="flex flex-col items-center justify-center">
-              <div className="border border-white rounded-2xl px-8 py-6 flex flex-col items-center space-y-3">
-                <p className="text-white noto-sans-arabic-extrabold text-[20px]">
-                  التقييم الكلي
-                </p>
-                <p className="text-white noto-sans-arabic-extrabold text-[48px] leading-none">
-                  {overallRating > 0 ? overallRating : "0.0"}
-                </p>
-                <StarRating
-                  rating={parseFloat(overallRating)}
-                  className="w-[28px] h-[28px]"
-                />
-              </div>
-            </div>
-
-            {/* Rating Categories - Right Side */}
-            <div className="px-0 py-6 md:p-6 space-y-5">
-              {ratingCategories.map((category) => (
-                <div
-                  key={category.key}
-                  className="flex items-center justify-between"
-                >
-                  <p className="text-white noto-sans-arabic-extrabold text-[16px] md:text-[20px]">
-                    {category.label}
-                  </p>
-                  <div className="flex gap-1.5 md:gap-2">
-                    {[0, 1, 2, 3, 4].map((starIndex) => {
-                      const displayRating = getDisplayRating(category.key);
-                      const isFilled = starIndex < displayRating;
-
-                      return (
-                        <button aria-label={`${starIndex} من 5`}
-                          key={starIndex}
-                          onClick={() =>
-                            handleStarClick(category.key, starIndex)
-                          }
-                          onMouseEnter={() =>
-                            handleStarHover(category.key, starIndex)
-                          }
-                          onMouseLeave={() => handleStarLeave(category.key)}
-                          className="cursor-pointer transition-transform hover:scale-110"
-                        >
-                          <ReviewStar
-                            filled={isFilled}
-                            className=" w-[26px] h-[26px] md:w-[32px] md:h-[32px]"
-                          />
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* Review Text Area */}
-          <div className="space-y-2">
-            <label className="text-white noto-sans-arabic-extrabold text-[18px] md:text-[20px] block">
-              شارك رأيك
-            </label>
-            <textarea
-              value={reviewText}
-              onChange={(e) => setReviewText(e.target.value)}
-              onFocus={() => setIsTextFocused(true)}
-              onBlur={() => setIsTextFocused(false)}
-              placeholder="ندعوك لمشاركة أفكارك وانطباعاتك حول الرواية مع المجتمع، فآراؤك تُسهم في تطوير المحتوى وتوسيع النقاش. نرجو منك أن تعبّر عن رأيك بموضوعية واحترام، بعيدًا عن التحيّز أو الهجوم الشخصي. تذكّر أن كلماتك قد تؤثر في الكُتّاب والقرّاء على حدٍّ سواء، فكن صوتًا داعمًا للحوار البنّاء والتقدير الواعي."
-              className={`w-full h-[200px] bg-[#4A4A4A] text-white noto-sans-arabic-extrabold text-[16px] rounded-2xl p-4 resize-none focus:outline-none focus:ring-2 focus:ring-[#4A9EFF] placeholder:text-[#AAAAAA] placeholder:leading-relaxed border ${
-                isTextFocused && !contentValidation.isValid && reviewText.length > 0
-                  ? "border-red-500"
-                  : "border-transparent"
-              }`}
-              disabled={isPending}
-            />
-            {/* Character Counter */}
-            <div className="flex justify-end text-sm">
-              <span className={`noto-sans-arabic-medium ${
-                contentValidation.isValid
-                  ? "text-gray-400"
-                  : contentValidation.isTooLong
-                    ? "text-red-500"
-                    : "text-yellow-500"
-              }`}>
-                {reviewText.length}/{validationRules.content.max}
-              </span>
-            </div>
-            {/* Error Message */}
-            {isError && (
-              <p className="text-red-400 noto-sans-arabic-bold text-[14px]">
-                {error?.message ||
-                  "حدث خطأ أثناء نشر التقييم. يرجى المحاولة مرة أخرى."}
-              </p>
-            )}
-          </div>
-
-          {/* Action Buttons and Spoiler Toggle */}
-          <div className="flex-col md:flex md:flex-row items-center justify-between">
-            {/* Spoiler Toggle - Left Side */}
-            <div className="flex items-center gap-3">
-              <label className="text-white noto-sans-arabic-extrabold text-[16px] ">
-                يحتوي على حرق
-              </label>
-              <button aria-label="المراجعة تحتوي على حرق" aria-pressed={isSpoiler}
-                onClick={() => setIsSpoiler(!isSpoiler)}
-                className={` cursor-pointer relative w-14 h-7 rounded-full transition-colors duration-300 ease-in-out ${
-                  isSpoiler ? "bg-[#4A9EFF]" : "bg-[#797979]"
-                }`}
-              >
-                <span
-                  className={`absolute top-1 w-5 h-5 bg-white rounded-full transition-all duration-300 ease-in-out ${
-                    isSpoiler ? "right-1" : "right-8"
-                  }`}
-                />
-              </button>
-            </div>
-
-            {/* Action Buttons - Right Side */}
-            <div className="flex justify-center gap-4 mt-6 md:mt-0">
-              <button
-                onClick={onClose}
-                className="px-6 py-3 md:px-8 md:py-3 bg-[#4A4A4A] text-white noto-sans-arabic-extrabold text-[16px] md:text-[18px] rounded-2xl hover:bg-[#5A5A5A] transition-colors cursor-pointer"
-              >
-                إلغاء
-              </button>
-              <button
-                onClick={handleSubmit}
-                disabled={
-                  !contentValidation.isValid ||
-                  Object.values(ratings).some((r) => r === 0) ||
-                  isPending
-                }
-                className="px-6 py-3 md:px-8 md:py-3 bg-[#4A9EFF] text-white noto-sans-arabic-extrabold text-[16px] md:text-[18px] rounded-2xl hover:bg-[#3A8EEF] transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
-              >
-                {isPending ? "جاري النشر..." : "نشر التقييم"}
-              </button>
-            </div>
-          </div>
-        </div>
+        )}
       </div>
-    </div>
+    </Sheet>
   );
 };
 

@@ -1,108 +1,149 @@
-import React, { useState, useEffect } from "react";
-import { useParams, useNavigate, useSearchParams } from "react-router-dom";
+import { useEffect, useRef } from "react";
+import { useParams, useSearchParams } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
 import { useTranslation } from "react-i18next";
-import { 
-  TrendingUp, 
-  Star, 
-  Eye, 
-  Clock, 
-  MessageSquare, 
-  Sparkles,
-  ChevronDown,
-  CheckCircle,
-  BookOpen,
-  Filter
-} from "lucide-react";
-import NovelCard from "../../components/novel/NovelCard";
-import NovelCardSkeleton from "../../components/novel/NovelCardSkeleton";
+import { BookOpen, Compass } from "lucide-react";
 import { useGetGenreNovels } from "../../hooks/genre/useGetGenreNovels";
 import { useGetGenresList } from "../../hooks/genre/useGetGenreList";
+import Button from "../../ui/Button";
+import ChoiceChips from "../../ui/ChoiceChips";
+import Container from "../../ui/Container";
+import EmptyState from "../../ui/EmptyState";
+import ErrorState from "../../ui/ErrorState";
+import PageHeader from "../../ui/PageHeader";
+import Pagination from "../../ui/Pagination";
+import Skeleton from "../../ui/Skeleton";
+import SkeletonRegion from "../../ui/SkeletonRegion";
+import { formatNumber } from "../../ui/format";
+import useMediaQuery, { scrollBehavior } from "../../ui/useMediaQuery";
+import CoverGrid from "../../ui/novel/CoverGrid";
+import NovelTile from "../../ui/novel/NovelTile";
+import { COVER_SIZES } from "../../ui/novel/cover-sizes";
+import { GENRES } from "../../utils/genreSections";
+import { genrePageDescription, genrePageIntro, genrePageTitle } from "../../utils/seo";
+import { novelPath } from "../novel/details/novel-page";
 import { translateGenre } from "../../utils/translate-genre";
-import { genrePageDescription, genrePageTitle } from "../../utils/seo";
-
-const SORTING_OPTIONS = [
-  { value: "popular", label: "الأكثر مشاهدة", icon: Eye },
-  { value: "rating", label: "الأعلى تقييماً", icon: Star },
-  { value: "most_reviewed", label: "الأكثر مراجعة", icon: MessageSquare },
-  { value: "newest", label: "الأحدث", icon: Clock },
-  { value: "new", label: "نجم صاعد", icon: Sparkles },
-  { value: "trending", label: "رائج", icon: TrendingUp },
-  { value: "top_rated", label: "الأفضل", icon: Star },
-];
+import {
+  DEFAULT_SORTING,
+  PAGE_SIZE,
+  SORTINGS,
+  completedFrom,
+  genreParams,
+  pageFrom,
+  sameParams,
+} from "./genre-params";
 
 const SITE_URL = "https://www.sardnovels.com";
+const STATUS_VALUES = { all: null, ongoing: false, completed: true };
+const statusKey = (completed) => (completed === true ? "completed" : completed === false ? "ongoing" : "all");
 
-const COMPLETION_OPTIONS = [
-  { value: null, label: "الكل" },
-  { value: false, label: "مستمرة" },
-  { value: true, label: "مكتملة" },
-];
+/** CoverGrid's columns at this width (3, 4 from sm, 5 from md, 6 from lg, 7 from xl): the first row loads at once. */
+const useGridColumns = () => {
+  const sm = useMediaQuery("(min-width: 40rem)");
+  const md = useMediaQuery("(min-width: 48rem)");
+  const lg = useMediaQuery("(min-width: 64rem)");
+  const xl = useMediaQuery("(min-width: 80rem)");
+  if (xl) return 7;
+  if (lg) return 6;
+  if (md) return 5;
+  if (sm) return 4;
+  return 3;
+};
 
+/** The grid while a page of novels loads: two rows of tiles, cover, two title lines and the author. */
+const GridSkeleton = () => (
+  <SkeletonRegion
+    as="div"
+    className="grid grid-cols-3 gap-x-3 gap-y-5 sm:grid-cols-4 md:grid-cols-5 md:gap-x-4 lg:grid-cols-6 xl:grid-cols-7 xl:gap-x-5"
+  >
+    {Array.from({ length: 14 }, (_, index) => (
+      <span key={index} className="flex min-w-0 flex-col">
+        <Skeleton variant="cover" />
+        <Skeleton variant="text" lines={2} className="mt-2 text-title-sm" />
+        <Skeleton variant="text" className="w-2/3 text-body-sm" />
+      </span>
+    ))}
+  </SkeletonRegion>
+);
+
+/** An unknown genre: noindex (as before), its own h1, and the way back to the catalogue. */
+const GenreNotFound = () => {
+  const { t } = useTranslation();
+  return (
+    <Container className="pt-6 lg:pt-8">
+      <Helmet>
+        <title>{t("genrePage.meta.notFoundTitle")}</title>
+        <meta name="robots" content="noindex" />
+      </Helmet>
+      <EmptyState
+        icon={Compass}
+        titleAs="h1"
+        title={t("genrePage.notFound.title")}
+        description={t("genrePage.notFound.message")}
+        action={
+          <Button variant="primary" size="compact" href="/search">
+            {t("genrePage.notFound.action")}
+          </Button>
+        }
+      />
+    </Container>
+  );
+};
+
+/**
+ * A genre's novels (docs/design/page-inventory.md Phase 2A; the app's genre screen): breadcrumbs (سرد › روايات {genre},
+ * as the SEO worker's BreadcrumbList), the h1 (the genre's name, as before), the genre's tagline and its intro
+ * (src/content/genre-pages.js, the worker's text), the sort and status as chip rows, a CoverGrid of the page's novels
+ * and real page links that keep `sorting` and `completed`.
+ *
+ * The state is the URL: ?page, ?sorting, ?completed (genre-params.js), written back without the defaults as before.
+ * The title, description, canonical and robots are unchanged (tests/seo-meta.build.spec.js): page 2 onwards is its own
+ * page in the default view; a sorted or filtered view canonicalizes to page 1; an empty genre is noindex, follow.
+ */
 const GenrePage = () => {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const { genreSlug } = useParams();
-  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
+  const columns = useGridColumns();
 
-  // Get filters from URL or set defaults
-  const [currentPage, setCurrentPage] = useState(parseInt(searchParams.get("page")) || 1);
-  const [sorting, setSorting] = useState(searchParams.get("sorting") || "popular");
-  const [isCompleted, setIsCompleted] = useState(() => {
-    const param = searchParams.get("completed");
-    if (param === "true") return true;
-    if (param === "false") return false;
-    return null;
-  });
-  const [showFilters, setShowFilters] = useState(false);
+  const currentPage = pageFrom(searchParams.get("page"));
+  const sorting = searchParams.get("sorting") || DEFAULT_SORTING;
+  const isCompleted = completedFrom(searchParams.get("completed"));
 
-  const pageSize = 20;
-
-  // Fetch genre data
+  // The bundled genres name the page at once (same slugs and names as the API's); the API's list decides "not found".
   const { data: genres, isPending: isGenresPending } = useGetGenresList();
-  const currentGenre = genres?.find((g) => g.slug === genreSlug);
+  const currentGenre = (genres ?? GENRES).find((genre) => genre.slug === genreSlug);
 
-  // Fetch novels
-  const { data: novelsData, isLoading, error } = useGetGenreNovels({
+  const novelsQuery = useGetGenreNovels({
     genreSlug,
     pageNumber: currentPage,
-    pageSize,
+    pageSize: PAGE_SIZE,
     sorting,
     isCompleted,
   });
+  const { data: novelsData, isLoading, error } = novelsQuery;
 
-  // Update URL when filters change
+  // The URL keeps only the view's parameters, without the defaults (as before: ?page=1, ?sorting=popular and anything
+  // else are dropped), so the page links built from it carry nothing extra.
   useEffect(() => {
-    const params = new URLSearchParams();
-    if (currentPage > 1) params.set("page", currentPage);
-    if (sorting !== "popular") params.set("sorting", sorting);
-    if (isCompleted !== null) params.set("completed", isCompleted);
-    
-    setSearchParams(params, { replace: true });
-  }, [currentPage, sorting, isCompleted, setSearchParams]);
+    const params = genreParams({ page: currentPage, sorting, completed: isCompleted });
+    if (!sameParams(params, searchParams)) setSearchParams(params, { replace: true });
+  }, [currentPage, sorting, isCompleted, searchParams, setSearchParams]);
 
-  // A filter change starts again from page 1 (done here, not in an effect, so a ?page= link survives the first render).
-  const handleSortingChange = (newSorting) => {
-    setSorting(newSorting);
-    setCurrentPage(1);
+  // A page link scrolls back to the top of the page (the old buttons did; a new ?page keeps the pathname).
+  const previousPage = useRef(currentPage);
+  useEffect(() => {
+    if (previousPage.current !== currentPage) window.scrollTo({ top: 0, behavior: scrollBehavior() });
+    previousPage.current = currentPage;
+  }, [currentPage]);
+
+  // A sort or status change starts again from page 1.
+  const changeView = (next) => {
+    setSearchParams(genreParams({ page: 1, sorting, completed: isCompleted, ...next }), { replace: true });
   };
 
-  const handleCompletionChange = (value) => {
-    setIsCompleted(value);
-    setCurrentPage(1);
-  };
-
-  const handlePageChange = (newPage) => {
-    setCurrentPage(newPage);
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  };
-
-  const genreLabel = currentGenre
-    ? i18n.language?.startsWith("en")
-      ? currentGenre.name
-      : translateGenre(currentGenre.name)
-    : genreSlug;
-  const isDefaultView = sorting === "popular" && isCompleted === null;
+  const genreLabel = currentGenre ? translateGenre(currentGenre.name) : genreSlug;
+  const isDefaultView = sorting === DEFAULT_SORTING && isCompleted === null;
   const canonicalUrl = `${SITE_URL}/genre/${genreSlug}${isDefaultView && currentPage > 1 ? `?page=${currentPage}` : ""}`;
   // Same titles as the SEO worker's crawler page: page 2 onwards is its own page (filtered views are the first page).
   const metaPage = isDefaultView ? currentPage : 1;
@@ -111,32 +152,49 @@ const GenrePage = () => {
   // A genre with no novels yet has nothing for search to show.
   const isEmptyGenre = novelsData?.totalItemsCount === 0 && isDefaultView;
 
-  if (!isGenresPending && !currentGenre) {
-    return (
-      <div className="min-h-screen bg-[#1A1A1A]">
-        <Helmet>
-          <title>{t("genrePage.meta.notFoundTitle")}</title>
-          <meta name="robots" content="noindex" />
-        </Helmet>
-        <div className="flex items-center justify-center h-[60vh]">
-          <div className="text-center">
-            <h1 className="text-3xl font-bold text-white mb-4 noto-sans-arabic-extrabold">
-              النوع غير موجود
-            </h1>
-            <button
-              onClick={() => navigate("/")}
-              className="bg-[#4A9EFF] hover:bg-[#3A8EEF] text-white px-6 py-3 rounded-lg noto-sans-arabic-bold transition-colors"
-            >
-              العودة للرئيسية
-            </button>
-          </div>
-        </div>
-      </div>
+  if ((!isGenresPending && !currentGenre) || error?.status === 404) return <GenreNotFound />;
+
+  const novels = novelsData?.items ?? [];
+  const intro = genrePageIntro(genreLabel);
+  const sortOptions = SORTINGS.map((value) => ({ value, label: t(`genrePage.sort.${value}`) }));
+  const statusOptions = Object.keys(STATUS_VALUES).map((value) => ({ value, label: t(`genrePage.status.${value}`) }));
+
+  let body;
+  if (isLoading) body = <GridSkeleton />;
+  else if (error) body = <ErrorState error={error} onRetry={() => novelsQuery.refetch()} retrying={novelsQuery.isFetching} />;
+  else if (novels.length === 0) {
+    body = (
+      <EmptyState
+        icon={BookOpen}
+        title={t("genrePage.empty.title")}
+        description={isDefaultView ? t("genrePage.empty.message") : t("genrePage.empty.filtered")}
+      />
+    );
+  } else {
+    body = (
+      <>
+        <CoverGrid label={t("genrePage.list", { genre: genreLabel })}>
+          {novels.map((novel, index) => (
+            <NovelTile
+              key={novel.id}
+              href={novelPath(novel.slug)}
+              title={novel.title}
+              coverUrl={novel.coverImageUrl}
+              meta={novel.author?.displayName}
+              sizes={COVER_SIZES.grid}
+              // The first row is on the first screen: it loads at once; the rest waits until scrolled near.
+              loading={index < columns ? "eager" : "lazy"}
+              reserveTitle
+            />
+          ))}
+        </CoverGrid>
+        <Pagination page={currentPage} totalPages={novelsData?.totalPages} className="mt-10" />
+      </>
     );
   }
 
   return (
-    <div className="min-h-screen bg-[#1A1A1A]">
+    <>
       <Helmet>
         <title>{metaTitle}</title>
         <meta name="description" content={metaDescription} />
@@ -152,230 +210,48 @@ const GenrePage = () => {
         <meta name="twitter:description" content={metaDescription} />
       </Helmet>
 
-      <div className="max-w-7xl mx-auto px-4 py-8 md:mt-20">
-        {/* Genre Header */}
-        <div className="mb-8 bg-gradient-to-r from-[#3A3A3A] to-[#2A2A2A] rounded-2xl p-8 relative overflow-hidden">
-          <div className="absolute inset-0 opacity-10">
-            <div style={{
-              backgroundImage: `radial-gradient(circle at 80% 20%, rgba(74, 158, 255, 0.3) 0%, transparent 50%)`
-            }} className="w-full h-full" />
-          </div>
-          <div className="relative z-10">
-            <h1 className="text-4xl font-bold text-white mb-3 noto-sans-arabic-extrabold">
-              {currentGenre ? translateGenre(currentGenre.name) : genreSlug}
-            </h1>
-            <p className="text-[#AAAAAA] text-lg noto-sans-arabic-medium max-w-3xl">
-              {currentGenre?.description || "اكتشف أفضل الروايات في هذا النوع"}
-            </p>
-            {novelsData && (
-              <p className="text-[#4A9EFF] mt-4 noto-sans-arabic-medium">
-                {novelsData.totalItemsCount} رواية متوفرة
+      <Container className="flex flex-col gap-7 pt-6 lg:gap-8 lg:pt-8">
+        <div className="flex flex-col gap-3">
+          <PageHeader
+            breadcrumbs={[
+              { label: t("genrePage.home"), href: "/" },
+              { label: t("genrePage.breadcrumb", { genre: genreLabel }) },
+            ]}
+            title={genreLabel}
+            description={currentGenre?.description}
+          />
+          {intro && <p className="max-w-text text-body-md text-on-surface-variant">{intro}</p>}
+        </div>
+
+        <div className="flex flex-col gap-4">
+          <ChoiceChips
+            label={t("genrePage.sortLabel")}
+            layout="scroll"
+            options={sortOptions}
+            value={SORTINGS.includes(sorting) ? sorting : DEFAULT_SORTING}
+            onChange={(value) => changeView({ sorting: value })}
+          />
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+            <ChoiceChips
+              label={t("genrePage.statusLabel")}
+              options={statusOptions}
+              value={statusKey(isCompleted)}
+              onChange={(value) => changeView({ completed: STATUS_VALUES[value] })}
+            />
+            {novelsData?.totalItemsCount > 0 && !error && (
+              <p className="text-body-md text-on-surface-variant">
+                {t("genrePage.count", {
+                  count: Number(novelsData.totalItemsCount) || 0,
+                  formatted: formatNumber(novelsData.totalItemsCount ?? 0),
+                })}
               </p>
             )}
           </div>
         </div>
 
-        {/* Filters Section */}
-        <div className="mb-6 bg-[#2A2A2A] rounded-xl p-4">
-          <button
-            onClick={() => setShowFilters(!showFilters)}
-            className="flex items-center gap-2 text-white noto-sans-arabic-bold mb-4 md:hidden"
-          >
-            <Filter className="w-5 h-5" />
-            الفلاتر
-            <ChevronDown className={`w-5 h-5 transition-transform ${showFilters ? "rotate-180" : ""}`} />
-          </button>
-
-          <div className={`grid md:grid md:grid-cols-2 gap-4 ${showFilters ? "grid" : "hidden md:grid"}`}>
-            {/* Sorting Filter */}
-            <div>
-              <label className="block text-white text-right mb-2 noto-sans-arabic-bold text-sm">
-                الترتيب حسب
-              </label>
-              <div className="grid grid-cols-2 gap-2">
-                {SORTING_OPTIONS.map((option) => {
-                  const IconComponent = option.icon;
-                  return (
-                    <button
-                      key={option.value}
-                      onClick={() => handleSortingChange(option.value)}
-                      className={`flex items-center justify-center gap-2 px-3 py-2 rounded-lg transition-all duration-300 noto-sans-arabic-medium text-sm ${
-                        sorting === option.value
-                          ? "bg-[#4A9EFF] text-white"
-                          : "bg-[#3A3A3A] text-[#AAAAAA] hover:bg-[#4A4A4A]"
-                      }`}
-                    >
-                      <IconComponent className="w-4 h-4" />
-                      {option.label}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Completion Filter */}
-            <div>
-              <label className="block text-white text-right mb-2 noto-sans-arabic-bold text-sm">
-                حالة الرواية
-              </label>
-              <div className="grid grid-cols-3 gap-2">
-                {COMPLETION_OPTIONS.map((option) => (
-                  <button
-                    key={option.value === null ? "all" : option.value.toString()}
-                    onClick={() => handleCompletionChange(option.value)}
-                    className={`flex items-center justify-center gap-2 px-3 py-2 rounded-lg transition-all duration-300 noto-sans-arabic-medium text-sm ${
-                      isCompleted === option.value
-                        ? "bg-[#4A9EFF] text-white"
-                        : "bg-[#3A3A3A] text-[#AAAAAA] hover:bg-[#4A4A4A]"
-                    }`}
-                  >
-                    {option.value === true && <CheckCircle className="w-4 h-4" />}
-                    {option.value === false && <BookOpen className="w-4 h-4" />}
-                    {option.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Active Filters Display */}
-        {(sorting !== "popular" || isCompleted !== null) && (
-          <div className="mb-4 flex flex-wrap gap-2">
-            <span className="text-[#AAAAAA] noto-sans-arabic-medium text-sm">الفلاتر النشطة:</span>
-            {sorting !== "popular" && (
-              <span className="bg-[#4A9EFF] text-white px-3 py-1 rounded-full text-xs noto-sans-arabic-medium flex items-center gap-1">
-                {SORTING_OPTIONS.find(o => o.value === sorting)?.label}
-                <button aria-label="إزالة الترتيب"
-                  onClick={() => handleSortingChange("popular")}
-                  className="hover:bg-white/20 rounded-full p-0.5"
-                >
-                  ×
-                </button>
-              </span>
-            )}
-            {isCompleted !== null && (
-              <span className="bg-[#4A9EFF] text-white px-3 py-1 rounded-full text-xs noto-sans-arabic-medium flex items-center gap-1">
-                {COMPLETION_OPTIONS.find(o => o.value === isCompleted)?.label}
-                <button aria-label="إزالة فلتر الحالة"
-                  onClick={() => handleCompletionChange(null)}
-                  className="hover:bg-white/20 rounded-full p-0.5"
-                >
-                  ×
-                </button>
-              </span>
-            )}
-          </div>
-        )}
-
-        {/* Loading State */}
-        {isLoading && (
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-6">
-            {[...Array(10)].map((_, i) => (
-              <NovelCardSkeleton key={i} />
-            ))}
-          </div>
-        )}
-
-        {/* Error State */}
-        {error && (
-          <div className="text-center py-20">
-            <p className="text-red-400 text-lg noto-sans-arabic-medium">
-              حدث خطأ أثناء تحميل الروايات
-            </p>
-          </div>
-        )}
-
-        {/* Empty State */}
-        {!isLoading && !error && novelsData?.items?.length === 0 && (
-          <div className="text-center py-20">
-            <BookOpen className="w-20 h-20 text-[#4A4A4A] mx-auto mb-4" />
-            <p className="text-[#AAAAAA] text-xl noto-sans-arabic-medium">
-              لا توجد روايات متاحة بهذه الفلاتر
-            </p>
-          </div>
-        )}
-
-        {/* Novels Grid */}
-        {!isLoading && !error && novelsData?.items?.length > 0 && (
-          <>
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-8">
-              {novelsData.items.map((novel) => {
-                // Add current genre to novel if genresList is empty
-                const novelWithGenre = {
-                  ...novel,
-                  genresList: novel.genresList?.length > 0 
-                    ? novel.genresList 
-                    : currentGenre 
-                      ? [{ id: currentGenre.id, name: currentGenre.name, slug: currentGenre.slug }]
-                      : []
-                };
-                
-                return (
-                  <NovelCard
-                    key={novel.id}
-                    novel={novelWithGenre}
-                  />
-                );
-              })}
-            </div>
-
-            {/* Pagination */}
-            {novelsData.totalPages > 1 && (
-              <div className="flex justify-center items-center gap-2 mt-8">
-                <button
-                  onClick={() => handlePageChange(currentPage - 1)}
-                  disabled={currentPage === 1}
-                  className="px-4 py-2 bg-[#3A3A3A] text-white rounded-lg disabled:opacity-50 disabled:cursor-not-allowed hover:bg-[#4A4A4A] transition-colors noto-sans-arabic-medium"
-                >
-                  السابق
-                </button>
-
-                <div className="flex gap-2">
-                  {[...Array(novelsData.totalPages)].map((_, i) => {
-                    const page = i + 1;
-                    // Show first, last, current, and adjacent pages
-                    if (
-                      page === 1 ||
-                      page === novelsData.totalPages ||
-                      (page >= currentPage - 1 && page <= currentPage + 1)
-                    ) {
-                      return (
-                        <button
-                          key={page}
-                          onClick={() => handlePageChange(page)}
-                          className={`px-4 py-2 rounded-lg transition-colors noto-sans-arabic-medium ${
-                            currentPage === page
-                              ? "bg-[#4A9EFF] text-white"
-                              : "bg-[#3A3A3A] text-white hover:bg-[#4A4A4A]"
-                          }`}
-                        >
-                          {page}
-                        </button>
-                      );
-                    } else if (page === currentPage - 2 || page === currentPage + 2) {
-                      return <span key={page} className="px-2 text-[#AAAAAA]">...</span>;
-                    }
-                    return null;
-                  })}
-                </div>
-
-                <button
-                  onClick={() => handlePageChange(currentPage + 1)}
-                  disabled={currentPage === novelsData.totalPages}
-                  className="px-4 py-2 bg-[#3A3A3A] text-white rounded-lg disabled:opacity-50 disabled:cursor-not-allowed hover:bg-[#4A4A4A] transition-colors noto-sans-arabic-medium"
-                >
-                  التالي
-                </button>
-              </div>
-            )}
-          </>
-        )}
-      </div>
-
-      {/* Footer Spacing */}
-      <div className="h-20" />
-    </div>
+        <div>{body}</div>
+      </Container>
+    </>
   );
 };
 

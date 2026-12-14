@@ -10,6 +10,7 @@ import Icon from "../Icon";
  * (body-lg, two lines; on-surface-variant once read) at the start; at the end the date («منذ 3 أيام»), a lock for a
  * locked chapter and the views where shown. The current chapter steps up to surface-container-high with a 3px accent
  * bar on its inline-start edge, «تقرأ الآن» under the title and aria-current="true". The site adds no number of its own.
+ * `onClick` runs before the link is followed (it may prevent it: an early-access chapter opens the subscription sheet).
  */
 const ChapterRow = ({
   href,
@@ -20,6 +21,7 @@ const ChapterRow = ({
   views,
   read = false,
   current = false,
+  onClick,
   className,
 }) => {
   const { t } = useTranslation();
@@ -27,6 +29,7 @@ const ChapterRow = ({
     <Anchor
       href={href}
       aria-current={current ? "true" : undefined}
+      onClick={onClick}
       className={cx(
         "relative flex min-h-14 items-center gap-3 px-4 py-3 state-layer",
         current && "bg-surface-container-high",

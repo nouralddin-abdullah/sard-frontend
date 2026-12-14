@@ -23,6 +23,7 @@ import { useGetLoggedInUser } from '../../hooks/user/useGetLoggedInUser';
 import { useGetNovelChapters } from '../../hooks/novel/useGetNovelChapters';
 import { useGetChapterById } from '../../hooks/novel/useGetChapterById';
 import { useGetNovelBySlug } from '../../hooks/novel/useGetNovelBySlug';
+import { useOldSlugRedirect } from '../../hooks/novel/useOldSlugRedirect';
 import { useTrackReadingProgress } from '../../hooks/novel/useTrackReadingProgress';
 import { useGetNovelPrivilege } from '../../hooks/novel/useGetNovelPrivilege';
 import CommentPanel from '../../components/novel/CommentPanel';
@@ -48,6 +49,12 @@ const ChapterReaderPage = () => {
   
   // Fetch novel data
   const { data: novel, isLoading: novelLoading, error: novelError } = useGetNovelBySlug(novelSlug);
+  // A renamed novel's old address goes to its current one, same chapter (docs/seo/spa-followups.md §5a).
+  const renamedNovel = useOldSlugRedirect({
+    slug: novelSlug,
+    missing: novelError?.status === 404 || novelError?.status === 400,
+    chapterId,
+  });
   
   // Fetch chapter data
   const { data: chapter, isLoading: chapterLoading, error: chapterError } = useGetChapterById(
@@ -1053,7 +1060,7 @@ const ChapterReaderPage = () => {
         }}
       >
         {/* Distinct keys: React must not reuse the loading box as the chapter column (the browser counts that as a layout shift). */}
-        {chapterLoading || novelLoading ? (
+        {chapterLoading || novelLoading || renamedNovel.checking ? (
           <div key="loading" className="flex items-center justify-center min-h-[60vh]">
             <span className="text-white noto-sans-arabic-medium text-[18px]">جاري تحميل الفصل...</span>
           </div>

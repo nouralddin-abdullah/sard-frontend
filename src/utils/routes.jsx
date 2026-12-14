@@ -1,6 +1,8 @@
 import { lazy } from "react";
 import CanonicalRedirect from "../components/common/CanonicalRedirect";
 import { ABOUT_PATH, HOME_PATH } from "./site-routes";
+import { startNovelEarly } from "./novel-early";
+import { queryClient } from "./query-client";
 
 // Every page is its own chunk, so a reader downloads the code of the page they open (not the editor, the
 // dashboard or the contests). AppRouter shows a placeholder while a chunk loads; main.jsx reloads the page
@@ -15,7 +17,13 @@ const HomePage = lazy(() => import("../pages/home/page"));
 const LandingPage = lazy(() => import("../pages/landing/page"));
 const MetsardPage = lazy(() => import("../pages/authorsbenefits/page"));
 const CreateNovelPage = lazy(() => import("../pages/novel/create"));
-const NovelPage = lazy(() => import("../pages/novel/page"));
+// The novel page asks for its novel (and preloads its cover, the LCP image) as soon as the route is known, while its
+// code downloads (src/utils/novel-early.js).
+const NovelPage = lazy(() => {
+  // Not when the novel is cached already (coming from its chapter or supporters): the page asks nothing then.
+  startNovelEarly({ win: window, doc: document, isCached: (slug) => queryClient.getQueryData(["novel", slug]) !== undefined });
+  return import("../pages/novel/page");
+});
 const ChapterReaderPage = lazy(() => import("../pages/novel/chapter-reader"));
 const NovelLeaderboardPage = lazy(() => import("../pages/novel/leaderboard"));
 const NovelSupportersPage = lazy(() => import("../pages/novel/supporters"));
@@ -135,7 +143,6 @@ const routes = [
   {
     url: "/leaderboard",
     layout: "standard",
-    legacy: true,
     component: <LeaderboardPage />,
   },
   {
@@ -147,7 +154,6 @@ const routes = [
   {
     url: "/search",
     layout: "standard",
-    legacy: true,
     component: <SearchPage />,
   },
   {
@@ -174,19 +180,16 @@ const routes = [
   {
     url: "/privacy",
     layout: "standard",
-    legacy: true,
     component: <LegalPage pageKey="privacy" />,
   },
   {
     url: "/terms",
     layout: "standard",
-    legacy: true,
     component: <LegalPage pageKey="terms" />,
   },
   {
     url: "/guidelines",
     layout: "standard",
-    legacy: true,
     component: <LegalPage pageKey="guidelines" />,
   },
   // Join the Android beta (closed testing on Google Play). The site banner links here; the SEO worker serves the same
@@ -194,7 +197,6 @@ const routes = [
   {
     url: "/android",
     layout: "standard",
-    legacy: true,
     component: <AndroidBetaPage />,
   },
   {
@@ -212,7 +214,6 @@ const routes = [
   {
     url: "/novel/:novelSlug",
     layout: "standard",
-    legacy: true,
     component: <NovelPage />,
   },
   {
@@ -224,7 +225,6 @@ const routes = [
   {
     url: "/novel/:novelSlug/supporters",
     layout: "standard",
-    legacy: true,
     component: <NovelSupportersPage />,
   },
   {
@@ -260,7 +260,6 @@ const routes = [
   {
     url: "/genre/:genreSlug",
     layout: "standard",
-    legacy: true,
     component: <GenrePage />,
   },
   {
@@ -290,13 +289,11 @@ const routes = [
   {
     url: "/help",
     layout: "standard",
-    legacy: true,
     component: <HelpCenterPage />,
   },
   {
     url: "/help/article/:articleId",
     layout: "standard",
-    legacy: true,
     component: <HelpArticlePage />,
   },
   {
@@ -340,7 +337,6 @@ const routes = [
   {
     url: "*",
     layout: "standard",
-    legacy: true,
     component: <GlobalNotFoundPage />,
   },
 ];

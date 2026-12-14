@@ -1,4 +1,5 @@
 import { useCallback, useId, useLayoutEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { cx } from "../utils/cx";
 import Anchor from "./Anchor";
 import CountBadge from "./CountBadge";
@@ -60,15 +61,23 @@ const Tabs = ({ label, items, value, onChange, children, className }) => {
     );
   }, [value]);
 
+  const measuredFor = useRef(null);
   useLayoutEffect(() => {
-    measure();
     const container = row.current;
-    if (!container || typeof ResizeObserver !== "function") return undefined;
-    const observer = new ResizeObserver(measure);
+    const observes = typeof ResizeObserver === "function";
+    // Sizes come from the ResizeObserver, whose first report the browser sends after its own layout and before
+    // painting (and again whenever the row or a label changes size): reading them here, during React's commit, forced
+    // an extra layout of the whole page each time (about 150 ms at 4x CPU on the novel page, Phase 1B). Only another
+    // tab chosen, which changes no size, is measured here at once.
+    if (!observes || (measuredFor.current !== null && measuredFor.current !== value)) measure();
+    measuredFor.current = value;
+    if (!container || !observes) return undefined;
+    // flushSync: the indicator is drawn in the frame the observer reports in, not one frame later.
+    const observer = new ResizeObserver(() => flushSync(measure));
     observer.observe(container);
     for (const element of labels.current.values()) observer.observe(element);
     return () => observer.disconnect();
-  }, [measure, items]);
+  }, [measure, items, value]);
 
   const panelId = `${baseId}-panel`;
   const tabId = (item) => `${baseId}-tab-${item.value}`;

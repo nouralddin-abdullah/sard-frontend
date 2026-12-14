@@ -1,6 +1,7 @@
 // Cloudflare Worker for www.sardnovels.com:
 //   /sitemap.xml                              -> every public page (a sitemap index of /sitemap-N.xml past 50,000 URLs)
 //   /api/og/novel/:slug                       -> the novel's share image (og.jpg made by the API with its cover)
+//   /cdn/covers/novel-covers/…/{width}.webp   -> a novel's standard cover from the bucket, edge-cached (for the web app)
 //   Search engines and link-preview bots get server-rendered HTML of the public pages; everyone else gets the React app:
 //   /                                         -> Home; /home permanently redirects here
 //   /about                                    -> the landing page; /about/ permanently redirects here
@@ -129,6 +130,10 @@ export default {
     // --upstream-protocol https (DEPLOYMENT.md).
     if (url.protocol === 'http:' && url.host === SITE_HOST) {
       return permanentRedirect(`${SITE}${url.pathname}${url.search}`);
+    }
+
+    if (url.pathname.startsWith(COVER_PATH)) {
+      return serveCover(request, url, ctx);
     }
 
     const sitemap = url.pathname.match(/^\/sitemap(?:-([1-9][0-9]*))?\.xml$/);
@@ -1768,6 +1773,99 @@ function coverVersion(url) {
     hash = Math.imul(hash, 0x01000193) >>> 0;
   }
   return hash.toString(16);
+}
+
+// ─── Covers for the web app ───
+
+// The novels' standard covers, served from the site's own domain for the web app (src/utils/cover-image.js,
+// proxiedCoverUrl): /cdn/covers/novel-covers/{novelId}/{coverId}/{width}.webp is that file in the public bucket. The
+// page's own connection instead of a second origin, and the edge cache for a year instead of the bucket's r2.dev address,
+// which Cloudflare neither caches nor promises for production traffic (it is rate-limited). A standard cover file never
+// changes (a new cover gets a new coverId), so it is cached as immutable. Only such files are served: anything else under
+// /cdn/covers/ is a 404 without a request to the bucket (no open proxy), and only as WebP (the path ends in .webp; any
+// other answer from the bucket is a 502), with a CSP that lets the file do nothing but be an image. A file the bucket
+// doesn't have is remembered for COVER_MISSING_SECONDS, so a missing cover isn't asked for on every view. The app falls
+// back to the bucket's own URL when this answers with an error.
+const COVER_PATH = '/cdn/covers/';
+const COVER_BUCKET = 'https://pub-2da766ccb48c485895ae36b58be35142.r2.dev';
+const COVER_FILE = /^\/cdn\/covers\/(novel-covers\/[0-9a-fA-F-]{36}\/[0-9a-f]{32}\/[1-9][0-9]{1,3}\.webp)$/;
+const COVER_CACHE_SECONDS = 31536000;
+const COVER_MISSING_SECONDS = 60;
+// The bucket answers a cover in well under a second; past this the page is better off with its fallback (the cover is
+// the novel page's LCP image), so a slow bucket costs it seconds, not the API's 20.
+const COVER_TIMEOUT_MS = 5000;
+const COVER_HEADERS = {
+  'X-Content-Type-Options': 'nosniff',
+  'Content-Security-Policy': "default-src 'none'",
+  'X-Rendered-By': 'Cloudflare-Worker',
+};
+
+async function serveCover(request, url, ctx) {
+  if (request.method !== 'GET' && request.method !== 'HEAD') {
+    return new Response('Method not allowed', {
+      status: 405,
+      headers: { ...COVER_HEADERS, Allow: 'GET, HEAD', 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' },
+    });
+  }
+  const file = url.pathname.match(COVER_FILE)?.[1];
+  if (!file) {
+    return coverError(404);
+  }
+  // One cache entry per file, whatever the query string.
+  const key = new Request(`${SITE}${COVER_PATH}${file}`, { method: 'GET' });
+  const cache = caches.default;
+  let response = await cache.match(key);
+  if (!response) {
+    let origin;
+    try {
+      origin = await fetch(`${COVER_BUCKET}/${file}`, { signal: AbortSignal.timeout(COVER_TIMEOUT_MS) });
+    } catch (error) {
+      console.error(`Cover ${file} failed:`, error);
+      return coverError(502);
+    }
+    const type = (origin.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+    if (origin.status === 404) {
+      response = coverError(404, COVER_MISSING_SECONDS);
+      ctx.waitUntil(cache.put(key, response.clone()));
+      return request.method === 'HEAD' ? withoutBody(response) : response;
+    }
+    if (!origin.ok || type !== 'image/webp') {
+      console.error(`Cover ${file}: ${origin.status} ${type}`);
+      return coverError(502);
+    }
+    const headers = {
+      ...COVER_HEADERS,
+      'Content-Type': 'image/webp',
+      'Cache-Control': `public, max-age=${COVER_CACHE_SECONDS}, immutable`,
+      'Access-Control-Allow-Origin': '*',
+    };
+    for (const name of ['ETag', 'Last-Modified', 'Content-Length']) {
+      const value = origin.headers.get(name);
+      if (value) headers[name] = value;
+    }
+    response = new Response(origin.body, { headers });
+    ctx.waitUntil(cache.put(key, response.clone()));
+  }
+  return request.method === 'HEAD' ? withoutBody(response) : response;
+}
+
+function withoutBody(response) {
+  return new Response(null, { status: response.status, headers: response.headers });
+}
+
+/**
+ * A cover the route can't give. Not cached (the next request tries again), except a file the bucket doesn't have,
+ * which is cached for `maxAge` seconds when given.
+ */
+function coverError(status, maxAge = 0) {
+  return new Response(status === 404 ? 'Cover not found' : 'Cover unavailable', {
+    status,
+    headers: {
+      ...COVER_HEADERS,
+      'Content-Type': 'text/plain; charset=utf-8',
+      'Cache-Control': maxAge > 0 ? `public, max-age=${maxAge}` : 'no-store',
+    },
+  });
 }
 
 // ─── Utilities ───

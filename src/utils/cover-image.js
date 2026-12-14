@@ -28,6 +28,30 @@ export const COVER_UPLOAD_MAX_WIDTH = 1200;
 
 const STANDARD_COVER = /\/novel-covers\/[0-9a-fA-F-]{36}\/[0-9a-f]{32}\/([1-9][0-9]{1,3})\.webp$/;
 
+/**
+ * Standard covers are served from the site's own domain (Phase 1B): the SEO worker's /cdn/covers/* route
+ * (cloudflare-worker/seo-worker.js, serveCover) returns the bucket's file with a year of edge caching, on the
+ * connection the page already has, instead of the bucket's r2.dev address (a second origin, uncached, rate-limited).
+ * NovelCover falls back to the bucket's own URL when the site's copy doesn't load (the route not deployed yet, or
+ * failing). Legacy covers keep their bucket URL. Set to false to go back to the bucket everywhere.
+ */
+export const COVER_PROXY_ENABLED = true;
+export const COVER_BUCKET_ORIGIN = "https://pub-2da766ccb48c485895ae36b58be35142.r2.dev";
+export const COVER_PROXY_ORIGIN = "https://www.sardnovels.com";
+export const COVER_PROXY_PATH = "/cdn/covers/";
+
+/**
+ * The site's address of a standard cover file in the bucket (…r2.dev/novel-covers/…/640.webp ->
+ * https://www.sardnovels.com/cdn/covers/novel-covers/…/640.webp), or the URL unchanged when it isn't one (a legacy
+ * cover, another host) or the proxy is off.
+ */
+export const proxiedCoverUrl = (url) => {
+  if (!COVER_PROXY_ENABLED || typeof url !== "string") return url;
+  const bucket = `${COVER_BUCKET_ORIGIN}/`;
+  if (!url.startsWith(bucket) || !STANDARD_COVER.test(url)) return url;
+  return `${COVER_PROXY_ORIGIN}${COVER_PROXY_PATH}${url.slice(bucket.length)}`;
+};
+
 // Invisible direction marks and zero-width characters that sometimes end up in pasted titles (and so in legacy keys).
 const INVISIBLE = /[\u200B-\u200D\u202A-\u202E\u2066-\u2069\uFEFF]/g;
 
@@ -69,7 +93,9 @@ export const isStandardCover = (url) => typeof url === "string" && STANDARD_COVE
 
 /**
  * `src`/`srcSet` for a cover. Standard covers get every stored width (the browser picks by `sizes`); legacy covers
- * get their single file. `preferredWidth` is the `src` fallback for browsers that ignore srcset.
+ * get their single file. `preferredWidth` is the `src` fallback for browsers that ignore srcset. A standard cover from
+ * the bucket comes from the site's own domain (proxiedCoverUrl), with the bucket's own `src`/`srcSet` as `fallback`
+ * for when that fails to load.
  */
 export const coverSources = (url, preferredWidth = 640) => {
   if (!url || typeof url !== "string") return null;
@@ -81,10 +107,17 @@ export const coverSources = (url, preferredWidth = 640) => {
   const full = Number(match[1]);
   const base = url.slice(0, url.lastIndexOf("/") + 1);
   const widths = [...COVER_WIDTHS.filter((w) => w < full), full];
-  const fallback = widths.find((w) => w >= preferredWidth) ?? full;
-  return {
-    src: `${base}${fallback}.webp`,
+  const preferred = widths.find((w) => w >= preferredWidth) ?? full;
+  const direct = {
+    src: `${base}${preferred}.webp`,
     srcSet: widths.map((w) => `${base}${w}.webp ${w}w`).join(", "),
+  };
+  const proxiedBase = proxiedCoverUrl(base + `${full}.webp`).slice(0, -`${full}.webp`.length);
+  if (proxiedBase === base) return direct;
+  return {
+    src: `${proxiedBase}${preferred}.webp`,
+    srcSet: widths.map((w) => `${proxiedBase}${w}.webp ${w}w`).join(", "),
+    fallback: direct,
   };
 };
 

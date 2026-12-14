@@ -11,26 +11,13 @@ import "@fontsource/tajawal/800.css";
 import "./index.css";
 import App from "./App.jsx";
 import AppToaster from "./ui/AppToaster.jsx";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { queryClient } from "./utils/query-client.js";
 import { BrowserRouter } from "react-router-dom";
 import { I18nextProvider } from "react-i18next";
 import { HelmetProvider } from "react-helmet-async";
 import i18n from "./i18n.js";
 
-const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: {
-      // Don't refetch on window focus by default
-      refetchOnWindowFocus: false,
-      // Don't refetch on reconnect by default
-      refetchOnReconnect: false,
-      // Retry once on failure
-      retry: 1,
-      // Keep data in cache for 5 minutes even when unused
-      staleTime: 1000 * 60 * 5,
-    },
-  },
-});
 
 // ensureDevToken(); // Commented out for testing
 

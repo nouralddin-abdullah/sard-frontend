@@ -1,200 +1,141 @@
-import React, { useState, useMemo } from "react";
-import { useParams, Link } from "react-router-dom";
+import { useParams } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
-import { ArrowRight } from "lucide-react";
+import { useTranslation } from "react-i18next";
+import { BookX, Gift } from "lucide-react";
 import { useNovelDetails } from "../../hooks/novel/useNovelDetails";
+import { useOldSlugRedirect } from "../../hooks/novel/useOldSlugRedirect";
 import { useGetTopSupporters } from "../../hooks/novel/useGetTopSupporters";
+import { useGetLoggedInUser } from "../../hooks/user/useGetLoggedInUser";
+import Button from "../../ui/Button";
+import Container from "../../ui/Container";
+import EmptyState from "../../ui/EmptyState";
+import ErrorState from "../../ui/ErrorState";
+import PageHeader from "../../ui/PageHeader";
+import Skeleton from "../../ui/Skeleton";
+import SkeletonRegion from "../../ui/SkeletonRegion";
+import SupporterRow from "../../ui/SupporterRow";
+import SupporterRowsSkeleton from "../../ui/SupporterRowsSkeleton";
 
-// Material Symbols Icons as React components
-const WorkspacePremiumIcon = () => (
-  <span className="material-symbols-outlined text-xl" style={{ fontVariationSettings: "'FILL' 1" }}>
-    workspace_premium
-  </span>
+const TOP = 100;
+const novelPath = (slug) => `/novel/${encodeURIComponent(slug)}`;
+
+/** The page's tags, as before the redesign: the novel's name in the title, noindex, follow. */
+const SupportersMeta = ({ title }) => (
+  <Helmet>
+    <title>{`لوحة الداعمين - ${title || "رواية"} | سرد`}</title>
+    <meta name="description" content={`لوحة الداعمين لرواية ${title || ""}`} />
+    <meta name="robots" content="noindex, follow" />
+  </Helmet>
 );
 
-const RedeemIcon = ({ className = "text-2xl" }) => (
-  <span className={`material-symbols-outlined ${className}`}>
-    redeem
-  </span>
-);
-
-const GiftIconEmpty = () => (
-  <svg className="w-16 h-16" viewBox="0 0 24 24" fill="currentColor">
-    <path d="M9.06,1.93C7.17,1.92 5.33,3.74 6.17,6H3A2,2 0 0,0 1,8V10A1,1 0 0,0 2,11H11V8H13V11H22A1,1 0 0,0 23,10V8A2,2 0 0,0 21,6H17.83C19,2.73 14.6,0.42 12.57,3.24L12,4L11.43,3.24C10.8,2.28 9.93,1.94 9.06,1.93M9,4C9.89,4 10.34,5.08 9.71,5.71C9.08,6.34 8,5.89 8,5A1,1 0 0,1 9,4M15,4C15.89,4 16.34,5.08 15.71,5.71C15.08,6.34 14,5.89 14,5A1,1 0 0,1 15,4M2,12V20A2,2 0 0,0 4,22H20A2,2 0 0,0 22,20V12H13V20H11V12H2Z" />
-  </svg>
-);
-
-const NovelSupportersPage = () => {
-  const { novelSlug } = useParams();
-  const [currentPage, setCurrentPage] = useState(1);
-  const itemsPerPage = 6;
-
-  const { data: novel, isLoading: novelLoading } = useNovelDetails(novelSlug);
-  const { data: supporters, isLoading: supportersLoading } = useGetTopSupporters(novel?.id, 100);
-
-  // Frontend pagination
-  const { paginatedSupporters, totalPages } = useMemo(() => {
-    if (!supporters || supporters.length === 0) {
-      return { paginatedSupporters: [], totalPages: 0 };
-    }
-    
-    const startIndex = (currentPage - 1) * itemsPerPage;
-    const endIndex = startIndex + itemsPerPage;
-    const paginated = supporters.slice(startIndex, endIndex);
-    const pages = Math.ceil(supporters.length / itemsPerPage);
-    
-    return { paginatedSupporters: paginated, totalPages: pages };
-  }, [supporters, currentPage, itemsPerPage]);
-
-  if (novelLoading) {
+/** The supporters themselves: up to a hundred ranked rows, a skeleton, an error with a retry, or none yet. */
+const SupportersList = ({ novel, query, me }) => {
+  const { t } = useTranslation();
+  const supporters = Array.isArray(query.data) ? query.data : [];
+  if (query.isPending) return <SupporterRowsSkeleton rows={8} />;
+  if (query.error) return <ErrorState error={query.error} onRetry={() => query.refetch()} retrying={query.isFetching} />;
+  if (supporters.length === 0) {
     return (
-      <>
-        <div className="min-h-screen bg-[#1A1A1A] flex items-center justify-center">
-          <p className="text-white text-2xl noto-sans-arabic-extrabold">جاري التحميل...</p>
-        </div>
-      </>
+      <EmptyState
+        icon={Gift}
+        title={t("supporters.empty")}
+        description={t("supporters.emptyMessage")}
+        action={
+          <Button variant="primary" size="compact" href={novelPath(novel.slug)}>
+            {t("supporters.backToNovel")}
+          </Button>
+        }
+      />
+    );
+  }
+  return (
+    <ol aria-label={t("supporters.list")}>
+      {supporters.map((supporter, index) => (
+        <SupporterRow
+          key={supporter.userId ?? supporter.userName ?? index}
+          rank={Number(supporter.rank) || index + 1}
+          userName={supporter.userName}
+          displayName={supporter.displayName}
+          photo={supporter.profilePhoto}
+          points={supporter.totalPointsGifted}
+          gifts={supporter.totalGiftsCount}
+          isMe={Boolean(me?.id) && me.id === supporter.userId}
+        />
+      ))}
+    </ol>
+  );
+};
+
+/**
+ * A novel's top supporters (docs/design/page-inventory.md Phase 2A; the app's «داعمو الكاتب»): breadcrumbs سرد › {novel} ›
+ * الداعمون, the h1 as before («لوحة الداعمين - "…"»), then the hundred who gave the most as ranked rows (rank by weight,
+ * no medal colours, Lucide only), her own row marked. A novel that doesn't exist says so (noindex); a failure says so with
+ * a retry, never "no supporters".
+ */
+const NovelSupportersPage = () => {
+  const { t } = useTranslation();
+  const { novelSlug } = useParams();
+  const novelQuery = useNovelDetails(novelSlug);
+  const novel = novelQuery.data;
+  const supportersQuery = useGetTopSupporters(novel?.id, TOP);
+  const { data: me } = useGetLoggedInUser();
+  const missing = novelQuery.error?.status === 404 || novelQuery.error?.status === 400;
+  // A renamed novel's old address goes to its current supporters page (§5a), like the novel page and its chapters.
+  const renamed = useOldSlugRedirect({ slug: novelSlug, missing, subpage: "supporters" });
+
+  if (missing && !renamed.checking) {
+    return (
+      <Container width="text" className="pt-6 lg:pt-8">
+        <Helmet>
+          <title>{t("supporters.notFoundTitle")}</title>
+          <meta name="robots" content="noindex" />
+        </Helmet>
+        <EmptyState
+          icon={BookX}
+          titleAs="h1"
+          title={t("supporters.notFound")}
+          description={t("supporters.notFoundMessage")}
+          action={
+            <Button variant="primary" size="compact" href="/search">
+              {t("supporters.discover")}
+            </Button>
+          }
+        />
+      </Container>
     );
   }
 
-  const getRankBadge = (rank) => {
-    if (rank === 1) return { bg: "bg-yellow-400", text: "text-white", border: "border-yellow-400" };
-    if (rank === 2) return { bg: "bg-gray-300", text: "text-gray-800", border: "border-gray-300" };
-    if (rank === 3) return { bg: "bg-amber-600", text: "text-white", border: "border-amber-600" };
-    return { bg: "bg-[#3C3C3C]", text: "text-white", border: "border-[#3C3C3C]" };
-  };
-
   return (
     <>
-      <Helmet>
-        <title>{`لوحة الداعمين - ${novel?.title || "رواية"} | سرد`}</title>
-        <meta name="description" content={`لوحة الداعمين لرواية ${novel?.title || ""}`} />
-        <meta name="robots" content="noindex, follow" />
-      </Helmet>
-
-
-      <div className="min-h-screen bg-[#1A1A1A] py-10" dir="rtl">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          {/* Header Section */}
-          <div className="mb-8">
-            <Link
-              to={`/novel/${novelSlug}`}
-              className="inline-flex items-center gap-2 text-[#4A9EFF] hover:text-[#3A8EEF] mb-4 transition-colors"
-            >
-              <ArrowRight className="w-5 h-5" />
-              <span className="text-sm font-bold noto-sans-arabic-extrabold">العودة للرواية</span>
-            </Link>
-            
-            <div className="text-center mb-6">
-              <h1 className="text-white text-4xl font-black mb-4 noto-sans-arabic-extrabold">
-                لوحة الداعمين - "{novel?.title}"
-              </h1>
-              <p className="text-[#B0B0B0] text-lg max-w-3xl mx-auto noto-sans-arabic-medium">
-                شكراً جزيلاً لجميع القراء الذين أظهروا دعمهم الرائع! هذه اللوحة تحتفي بأهم الداعمين الذين ساهموا في دعم هذه القصة.
-              </p>
-            </div>
-          </div>
-
-          {/* Loading State */}
-          {supportersLoading ? (
-            <div className="flex items-center justify-center py-20">
-              <p className="text-white text-xl noto-sans-arabic-extrabold">جاري تحميل الداعمين...</p>
-            </div>
-          ) : !supporters || supporters.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-20 gap-4">
-              <div className="text-[#3C3C3C]">
-                <GiftIconEmpty />
-              </div>
-              <p className="text-[#B0B0B0] text-xl noto-sans-arabic-extrabold">لا يوجد داعمين حتى الآن</p>
-              <p className="text-[#666666] text-sm noto-sans-arabic-medium">كن أول من يدعم هذه الرواية!</p>
-            </div>
+      <SupportersMeta title={novel?.title} />
+      <Container width="text" className="flex flex-col gap-6 pt-6 lg:gap-8 lg:pt-8">
+        {novel ? (
+          <PageHeader
+            breadcrumbs={[
+              { label: t("supporters.home"), href: "/" },
+              { label: novel.title, href: novelPath(novel.slug) },
+              { label: t("supporters.breadcrumb") },
+            ]}
+            title={t("supporters.title", { title: novel.title })}
+            description={t("supporters.description")}
+          />
+        ) : (
+          <SkeletonRegion className="flex flex-col gap-3">
+            <Skeleton variant="text" className="w-1/3 text-body-sm" />
+            <Skeleton variant="text" className="w-2/3 text-headline-sm lg:text-headline-md" />
+            <Skeleton variant="text" lines={2} className="max-w-text text-body-lg" />
+          </SkeletonRegion>
+        )}
+        <div>
+          {novelQuery.error && !renamed.checking ? (
+            <ErrorState error={novelQuery.error} onRetry={() => novelQuery.refetch()} retrying={novelQuery.isFetching} />
+          ) : novel ? (
+            <SupportersList novel={novel} query={supportersQuery} me={me} />
           ) : (
-            <>
-              {/* Supporters Grid */}
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
-                {paginatedSupporters.map((supporter) => {
-                  const rankInfo = getRankBadge(supporter.rank);
-                  const isTopThree = supporter.rank <= 3;
-
-                  return (
-                    <Link
-                      key={supporter.userId}
-                      to={`/profile/${supporter.userName}`}
-                      className="relative bg-[#2C2C2C]/50 rounded-[1.5rem] border border-[#3C3C3C] p-6 flex flex-col items-center text-center shadow-sm hover:shadow-lg transition-shadow"
-                    >
-                      {/* Rank Badge */}
-                      <div className={`absolute top-0 left-0 ${rankInfo.bg} ${rankInfo.text} font-bold ${isTopThree ? "text-lg" : "text-base"} rounded-tl-[1.5rem] rounded-br-[1.5rem] ${isTopThree ? "px-4 py-2" : "px-3 py-1.5"} flex items-center gap-2`}>
-                        {isTopThree && <WorkspacePremiumIcon />}
-                        <span>{supporter.rank}</span>
-                      </div>
-
-                      {/* Profile Photo */}
-                      <div
-                        className={`mb-4 rounded-full bg-cover bg-center shadow-md ${
-                          isTopThree ? "w-24 h-24 border-4" : "w-20 h-20"
-                        } ${rankInfo.border}`}
-                        style={{
-                          backgroundImage: supporter.profilePhoto
-                            ? `url("${supporter.profilePhoto}")`
-                            : `url("https://ui-avatars.com/api/?name=${encodeURIComponent(supporter.displayName)}&background=4A9EFF&color=fff")`,
-                        }}
-                      ></div>
-
-                      {/* User Info */}
-                      <h3 className={`text-white font-bold noto-sans-arabic-extrabold mb-1 ${isTopThree ? "text-xl" : "text-lg"}`}>
-                        {supporter.displayName}
-                      </h3>
-                      <p className="text-[#B0B0B0] text-sm noto-sans-arabic-medium mb-4">
-                        @{supporter.userName}
-                      </p>
-
-                      {/* Gift Icon and Points */}
-                      <div className="flex items-center gap-2 text-[#4A9EFF]">
-                        <RedeemIcon className={isTopThree ? "text-2xl" : ""} />
-                        <p className={`font-bold noto-sans-arabic-extrabold ${isTopThree ? "text-lg" : "text-base"}`}>
-                          {supporter.totalPointsGifted.toLocaleString("ar-SA")}
-                        </p>
-                      </div>
-                    </Link>
-                  );
-                })}
-              </div>
-
-              {/* Pagination */}
-              {totalPages > 1 && (
-                <div className="flex justify-center items-center gap-2 p-4 mt-4">
-                  <button
-                    onClick={() => setCurrentPage(Math.max(1, currentPage - 1))}
-                    disabled={currentPage === 1}
-                    className="flex items-center justify-center rounded-lg h-10 px-3 bg-[#2C2C2C] text-white text-sm font-medium noto-sans-arabic-medium hover:bg-[#3C3C3C] disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-                  >
-                    السابق
-                  </button>
-                  {[...Array(totalPages)].map((_, index) => (
-                    <button
-                      key={index + 1}
-                      onClick={() => setCurrentPage(index + 1)}
-                      className={`flex items-center justify-center rounded-lg h-10 w-10 text-sm font-bold noto-sans-arabic-extrabold transition-colors ${
-                        currentPage === index + 1
-                          ? "bg-[#4A9EFF] text-white"
-                          : "bg-[#2C2C2C] text-white hover:bg-[#3C3C3C]"
-                      }`}
-                    >
-                      {index + 1}
-                    </button>
-                  ))}
-                  <button
-                    onClick={() => setCurrentPage(Math.min(totalPages, currentPage + 1))}
-                    disabled={currentPage === totalPages}
-                    className="flex items-center justify-center rounded-lg h-10 px-3 bg-[#2C2C2C] text-white text-sm font-medium noto-sans-arabic-medium hover:bg-[#3C3C3C] disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-                  >
-                    التالي
-                  </button>
-                </div>
-              )}
-            </>
+            <SupporterRowsSkeleton rows={8} />
           )}
         </div>
-      </div>
+      </Container>
     </>
   );
 };

@@ -45,6 +45,11 @@ zone_name = "sardnovels.com"
 pattern = "www.sardnovels.com/api/og/*"
 zone_name = "sardnovels.com"
 
+# Novel covers for the web app, from the site's own domain with edge caching (serveCover: standard cover files only).
+[[routes]]
+pattern = "www.sardnovels.com/cdn/covers/*"
+zone_name = "sardnovels.com"
+
 # sitemap.xml, and sitemap-N.xml once there are more than 50,000 URLs.
 [[routes]]
 pattern = "www.sardnovels.com/sitemap*"

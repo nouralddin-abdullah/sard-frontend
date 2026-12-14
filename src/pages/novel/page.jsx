@@ -1,400 +1,316 @@
-import React, { useState, useEffect } from "react";
-import { Link, useParams } from "react-router-dom";
-import { Helmet } from "react-helmet-async";
-
-// Hooks
-import { useNovelDetails } from "../../hooks/novel/useNovelDetails";
-import { useGetNovelChapters } from "../../hooks/novel/useGetNovelChapters";
-import { useGetNovelReadingProgress } from "../../hooks/novel/useGetNovelReadingProgress";
-import { useGetRecentGifts } from "../../hooks/novel/useGetRecentGifts";
-import { useGetNovelPrivilege } from "../../hooks/novel/useGetNovelPrivilege";
-import { useGetReviews } from "../../hooks/novel/useGetReviews";
-import { useLikeReview } from "../../hooks/novel/useLikeReview";
-import { useUnlikeReview } from "../../hooks/novel/useUnlikeReview";
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
+import { useParams } from "react-router-dom";
+import { useTranslation } from "react-i18next";
+import { useGetEntities } from "../../hooks/entity/useGetEntities";
 import { useDeleteReview } from "../../hooks/novel/useDeleteReview";
+import { useGetNovelChapters } from "../../hooks/novel/useGetNovelChapters";
+import { useGetNovelPrivilege } from "../../hooks/novel/useGetNovelPrivilege";
+import { useGetNovelReadingProgress } from "../../hooks/novel/useGetNovelReadingProgress";
+import { useNovelDetails } from "../../hooks/novel/useNovelDetails";
+import { useOldSlugRedirect } from "../../hooks/novel/useOldSlugRedirect";
 import { useGetLoggedInUser } from "../../hooks/user/useGetLoggedInUser";
+import Breadcrumbs from "../../ui/Breadcrumbs";
+import ConfirmDialog from "../../ui/ConfirmDialog";
+import Container from "../../ui/Container";
+import Tabs from "../../ui/Tabs";
+import NovelCover from "../../ui/novel/NovelCover";
+import { COVER_SIZES } from "../../ui/novel/cover-sizes";
+import { displayNovelTitle, SITE_URL } from "../../utils/seo";
+import { coverThumbnailUrl } from "../../utils/cover-image";
+import { hasRealWikiName } from "../../utils/wiki-pages";
+import ChaptersPanel from "./details/ChaptersPanel";
+import CoverBackdrop from "./details/CoverBackdrop";
+import DownloadFaq from "./details/DownloadFaq";
+import NovelActions from "./details/NovelActions";
+import NovelHeading from "./details/NovelHeading";
+import NovelMeta from "./details/NovelMeta";
+import NovelShelves from "./details/NovelShelves";
+import { NovelLoadError, NovelNotFound, NovelPageSkeleton } from "./details/NovelStates";
+import NovelSummary from "./details/NovelSummary";
+import ReviewsPanel from "./details/ReviewsPanel";
+import SupportPanel from "./details/SupportPanel";
+import WikiPanel from "./details/WikiPanel";
+import { hasChapters, isFreeNovel, novelBreadcrumbs, readTarget } from "./details/novel-page";
 
-// Utils
-import { translateGenre } from "../../utils/translate-genre";
+// The sheets load when first opened: the page's own code stays small (its first screen needs none of them).
+const AddNovelToReadingListModal = lazy(() => import("../../components/novel/AddNovelToReadingListModal"));
+const AuthRequiredModal = lazy(() => import("../../components/common/AuthRequiredModal"));
+const ReportModal = lazy(() => import("../../components/common/ReportModal"));
+const ReviewModal = lazy(() => import("../../components/novel/ReviewModal"));
+const SendGiftModal = lazy(() => import("../../components/novel/SendGiftModal"));
+const ShareModal = lazy(() => import("../../components/common/ShareModal"));
+const UnlockPrivilegeModal = lazy(() => import("../../components/novel/UnlockPrivilegeModal"));
 
-// Components
-import NotFoundPage from "../../components/common/NotFoundPage";
-import NovelHeroSection from "../../components/novel/NovelHeroSection";
-import NovelChaptersTab from "../../components/novel/NovelChaptersTab";
-import NovelReviewsTab from "../../components/novel/NovelReviewsTab";
-import NovelSidebar from "../../components/novel/NovelSidebar";
+// The wiki entries the tab shows (and whether there is a tab at all).
+const WIKI_PREVIEW = 12;
 
-// Modals
-import ReviewModal from "../../components/novel/ReviewModal";
-import AuthRequiredModal from "../../components/common/AuthRequiredModal";
-import AddNovelToReadingListModal from "../../components/novel/AddNovelToReadingListModal";
-import SendGiftModal from "../../components/novel/SendGiftModal";
-import ShareModal from "../../components/common/ShareModal";
-import ConfirmModal from "../../components/common/ConfirmModal";
-import UnlockPrivilegeModal from "../../components/novel/UnlockPrivilegeModal";
-import { coverThumbnailUrl, encodeImageUrl, novelShareImageUrl } from "../../utils/cover-image";
+/** `open` once true stays true: a sheet is rendered from its first opening on, so it can animate closed. */
+const useOpened = (open) => {
+  const [opened, setOpened] = useState(Boolean(open));
+  if (open && !opened) setOpened(true);
+  return opened;
+};
 
+/**
+ * False until the browser is first idle after the page has rendered: the sections under the first screen (the support
+ * panels, the shelves) render then, with their requests, so the first render is smaller (a shorter long task) and their
+ * data doesn't compete with the cover. On a wide screen the support column is beside the header and fills in a moment
+ * later in its own column, moving nothing else.
+ */
+const useIdle = () => {
+  const [idle, setIdle] = useState(false);
+  useEffect(() => {
+    if (typeof requestIdleCallback === "function") {
+      const id = requestIdleCallback(() => setIdle(true), { timeout: 1000 });
+      return () => cancelIdleCallback(id);
+    }
+    const id = setTimeout(() => setIdle(true), 100);
+    return () => clearTimeout(id);
+  }, []);
+  return idle;
+};
+
+/** A lazily loaded sheet, rendered from its first opening on. */
+const LazySheet = ({ open, children }) => {
+  const opened = useOpened(open);
+  return opened ? <Suspense fallback={null}>{children}</Suspense> : null;
+};
+
+/**
+ * The novel page (docs/design/page-inventory.md Phase 1B; the app's novel screen). Loads the novel by its slug; a slug
+ * the API doesn't know may be a renamed novel's old one (useOldSlugRedirect replaces the address with the current
+ * one); otherwise the not-found view, noindex.
+ */
 const NovelPage = () => {
   const { novelSlug } = useParams();
+  const details = useNovelDetails(novelSlug);
+  const missing = details.error?.status === 404 || details.error?.status === 400;
+  const renamed = useOldSlugRedirect({ slug: novelSlug, missing });
 
-  // Data fetching hooks
-  const { data: novel, isLoading: novelLoading, error: novelError } = useNovelDetails(novelSlug);
-  const { data: chapters = [], isLoading: chaptersLoading } = useGetNovelChapters(novel?.id);
-  const { data: currentUser } = useGetLoggedInUser();
-  const { data: readingProgress } = useGetNovelReadingProgress(novel?.id);
-  const { data: recentGiftsData, isLoading: recentGiftsLoading } = useGetRecentGifts(novel?.id, 4, 1, !!novel?.id);
+  if (details.isPending || renamed.checking) return <NovelPageSkeleton />;
+  if (missing) return <NovelNotFound />;
+  if (details.error || !details.data) {
+    return <NovelLoadError error={details.error} onRetry={() => details.refetch()} retrying={details.isFetching} />;
+  }
+  return <NovelDetails key={details.data.id} novel={details.data} />;
+};
 
-  // UI State
-  const [selectedTab, setSelectedTab] = useState("chapters");
-  const [isReviewModalOpen, setIsReviewModalOpen] = useState(false);
-  const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
-  const [authModalAction, setAuthModalAction] = useState("لتنفيذ هذا الإجراء");
-  const [isAddToListModalOpen, setIsAddToListModalOpen] = useState(false);
-  const [isGiftModalOpen, setIsGiftModalOpen] = useState(false);
-  const [selectedGift, setSelectedGift] = useState(null);
-  const [isShareModalOpen, setIsShareModalOpen] = useState(false);
-  const [isUnlockPrivilegeModalOpen, setIsUnlockPrivilegeModalOpen] = useState(false);
-  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+/**
+ * One novel: the blurred cover behind the header, the breadcrumbs, the cover (the LCP image: eager, high priority,
+ * preloaded by startNovelEarly), the heading (the h1), the actions, the story, the tabs (chapters, reviews, the wiki
+ * when it has entries), the download question, the supporters and recent gifts, and the shelves of other novels.
+ * Phones: one column in that order. From lg: the cover and actions at the start (240), the rest beside them; from xl
+ * the support panels in a third column (280). Every sheet keeps its old props and API calls.
+ */
+const NovelDetails = ({ novel }) => {
+  const { t } = useTranslation();
+  const coverBox = useRef(null);
+  const idle = useIdle();
+  const me = useGetLoggedInUser();
+  const member = me.data?.id ? me.data : null;
+  const isAuthor = Boolean(member) && member.id === novel.author?.id;
 
-  // Reviews state
-  const [reviewsPage, setReviewsPage] = useState(1);
-  const [reviewsSorting, setReviewsSorting] = useState("likes");
-  const [revealedSpoilers, setRevealedSpoilers] = useState({});
-  const reviewsPageSize = 10;
+  const chaptersQuery = useGetNovelChapters(novel.id);
+  const chapters = chaptersQuery.data ?? [];
+  const chaptersLoaded = Array.isArray(chaptersQuery.data);
+  const { data: progress } = useGetNovelReadingProgress(novel.id);
+  const hasLocked = chapters.some((chapter) => chapter.isLocked);
+  const { data: privilegeData } = useGetNovelPrivilege(novel.id, hasLocked);
+  const privilege = privilegeData?.isEnabled ? privilegeData : null;
+  const wiki = useGetEntities(novel.id, { pageNumber: 1, pageSize: WIKI_PREVIEW });
+  const wikiEntries = (wiki.data?.items ?? []).filter((entry) => hasRealWikiName(entry.name));
+  const wikiTotal = Number(wiki.data?.totalItemsCount) || wikiEntries.length;
+  const { mutate: deleteReview, isPending: deletingReview } = useDeleteReview();
 
-  // Privilege info
-  const hasLockedChapters = chapters.some((chapter) => chapter.isLocked);
-  const { data: privilegeData } = useGetNovelPrivilege(novel?.id, hasLockedChapters);
-  const privilegeInfo = privilegeData?.isEnabled ? privilegeData : null;
+  const [tab, setTab] = useState("chapters");
+  // Why a guest is asked to sign in; kept while the sheet closes.
+  const [auth, setAuth] = useState({ open: false, action: "" });
+  const [addToListOpen, setAddToListOpen] = useState(false);
+  const [giftOpen, setGiftOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
+  const [reviewOpen, setReviewOpen] = useState(false);
+  const [unlockOpen, setUnlockOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [reviewsDeleted, setReviewsDeleted] = useState(0);
+  const [reportTarget, setReportTarget] = useState(null);
 
-  // Reviews hooks
-  const { data: reviewsData, isLoading: reviewsLoading, error: reviewsError } = useGetReviews(
-    novel?.id,
-    reviewsPageSize,
-    reviewsPage,
-    reviewsSorting,
-    selectedTab === "reviews"
+  const target = readTarget(chapters, progress);
+  const chapterCount = chaptersLoaded ? chapters.length : Number(novel.chapterCount) || 0;
+  const free = chaptersLoaded && isFreeNovel(chapters);
+  const indexable = hasChapters(novel, chapters, chaptersLoaded);
+  const shareUrl = `${SITE_URL}/novel/${novel.slug}`;
+
+  const askToSignIn = (action) => setAuth({ open: true, action });
+  const needsMember = (action, open) => () => {
+    if (member) open();
+    else askToSignIn(action);
+  };
+  const addToList = needsMember(t("novel.auth.addToList"), () => setAddToListOpen(true));
+  const gift = needsMember(t("novel.auth.gift"), () => setGiftOpen(true));
+  const writeReview = needsMember(t("novel.auth.review"), () => setReviewOpen(true));
+  const subscribe = needsMember(t("novel.auth.subscribe"), () => setUnlockOpen(true));
+  const report = (what) => setReportTarget(what);
+
+  // The system's share sheet where there is one (phones), else the share sheet with the links and «نسخ الرابط».
+  const share = async () => {
+    if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
+      try {
+        const title = displayNovelTitle(novel.title);
+        await navigator.share({ title, text: t("novel.shareText", { title }), url: shareUrl });
+        return;
+      } catch (error) {
+        if (error?.name === "AbortError") return;
+      }
+    }
+    setShareOpen(true);
+  };
+
+  const actions = {
+    novel,
+    target,
+    chaptersLoading: chaptersQuery.isPending,
+    isAuthor,
+    onAddToList: addToList,
+    onGift: gift,
+    onShare: share,
+    onReport: () => report({ type: "Novel", id: novel.id }),
+  };
+
+  // The same list while its counts are the same: Tabs measures its indicator whenever its items change, and a new list
+  // on every render (each answer that arrives) made it lay the page out again each time.
+  const chapterTotal = chaptersLoaded ? chapters.length : undefined;
+  const reviewTotal = Number(novel.reviewCount) || 0;
+  const wikiShown = wikiEntries.length ? wikiTotal : 0;
+  const tabs = useMemo(
+    () => [
+      { value: "chapters", label: t("novel.tabs.chapters"), count: chapterTotal },
+      { value: "reviews", label: t("novel.tabs.reviews"), count: reviewTotal },
+      ...(wikiShown ? [{ value: "wiki", label: t("novel.tabs.wiki"), count: wikiShown }] : []),
+    ],
+    [t, chapterTotal, reviewTotal, wikiShown]
   );
-  const { mutate: likeReview } = useLikeReview();
-  const { mutate: unlikeReview } = useUnlikeReview();
-  const { mutate: deleteReview, isPending: isDeletePending } = useDeleteReview();
-
-  // Reset revealed spoilers when page or sorting changes
-  useEffect(() => {
-    setRevealedSpoilers({});
-  }, [reviewsPage, reviewsSorting]);
-
-  // Helper functions
-  const formatDate = (dateString) => {
-    const date = new Date(dateString);
-    return date.toLocaleDateString("ar-EG", {
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-      calendar: "gregory",
-    });
-  };
-
-  const getStatusText = (status) => {
-    return status === "Ongoing" ? "مستمرة" : "مكتملة";
-  };
-
-  const handleAuthRequired = (action) => {
-    setAuthModalAction(action);
-    setIsAuthModalOpen(true);
-  };
-
-  const handleRateClick = () => {
-    if (!currentUser) {
-      handleAuthRequired("لإضافة تقييمك");
-    } else {
-      setIsReviewModalOpen(true);
-    }
-  };
-
-  const handleAddToList = () => {
-    if (!currentUser) {
-      handleAuthRequired("لإضافة رواية إلى قائمة القراءة");
-    } else {
-      setIsAddToListModalOpen(true);
-    }
-  };
-
-  const handleGiftClick = (giftId) => {
-    setSelectedGift(giftId);
-    setIsGiftModalOpen(true);
-  };
-
-  // Loading state
-  if (novelLoading) {
-    return (
-      <>
-        <div className="min-h-screen bg-[#2C2C2C] flex items-center justify-center" dir="rtl">
-          <p className="text-white text-2xl noto-sans-arabic-extrabold">جاري التحميل...</p>
-        </div>
-      </>
-    );
-  }
-
-  // Error state
-  if (novelError || !novel) {
-    return (
-      <NotFoundPage
-        title="الرواية غير موجودة"
-        message="عذراً، لم نتمكن من العثور على الرواية التي تبحث عنها. قد تكون حُذفت أو أن الرابط غير صحيح."
-        showBackButton={true}
-        showHomeButton={true}
-        showSearchButton={true}
-      />
-    );
-  }
+  const selectedTab = tabs.some((item) => item.value === tab) ? tab : "chapters";
 
   return (
     <>
-      {/* SEO Meta Tags */}
-      <Helmet>
-        <title>{`${novel.title} - سرد | منصة الروايات العربية`}</title>
-        <meta
-          name="description"
-          content={novel.summary.substring(0, 160) + (novel.summary.length > 160 ? "..." : "")}
-        />
-        <meta
-          name="keywords"
-          content={`${novel.title}, رواية, ${novel.genresList.map((g) => translateGenre(g.name)).join(", ")}, ${novel.author.displayName}`}
-        />
-
-        {/* Open Graph */}
-        <meta property="og:type" content="book" />
-        <meta property="og:title" content={`${novel.title.trim()} - ${novel.author.displayName.trim()}`} />
-        <meta
-          property="og:description"
-          content={novel.summary.substring(0, 160) + (novel.summary.length > 160 ? "..." : "")}
-        />
-        <meta property="og:image" content={novelShareImageUrl(novelSlug, novel.coverImageUrl)} />
-        <meta property="og:image:type" content="image/jpeg" />
-        <meta property="og:image:width" content="1200" />
-        <meta property="og:image:height" content="630" />
-        <meta property="og:image:alt" content={`غلاف رواية ${novel.title}`} />
-        <meta property="og:url" content={`https://www.sardnovels.com/novel/${novelSlug}`} />
-        <meta property="og:locale" content="ar_AR" />
-        <meta property="og:site_name" content="سرد" />
-
-        {/* Twitter */}
-        <meta name="twitter:card" content="summary_large_image" />
-        <meta name="twitter:title" content={`${novel.title.trim()} - ${novel.author.displayName.trim()}`} />
-        <meta
-          name="twitter:description"
-          content={novel.summary.substring(0, 160) + (novel.summary.length > 160 ? "..." : "")}
-        />
-        <meta name="twitter:image" content={novelShareImageUrl(novelSlug, novel.coverImageUrl)} />
-
-        <link rel="canonical" href={`https://www.sardnovels.com/novel/${novelSlug}`} />
-
-        {/* Structured Data */}
-        <script type="application/ld+json">
-          {JSON.stringify({
-            "@context": "https://schema.org",
-            "@type": "Book",
-            name: novel.title,
-            description: novel.summary,
-            image: encodeImageUrl(novel.coverImageUrl) || undefined,
-            author: {
-              "@type": "Person",
-              name: novel.author.displayName,
-              url: `https://www.sardnovels.com/profile/${novel.author.userName}`,
-            },
-            aggregateRating: novel.overallRating
-              ? {
-                  "@type": "AggregateRating",
-                  ratingValue: novel.overallRating,
-                  reviewCount: novel.reviewCount || 0,
-                  bestRating: 5,
-                  worstRating: 1,
-                }
-              : undefined,
-            genre: novel.genresList.map((g) => translateGenre(g.name)).join(", "),
-            inLanguage: "ar",
-            datePublished: novel.createdAt,
-            numberOfPages: chapters?.length || 0,
-            url: `https://www.sardnovels.com/novel/${novelSlug}`,
-          })}
-        </script>
-      </Helmet>
-
-
-      <div className="min-h-screen bg-[#2C2C2C]" dir="rtl">
-        <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-8">
-          {/* Hero Section */}
-          <NovelHeroSection
-            novel={novel}
-            chapters={chapters}
-            readingProgress={readingProgress}
-            novelSlug={novelSlug}
-            onRateClick={handleRateClick}
-            formatDate={formatDate}
-            getStatusText={getStatusText}
-          />
-
-          {/* Main Content Grid */}
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 mt-8">
-            {/* Main Content - 2 columns */}
-            <div className="lg:col-span-2">
-              <div className="bg-[#3C3C3C] rounded-xl p-6">
-                {/* Tabs Header */}
-                <div className="flex items-center justify-between mb-6 border-b border-[#4A4A4A] pb-4">
-                  <div className="flex items-center gap-4">
-                    <button
-                      onClick={() => setSelectedTab("chapters")}
-                      className={`py-2 px-4 rounded-lg font-bold transition-colors noto-sans-arabic-extrabold ${
-                        selectedTab === "chapters"
-                          ? "bg-[#4A4A4A] text-white"
-                          : "text-[#B0B0B0] hover:bg-[#2C2C2C]"
-                      }`}
-                    >
-                      الفصول
-                    </button>
-                    <button
-                      onClick={() => setSelectedTab("reviews")}
-                      className={`py-2 px-4 rounded-lg font-bold transition-colors noto-sans-arabic-extrabold ${
-                        selectedTab === "reviews"
-                          ? "bg-[#4A4A4A] text-white"
-                          : "text-[#B0B0B0] hover:bg-[#2C2C2C]"
-                      }`}
-                    >
-                      التقييمات
-                    </button>
-                  </div>
-                  <Link
-                    to={`/novel/${novel?.id}/wikipedia`}
-                    className="text-sm text-[#4A9EFF] hover:underline noto-sans-arabic-medium"
-                  >
-                    استكشف موسوعة الرواية ←
-                  </Link>
-                </div>
-
-                {/* Tab Content */}
-                {selectedTab === "chapters" && (
-                  <NovelChaptersTab
-                    chapters={chapters}
-                    chaptersLoading={chaptersLoading}
-                    novelSlug={novelSlug}
-                    readingProgress={readingProgress}
-                    privilegeInfo={privilegeInfo}
-                    onUnlockPrivilege={() => setIsUnlockPrivilegeModalOpen(true)}
-                    formatDate={formatDate}
-                  />
-                )}
-
-                {selectedTab === "reviews" && (
-                  <NovelReviewsTab
-                    novel={novel}
-                    reviewsData={reviewsData}
-                    reviewsLoading={reviewsLoading}
-                    reviewsError={reviewsError}
-                    reviewsPage={reviewsPage}
-                    setReviewsPage={setReviewsPage}
-                    reviewsSorting={reviewsSorting}
-                    setReviewsSorting={setReviewsSorting}
-                    currentUser={currentUser}
-                    revealedSpoilers={revealedSpoilers}
-                    setRevealedSpoilers={setRevealedSpoilers}
-                    onLikeReview={likeReview}
-                    onUnlikeReview={unlikeReview}
-                    onDeleteReview={deleteReview}
-                    onOpenReviewModal={() => setIsReviewModalOpen(true)}
-                    onAuthRequired={handleAuthRequired}
-                    isDeletePending={isDeletePending}
-                  />
-                )}
+      <NovelMeta novel={novel} chapters={chaptersLoaded ? chapters : undefined} free={free} indexable={indexable} />
+      <div className="relative isolate">
+        <CoverBackdrop coverBox={coverBox} src={novel.coverImageUrl} />
+        <Container className="pt-4 lg:pt-6">
+          <Breadcrumbs items={novelBreadcrumbs(novel, { genreLabel: (genre) => t("novel.breadcrumbGenre", { genre }) })} />
+          <div className="mt-6 flex flex-col gap-7 lg:mt-8 lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:items-start lg:gap-x-10 lg:gap-y-10 xl:grid-cols-[15rem_minmax(0,1fr)_17.5rem]">
+            <div className="flex flex-col items-center gap-6 lg:sticky lg:top-24">
+              <div ref={coverBox} className="w-36 lg:w-60">
+                <NovelCover src={novel.coverImageUrl} title={novel.title} sizes={COVER_SIZES.hero} priority className="w-full" />
               </div>
+              <NovelActions {...actions} className="hidden lg:flex" />
             </div>
 
-            {/* Sidebar - 1 column */}
-            <div className="lg:col-span-1">
-              <NovelSidebar
-                novel={novel}
-                novelSlug={novelSlug}
-                novelId={novel?.id}
-                currentUser={currentUser}
-                recentGiftsData={recentGiftsData}
-                recentGiftsLoading={recentGiftsLoading}
-                onAddToList={handleAddToList}
-                onShare={() => setIsShareModalOpen(true)}
-                onGiftClick={handleGiftClick}
-                onSendGift={() => setIsGiftModalOpen(true)}
-              />
+            <div className="flex min-w-0 flex-col gap-7 lg:gap-8">
+              <NovelHeading novel={novel} chapterCount={chapterCount} />
+              <NovelActions {...actions} className="flex md:mx-auto md:max-w-md lg:hidden" />
+              <NovelSummary summary={novel.summary} />
+              <Tabs label={t("novel.tabs.label")} items={tabs} value={selectedTab} onChange={setTab}>
+                {(value) =>
+                  value === "reviews" ? (
+                    <ReviewsPanel
+                      novel={novel}
+                      member={member}
+                      isAuthor={isAuthor}
+                      onWrite={writeReview}
+                      onAuthRequired={askToSignIn}
+                      onDelete={() => setDeleteOpen(true)}
+                      onReport={report}
+                      deleted={reviewsDeleted}
+                    />
+                  ) : value === "wiki" ? (
+                    <WikiPanel novel={novel} entries={wikiEntries} total={wikiTotal} />
+                  ) : (
+                    <ChaptersPanel
+                      novel={novel}
+                      query={chaptersQuery}
+                      progress={progress}
+                      privilege={privilege}
+                      isAuthor={isAuthor}
+                      onSubscribe={subscribe}
+                    />
+                  )
+                }
+              </Tabs>
+              <DownloadFaq novel={novel} free={free} />
             </div>
+
+            <aside aria-label={t("novel.support.label")} className="lg:col-start-2 xl:col-start-3 xl:row-start-1">
+              {idle && <SupportPanel novel={novel} member={member} isAuthor={isAuthor} onGift={gift} onReport={report} />}
+            </aside>
           </div>
-        </div>
+          {idle && <NovelShelves novel={novel} className="mt-10 lg:mt-16" />}
+        </Container>
       </div>
 
-      {/* Modals */}
-      <ReviewModal
-        isOpen={isReviewModalOpen}
-        onClose={() => setIsReviewModalOpen(false)}
-        novelTitle={novel?.title || ""}
-        novelId={novel?.id}
-      />
-
-      <AuthRequiredModal
-        isOpen={isAuthModalOpen}
-        onClose={() => setIsAuthModalOpen(false)}
-        action={authModalAction}
-      />
-
-      <AddNovelToReadingListModal
-        isOpen={isAddToListModalOpen}
-        onClose={() => setIsAddToListModalOpen(false)}
-        novelId={novel?.id}
-        novelTitle={novel?.title}
-      />
-
-      <SendGiftModal
-        isOpen={isGiftModalOpen}
-        onClose={() => {
-          setIsGiftModalOpen(false);
-          setSelectedGift(null);
-        }}
-        novelTitle={novel?.title}
-        novelId={novel?.id}
-        preselectedGiftId={selectedGift}
-      />
-
-      <ShareModal
-        isOpen={isShareModalOpen}
-        onClose={() => setIsShareModalOpen(false)}
-        title={novel?.title}
-        description={novel?.summary}
-        imageUrl={coverThumbnailUrl(novel?.coverImageUrl)}
-        shareUrl={`${window.location.origin}/novel/${novelSlug}`}
-        itemType="novel"
-      />
-
-      {privilegeInfo && (
-        <UnlockPrivilegeModal
-          isOpen={isUnlockPrivilegeModalOpen}
-          onClose={() => setIsUnlockPrivilegeModalOpen(false)}
-          privilegeCost={privilegeInfo.subscriptionCost}
-          lockedChaptersCount={privilegeInfo.lockedChaptersCount}
-          novelId={novel?.id}
+      <LazySheet open={auth.open}>
+        <AuthRequiredModal
+          isOpen={auth.open}
+          onClose={() => setAuth((current) => ({ ...current, open: false }))}
+          action={auth.action}
         />
+      </LazySheet>
+      <LazySheet open={addToListOpen}>
+        <AddNovelToReadingListModal
+          isOpen={addToListOpen}
+          onClose={() => setAddToListOpen(false)}
+          novelId={novel.id}
+          novelTitle={novel.title}
+        />
+      </LazySheet>
+      <LazySheet open={giftOpen}>
+        <SendGiftModal isOpen={giftOpen} onClose={() => setGiftOpen(false)} novelTitle={novel.title} novelId={novel.id} />
+      </LazySheet>
+      <LazySheet open={shareOpen}>
+        <ShareModal
+          isOpen={shareOpen}
+          onClose={() => setShareOpen(false)}
+          title={novel.title}
+          description={novel.summary}
+          imageUrl={coverThumbnailUrl(novel.coverImageUrl)}
+          shareUrl={shareUrl}
+          itemType="novel"
+        />
+      </LazySheet>
+      <LazySheet open={reviewOpen}>
+        <ReviewModal isOpen={reviewOpen} onClose={() => setReviewOpen(false)} novelTitle={novel.title} novelId={novel.id} />
+      </LazySheet>
+      {privilege && (
+        <LazySheet open={unlockOpen}>
+          <UnlockPrivilegeModal
+            isOpen={unlockOpen}
+            onClose={() => setUnlockOpen(false)}
+            privilegeCost={privilege.subscriptionCost}
+            lockedChaptersCount={privilege.lockedChaptersCount}
+            novelId={novel.id}
+          />
+        </LazySheet>
       )}
-
-      <ConfirmModal
-        isOpen={showDeleteConfirm}
-        onClose={() => setShowDeleteConfirm(false)}
-        onConfirm={() => {
-          deleteReview(novel?.id, {
+      <LazySheet open={Boolean(reportTarget)}>
+        <ReportModal target={reportTarget} onClose={() => setReportTarget(null)} />
+      </LazySheet>
+      <ConfirmDialog
+        open={deleteOpen}
+        onClose={() => setDeleteOpen(false)}
+        onConfirm={() =>
+          deleteReview(novel.id, {
             onSuccess: () => {
-              setShowDeleteConfirm(false);
+              setDeleteOpen(false);
+              // The «⋮» that opened this leaves with the review: ReviewsPanel moves focus on (not to <body>).
+              setReviewsDeleted((count) => count + 1);
             },
-          });
-        }}
-        title="حذف التقييم"
-        message="هل أنت متأكد من حذف تقييمك؟ لا يمكن التراجع عن هذا الإجراء."
-        confirmText="حذف"
-        cancelText="إلغاء"
-        isLoading={isDeletePending}
+          })
+        }
+        destructive
+        loading={deletingReview}
+        title={t("novel.reviews.deleteTitle")}
+        message={t("novel.reviews.deleteMessage")}
+        confirmLabel={t("novel.reviews.delete")}
       />
     </>
   );
