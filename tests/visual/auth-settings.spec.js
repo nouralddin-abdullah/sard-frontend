@@ -280,7 +280,8 @@ for (const variant of VARIANTS) {
       await expectStructure(page, variant, "الإعدادات");
       await screenshot(page, name("settings-loading"), { fullPage: false });
       release();
-      await expect(page.locator("main").getByRole("alert")).toContainText("تعذّر تحميل حسابك");
+      // The API's own Arabic words (its 500 body), else «تعذّر تحميل حسابك».
+      await expect(page.locator("main").getByRole("alert")).toContainText(MESSAGES.serverError);
       await expectStructure(page, variant, "الإعدادات");
       await shot(page, name("settings-failed"));
       state.fail.delete("me");
@@ -1044,11 +1045,11 @@ for (const variant of [VARIANTS[0], VARIANTS[3]]) {
       await expect(page).toHaveURL(/\/login$/);
       expect(await returnPath(page)).toBe("/settings");
       expect(state.writes).toEqual([]);
-      // The shell's own read of the profile (useGetLoggedInUser, unchanged) logs the empty 401 body it can't parse.
-      expectClean(
-        { ...guard, errors: guard.errors.filter((error) => !/Unexpected end of JSON input/.test(error)) },
-        [401]
-      );
+      // The shell's own read of the profile (useGetLoggedInUser, shared and unchanged in this phase) can't parse the
+      // empty 401 body: it logs that and returns nothing, which TanStack Query logs too. Every page logs both for a
+      // session that ended; only those two lines are let through here.
+      const shellLogs = /Unexpected end of JSON input|Query data cannot be undefined[^"]*"me"/;
+      expectClean({ ...guard, errors: guard.errors.filter((error) => !shellLogs.test(error)) }, [401]);
     });
 
     test("/auth/error with Google's code: the reason in Arabic, never the code", async ({ page, baseURL }) => {
