@@ -169,7 +169,8 @@ for (const width of [390, 1440]) {
       await mockApi(page, { chapters: [FIRST, PUBLISHED_LATER], workChapters, signedIn: true });
       await signIn(context);
       await page.goto(`/dashboard/works/${NOVEL.id}/edit`);
-      await page.getByRole("button", { name: "الفصول والإيقاع" }).click();
+      // Phase 5A: the work page's chapters are a tab.
+      await page.getByRole("tab", { name: /^الفصول/ }).click();
 
       // Out on 20 Sep at 22:30 UTC, 21 Sep 01:30 in Riyadh; the draft created on 10 Sep 21:30 UTC, 11 Sep in Riyadh; the
       // chapter out on 5 Sep and a draft again since says when it came out.
@@ -181,24 +182,25 @@ for (const width of [390, 1440]) {
       await expect(card(page, UNDATED)).not.toContainText("نُشر");
       await expect(card(page, UNDATED)).not.toContainText("أُنشئ");
       await card(page, FIRST).scrollIntoViewIfNeeded();
-      await screenshot(page, "author-chapters", page.locator("ul.chapter-scroll"));
+      await screenshot(page, "author-chapters", page.getByRole("list", { name: "فصول الرواية" }));
 
       // «الأحدث»: newest first by those dates.
-      await page.getByTestId("chapter-sort-recent").click();
+      await page.getByRole("radio", { name: "الأحدث" }).click();
       const order = await page.locator('[data-testid^="chapter-card-"][data-testid$="-container"]').evaluateAll((cards) =>
         cards.map((c) => c.getAttribute("data-testid"))
       );
       expect(order).toEqual(
         [PUBLISHED_LATER, DRAFT, UNPUBLISHED, UNDATED, FIRST].map((c) => `chapter-card-${c.id}-container`)
       );
-      await screenshot(page, "author-chapters-newest", page.locator("ul.chapter-scroll"));
+      await screenshot(page, "author-chapters-newest", page.getByRole("list", { name: "فصول الرواية" }));
     });
 
     test("against today's API the author's list shows when each chapter was created, unlabelled", async ({ page, context }) => {
       await mockApi(page, { chapters: [], workChapters: withoutPublishedAt([FIRST, PUBLISHED_LATER, DRAFT]), signedIn: true });
       await signIn(context);
       await page.goto(`/dashboard/works/${NOVEL.id}/edit`);
-      await page.getByRole("button", { name: "الفصول والإيقاع" }).click();
+      // Phase 5A: the work page's chapters are a tab.
+      await page.getByRole("tab", { name: /^الفصول/ }).click();
 
       // It can't tell when a chapter came out, so it doesn't say "published" for a creation date.
       await expect(card(page, PUBLISHED_LATER)).toContainText("2 سبتمبر 2026");
@@ -207,7 +209,7 @@ for (const width of [390, 1440]) {
         await expect(card(page, c)).not.toContainText("نُشر");
         await expect(card(page, c)).not.toContainText("أُنشئ");
       }
-      await screenshot(page, "author-chapters-todays-api", page.locator("ul.chapter-scroll"));
+      await screenshot(page, "author-chapters-todays-api", page.getByRole("list", { name: "فصول الرواية" }));
     });
   });
 }

@@ -1,47 +1,48 @@
-import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import useAuthStore from "../../store/authTokenStore";
+import { useEffect } from "react";
+import Cookies from "js-cookie";
+import { useTranslation } from "react-i18next";
+import { useLocation, useNavigate } from "react-router-dom";
+import { TOKEN_KEY } from "../../constants/token-key";
+import Container from "../../ui/Container";
+import Skeleton from "../../ui/Skeleton";
+import SkeletonRegion from "../../ui/SkeletonRegion";
+import { rememberReturnPath } from "../../utils/return-path";
 
+/**
+ * The studio's pages for a signed-in member only. With the session cookie the page shows at once (the check is the
+ * cookie, read synchronously: no flash). Without it the page's shape waits as a skeleton («جارٍ التحقق من تسجيل
+ * الدخول…» for screen readers) while she is sent to /login, which brings her back here after she signs in (for the
+ * pages return-path.js allows).
+ */
 const ProtectedRoute = ({ children }) => {
+  const { t } = useTranslation();
   const navigate = useNavigate();
-  const { checkAuth, isAuthenticated } = useAuthStore();
-  const [isChecking, setIsChecking] = useState(true);
+  const { pathname } = useLocation();
+  const signedIn = Boolean(Cookies.get(TOKEN_KEY));
 
   useEffect(() => {
-    console.log("ProtectedRoute: Starting auth check");
+    if (signedIn) return;
+    rememberReturnPath(pathname);
+    navigate("/login", { replace: true });
+  }, [signedIn, pathname, navigate]);
 
-    // Check authentication status
-    const authResult = checkAuth();
-    console.log("ProtectedRoute: Auth check result:", authResult);
+  if (signedIn) return children;
 
-    if (!authResult) {
-      console.log("ProtectedRoute: No valid token, redirecting to login");
-      navigate("/login", { replace: true });
-      return;
-    }
-
-    console.log("ProtectedRoute: User is authenticated");
-    setIsChecking(false);
-  }, [navigate, checkAuth]);
-
-  // Show loading state while checking authentication
-  if (isChecking) {
-    console.log("ProtectedRoute: Still checking authentication...");
-    return (
-      <div className="flex items-center justify-center min-h-screen">
-        <div className="text-gray-600">Checking authentication...</div>
-      </div>
-    );
-  }
-
-  // Only render children if authenticated and not checking
-  if (!isAuthenticated) {
-    console.log("ProtectedRoute: Not authenticated, showing nothing");
-    return null;
-  }
-
-  console.log("ProtectedRoute: Rendering protected content");
-  return <>{children}</>;
+  return (
+    <Container width="content" className="pt-6 lg:pt-8">
+      <SkeletonRegion label={t("studio.checkingSession")} className="flex flex-col gap-6">
+        <Skeleton variant="text" className="w-56 text-headline-sm lg:text-headline-md" />
+        <Skeleton variant="text" lines={2} className="max-w-120 text-body-lg" />
+        <span className="grid gap-6 lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-10">
+          <Skeleton variant="cover" className="mx-auto w-36 lg:w-full" />
+          <span className="flex flex-col gap-5">
+            <Skeleton className="h-14 rounded-input" />
+            <Skeleton className="h-30 rounded-input" />
+          </span>
+        </span>
+      </SkeletonRegion>
+    </Container>
+  );
 };
 
 export default ProtectedRoute;

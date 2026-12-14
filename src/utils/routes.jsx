@@ -251,7 +251,6 @@ const routes = [
   {
     url: "/novel/create",
     layout: "studio",
-    legacy: true,
     component: <CreateNovelPage />,
   },
   {
@@ -262,13 +261,11 @@ const routes = [
   {
     url: "/dashboard/works",
     layout: "studio",
-    legacy: true,
     component: <WorkDashboardPage />,
   },
   {
     url: "/dashboard/works/:workId/edit",
     layout: "studio",
-    legacy: true,
     component: <EditWorkPage />,
   },
   {

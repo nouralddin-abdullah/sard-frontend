@@ -1,519 +1,407 @@
-import React, { useState, useEffect } from 'react';
-import { Info, Save, Lock, GripVertical } from 'lucide-react';
-import Cookies from 'js-cookie';
-import { BASE_URL } from '../../constants/base-url';
-import { TOKEN_KEY } from '../../constants/token-key';
-import { useGetNovelChapters } from '../../hooks/novel/useGetNovelChapters';
+import { useId, useState } from "react";
+import { CircleCheck, EyeOff, Info, Lock, LockOpen, Sparkles } from "lucide-react";
+import { useTranslation } from "react-i18next";
+import { toast } from "sonner";
+import { useEnableEarlyAccess } from "../../hooks/work/useEnableEarlyAccess";
+import { useUpdateEarlyAccess } from "../../hooks/work/useUpdateEarlyAccess";
+import Anchor from "../../ui/Anchor";
+import Button from "../../ui/Button";
+import Card from "../../ui/Card";
+import ConfirmDialog from "../../ui/ConfirmDialog";
+import ErrorRetryPanel from "../../ui/ErrorRetryPanel";
+import Icon from "../../ui/Icon";
+import ProgressBar from "../../ui/ProgressBar";
+import Select from "../../ui/Select";
+import Skeleton from "../../ui/Skeleton";
+import SkeletonRegion from "../../ui/SkeletonRegion";
+import TextField from "../../ui/TextField";
+import { errorMessage } from "../../ui/error-message";
+import { formatDayTime, formatNumber } from "../../ui/format";
+import { cx } from "../../utils/cx";
+import FormAlert from "../auth/FormAlert";
+import SaveBar from "../../pages/work/studio/SaveBar";
+import useSingleFlight from "../../pages/work/studio/useSingleFlight";
+import {
+  EMPTY_DRAFT,
+  costIssue,
+  draftView,
+  minPublished,
+  previewStates,
+  publishedSequence,
+  settingsOf,
+  toAsciiDigits,
+} from "../../pages/work/studio/early-access.js";
 
-const PrivilegeSystemSetup = ({ workId }) => {
-  // Static data - will be replaced with API integration
-  const [isEnabled, setIsEnabled] = useState(false);
-  const [privilegeCost, setPrivilegeCost] = useState(100);
-  const [privilegeStartIndex, setPrivilegeStartIndex] = useState(10);
-  const [isDragging, setIsDragging] = useState(false);
-  
-  // Track if privilege was previously enabled (will come from API)
-  // Set to true if API returns existing privilege system
-  const [wasEnabledBefore, setWasEnabledBefore] = useState(false);
-  const [initialStartIndex, setInitialStartIndex] = useState(10);
-  const [isSaving, setIsSaving] = useState(false);
-  const [errorMessage, setErrorMessage] = useState(null);
-  const [successMessage, setSuccessMessage] = useState(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [originalCost, setOriginalCost] = useState(100);
-  const [originalStartIndex, setOriginalStartIndex] = useState(10);
+const STATE_ICON = { locked: Lock, free: null, opensOnSave: LockOpen };
 
-  // Fetch privilege status on mount
-  useEffect(() => {
-    const fetchPrivilegeStatus = async () => {
+/** One line of «كيف يعمل»: a check and the rule. */
+const Rule = ({ children }) => (
+  <li className="flex items-start gap-2">
+    <Icon icon={CircleCheck} size={16} className="mt-1 text-on-surface-variant" />
+    <span>{children}</span>
+  </li>
+);
+
+/** A fact of the settings once on («200 نقطة للاشتراك»), with its name for screen readers and on wide screens. */
+const Fact = ({ label, children }) => (
+  <div className="flex flex-col gap-1">
+    <dt className="text-body-sm text-on-surface-variant">{label}</dt>
+    <dd className="text-title-sm text-on-surface">{children}</dd>
+  </div>
+);
+
+/**
+ * «الوصول المبكر» of the work page (backend #94, #96; the app's early-access screen, restyled from the old «نظام
+ * الامتيازات» with the same behaviour): readers subscribe once with points and read her newest chapters before
+ * everyone else. Off, it says what it needs (11 published chapters: the first 10 stay free), then the price (100 to
+ * 2000 whole points, the server's `rules`) and where the lock starts (as many of her newest chapters as may be locked,
+ * at most 20), with the chapters it would lock, and «تفعيل الوصول المبكر», confirmed. On, it shows the price, how long a
+ * chapter stays early, the chapters locked now, the subscribers and the next to open; the price can change, and the
+ * lock's start can move forward only (the chapters before it open to everyone for good, confirmed). The rules are
+ * listed beside. Refusals show the API's Arabic message. The form's draft lives in the page (`draft`, `onDraft`), so a
+ * switch of tabs keeps it.
+ */
+const PrivilegeSystemSetup = ({ workId, hidden = false, chapters = [], chaptersQuery, privilegeQuery, draft = EMPTY_DRAFT, onDraft }) => {
+  const { t } = useTranslation();
+  const costId = useId();
+  const enable = useEnableEarlyAccess();
+  const update = useUpdateEarlyAccess();
+  const [save, saving] = useSingleFlight();
+  const [confirming, setConfirming] = useState(false);
+  const [alert, setAlert] = useState(null);
+  const [submitted, setSubmitted] = useState(false);
+
+  if (privilegeQuery.isPending || chaptersQuery.isPending) {
+    return (
+      <SkeletonRegion className="flex flex-col gap-4 pt-6">
+        <Skeleton variant="text" className="w-40 text-title-lg" />
+        <Skeleton className="h-28" />
+        <Skeleton className="h-64" />
+      </SkeletonRegion>
+    );
+  }
+  const failed = privilegeQuery.isError ? privilegeQuery : chaptersQuery.isError ? chaptersQuery : null;
+  if (failed) {
+    return (
+      <div className="pt-6">
+        <ErrorRetryPanel
+          error={failed.error}
+          message={t("studio.earlyAccess.loadFailed")}
+          onRetry={() => failed.refetch()}
+          retrying={failed.isFetching}
+        />
+      </div>
+    );
+  }
+
+  const settings = settingsOf(privilegeQuery.data);
+  const { rules } = settings;
+  const published = publishedSequence(chapters);
+  const view = draftView(settings, published, draft);
+  const issue = costIssue(view.cost, rules);
+  const costError =
+    (submitted || (draft.cost !== null && draft.cost.trim() !== "")) && issue
+      ? issue === "required"
+        ? t("studio.earlyAccess.costRequired")
+        : issue === "whole"
+          ? t("studio.earlyAccess.costWhole")
+          : t("studio.earlyAccess.costRange", { min: formatNumber(rules.minCost), max: formatNumber(rules.maxCost) })
+      : undefined;
+  const states = previewStates(published, { enabled: settings.enabled, start: view.start });
+  const opening = states.filter((state) => state === "opensOnSave").length;
+  // The rows the start can be among, and the free chapter just before them.
+  const firstShown = Math.max(1, (view.options[0] ?? published.length + 1) - 1);
+  const preview = published.filter(({ sequence }) => sequence >= firstShown);
+  const daysText = (days) => t("studio.earlyAccess.days", { count: days, formatted: formatNumber(days) });
+
+  const setDraft = (patch) => {
+    setAlert(null);
+    onDraft({ ...draft, ...patch });
+  };
+
+  const ask = () => {
+    setSubmitted(true);
+    setAlert(null);
+    if (issue) {
+      document.getElementById(costId)?.focus();
+      return;
+    }
+    if (view.mode === "update" && !view.dirty) return;
+    // A price alone changes nothing readers have: it is saved at once. Turning on, or opening chapters, asks first.
+    if (view.mode === "update" && !view.startChanged) {
+      run();
+      return;
+    }
+    setConfirming(true);
+  };
+
+  const run = () =>
+    save(async () => {
       try {
-        const token = Cookies.get(TOKEN_KEY);
-        if (!token) {
-          console.log('No token found');
-          setIsLoading(false);
-          return;
-        }
-
-        console.log('Fetching privilege status for workId:', workId);
-        const response = await fetch(`${BASE_URL}/api/novel/${workId}/privilege`, {
-          headers: {
-            'Authorization': `Bearer ${token}`,
-            'accept': '*/*'
-          }
-        });
-
-        console.log('Response status:', response.status);
-        if (response.ok) {
-          const data = await response.json();
-          console.log('Privilege data received:', data);
-          if (data.isEnabled) {
-            setIsEnabled(true);
-            setWasEnabledBefore(true);
-            setPrivilegeCost(data.subscriptionCost);
-            setPrivilegeStartIndex(data.privilegeStartSequence - 1); // Convert to 0-based
-            setInitialStartIndex(data.privilegeStartSequence - 1);
-            setOriginalCost(data.subscriptionCost);
-            setOriginalStartIndex(data.privilegeStartSequence - 1);
-          }
+        if (view.mode === "enable") {
+          await enable.mutateAsync({ workId, ...view.changes });
+          toast.success(t("studio.earlyAccess.enabled"));
         } else {
-          const errorText = await response.text();
-          console.error('Failed to fetch privilege status:', response.status, errorText);
+          await update.mutateAsync({ workId, ...view.changes });
+          toast.success(t("studio.earlyAccess.saved"));
         }
+        setConfirming(false);
+        setSubmitted(false);
+        onDraft(EMPTY_DRAFT);
       } catch (error) {
-        console.error('Failed to fetch privilege status:', error);
-      } finally {
-        setIsLoading(false);
+        setConfirming(false);
+        setAlert(
+          errorMessage(error) ?? (view.mode === "enable" ? t("studio.earlyAccess.enableFailed") : t("studio.earlyAccess.saveFailed"))
+        );
       }
-    };
+    });
 
-    fetchPrivilegeStatus();
-  }, [workId]);
-  
-  // Fetch real chapters from API
-  const {
-    data: chaptersData = [],
-    isLoading: chaptersLoading,
-    error: chaptersError
-  } = useGetNovelChapters(workId);
+  const howItWorks = (
+    <Card as="aside" aria-labelledby={`${costId}-how`} className="flex flex-col gap-3">
+      <h3 id={`${costId}-how`} className="text-title-sm text-on-surface">
+        {t("studio.earlyAccess.howTitle")}
+      </h3>
+      <ul className="flex flex-col gap-2 text-body-md text-on-surface">
+        <Rule>{t("studio.earlyAccess.howFree", { count: rules.freeChapters, formatted: formatNumber(rules.freeChapters) })}</Rule>
+        <Rule>{t("studio.earlyAccess.howMaxLocked", { count: rules.maxLocked, formatted: formatNumber(rules.maxLocked) })}</Rule>
+        <Rule>
+          {settings.enabled && settings.subscribersOnly
+            ? t("studio.earlyAccess.howSubscribersOnly")
+            : t("studio.earlyAccess.howDays", { days: daysText(settings.enabled && settings.days ? settings.days : rules.defaultDays) })}
+        </Rule>
+        <Rule>{t("studio.earlyAccess.howPermanent")}</Rule>
+        <Rule>{t("studio.earlyAccess.howCost", { min: formatNumber(rules.minCost), max: formatNumber(rules.maxCost) })}</Rule>
+        <Rule>{t("studio.earlyAccess.howForward")}</Rule>
+      </ul>
+      <p className="text-body-md text-on-surface-variant">
+        {t("studio.earlyAccess.appMore")}{" "}
+        <Anchor href="/android" className="relative text-accent-text hit-target hover:underline">
+          {t("studio.earlyAccess.appLink")}
+        </Anchor>
+        .
+      </p>
+    </Card>
+  );
 
-  // Map chapters to the format needed for the privilege system
-  const baseChapters = chaptersData.map((chapter, index) => ({
-    id: chapter.id,
-    title: chapter.title || `الفصل ${index + 1}`,
-    sequence: chapter.sequence || index + 1
-  }));
-
-  // Calculate the correct starting index for first-time enable
-  // Formula: totalChapters - 20 (but minimum 10 to keep first 10 free)
-  // This ensures we only lock the LAST 20 chapters maximum
-  useEffect(() => {
-    if (!wasEnabledBefore && baseChapters.length > 0) {
-      const totalChapters = baseChapters.length;
-      // Start index should lock at most 20 chapters from the end
-      // For 50 chapters: 50 - 20 = 30, so start at index 30 (chapter 31)
-      // For 15 chapters: 15 - 20 = -5, so use minimum 10
-      const suggestedStartIndex = Math.max(10, totalChapters - 20);
-      setPrivilegeStartIndex(suggestedStartIndex);
-      setInitialStartIndex(suggestedStartIndex);
-      setOriginalStartIndex(suggestedStartIndex);
-    }
-  }, [baseChapters.length, wasEnabledBefore]);
-
-  // Dynamically calculate chapter status based on privilegeStartIndex
-  const chapters = baseChapters.map((chapter, index) => {
-    let status;
-    if (index < privilegeStartIndex) {
-      status = 'unlocked';
-    } else if (index >= privilegeStartIndex && index < privilegeStartIndex + 20) {
-      status = 'privileged';
-    } else {
-      status = 'unlocked';
-    }
-    return { ...chapter, status };
-  });
-
-  // Minimum 10 chapters required to enable privilege system
-  const hasMinimumChapters = baseChapters.length >= 10;
-  const canEnablePrivilege = hasMinimumChapters;
-
-  const privilegedChaptersCount = chapters.filter(ch => ch.status === 'privileged').length;
-
-  // Check if there are unsaved changes
-  const hasUnsavedChanges = wasEnabledBefore 
-    ? (privilegeCost !== originalCost || privilegeStartIndex !== originalStartIndex)
-    : true; // Always allow save for first-time enable
-
-  const handleSave = async () => {
-    if (!isEnabled) return;
-    
-    setIsSaving(true);
-    setErrorMessage(null);
-    setSuccessMessage(null);
-    
-    try {
-      const token = Cookies.get(TOKEN_KEY);
-      if (!token) {
-        setErrorMessage('يجب تسجيل الدخول للمتابعة');
-        setIsSaving(false);
-        return;
-      }
-
-      // Determine if this is first-time enable or update
-      const isUpdate = wasEnabledBefore;
-      const endpoint = isUpdate 
-        ? `${BASE_URL}/api/novel/${workId}/privilege`
-        : `${BASE_URL}/api/novel/${workId}/privilege/enable`;
-      const method = isUpdate ? 'PATCH' : 'POST';
-
-      // Build request body - only include changed values for PATCH
-      let requestBody;
-      if (isUpdate) {
-        requestBody = {};
-        // Only include cost if it changed
-        if (privilegeCost !== originalCost) {
-          requestBody.newSubscriptionCost = privilegeCost;
-        }
-        // Only include start index if it changed
-        if (privilegeStartIndex !== originalStartIndex) {
-          requestBody.newPrivilegeStartSequence = privilegeStartIndex + 1; // API uses 1-based
-        }
-        
-        // If nothing changed, don't make the request
-        if (Object.keys(requestBody).length === 0) {
-          setSuccessMessage('لا توجد تغييرات للحفظ');
-          setIsSaving(false);
-          return;
-        }
-      } else {
-        // First-time enable - send all values
-        requestBody = {
-          subscriptionCost: privilegeCost,
-          privilegeStartSequence: privilegeStartIndex + 1 // API uses 1-based index
-        };
-      }
-
-      const response = await fetch(endpoint, {
-        method: method,
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
-        body: JSON.stringify(requestBody)
-      });
-
-      const data = await response.json();
-
-      if (response.ok) {
-        if (isUpdate) {
-          setSuccessMessage('تم تحديث الإعدادات بنجاح!');
-          // Update original values to reflect saved state
-          setOriginalCost(privilegeCost);
-          setOriginalStartIndex(privilegeStartIndex);
-        } else {
-          setSuccessMessage(data.message || 'تم تفعيل نظام الامتيازات بنجاح!');
-          // Lock the system after successful enable
-          setWasEnabledBefore(true);
-          setInitialStartIndex(privilegeStartIndex);
-          setOriginalCost(privilegeCost);
-          setOriginalStartIndex(privilegeStartIndex);
-        }
-      } else {
-        setErrorMessage(data.message || 'فشل في حفظ الإعدادات. حاول مرة أخرى.');
-      }
-    } catch (error) {
-      console.error('Error saving privilege settings:', error);
-      setErrorMessage('حدث خطأ أثناء الحفظ. تحقق من اتصالك بالإنترنت.');
-    } finally {
-      setIsSaving(false);
-    }
-  };
-
-  const handleDragStart = (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-  };
-
-  const handleDragOver = (e, index) => {
-    e.preventDefault();
-  };
-
-  const handleDragEnd = () => {
-    setIsDragging(false);
-  };
-
-  const handleMouseDown = (e) => {
-    if (!isEnabled) return;
-    setIsDragging(true);
-    e.preventDefault();
-  };
-
-  const handleMouseMove = (e, index) => {
-    if (isDragging && isEnabled) {
-      // Minimum 10 unlocked chapters from the start
-      if (index < 10) return;
-      
-      // Cannot move backward if privilege was already enabled
-      if (wasEnabledBefore && index < initialStartIndex) return;
-      
-      // Prevent locking more than 20 chapters
-      // Minimum allowed index = totalChapters - 20 (but at least 10)
-      const minAllowedIndex = Math.max(10, baseChapters.length - 20);
-      if (index < minAllowedIndex) return;
-      
-      setPrivilegeStartIndex(index);
-    }
-  };
-
-  const handleMouseUp = () => {
-    if (isDragging) {
-      setIsDragging(false);
-    }
-  };
-
-  if (isLoading || chaptersLoading) {
-    return (
-      <div className="flex items-center justify-center py-12">
-        <div className="text-[#B0B0B0] text-lg noto-sans-arabic-medium">جاري التحميل...</div>
-      </div>
-    );
-  }
-
-  if (chaptersError) {
-    return (
-      <div className="flex items-center justify-center py-12">
-        <div className="text-red-500 text-lg noto-sans-arabic-medium">فشل في تحميل الفصول</div>
-      </div>
-    );
-  }
-
-  return (
-    <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
-      {/* Left Column - Configuration */}
-      <div className="flex flex-col gap-6 lg:col-span-1">
-        <h2 className="text-xl font-bold text-white noto-sans-arabic-extrabold">الإعدادات</h2>
-        
-        <div className="flex flex-col gap-6 rounded-[1.5rem] border border-[#3C3C3C] bg-[#2C2C2C] p-6">
-          {/* Enable/Disable Toggle */}
-          <div className="flex flex-1 flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
-            <div className="flex flex-col gap-1">
-              <p className="text-white text-base font-bold noto-sans-arabic-extrabold">تفعيل نظام الامتيازات</p>
-              <p className="text-[#B0B0B0] text-sm noto-sans-arabic-medium">
-                السماح للقراء بالوصول المبكر للفصول مقابل نقاط
-              </p>
-            </div>
-            <button aria-label="تفعيل نظام الامتيازات" aria-pressed={isEnabled}
-              type="button"
-              onClick={() => {
-                // Only allow enabling, not disabling once enabled
-                if (!wasEnabledBefore) {
-                  setIsEnabled(!isEnabled);
-                }
-              }}
-              disabled={wasEnabledBefore}
-              className={`relative inline-flex h-[31px] w-[51px] flex-shrink-0 items-center rounded-full transition-colors ${
-                isEnabled ? 'bg-[#4A9EFF]' : 'bg-[#3C3C3C]'
-              } ${wasEnabledBefore ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
-            >
-              <span
-                className={`inline-block h-[27px] w-[27px] transform rounded-full bg-white shadow-lg transition-transform ${
-                  isEnabled ? '-translate-x-[22px]' : 'translate-x-0'
-                }`}
-                style={{ marginRight: isEnabled ? '0px' : '2px', marginLeft: 'auto' }}
-              />
-            </button>
-          </div>
-
-          {wasEnabledBefore && (
-            <div className="rounded-lg bg-[#4A9EFF]/10 border border-[#4A9EFF]/30 p-4">
-              <p className="text-[#4A9EFF] text-sm font-bold noto-sans-arabic-extrabold mb-2">
-                ملاحظة هامة للكُتّاب
-              </p>
-              <p className="text-[#B0B0B0] text-sm noto-sans-arabic-medium leading-relaxed">
-                تجنب جعل الربح هدفك الأول. لا تقم بتقسيم الفصول إلى فصول قصيرة فقط للاستفادة من نظام الامتيازات. 
-                ركز على جودة المحتوى وتجربة القارئ لبناء قاعدة جماهيرية مخلصة.
-              </p>
-            </div>
+  let status;
+  if (settings.enabled) {
+    status = (
+      <Card className="flex flex-col gap-4">
+        <p className="flex items-center gap-2 text-title-sm text-on-surface">
+          <Icon icon={Sparkles} size={20} />
+          {t("studio.earlyAccess.onTitle")}
+        </p>
+        <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+          <Fact label={t("studio.earlyAccess.factCost")}>{t("studio.earlyAccess.points", { formatted: formatNumber(settings.cost) })}</Fact>
+          <Fact label={t("studio.earlyAccess.factMode")}>
+            {settings.subscribersOnly
+              ? t("studio.earlyAccess.subscribersOnly")
+              : t("studio.earlyAccess.daysPerChapter", { days: daysText(settings.days ?? rules.defaultDays) })}
+          </Fact>
+          <Fact label={t("studio.earlyAccess.factLocked")}>
+            {t("studio.earlyAccess.lockedNow", { count: settings.lockedCount, formatted: formatNumber(settings.lockedCount) })}
+          </Fact>
+          {settings.subscribersCount !== null && (
+            <Fact label={t("studio.earlyAccess.factSubscribers")}>
+              {t("studio.earlyAccess.subscribers", { count: settings.subscribersCount, formatted: formatNumber(settings.subscribersCount) })}
+            </Fact>
           )}
-
-          <hr className="border-[#3C3C3C]" />
-
-          {/* Cost Input */}
-          <div className="flex flex-col">
-            <label className="flex flex-col w-full">
-              <p className="text-white text-base font-medium noto-sans-arabic-extrabold pb-2">
-                تكلفة الامتياز
-              </p>
-              <div className="relative flex items-center">
-                <input
-                  type="number"
-                  min="1"
-                  value={privilegeCost}
-                  onChange={(e) => setPrivilegeCost(Number(e.target.value))}
-                  className="w-full rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-[#4A9EFF]/50 border border-[#3C3C3C] bg-[#1A1A1A] h-12 pl-10 pr-4 text-base font-normal noto-sans-arabic-medium"
-                  placeholder="100"
-                  disabled={!isEnabled}
-                />
-                <svg className="absolute left-3 w-5 h-5 text-[#4A9EFF] pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
-              </div>
-              <p className="text-[#B0B0B0] text-xs noto-sans-arabic-medium pt-2">
-                أدخل عدد النقاط المطلوبة لفتح جميع الفصول المميزة
-              </p>
-            </label>
-          </div>
+        </dl>
+        {settings.nextUnlockAt && (
+          <p className="text-body-sm text-on-surface-variant">
+            {t("studio.earlyAccess.nextUnlock", { when: formatDayTime(settings.nextUnlockAt) })}
+          </p>
+        )}
+        <div className="rounded-input bg-surface-container-high p-3">
+          <p className="text-title-sm text-on-surface">{t("studio.earlyAccess.noteTitle")}</p>
+          <p className="mt-1 text-body-md text-on-surface-variant">{t("studio.earlyAccess.noteText")}</p>
         </div>
-      </div>
+      </Card>
+    );
+  } else if (!view.eligible) {
+    const needed = minPublished(rules);
+    const remaining = Math.max(0, needed - published.length);
+    status = (
+      <Card className="flex flex-col gap-3">
+        <p className="text-title-sm text-on-surface">
+          {t("studio.earlyAccess.notEligibleTitle", { count: needed, formatted: formatNumber(needed) })}
+        </p>
+        <p className="text-body-md text-on-surface-variant">
+          {t("studio.earlyAccess.notEligibleMessage", {
+            count: remaining,
+            formatted: formatNumber(remaining),
+            free: t("studio.earlyAccess.howFree", { count: rules.freeChapters, formatted: formatNumber(rules.freeChapters) }),
+          })}
+        </p>
+        <ProgressBar
+          value={Math.min(published.length, needed)}
+          max={needed}
+          label={t("studio.earlyAccess.progressLabel")}
+          valueText={t("studio.earlyAccess.progress", { published: formatNumber(published.length), needed: formatNumber(needed) })}
+        />
+        <p className="text-body-sm text-on-surface-variant">
+          <bdi>{t("studio.earlyAccess.progress", { published: formatNumber(published.length), needed: formatNumber(needed) })}</bdi>
+        </p>
+      </Card>
+    );
+  } else {
+    // Off and possible: the form says it all, under the section's intro.
+    status = null;
+  }
 
-      {/* Right Column - Live Preview */}
-      <div className="flex flex-col gap-6 lg:col-span-2">
-        {!isEnabled ? (
-          <div className="flex flex-col gap-6">
-            <h2 className="text-xl font-bold text-white noto-sans-arabic-extrabold">قواعد نظام الامتيازات</h2>
-            
-            <div className="flex flex-col gap-6 rounded-[1.5rem] border border-[#3C3C3C] bg-[#2C2C2C] p-6">
-              <div className="flex flex-col gap-4 rounded-lg bg-[#4A9EFF]/10 p-6">
-                <div className="flex items-center gap-3">
-                  <Info className="text-[#4A9EFF] w-6 h-6" />
-                  <p className="text-lg font-bold text-[#4A9EFF] noto-sans-arabic-extrabold">
-                    اقرأ القواعد بعناية قبل التفعيل
-                  </p>
-                </div>
-                <ul className="list-disc pr-5 space-y-3 text-white text-base noto-sans-arabic-medium">
-                  <li>مطلوب 10 فصول على الأقل لتفعيل النظام</li>
-                  <li>يمكنك تحديد 20 فصلاً مميزاً كحد أقصى</li>
-                  <li>يفتح القراء فصلاً مميزاً واحداً يومياً</li>
-                  <li>لا يمكن إرجاع نقطة البداية للخلف بعد التفعيل</li>
-                  <li>يجب عليك تحديد تكلفة الوصول للفصول المميزة</li>
-                  <li>المشتركون يحصلون على وصول فوري لجميع الفصول المميزة المستقبلية</li>
-                  <li className="text-yellow-400 font-bold">بمجرد التفعيل، لا يمكن إلغاء نظام الامتيازات</li>
-                </ul>
-              </div>
+  const canEdit = view.eligible;
+  const form = canEdit && (
+    <Card as="form" noValidate onSubmit={(event) => { event.preventDefault(); ask(); }} className="flex flex-col gap-5">
+      <h3 className="text-title-sm text-on-surface">
+        {settings.enabled ? t("studio.earlyAccess.changeTitle") : t("studio.earlyAccess.setupTitle")}
+      </h3>
+      <TextField
+        id={costId}
+        label={t("studio.earlyAccess.costLabel")}
+        value={view.cost}
+        onChange={(event) => setDraft({ cost: event.target.value })}
+        inputMode="numeric"
+        dir="ltr"
+        error={costError}
+        helper={
+          settings.enabled && view.costChanged
+            ? t("studio.earlyAccess.costChangedNote")
+            : t("studio.earlyAccess.costHint", { min: formatNumber(rules.minCost), max: formatNumber(rules.maxCost) })
+        }
+        className="max-w-80"
+      />
 
-              <div className="rounded-lg bg-[#1A1A1A] p-6 border border-[#3C3C3C]">
-                <p className="text-sm text-[#B0B0B0] noto-sans-arabic-medium leading-relaxed">
-                  بمجرد تفعيل نظام الامتيازات، ستتمكن من تحديد الفصول التي سيدفع القراء مقابل الوصول إليها مبكراً. 
-                  قم بتفعيل النظام من الإعدادات على اليسار للبدء.
-                </p>
-              </div>
-            </div>
-          </div>
-        ) : (
-          <>
-            <div className="flex items-center justify-between">
-              <h2 className="text-xl font-bold text-white noto-sans-arabic-extrabold">معاينة مباشرة</h2>
-              <button
-                onClick={handleSave}
-                disabled={!isEnabled || isSaving || !hasUnsavedChanges}
-                className="flex items-center justify-center gap-2 rounded-lg h-12 px-6 bg-[#4A9EFF] text-white text-base font-bold noto-sans-arabic-extrabold disabled:bg-[#3C3C3C] disabled:text-[#666666] disabled:cursor-not-allowed transition-colors hover:bg-[#3A8EEF]"
-              >
-                <Save className="w-5 h-5" />
-                <span>{isSaving ? 'جاري الحفظ...' : 'حفظ التغييرات'}</span>
-              </button>
-            </div>
-
-            {/* Success Message */}
-            {successMessage && (
-              <div className="rounded-lg bg-green-500/10 border border-green-500/50 p-4">
-                <p className="text-green-400 text-sm noto-sans-arabic-medium">{successMessage}</p>
-              </div>
-            )}
-
-            {/* Error Message */}
-            {errorMessage && (
-              <div className="rounded-lg bg-red-500/10 border border-red-500/50 p-4">
-                <p className="text-red-400 text-sm noto-sans-arabic-medium">{errorMessage}</p>
-              </div>
-            )}
-
-        <div className="flex flex-col gap-4 rounded-[1.5rem] border border-[#3C3C3C] bg-[#2C2C2C] p-4">
-          {/* Stats Bar */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-lg bg-[#1A1A1A] p-3">
-            <p className="text-sm text-[#B0B0B0] font-medium noto-sans-arabic-medium">
-              اسحب الخط أو اختر فصلاً لتحديد مستوى الامتياز الخاص بك
-            </p>
-            <div className="flex items-center gap-4 text-sm font-semibold text-white noto-sans-arabic-extrabold">
-              <span>الفصول المميزة:</span>
-              <span className="text-lg font-bold text-[#4A9EFF]">
-                {privilegedChaptersCount} / 20
-              </span>
-            </div>
-          </div>
-
-          {/* Chapters List */}
-          <div 
-            className="relative h-96 overflow-y-auto pr-1 custom-scrollbar overflow-x-visible"
-            onMouseUp={handleMouseUp}
-            onMouseLeave={handleMouseUp}
-          >
-            <ul className="space-y-1 text-sm text-white overflow-visible">
-              {chapters.map((chapter, index) => {
-                const isPrivilegeStart = index === privilegeStartIndex;
-                const isPrivileged = chapter.status === 'privileged';
-                const isBuffer = chapter.status === 'buffer';
-
+      {view.options.length > 0 ? (
+        <>
+          <Select
+            label={t("studio.earlyAccess.startLabel")}
+            value={String(view.start)}
+            onChange={(event) => setDraft({ start: Number(event.target.value) })}
+            helper={
+              settings.enabled
+                ? opening > 0
+                  ? t("studio.earlyAccess.startOpens", { count: opening, formatted: formatNumber(opening) })
+                  : t("studio.earlyAccess.startHintOn")
+                : t("studio.earlyAccess.startHint", { count: view.locked, formatted: formatNumber(view.locked) })
+            }
+            options={view.options.map((sequence) => {
+              const chapter = published[sequence - 1]?.chapter;
+              return {
+                value: String(sequence),
+                label: t("studio.earlyAccess.startOption", {
+                  position: formatNumber(sequence),
+                  title: chapter?.title?.trim() || t("studio.chapters.untitled"),
+                }),
+              };
+            })}
+          />
+          <div className="flex flex-col gap-2">
+            <p className="text-label-md text-on-surface-variant">{t("studio.earlyAccess.previewTitle")}</p>
+            <ol aria-label={t("studio.earlyAccess.previewTitle")} className="flex flex-col divide-y divide-outline-variant rounded-input bg-surface-container-high">
+              {preview.map(({ chapter, sequence }) => {
+                const state = states[sequence - 1];
+                const isStart = sequence === view.start;
                 return (
-                  <React.Fragment key={chapter.id}>
-                    {isPrivilegeStart && (
-                      <li className="my-2 relative z-10 -mr-1">
-                        <div 
-                          onMouseDown={handleMouseDown}
-                          className={`group relative flex h-auto items-center select-none ${
-                            isEnabled ? 'cursor-grab active:cursor-grabbing' : 'cursor-not-allowed'
-                          }`}
-                        >
-                          <div className="h-px w-full flex-1 bg-[#4A9EFF]"></div>
-                          <div className="absolute right-0 flex h-6 w-6 items-center justify-center rounded-full bg-[#4A9EFF] text-white shadow-lg transition-transform group-hover:scale-110 z-10">
-                            <GripVertical className="w-4 h-4" />
-                          </div>
-                          <span className="mr-4 text-xs font-bold uppercase tracking-wider text-[#4A9EFF] noto-sans-arabic-extrabold">
-                            بداية الامتياز
-                          </span>
-                        </div>
-                      </li>
-                    )}
-
-                    <li
-                      onMouseMove={(e) => handleMouseMove(e, index)}
-                      onClick={() => {
-                        if (isEnabled) {
-                          // Minimum 10 unlocked chapters from the start
-                          if (index < 10) return;
-                          
-                          // Cannot move backward if privilege was already enabled
-                          if (wasEnabledBefore && index < initialStartIndex) return;
-                          
-                          setPrivilegeStartIndex(index);
-                        }
-                      }}
-                      className={`rounded-md transition-colors ${
-                        isPrivileged
-                          ? 'bg-[#4A9EFF]/10 hover:bg-[#4A9EFF]/20'
-                          : (index < 10 || (wasEnabledBefore && index < initialStartIndex))
-                          ? 'opacity-50 cursor-not-allowed'
-                          : isDragging ? 'cursor-grabbing' : 'cursor-pointer hover:bg-[#2C2C2C]'
-                      }`}
+                  <li
+                    key={chapter.id}
+                    className="relative flex min-h-12 flex-col gap-1 px-4 py-2 sm:flex-row sm:items-center sm:gap-3"
+                  >
+                    {isStart && <span aria-hidden="true" className="absolute inset-y-0 start-0 w-0.75 bg-accent" />}
+                    <span className="flex min-w-0 flex-1 flex-col">
+                      <span dir="auto" className="line-clamp-2 text-body-md text-on-surface sm:line-clamp-1">
+                        {chapter.title?.trim() || t("studio.chapters.untitled")}
+                      </span>
+                      {isStart && <span className="text-label-md text-accent-text">{t("studio.earlyAccess.startHere")}</span>}
+                    </span>
+                    <span
+                      className={cx(
+                        "inline-flex shrink-0 items-center gap-1 text-label-md",
+                        state === "free" ? "text-on-surface-variant" : "text-on-surface"
+                      )}
                     >
-                      <div className="flex items-center justify-between p-2 rounded-md">
-                        <span className={`noto-sans-arabic-medium text-white`}>
-                          {chapter.title}
-                        </span>
-                        {isPrivileged ? (
-                          <Lock className="text-[#4A9EFF] w-4 h-4" />
-                        ) : (
-                          <span className="text-xs text-[#B0B0B0] noto-sans-arabic-medium">
-                            مفتوح
-                          </span>
-                        )}
-                      </div>
-                    </li>
-                  </React.Fragment>
+                      {STATE_ICON[state] && <Icon icon={STATE_ICON[state]} size={16} />}
+                      {t(`studio.earlyAccess.state.${state}`)}
+                    </span>
+                  </li>
                 );
               })}
-            </ul>
+            </ol>
           </div>
-        </div>
-          </>
+        </>
+      ) : (
+        <p className="flex items-start gap-2 text-body-md text-on-surface-variant">
+          <Icon icon={Info} size={20} className="mt-0.5" />
+          {t("studio.earlyAccess.noneLocked")}
+        </p>
+      )}
+
+      {alert && <FormAlert>{alert}</FormAlert>}
+
+      <SaveBar sticky={false} note={settings.enabled && !view.dirty ? t("studio.earlyAccess.saveDisabledHint") : null}>
+        <Button type="submit" loading={saving} disabled={settings.enabled && !view.dirty} className="w-full sm:w-auto">
+          {settings.enabled ? t("studio.earlyAccess.save") : t("studio.earlyAccess.enable")}
+        </Button>
+        {draft !== EMPTY_DRAFT && view.dirty && (
+          <Button
+            variant="text"
+            onClick={() => {
+              setSubmitted(false);
+              setAlert(null);
+              onDraft(EMPTY_DRAFT);
+            }}
+            disabled={saving}
+            className="w-full sm:w-auto"
+          >
+            {t("studio.earlyAccess.discard")}
+          </Button>
         )}
+      </SaveBar>
+    </Card>
+  );
+
+  const days = daysText(settings.enabled && settings.days ? settings.days : rules.defaultDays);
+
+  return (
+    <section aria-labelledby={`${costId}-title`} className="flex flex-col gap-4 pt-6">
+      <div className="flex flex-col gap-1">
+        <h2 id={`${costId}-title`} className="text-title-md text-on-surface lg:text-title-lg">
+          {t("studio.earlyAccess.title")}
+        </h2>
+        <p className="text-body-md text-on-surface-variant">{t("studio.earlyAccess.intro")}</p>
+      </div>
+      {hidden && (
+        <p className="flex items-start gap-2 rounded-input bg-surface-container p-3 text-body-md text-on-surface">
+          <Icon icon={EyeOff} size={20} className="mt-0.5 text-on-surface-variant" />
+          {t("studio.earlyAccess.hiddenNovel")}
+        </p>
+      )}
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_18rem] lg:items-start lg:gap-6">
+        <div className="flex min-w-0 flex-col gap-4">
+          {status}
+          {form}
+        </div>
+        {howItWorks}
       </div>
 
-      <style>{`
-        .custom-scrollbar::-webkit-scrollbar {
-          width: 8px;
+      <ConfirmDialog
+        open={confirming}
+        onClose={() => setConfirming(false)}
+        onConfirm={run}
+        loading={saving}
+        title={view.mode === "enable" ? t("studio.earlyAccess.enableTitle") : t("studio.earlyAccess.saveTitle")}
+        message={
+          view.mode === "enable"
+            ? t("studio.earlyAccess.enableMessage", {
+                count: view.locked,
+                formatted: formatNumber(view.locked),
+                days,
+                cost: formatNumber(Number(toAsciiDigits(view.cost))),
+              })
+            : t("studio.earlyAccess.saveMessage", { count: opening, formatted: formatNumber(opening) })
         }
-        .custom-scrollbar::-webkit-scrollbar-track {
-          background: #1A1A1A;
-          border-radius: 4px;
-        }
-        .custom-scrollbar::-webkit-scrollbar-thumb {
-          background: #3C3C3C;
-          border-radius: 4px;
-        }
-        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-          background: #4A4A4A;
-        }
-      `}</style>
-    </div>
+        confirmLabel={view.mode === "enable" ? t("studio.earlyAccess.enableConfirm") : t("studio.earlyAccess.saveConfirm")}
+      />
+    </section>
   );
 };
 

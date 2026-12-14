@@ -96,6 +96,15 @@ const MIGRATED = [
   "src/pages/profile/settings/**",
   "src/pages/profile/delete-account.jsx",
   "src/pages/profile/delete-account/**",
+  // Phase 5A: the writer studio's dashboard, a new novel and the work page (its parts, the novel form, the chapters,
+  // early access), the cover picker and crop sheet, the dashboard's pieces, and the protected route.
+  "src/pages/work/dashboard.jsx",
+  "src/pages/work/edit.jsx",
+  "src/pages/work/edit/**",
+  "src/pages/work/studio/**",
+  "src/pages/novel/create.jsx",
+  "src/components/work/**",
+  "src/components/auth/protected-route.jsx",
   // Phase 3B and 3C: the profile, its header and tabs (posts, works, reading lists, the wallet), the sheets they open
   // (a post's comments, the composer, the follow lists, top-up and withdrawal), and the post card and its block menu.
   "src/pages/profile/page.jsx",

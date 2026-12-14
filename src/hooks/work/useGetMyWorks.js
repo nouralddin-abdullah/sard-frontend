@@ -19,8 +19,10 @@ const buildQueryString = (pageNumber, pageSize, filters = {}) => {
   return params.toString();
 };
 
-// GET /api/myworks: the signed-in author's own works, drafts included. A failure is an Error with the API's message and
-// status; nothing is logged (each page shows it with a retry).
+// GET /api/myworks: the signed-in author's novels, hidden ones included (isDraft, #76), the most recently updated first
+// (then by id, #80, so pages never repeat or skip a work), paged ({ items, totalPages, ... }). A failure is an Error
+// with the API's Arabic message (else the fallback) and its status: the studio shows it with a retry, never as "no
+// novels".
 const getMyWork = async ({ pageNumber, pageSize, filters }) => {
   const accessToken = Cookies.get(TOKEN_KEY);
   const queryString = buildQueryString(pageNumber, pageSize, filters);
@@ -29,7 +31,9 @@ const getMyWork = async ({ pageNumber, pageSize, filters }) => {
       Authorization: `Bearer ${accessToken}`,
     },
   });
-  if (!response.ok) throw await apiError(response, "تعذّر تحميل أعمالك");
+
+  if (!response.ok) throw await apiError(response, "تعذّر تحميل رواياتك");
+
   return response.json();
 };
 

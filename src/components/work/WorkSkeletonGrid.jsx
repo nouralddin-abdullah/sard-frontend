@@ -1,24 +1,24 @@
-const WorkSkeletonGrid = ({ itemCount = 6 }) => {
+import { useTranslation } from "react-i18next";
+import Skeleton from "../../ui/Skeleton";
+import SkeletonRegion from "../../ui/SkeletonRegion";
+import CoverGrid from "../../ui/novel/CoverGrid";
+
+/** The studio's grid while her novels load: covers, two title lines, the pills and the numbers, as WorkCard draws them. */
+const WorkSkeletonGrid = ({ itemCount = 12 }) => {
+  const { t } = useTranslation();
   return (
-    <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 xl:grid-cols-3">
-      {Array.from({ length: itemCount }).map((_, index) => (
-        <div
-          key={index}
-          className="bg-zinc-800/70 border border-zinc-700/60 rounded-3xl p-6 animate-pulse space-y-6"
-        >
-          <div className="h-40 bg-zinc-700/70 rounded-2xl" />
-          <div className="h-5 bg-zinc-700/60 rounded-full w-3/4" />
-          <div className="space-y-2">
-            <div className="h-4 bg-zinc-700/50 rounded-full w-full" />
-            <div className="h-4 bg-zinc-700/50 rounded-full w-5/6" />
-          </div>
-          <div className="flex gap-2">
-            <div className="h-9 bg-zinc-700/40 rounded-lg flex-1" />
-            <div className="h-9 bg-zinc-700/40 rounded-lg flex-1" />
-          </div>
-        </div>
-      ))}
-    </div>
+    <SkeletonRegion label={t("studio.dashboard.loading")}>
+      <CoverGrid>
+        {Array.from({ length: itemCount }, (_, index) => (
+          <span key={index} className="flex flex-col">
+            <Skeleton variant="cover" className="w-full" />
+            <Skeleton variant="text" lines={2} className="mt-2 text-title-sm" />
+            <Skeleton className="mt-1 h-6 w-14 rounded-badge" />
+            <Skeleton variant="text" className="mt-2 w-2/3 text-label-md" />
+          </span>
+        ))}
+      </CoverGrid>
+    </SkeletonRegion>
   );
 };
 
