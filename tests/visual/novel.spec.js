@@ -6,6 +6,7 @@ import {
   EMPTY,
   LONG,
   NOVEL,
+  NOVEL_CHAPTER,
   SUPPORTERS,
   giftsFor,
   novelApi,
@@ -30,6 +31,7 @@ import {
 } from "./harness.js";
 import { novelDownloadFaq } from "../../src/utils/seo.js";
 import { heroPreload } from "../../src/utils/novel-early.js";
+import { chapterPath } from "../../src/pages/novel/details/novel-page.js";
 
 // Phase 1B, the novel page (docs/design/page-inventory.md §5.0 and "Phase 1B"). C4 screenshots in four variants for the
 // fixture novel and for a novel with early access, one with nothing published and one with a very long title (plus 768
@@ -264,12 +266,49 @@ test.describe("novel page, signed in", () => {
     await confirm.getByRole("button", { name: "حذف" }).click();
     await expect(confirm).toBeHidden();
     await expect(page.getByText("مراجعتك", { exact: true })).toHaveCount(0);
+    // The «⋮» that had focus left with the review: focus is on «اكتب مراجعة», not on <body>.
+    await expect(page.getByRole("button", { name: "اكتب مراجعة" })).toBeFocused();
     const reviewWrites = state.writes.filter((write) => !write.includes("/like") && !write.includes("/unlike"));
     expect(reviewWrites).toEqual([`POST /api/${NOVEL.id}`, `DELETE /api/${NOVEL.id}`]);
     expect(state.writes.filter((write) => /\/(like|unlike)$/.test(write))).toEqual([
       `POST /api/${NOVEL.id}/reviews/${"de57bb79-aee6-463d-7a3f-08de485ed801"}/like`,
       `DELETE /api/${NOVEL.id}/reviews/${"de57bb79-aee6-463d-7a3f-08de485ed801"}/unlike`,
     ]);
+    expectClean(guard);
+  });
+
+  // Phase 1B review (M1): the novel is cached by its chapter, so the route asks for nothing early, and the request after
+  // a review is a real one: the counts follow the API.
+  test("from a chapter to its novel, then a review: no second GET, and the count follows the API", async ({ page, context, baseURL }) => {
+    await signIn(context, baseURL);
+    const guard = await preparePage(page, baseURL);
+    const state = novelState({ novels: [{ ...NOVEL, author: { ...NOVEL.author, id: "someone-else" } }, EARLY, EMPTY, LONG] });
+    await novelApi(page, state);
+    const novelGets = () => state.reads.filter((path) => path === `/api/novel/${NOVEL.slug}`).length;
+    await page.goto(chapterPath(NOVEL.slug, NOVEL_CHAPTER.id));
+    await expect.poll(() => state.reads.some((path) => path.endsWith(`/chapter/${NOVEL_CHAPTER.id}`))).toBe(true);
+    await page.waitForLoadState("networkidle");
+    expect(novelGets()).toBe(1);
+
+    // The reader's link back to the novel, in the app (no reload).
+    await page.locator(`a[href="/novel/${NOVEL.slug}"]`).first().click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(NOVEL.title.trim());
+    await page.waitForLoadState("networkidle");
+    expect(novelGets(), "the cached novel is not asked for again").toBe(1);
+    expect(await page.evaluate(() => Object.keys(window.__sardEarly ?? {}))).toEqual([]);
+    const reviewsTab = page.getByRole("tab", { name: /المراجعات/ });
+    await expect(reviewsTab).toContainText("2");
+
+    await reviewsTab.click();
+    await page.getByRole("button", { name: "اكتب مراجعة" }).click();
+    const sheet = page.getByRole("dialog", { name: "قيّم الرواية" });
+    for (const criterion of ["جودة الكتابة", "استقرار التحديثات", "بناء الشخصيات", "بناء العالم القصصي"]) {
+      await sheet.getByRole("radiogroup", { name: criterion }).getByRole("radio", { name: "5 نجوم" }).click();
+    }
+    await sheet.getByRole("button", { name: "نشر المراجعة" }).click();
+    await expect(sheet).toBeHidden();
+    await expect(reviewsTab).toContainText("3");
+    expect(novelGets(), "one GET after the review, answered by the API").toBe(2);
     expectClean(guard);
   });
 
@@ -431,6 +470,17 @@ test.describe("old slugs", () => {
     without404(guard);
     guard.errors.splice(0, guard.errors.length, ...guard.errors.filter((line) => !/chapter/i.test(line)));
     expect(guard.network.blocked).toEqual([]);
+  });
+
+  test("on the supporters page, the current slug's supporters", async ({ page, baseURL }) => {
+    const guard = await preparePage(page, baseURL);
+    await novelApi(page, novelState());
+    await page.goto(`/novel/${encodeURIComponent("e0a1b-قديم")}/supporters?from=x`);
+    await expect.poll(() => decodeURIComponent(new URL(page.url()).pathname)).toBe(`/novel/${EARLY.slug}/supporters`);
+    expect(new URL(page.url()).search).toBe("?from=x");
+    await expect(page.getByRole("heading", { level: 1 })).toContainText(EARLY.title);
+    without404(guard);
+    expectClean(guard);
   });
 
   test("no novel with that prefix: the not-found view, one h1", async ({ page, baseURL }) => {

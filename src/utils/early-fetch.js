@@ -13,13 +13,31 @@ export const rankingsUrl = (rankingType, pageSize = 10, pageNumber = 1) =>
 
 const early = () => (typeof window === "undefined" ? undefined : window.__sardEarly);
 
-/** The early request for `url`, still kept for whoever takes it, or null. */
-export const peekEarly = (url) => early()?.[url] ?? null;
+// An answer nobody took (the page found the data in its cache) must not stand in for a later request, which comes after
+// a change the page made (a review, a gift) and wants the API's new state (Phase 1B review, M1). So whoever starts a
+// request can say until when its answer may be handed over: window.__sardEarlyUntil[url], a Date.now() time, set when
+// the answer arrives (startNovelEarly: ten seconds after). A request still on its way, or one without that time (the
+// home's, taken by its first render), is handed over whenever asked.
+const until = () => (typeof window === "undefined" ? undefined : window.__sardEarlyUntil);
 
-/** The early request for `url`, handed over once (a later fetch asks the API again), or null. */
-export const takeEarly = (url) => {
+const expired = (url, now) => {
+  const time = until()?.[url];
+  return typeof time === "number" && now > time;
+};
+
+/** The early request for `url`, still kept for whoever takes it, or null (also when its answer has expired). */
+export const peekEarly = (url, now = Date.now()) => (expired(url, now) ? null : (early()?.[url] ?? null));
+
+/**
+ * The early request for `url`, handed over once (a later fetch asks the API again), or null. An expired answer is
+ * dropped instead, and the caller asks the API.
+ */
+export const takeEarly = (url, now = Date.now()) => {
   const requests = early();
   const request = requests?.[url] ?? null;
+  const stale = expired(url, now);
   if (request) delete requests[url];
-  return request;
+  const times = until();
+  if (times) delete times[url];
+  return stale ? null : request;
 };

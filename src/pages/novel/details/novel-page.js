@@ -45,10 +45,10 @@ export const mayBeRenamed = (slug) => SLUG_PREFIX.test(String(slug ?? "").trim()
 
 /**
  * Where a renamed novel's old address leads: its current page, the same chapter (lower-case id, as the worker) on the
- * chapter route, and the query kept.
+ * chapter route, the same sub-page (`subpage`: "supporters") on its route, and the query kept.
  */
-export const renamedTarget = (slug, { chapterId, search = "" } = {}) =>
-  `${novelPath(slug)}${chapterId ? `/chapter/${String(chapterId).toLowerCase()}` : ""}${search}`;
+export const renamedTarget = (slug, { chapterId, subpage, search = "" } = {}) =>
+  `${novelPath(slug)}${chapterId ? `/chapter/${String(chapterId).toLowerCase()}` : subpage ? `/${subpage}` : ""}${search}`;
 
 /**
  * What the main button opens: the chapter she stopped at (`continuing`) when her progress names one still in the

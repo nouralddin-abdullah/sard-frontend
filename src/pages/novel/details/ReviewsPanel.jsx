@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { MessageSquareText, SquarePen } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useGetReviews } from "../../../hooks/novel/useGetReviews";
@@ -55,9 +55,14 @@ const RatingsSummary = ({ novel }) => {
  * «المراجعات»: the novel's ratings at a glance, «اكتب مراجعة» (not for the author, nor once she has reviewed it), her
  * own review first, then everyone's, most liked or newest first, ten at a time with «السابق» / «التالي» (page state in
  * the page, no URL). Likes go through useLikeReview / useUnlikeReview (optimistic); a guest's like asks her to sign in.
+ * `deleted` counts her deletions: once her review has left the list (and with it the «⋮» that had focus), focus moves
+ * to «اكتب مراجعة», or to the tab panel without it, instead of dropping to <body>.
  */
-const ReviewsPanel = ({ novel, member, isAuthor, onWrite, onAuthRequired, onDelete, onReport }) => {
+const ReviewsPanel = ({ novel, member, isAuthor, onWrite, onAuthRequired, onDelete, onReport, deleted = 0 }) => {
   const { t } = useTranslation();
+  const root = useRef(null);
+  const writeButton = useRef(null);
+  const focusedFor = useRef(deleted);
   const [page, setPage] = useState(1);
   const [sorting, setSorting] = useState("likes");
   const reviews = useGetReviews(novel.id, PAGE_SIZE, page, sorting, true);
@@ -67,6 +72,13 @@ const ReviewsPanel = ({ novel, member, isAuthor, onWrite, onAuthRequired, onDele
   const mine = data?.currentUserReview ?? null;
   const others = (data?.reviews ?? []).filter((review) => review.id !== mine?.id);
   const totalPages = Number(data?.totalPages) || 0;
+
+  useEffect(() => {
+    if (deleted === focusedFor.current || mine) return;
+    focusedFor.current = deleted;
+    // After this commit's effects, so the confirmation has closed (a modal dialog leaves the page inert).
+    queueMicrotask(() => (writeButton.current ?? root.current?.closest('[role="tabpanel"]'))?.focus());
+  }, [deleted, mine]);
 
   const toggleLike = (review) => {
     if (!member) {
@@ -125,10 +137,10 @@ const ReviewsPanel = ({ novel, member, isAuthor, onWrite, onAuthRequired, onDele
   }
 
   return (
-    <div className="flex flex-col gap-4 pt-4">
+    <div ref={root} className="flex flex-col gap-4 pt-4">
       <RatingsSummary novel={novel} />
       {!isAuthor && !mine && !reviews.isPending && (
-        <Button variant="tonal" icon={SquarePen} onClick={onWrite} className="self-start">
+        <Button ref={writeButton} variant="tonal" icon={SquarePen} onClick={onWrite} className="self-start">
           {t("novel.reviews.write")}
         </Button>
       )}

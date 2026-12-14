@@ -20,7 +20,6 @@ const CommentPanel = ({
   isOpen, 
   onClose, 
   chapterId, 
-  novelSlug,
   commentType = "chapter", // "chapter" or "paragraph"
   targetId = null, // chapterId or paragraphId depending on commentType
   paragraphPreview = null, // For paragraph comments, show preview text
@@ -45,6 +44,7 @@ const CommentPanel = ({
   const fileInputRef = useRef(null);
   const commentsEndRef = useRef(null);
   const textareaRef = useRef(null);
+  const focusAfterDelete = useRef(false);
 
   // Get current logged-in user
   const { data: currentUser } = useGetLoggedInUser();
@@ -72,7 +72,6 @@ const CommentPanel = ({
     hasNextPage,
     isFetchingNextPage,
     isLoading: isLoadingComments,
-    refetch: refetchComments,
   } = commentsQuery;
 
   const likeCommentMutation = useLikeComment();
@@ -175,12 +174,21 @@ const CommentPanel = ({
     try {
       await deleteCommentMutation.mutateAsync(commentToDelete);
       toast.success("تم حذف التعليق بنجاح");
+      focusAfterDelete.current = true;
       setDeleteModalOpen(false);
       setCommentToDelete(null);
     } catch (error) {
       toast.error(error.message || "فشل حذف التعليق");
     }
   };
+
+  // The deleted comment's «حذف» button left with it (useDeleteComment removes the comment at once), so the dialog has
+  // nothing to give focus back to: move it to the comment box (else the panel) once the dialog has closed, not <body>.
+  useEffect(() => {
+    if (deleteModalOpen || !focusAfterDelete.current) return;
+    focusAfterDelete.current = false;
+    (textareaRef.current ?? panelRef.current)?.focus();
+  }, [deleteModalOpen]);
 
   const cancelDelete = () => {
     setDeleteModalOpen(false);
@@ -273,7 +281,8 @@ const CommentPanel = ({
       {/* Panel */}
       <div
         ref={panelRef}
-        className="fixed top-0 right-0 bottom-0 w-full md:w-[400px] bg-[#3C3C3C] z-50 shadow-2xl flex flex-col animate-slide-in"
+        tabIndex={-1}
+        className="fixed top-0 right-0 bottom-0 w-full md:w-[400px] bg-[#3C3C3C] z-50 shadow-2xl flex flex-col animate-slide-in focus:outline-none"
         style={{
           animation: isOpen ? "slideIn 300ms ease-out" : "slideOut 300ms ease-in"
         }}
@@ -492,71 +501,6 @@ const CommentPanel = ({
                       deleteCommentMutation={deleteCommentMutation}
                     />
                   )}
-                </div>
-              )}
-
-              {/* Old nested replies code - REMOVED */}
-              {false && comment.replies && comment.replies.length > 0 && (
-                <div className="pr-10 space-y-3">
-                  {comment.replies.map((reply) => (
-                    <div key={reply.id} className="hover:bg-[#2C2C2C] rounded-lg p-3 transition-colors">
-                      {/* Reply User Info */}
-                      <div className="flex items-start gap-3 mb-2">
-                        <img
-                          src={reply.avatar}
-                          alt={reply.displayName}
-                          className="w-8 h-8 rounded-full object-cover flex-shrink-0"
-                        />
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center gap-2 mb-1">
-                            <span className="text-white noto-sans-arabic-medium text-sm">
-                              {reply.displayName}
-                            </span>
-                            <span className="text-[#686868] noto-sans-arabic-medium text-xs">
-                              @{reply.username}
-                            </span>
-                          </div>
-                          <span className="text-[#686868] noto-sans-arabic-medium text-xs">
-                            {reply.timestamp}
-                          </span>
-                        </div>
-                      </div>
-
-                      {/* Reply Content */}
-                      <p className="text-white noto-sans-arabic-medium text-sm leading-relaxed mb-3 pr-11">
-                        {reply.content}
-                      </p>
-
-                      {/* Reply Image */}
-                      {reply.image && (
-                        <div className="pr-11 mb-3">
-                          <img 
-                            src={reply.image} 
-                            alt="Reply attachment" 
-                            className="max-w-full h-auto rounded-lg max-h-80 object-cover"
-                          />
-                        </div>
-                      )}
-
-                      {/* Reply Actions */}
-                      <div className="flex items-center gap-4 pr-11">
-                        <button aria-label={`إعجاب (${reply.likes ?? 0})`} aria-pressed={!!reply.isLiked}
-                          onClick={() => handleLike(reply.id, true, comment.id)}
-                          className={`flex items-center gap-1 transition-colors ${
-                            reply.isLiked ? "text-[#FF4444]" : "text-[#686868] hover:text-[#FF4444]"
-                          }`}
-                        >
-                          <ThumbsUp size={14} fill={reply.isLiked ? "#FF4444" : "none"} />
-                          <span className="noto-sans-arabic-medium text-xs">{reply.likes}</span>
-                        </button>
-
-                        <button className="flex items-center gap-1 text-[#686868] hover:text-red-500 transition-colors">
-                          <Flag size={14} />
-                          <span className="noto-sans-arabic-medium text-xs">إبلاغ</span>
-                        </button>
-                      </div>
-                    </div>
-                  ))}
                 </div>
               )}
             </div>

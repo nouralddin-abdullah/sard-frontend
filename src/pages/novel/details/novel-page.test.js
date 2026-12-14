@@ -66,6 +66,7 @@ test("the redirect keeps the chapter (lower-case) and the query", () => {
     renamedTarget("3f9a2-جديد", { chapterId: "AAAA0000-0000-4000-8000-000000000001", search: "?p=12" }),
     "/novel/3f9a2-%D8%AC%D8%AF%D9%8A%D8%AF/chapter/aaaa0000-0000-4000-8000-000000000001?p=12"
   );
+  assert.equal(renamedTarget("3f9a2-جديد", { subpage: "supporters", search: "?x=1" }), "/novel/3f9a2-%D8%AC%D8%AF%D9%8A%D8%AF/supporters?x=1");
 });
 
 test("«ابدأ القراءة» opens the first chapter; «أكمل القراءة» the one she stopped at, while it is still listed", () => {

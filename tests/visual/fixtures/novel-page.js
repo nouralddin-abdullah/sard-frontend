@@ -15,6 +15,8 @@ const seoFixture = (name) => JSON.parse(readFileSync(new URL(`../../seo-meta/fix
 
 export const NOVEL = seoFixture("novel");
 const CHAPTERS = seoFixture("chapters");
+/** A chapter of NOVEL as the reader gets it (GET /api/novel/{id}/chapter/{chapterId}). */
+export const NOVEL_CHAPTER = seoFixture("chapter");
 const REVIEWS = seoFixture("reviews");
 const ENTITIES = seoFixture("wiki-entities");
 
@@ -191,7 +193,7 @@ const reviewsPage = (novel, url, state) => {
 
 /**
  * A fresh state for one test: who is signed in (the harness' setSession and token cookie do that), her progress per
- * novel id, her review, the likes, and every write the page made ("METHOD /path").
+ * novel id, her review, the likes, every write the page made ("METHOD /path") and every GET's path (`reads`).
  */
 export const novelState = (overrides = {}) => ({
   progress: {},
@@ -199,6 +201,7 @@ export const novelState = (overrides = {}) => ({
   myReview: null,
   liked: new Set(),
   writes: [],
+  reads: [],
   novels: NOVELS,
   ...overrides,
 });
@@ -216,12 +219,18 @@ export const novelApi = async (page, state) => {
     let m;
 
     if (method === "GET") {
+      state.reads.push(path);
       if (path === "/api/novel") {
         return json(route, { items: state.novels.map(({ id, slug, title, createdAt }) => ({ id, slug, title, createdAt })), totalPages: 1, totalItemsCount: state.novels.length, itemsFrom: 1, itemsTo: state.novels.length });
       }
       if ((m = path.match(/^\/api\/novel\/([^/]+)$/)) && !/^[0-9a-f-]{36}$/.test(m[1])) {
         const novel = state.novels.find((item) => item.slug === m[1]);
-        return novel ? json(route, novel) : route.fulfill({ status: 404, contentType: "text/plain", body: "This novel wasn't found" });
+        if (!novel) return route.fulfill({ status: 404, contentType: "text/plain", body: "This novel wasn't found" });
+        // Her review counts once it is posted, as the API counts it.
+        return json(route, state.myReview?.novelId === novel.id ? { ...novel, reviewCount: novel.reviewCount + 1 } : novel);
+      }
+      if ((m = path.match(/^\/api\/novel\/([^/]+)\/chapter\/([^/]+)$/)) && m[1] === NOVEL.id && m[2].toLowerCase() === NOVEL_CHAPTER.id) {
+        return json(route, NOVEL_CHAPTER);
       }
       if ((m = path.match(/^\/api\/novel\/([^/]+)\/chapter$/)) && novelById(m[1])) return json(route, CHAPTERS_OF[m[1]] ?? []);
       if ((m = path.match(/^\/api\/novel\/([^/]+)\/privilege$/))) {

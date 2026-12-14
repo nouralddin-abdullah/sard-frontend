@@ -16,6 +16,7 @@ import NovelRow from "../../ui/novel/NovelRow";
 import Stat from "../../ui/novel/Stat";
 import StatusPill from "../../ui/novel/StatusPill";
 import { translateGenre } from "../../utils/translate-genre";
+import { novelPath } from "../novel/details/novel-page";
 import FiltersSheet from "./FiltersSheet";
 import { NO_FILTERS, activeChips, activeCount, isNarrowed } from "./search-filters";
 
@@ -124,7 +125,7 @@ const NovelResults = ({ query, filters, onFiltersChange, genres, searching = fal
           {items.map((novel) => (
             <li key={novel.id} className={DIVIDER}>
               <NovelRow
-                href={`/novel/${novel.slug}`}
+                href={novelPath(novel.slug)}
                 title={novel.title}
                 coverUrl={novel.coverImageUrl}
                 author={novel.author?.displayName}

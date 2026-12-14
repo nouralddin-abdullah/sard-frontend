@@ -2,6 +2,7 @@ import { lazy } from "react";
 import CanonicalRedirect from "../components/common/CanonicalRedirect";
 import { ABOUT_PATH, HOME_PATH } from "./site-routes";
 import { startNovelEarly } from "./novel-early";
+import { queryClient } from "./query-client";
 
 // Every page is its own chunk, so a reader downloads the code of the page they open (not the editor, the
 // dashboard or the contests). AppRouter shows a placeholder while a chunk loads; main.jsx reloads the page
@@ -19,7 +20,8 @@ const CreateNovelPage = lazy(() => import("../pages/novel/create"));
 // The novel page asks for its novel (and preloads its cover, the LCP image) as soon as the route is known, while its
 // code downloads (src/utils/novel-early.js).
 const NovelPage = lazy(() => {
-  startNovelEarly({ win: window, doc: document });
+  // Not when the novel is cached already (coming from its chapter or supporters): the page asks nothing then.
+  startNovelEarly({ win: window, doc: document, isCached: (slug) => queryClient.getQueryData(["novel", slug]) !== undefined });
   return import("../pages/novel/page");
 });
 const ChapterReaderPage = lazy(() => import("../pages/novel/chapter-reader"));

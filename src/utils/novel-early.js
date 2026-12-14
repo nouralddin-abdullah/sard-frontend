@@ -12,6 +12,8 @@ import { coverSources } from "./cover-image.js";
 // the request while the app's entry downloads (a follow-up: that script belongs to the home's phase).
 
 const NOVEL_PAGE = /^\/novel\/([^/]+)\/?$/;
+/** How long an answer waits for the page after it came (takeEarly drops it later; so does a timer here). */
+export const EARLY_MAX_AGE_MS = 10_000;
 // Paths under /novel/ that are other pages, not a novel's slug.
 const NOT_A_SLUG = new Set(["create"]);
 
@@ -80,20 +82,38 @@ const warmIntl = (win) => {
 };
 
 /**
- * On a novel page (the path in `win.location`), asks for the novel unless someone already did, keeps the request in
- * window.__sardEarly for useNovelDetails, preloads its cover when the answer comes, and warms up Intl meanwhile.
+ * On a novel page (the path in `win.location`), asks for the novel unless someone already did or `isCached(slug)` says
+ * the app has it already (coming from its chapter or its supporters: the page shows the cached novel and asks nothing,
+ * so an early answer would only be left over). Keeps the request in window.__sardEarly for useNovelDetails and, once
+ * the answer is in, until when it may be handed over in window.__sardEarlyUntil (EARLY_MAX_AGE_MS later: takeEarly
+ * drops it after that, and a timer here removes it if nobody took it), preloads its cover when the answer comes, and
+ * warms up Intl meanwhile.
  */
-export const startNovelEarly = ({ win, doc }) => {
+export const startNovelEarly = ({ win, doc, isCached }) => {
   const slug = novelSlugOf(win?.location?.pathname);
   if (!slug || typeof win.fetch !== "function") return;
+  if (isCached?.(slug)) return;
   const url = novelUrl(slug);
   const early = win.__sardEarly || (win.__sardEarly = {});
   if (early[url]) return;
+  const until = win.__sardEarlyUntil || (win.__sardEarlyUntil = {});
+  delete until[url];
   const request = win.fetch(url).then((response) => {
     if (!response.ok) throw novelError(response.status);
     return response.json();
   });
   early[url] = request;
+  const answered = () => {
+    if (early[url] !== request) return; // taken already
+    until[url] = Date.now() + EARLY_MAX_AGE_MS;
+    if (typeof win.setTimeout !== "function") return;
+    win.setTimeout(() => {
+      if (early[url] !== request) return;
+      delete early[url];
+      delete until[url];
+    }, EARLY_MAX_AGE_MS + 1);
+  };
+  request.then(answered, answered);
   request.then((novel) => preloadHero(doc, novel)).catch(() => {
     // The page asks again and shows its own error (or the renamed novel).
   });

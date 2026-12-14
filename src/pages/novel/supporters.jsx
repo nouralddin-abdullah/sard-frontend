@@ -3,6 +3,7 @@ import { Helmet } from "react-helmet-async";
 import { useTranslation } from "react-i18next";
 import { BookX, Gift } from "lucide-react";
 import { useNovelDetails } from "../../hooks/novel/useNovelDetails";
+import { useOldSlugRedirect } from "../../hooks/novel/useOldSlugRedirect";
 import { useGetTopSupporters } from "../../hooks/novel/useGetTopSupporters";
 import { useGetLoggedInUser } from "../../hooks/user/useGetLoggedInUser";
 import Button from "../../ui/Button";
@@ -79,8 +80,10 @@ const NovelSupportersPage = () => {
   const supportersQuery = useGetTopSupporters(novel?.id, TOP);
   const { data: me } = useGetLoggedInUser();
   const missing = novelQuery.error?.status === 404 || novelQuery.error?.status === 400;
+  // A renamed novel's old address goes to its current supporters page (§5a), like the novel page and its chapters.
+  const renamed = useOldSlugRedirect({ slug: novelSlug, missing, subpage: "supporters" });
 
-  if (missing) {
+  if (missing && !renamed.checking) {
     return (
       <Container width="text" className="pt-6 lg:pt-8">
         <Helmet>
@@ -124,7 +127,7 @@ const NovelSupportersPage = () => {
           </SkeletonRegion>
         )}
         <div>
-          {novelQuery.error ? (
+          {novelQuery.error && !renamed.checking ? (
             <ErrorState error={novelQuery.error} onRetry={() => novelQuery.refetch()} retrying={novelQuery.isFetching} />
           ) : novel ? (
             <SupportersList novel={novel} query={supportersQuery} me={me} />

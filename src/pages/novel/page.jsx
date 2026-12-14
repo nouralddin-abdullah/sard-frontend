@@ -131,6 +131,7 @@ const NovelDetails = ({ novel }) => {
   const [reviewOpen, setReviewOpen] = useState(false);
   const [unlockOpen, setUnlockOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [reviewsDeleted, setReviewsDeleted] = useState(0);
   const [reportTarget, setReportTarget] = useState(null);
 
   const target = readTarget(chapters, progress);
@@ -220,6 +221,7 @@ const NovelDetails = ({ novel }) => {
                       onAuthRequired={askToSignIn}
                       onDelete={() => setDeleteOpen(true)}
                       onReport={report}
+                      deleted={reviewsDeleted}
                     />
                   ) : value === "wiki" ? (
                     <WikiPanel novel={novel} entries={wikiEntries} total={wikiTotal} />
@@ -295,7 +297,15 @@ const NovelDetails = ({ novel }) => {
       <ConfirmDialog
         open={deleteOpen}
         onClose={() => setDeleteOpen(false)}
-        onConfirm={() => deleteReview(novel.id, { onSuccess: () => setDeleteOpen(false) })}
+        onConfirm={() =>
+          deleteReview(novel.id, {
+            onSuccess: () => {
+              setDeleteOpen(false);
+              // The «⋮» that opened this leaves with the review: ReviewsPanel moves focus on (not to <body>).
+              setReviewsDeleted((count) => count + 1);
+            },
+          })
+        }
         destructive
         loading={deletingReview}
         title={t("novel.reviews.deleteTitle")}

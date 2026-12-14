@@ -21,6 +21,7 @@ import NovelTile from "../../ui/novel/NovelTile";
 import { COVER_SIZES } from "../../ui/novel/cover-sizes";
 import { GENRES } from "../../utils/genreSections";
 import { genrePageDescription, genrePageIntro, genrePageTitle } from "../../utils/seo";
+import { novelPath } from "../novel/details/novel-page";
 import { translateGenre } from "../../utils/translate-genre";
 import {
   DEFAULT_SORTING,
@@ -176,7 +177,7 @@ const GenrePage = () => {
           {novels.map((novel, index) => (
             <NovelTile
               key={novel.id}
-              href={`/novel/${novel.slug}`}
+              href={novelPath(novel.slug)}
               title={novel.title}
               coverUrl={novel.coverImageUrl}
               meta={novel.author?.displayName}
