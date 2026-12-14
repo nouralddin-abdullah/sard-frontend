@@ -1,6 +1,7 @@
 import { lazy } from "react";
 import CanonicalRedirect from "../components/common/CanonicalRedirect";
 import { ABOUT_PATH, HOME_PATH } from "./site-routes";
+import { startChapterEarly } from "./chapter-early";
 import { startNovelEarly } from "./novel-early";
 import { queryClient } from "./query-client";
 
@@ -24,7 +25,19 @@ const NovelPage = lazy(() => {
   startNovelEarly({ win: window, doc: document, isCached: (slug) => queryClient.getQueryData(["novel", slug]) !== undefined });
   return import("../pages/novel/page");
 });
-const ChapterReaderPage = lazy(() => import("../pages/novel/chapter-reader"));
+// The reader asks for its novel and chapter as soon as the route is known (src/utils/chapter-early.js), from what the
+// app has cached: coming from the novel page, only the chapter is asked for. On a first load index.html's early script
+// has started them already, and they are reused.
+const ChapterReaderPage = lazy(() => {
+  startChapterEarly({
+    win: window,
+    doc: document,
+    novelOf: (slug) => queryClient.getQueryData(["novel", slug]),
+    chapterCached: (novelId, chapterId) => queryClient.getQueryData(["novel", novelId, "chapter", chapterId]) !== undefined,
+    listCached: (novelId) => queryClient.getQueryData(["novel", novelId, "chapters"]) !== undefined,
+  });
+  return import("../pages/novel/reader/ReaderPage");
+});
 const NovelLeaderboardPage = lazy(() => import("../pages/novel/leaderboard"));
 const NovelSupportersPage = lazy(() => import("../pages/novel/supporters"));
 const NovelWikipediaPage = lazy(() => import("../pages/novel/wikipedia"));
@@ -65,37 +78,31 @@ const routes = [
   {
     url: "/login",
     layout: "auth",
-    legacy: true,
     component: <LoginPage />,
   },
   {
     url: "/register",
     layout: "auth",
-    legacy: true,
     component: <RegisterPage />,
   },
   {
     url: "/forgot-password",
     layout: "auth",
-    legacy: true,
     component: <ForgotPasswordPage />,
   },
   {
     url: "/change-password",
     layout: "auth",
-    legacy: true,
     component: <ChangePasswordPage />,
   },
   {
     url: "/auth/success",
     layout: "auth",
-    legacy: true,
     component: <AuthSuccess />,
   },
   {
     url: "/auth/error",
     layout: "auth",
-    legacy: true,
     component: <AuthFailure />,
   },
 
@@ -163,14 +170,12 @@ const routes = [
   {
     url: "/settings",
     layout: "standard",
-    legacy: true,
     component: <SettingsPage />,
   },
   // Account deletion: what it does, and the form for a signed-in member. Google Play lists this URL.
   {
     url: "/delete-account",
     layout: "standard",
-    legacy: true,
     component: <DeleteAccountPage />,
   },
   // The legal pages, public: Google Play, the Google sign-in consent screen and the app link them. The texts are the
@@ -244,7 +249,6 @@ const routes = [
   {
     url: "/novel/:novelSlug/chapter/:chapterId",
     layout: "reader",
-    legacy: true,
     component: <ChapterReaderPage />,
   },
   {

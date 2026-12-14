@@ -1,183 +1,125 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router-dom";
-import { Eye, EyeOff, Lock, Mail, ArrowRight } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 import { useLogin } from "../../hooks/auth/useLogin";
 import useAuthStore from "../../store/authTokenStore";
-import { useNavigate } from "react-router-dom";
+import Button from "../../ui/Button";
+import TextField from "../../ui/TextField";
+import { errorMessage } from "../../ui/error-message";
+import { rememberSignIn } from "../../utils/recent-sign-in";
 import { takeReturnPath } from "../../utils/return-path";
-import Button from "../ui/button";
+import FormAlert from "./FormAlert";
+import { useFocusFirstInvalid } from "./useFocusFirstInvalid";
 
+const SUPPORT_EMAIL = "support@sardnovels.com";
+
+/**
+ * Sign in with an email or user name and a password (POST /api/identity/Login), as the app's login screen: the two
+ * fields, «نسيت كلمة المرور؟» at the end, the API's refusal in a banner (a suspended account adds «مراسلة الدعم»), and
+ * the primary «تسجيل الدخول». Empty fields are said under them after a submit. Once signed in, back to the page that
+ * sent her here (utils/return-path), else home.
+ */
 export default function LoginForm() {
   const { t } = useTranslation();
-
   const { setToken } = useAuthStore();
   const navigate = useNavigate();
+  const form = useRef(null);
+  const login = useLogin();
+  const [values, setValues] = useState({ loginCardinality: "", password: "" });
+  const [submitted, setSubmitted] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  useFocusFirstInvalid(form, attempt);
 
-  const [formFields, setformFields] = useState({
-    loginCardinality: "",
-    password: "",
-  });
+  const missing = {
+    loginCardinality: !values.loginCardinality.trim(),
+    password: !values.password,
+  };
+  const required = (field) => (submitted && missing[field] ? t("auth.validation.fieldRequired") : undefined);
 
-  const [errors, setErrors] = useState({
-    loginCardinality: "",
-    password: "",
-  });
-
-  const [showPassword, setShowPassword] = useState(false);
-
-  const handleChange = (e) => {
-    setformFields({
-      ...formFields,
-      [e.target.name]: e.target.value,
-    });
+  const change = (event) => {
+    const { name, value } = event.target;
+    setValues((current) => ({ ...current, [name]: value }));
+    // A wrong password is old news once she edits.
+    if (login.isError) login.reset();
   };
 
-  const {
-    mutateAsync: login,
-    isPending: isLoading,
-    isError,
-    error,
-  } = useLogin();
-
-  const validateFields = () => {
-    let isValid = true;
-    const newErrors = {
-      loginCardinality: "",
-      password: "",
-    };
-
-    if (!formFields.loginCardinality.trim()) {
-      isValid = false;
-      newErrors.loginCardinality = t("auth.validation.fieldRequired");
+  const submit = async (event) => {
+    event.preventDefault();
+    if (login.isPending) return;
+    setSubmitted(true);
+    if (missing.loginCardinality || missing.password) {
+      setAttempt((count) => count + 1);
+      return;
     }
-
-    if (!formFields.password.trim()) {
-      isValid = false;
-      newErrors.password = t("auth.validation.fieldRequired");
-    }
-
-    setErrors(newErrors);
-    return isValid;
-  };
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-
-    if (!validateFields()) return;
-
     try {
-      const token = await login(formFields);
-
-      // If we get here, login was successful
+      const token = await login.mutateAsync({
+        loginCardinality: values.loginCardinality.trim(),
+        password: values.password,
+      });
       setToken(token);
-      // A page that sent the reader to sign in (/delete-account) gets them back.
+      rememberSignIn(token);
+      // A page that sent the reader to sign in (/delete-account, /settings…) gets them back.
       navigate(takeReturnPath() ?? "/", { replace: true });
-    } catch (error) {
-      console.error("Login error:", error);
+    } catch {
+      // Said by the banner.
     }
   };
+
+  const suspended = login.error?.code === "AccountSuspended";
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-5">
-      {/* loginCardinality Field */}
-      <div className="group">
-        <label
-          htmlFor="loginCardinality"
-          className="block text-[15px] noto-sans-arabic-medium text-gray-300 mb-2"
-        >
-          {t("auth.login.emailOrUsername")}
-        </label>
-        <div className="relative">
-          <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
-            <Mail className="h-5 w-5 text-gray-500 group-focus-within:text-[#4A9EFF] transition-colors" />
-          </div>
-          <input
-            id="loginCardinality"
-            name="loginCardinality"
-            type="text"
-            value={formFields.loginCardinality}
-            onChange={handleChange}
-            className="w-full pl-12 pr-4 py-3.5 bg-[#2C2C2C] border border-gray-600/50 rounded-xl text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-[#4A9EFF]/50 focus:border-[#4A9EFF] transition-all duration-200 hover:border-gray-500"
-            placeholder={t("auth.login.emailOrUsernamePlaceholder")}
-          />
-        </div>
-        {errors.loginCardinality && (
-          <p className="text-[#FF6B6B] text-[13px] mt-2 flex items-center gap-1 animate-shake">
-            <span className="inline-block w-1 h-1 rounded-full bg-[#FF6B6B]"></span>
-            {errors.loginCardinality}
-          </p>
-        )}
-      </div>
-
-      {/* Password Field */}
-      <div className="group">
-        <label
-          htmlFor="password"
-          className="block text-[15px] noto-sans-arabic-medium text-gray-300 mb-2"
-        >
-          {t("auth.login.password")}
-        </label>
-        <div className="relative">
-          <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
-            <Lock className="h-5 w-5 text-gray-500 group-focus-within:text-[#4A9EFF] transition-colors" />
-          </div>
-          <input
-            id="password"
-            name="password"
-            type={showPassword ? "text" : "password"}
-            value={formFields.password}
-            onChange={handleChange}
-            className="w-full pl-12 pr-12 py-3.5 bg-[#2C2C2C] border border-gray-600/50 rounded-xl text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-[#4A9EFF]/50 focus:border-[#4A9EFF] transition-all duration-200 hover:border-gray-500"
-            placeholder={t("auth.login.passwordPlaceholder")}
-          />
-          <button aria-label={showPassword ? "إخفاء كلمة المرور" : "إظهار كلمة المرور"}
-            type="button"
-            onClick={() => setShowPassword(!showPassword)}
-            className="absolute inset-y-0 right-0 pr-4 flex items-center text-gray-500 hover:text-white transition-colors"
-          >
-            {showPassword ? (
-              <EyeOff className="h-5 w-5" />
-            ) : (
-              <Eye className="h-5 w-5" />
-            )}
-          </button>
-        </div>
-        {errors.password && (
-          <p className="text-[#FF6B6B] text-[13px] mt-2 flex items-center gap-1 animate-shake">
-            <span className="inline-block w-1 h-1 rounded-full bg-[#FF6B6B]"></span>
-            {errors.password}
-          </p>
-        )}
-      </div>
-
-      {/* Forgot Password */}
-      <div className="flex items-center justify-end">
-        <Link
-          to="/forgot-password"
-          className="text-[14px] text-[#4A9EFF] hover:text-[#6BB4FF] transition-colors noto-sans-arabic-medium"
-        >
+    <form ref={form} onSubmit={submit} noValidate className="flex flex-col gap-4">
+      <TextField
+        id="loginCardinality"
+        name="loginCardinality"
+        label={t("account.login.emailOrUsername")}
+        value={values.loginCardinality}
+        onChange={change}
+        error={required("loginCardinality")}
+        autoComplete="username"
+        autoCapitalize="none"
+        autoCorrect="off"
+        spellCheck={false}
+        dir="ltr"
+        enterKeyHint="next"
+      />
+      <div className="flex flex-col">
+        <TextField
+          id="password"
+          name="password"
+          type="password"
+          label={t("auth.login.password")}
+          value={values.password}
+          onChange={change}
+          error={required("password")}
+          autoComplete="current-password"
+          dir="ltr"
+          enterKeyHint="go"
+        />
+        <Button variant="text" size="compact" href="/forgot-password" className="mt-1 self-end">
           {t("auth.login.forgotPassword")}
-        </Link>
+        </Button>
       </div>
 
-      {/* Error Message */}
-      {isError && (
-        <div className="bg-[#FF6B6B]/10 border border-[#FF6B6B]/30 rounded-xl p-4 animate-shake">
-          <p className="text-[#FF6B6B] text-[14px] text-center noto-sans-arabic-medium">
-            {error?.message}
-          </p>
-        </div>
+      {login.isError && (
+        <FormAlert
+          action={
+            suspended && (
+              <a
+                href={`mailto:${SUPPORT_EMAIL}`}
+                className="relative text-label-lg underline underline-offset-4 hit-target"
+              >
+                {t("account.login.suspendedContact")}
+              </a>
+            )
+          }
+        >
+          {errorMessage(login.error) ?? t("account.login.failed")}
+        </FormAlert>
       )}
 
-      {/* Submit Button */}
-      <Button type="submit" isLoading={isLoading} className="w-full">
-        <div className="flex items-center justify-center gap-2 noto-sans-arabic-extrabold text-[16px]">
-          {t("auth.login.signIn")}
-          {!isLoading && (
-            <ArrowRight className="h-5 w-5 group-hover:translate-x-1 transition-transform" />
-          )}
-        </div>
+      <Button type="submit" fullWidth loading={login.isPending} className="mt-2">
+        {t("auth.login.signIn")}
       </Button>
     </form>
   );

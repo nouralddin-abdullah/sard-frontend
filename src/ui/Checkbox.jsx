@@ -7,8 +7,21 @@ import Icon from "./Icon";
  * A checkbox (docs/design/web-design-system.md §11.4): a native input drawn as a 20px box with a 2px outline-strong
  * border; checked (and indeterminate) it fills with the accent and shows a check (a dash) in on-accent. It always
  * sits in a <label> row at least 48 tall, so the whole row toggles it. `description` adds a line under the label.
+ * `invalid` (a required box left unchecked, such as the 13+ consent) draws the border in the error colour and sets
+ * aria-invalid; the message goes under the row, linked with aria-describedby. `multiline`: a label that wraps (the
+ * consent sentence) keeps the box beside its first line instead of its middle.
  */
-const Checkbox = ({ label, description, indeterminate = false, disabled = false, className, ref, ...props }) => {
+const Checkbox = ({
+  label,
+  description,
+  indeterminate = false,
+  disabled = false,
+  invalid = false,
+  multiline = false,
+  className,
+  ref,
+  ...props
+}) => {
   const input = useRef(null);
 
   useEffect(() => {
@@ -18,12 +31,14 @@ const Checkbox = ({ label, description, indeterminate = false, disabled = false,
   return (
     <label
       className={cx(
-        "flex min-h-12 items-center gap-3 py-2 text-body-lg",
+        "flex min-h-12 gap-3 py-2 text-body-lg",
+        multiline ? "items-start" : "items-center",
         disabled ? "text-on-surface/38" : "cursor-pointer text-on-surface",
         className
       )}
     >
-      <span className="relative inline-flex size-5 shrink-0">
+      {/* Beside a wrapping label, centred on its first line (body-lg's line is 1.6 × 16 = 25.6 tall). */}
+      <span className={cx("relative inline-flex size-5 shrink-0", multiline && "mt-0.75")}>
         <input
           ref={(element) => {
             input.current = element;
@@ -32,7 +47,11 @@ const Checkbox = ({ label, description, indeterminate = false, disabled = false,
           }}
           type="checkbox"
           disabled={disabled}
-          className="peer size-5 shrink-0 cursor-[inherit] appearance-none rounded-[4px] border-2 border-outline-strong bg-transparent checked:border-accent checked:bg-accent indeterminate:border-accent indeterminate:bg-accent disabled:border-on-surface/12 disabled:checked:border-transparent disabled:checked:bg-on-surface/38 disabled:indeterminate:border-transparent disabled:indeterminate:bg-on-surface/38"
+          aria-invalid={invalid ? "true" : undefined}
+          className={cx(
+            "peer size-5 shrink-0 cursor-[inherit] appearance-none rounded-[4px] border-2 bg-transparent checked:border-accent checked:bg-accent indeterminate:border-accent indeterminate:bg-accent disabled:border-on-surface/12 disabled:checked:border-transparent disabled:checked:bg-on-surface/38 disabled:indeterminate:border-transparent disabled:indeterminate:bg-on-surface/38",
+            invalid ? "border-error" : "border-outline-strong"
+          )}
           {...props}
         />
         <Icon

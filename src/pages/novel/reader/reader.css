@@ -1,0 +1,74 @@
+/* While the reader is open, what scrolls into view (a focused control, a paragraph a link opens, the browser's
+   find) stops clear of the top bar and the bottom bar, never under them (WCAG 2.4.11). */
+html:has(.sard-reader-root) {
+  scroll-padding-block: 64px calc(72px + env(safe-area-inset-bottom));
+}
+
+/* The chapter text (docs/design/web-design-system.md §6 «Reading typography»; the app's reader_blocks.dart). The font,
+   size and line height are the reader's settings, set as variables on the reader root (ReaderPage); colours are the
+   page theme's tokens. Loaded with the reader's own chunk only. */
+
+.sard-reading {
+  font-family: var(--reader-font, var(--font-reading));
+  font-size: var(--reader-size, 20px);
+  line-height: var(--reader-leading, 1.9);
+  font-weight: 400;
+  overflow-wrap: break-word;
+}
+
+/* The chapter's title (the h1): size + 6, bold, line height 1.5, in the reading font. */
+.sard-reading-title {
+  font-family: var(--reader-font, var(--font-reading));
+  font-size: calc(var(--reader-size, 20px) + 6px);
+  line-height: 1.5;
+  font-weight: 700;
+}
+
+/* The title and the line under it keep 1.5 × the text size before the text. */
+.sard-chapter-head {
+  margin-block-end: 1.5em;
+}
+
+/* Each block keeps 0.9 × the text size under it (the app's paragraph gap). */
+.sard-block {
+  margin-block-end: 0.9em;
+}
+
+.sard-reading strong,
+.sard-reading b {
+  font-weight: 700;
+}
+
+/* Italic is the browser's slanted face (no reading font has an italic); its letters lean into the next word, so the
+   run gets room before and after it (the app's ItalicLean: a quarter of the size before, 0.12 after). */
+.sard-reading em,
+.sard-reading i {
+  font-style: italic;
+  margin-inline-start: 0.25em;
+  margin-inline-end: 0.12em;
+}
+
+/* A quote stands 16px in from the start with a 3px outline bar; quotes in a row read as one block, the bar running
+   on through the gap between them. */
+.sard-block[data-kind="quote"]:has(+ .sard-block[data-kind="quote"]) {
+  margin-block-end: 0;
+}
+.sard-block[data-kind="quote"]:has(+ .sard-block[data-kind="quote"]) > blockquote {
+  padding-block-end: 0.9em;
+}
+
+/* A scene break: three quiet dots in the middle, a line of text tall, with room around it. */
+.sard-block[data-kind="break"] {
+  margin-block: 1.5em;
+}
+
+/* Focus mode with the bars away: the paragraphs' comment markers go too, without moving the text. */
+[data-markers="hidden"] .sard-marker {
+  visibility: hidden;
+}
+
+/* The reading settings as a sheet (phones, below 768; ReaderSettings): half the screen at most, so the chapter stays
+   in view above it (the sheet has no scrim) and a new size or line height shows as it is set. Its body scrolls. */
+.sard-sheet.sard-reader-settings {
+  max-height: 50dvh;
+}

@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { guestHome } from "../pages/home/home-composition.js";
 import { coverSources } from "../utils/cover-image.js";
-import { HOME_EARLY_URLS, hasShell, picksLeadPreload, signedIn } from "./early.js";
+import { HOME_EARLY_URLS, hasShell, picksLeadPreload, readerFont, signedIn, startEarly } from "./early.js";
 
 const novel = (n) => ({
   id: `n${n}`,
@@ -64,4 +64,66 @@ test("the preloaded cover is the guest picks' first, with the mosaic's sizes", (
 test("index.html carries the marker the build replaces with the script", () => {
   const html = readFileSync(new URL("../../index.html", import.meta.url), "utf8");
   assert.ok(html.includes("<script>/*sard:early*/</script>"));
+});
+
+// Phase 1C: the chapter reader's early work.
+
+const fakeDocument = (cookie = "") => {
+  const links = [];
+  return {
+    links,
+    cookie,
+    head: { appendChild: (link) => links.push(link) },
+    createElement: () => ({ setAttribute() {} }),
+  };
+};
+const memory = (entries) => ({ getItem: (key) => (key in entries ? entries[key] : null) });
+
+test("the reading face she chose: the reader's settings, else the old reader's key, else Naskh", () => {
+  assert.equal(readerFont(memory({})), "naskh");
+  assert.equal(readerFont(memory({ "sard-reader": JSON.stringify({ font: "amiri" }) })), "amiri");
+  assert.equal(readerFont(memory({ readerFontFamily: "cairo" })), "naskh");
+  assert.equal(readerFont(memory({ readerFontFamily: "tajawal" })), "tajawal");
+  assert.equal(readerFont(memory({ "sard-reader": "{broken" })), "naskh");
+});
+
+test("on a chapter: the reader's chunk, its style sheets, the Naskh face and the novel request; not the shell's", () => {
+  const fetched = [];
+  const win = {
+    location: { pathname: "/novel/3f9a2-%D8%B8%D9%84/chapter/8d2e4f6a-1b3c-4d5e-8f90-a1b2c3d4e5f2" },
+    localStorage: memory({}),
+    fetch: (url) => {
+      fetched.push(url);
+      return new Promise(() => {});
+    },
+  };
+  const doc = fakeDocument();
+  startEarly({
+    win,
+    doc,
+    shellChunks: ["/assets/shell.js"],
+    homeChunks: ["/assets/home.js"],
+    reader: { chunks: ["/assets/ReaderPage.js"], styles: ["/assets/ReaderPage.css"], fonts: ["/assets/naskh-400.woff2"] },
+    day: 1,
+  });
+  assert.deepEqual(
+    doc.links.map((link) => [link.rel, link.href, link.as ?? null, link.crossOrigin]),
+    [
+      ["modulepreload", "/assets/ReaderPage.js", null, ""],
+      ["stylesheet", "/assets/ReaderPage.css", null, ""],
+      ["preload", "/assets/naskh-400.woff2", "font", ""],
+    ]
+  );
+  assert.deepEqual(fetched, ["https://api-sareed.runasp.net/api/novel/3f9a2-%D8%B8%D9%84"]);
+});
+
+test("a reader in Amiri gets no Naskh preload", () => {
+  const win = {
+    location: { pathname: "/novel/x/chapter/8d2e4f6a-1b3c-4d5e-8f90-a1b2c3d4e5f2" },
+    localStorage: memory({ "sard-reader": JSON.stringify({ font: "amiri" }) }),
+    fetch: () => new Promise(() => {}),
+  };
+  const doc = fakeDocument();
+  startEarly({ win, doc, shellChunks: [], homeChunks: [], reader: { chunks: [], styles: [], fonts: ["/assets/naskh-400.woff2"] }, day: 1 });
+  assert.equal(doc.links.length, 0);
 });

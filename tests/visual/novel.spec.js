@@ -290,8 +290,8 @@ test.describe("novel page, signed in", () => {
     await page.waitForLoadState("networkidle");
     expect(novelGets()).toBe(1);
 
-    // The reader's link back to the novel, in the app (no reload).
-    await page.locator(`a[href="/novel/${NOVEL.slug}"]`).first().click();
+    // The reader's link back to the novel, in the app (no reload); the slug encoded since Phase 1C, as the worker's.
+    await page.locator(`a[href="/novel/${encodeURIComponent(NOVEL.slug)}"]`).first().click();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(NOVEL.title.trim());
     await page.waitForLoadState("networkidle");
     expect(novelGets(), "the cached novel is not asked for again").toBe(1);

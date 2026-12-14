@@ -1,7 +1,7 @@
 /* global process, Buffer */
 import { test, expect } from "@playwright/test";
 
-// The reader page's published-time tags (backend #39): article:published_time and the Article JSON-LD's datePublished
+// The reader page's published-time tags (backend #39): article:published_time and the chapter JSON-LD's datePublished
 // say when the chapter came out, its publishedAt. They read a createdAt the chapter endpoint never sent, so they were
 // empty. Against today's API, which sends no publishedAt, the chapter's entry in the novel's chapter list gives the date
 // (its createdAt, read as UTC). A draft the author previews hasn't come out: no date. Runs against a production build
@@ -83,10 +83,10 @@ const mockApi = async (page, { withPublishedAt, published = [FIRST, SECOND], cha
 
 const publishedTime = (page) => page.locator('meta[property="article:published_time"]');
 
-/** The chapter's Article JSON-LD. */
+/** The chapter's JSON-LD: the SEO worker's `Chapter` since Phase 1C (an `Article` before). */
 const article = async (page) => {
   const scripts = await page.locator('script[type="application/ld+json"]').allTextContents();
-  return scripts.map((text) => JSON.parse(text)).find((data) => data["@type"] === "Article");
+  return scripts.map((text) => JSON.parse(text)).find((data) => data["@type"] === "Chapter");
 };
 
 const screenshot = async (page, name) => {
@@ -122,7 +122,7 @@ for (const width of [390, 1440]) {
       await mockApi(page, { withPublishedAt: true });
       await page.goto(`/novel/${NOVEL.slug}/chapter/${DRAFT.id}`);
       await expect(page.getByText("كان الليل ساكنًا حين عاد الظل إلى القصر.")).toBeVisible();
-      await expect.poll(async () => (await article(page))?.headline).toBe(DRAFT.title);
+      await expect.poll(async () => (await article(page))?.name).toBe(DRAFT.title);
 
       await expect(publishedTime(page)).toHaveCount(0);
       expect(await article(page)).not.toHaveProperty("datePublished");

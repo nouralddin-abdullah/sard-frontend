@@ -77,7 +77,7 @@ const ShareModal = ({ isOpen, onClose, title, description, imageUrl, shareUrl, i
     <Sheet
       open={Boolean(isOpen)}
       onClose={onClose}
-      title={itemType === "novel" ? "مشاركة الرواية" : "مشاركة المنشور"}
+      title={itemType === "novel" ? "مشاركة الرواية" : itemType === "chapter" ? "مشاركة الفصل" : "مشاركة المنشور"}
       closeOnBackdrop={!customMessage.trim()}
       initialFocus="[data-share-copy]"
     >

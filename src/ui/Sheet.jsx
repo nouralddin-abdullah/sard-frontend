@@ -35,6 +35,11 @@ const closeDialog = (element) => {
  * had it before. The page behind doesn't scroll (html:has() in theme.css). Without showModal() it opens as a plain
  * dialog.
  *
+ * `drawer` ("start" or "end"): from 1024 a full-height drawer on that inline edge (the reader's chapter list, 360, and
+ * its comments, 420; §11.9), sliding in from it; a bottom sheet below 1024. `scrim="clear"` leaves the page behind
+ * visible (the reader's settings, which change the page while she watches) and floats the sheet on a shadow instead.
+ * `readerTheme` gives the sheet a reader page theme of its own (data-reader-theme), instead of the one around it.
+ *
  *   <Sheet open={open} onClose={() => setOpen(false)} title="إضافة إلى قائمة" footer={<Button fullWidth>حفظ</Button>}>…</Sheet>
  */
 const Sheet = ({
@@ -51,6 +56,9 @@ const Sheet = ({
   initialFocus,
   role,
   describedBy,
+  drawer,
+  scrim,
+  readerTheme,
   className,
   bodyClassName,
 }) => {
@@ -91,8 +99,10 @@ const Sheet = ({
   }, [open, initialFocus]);
 
   // The dialog closed (Escape, ×, backdrop, or `open` turned false): give focus back, and tell the owner unless it
-  // asked for the close itself.
-  const onNativeClose = () => {
+  // asked for the close itself. React passes a nested dialog's close up its tree (a menu's action sheet inside this
+  // sheet, the reader's comments): only this dialog's own close counts.
+  const onNativeClose = (event) => {
+    if (event && event.target !== event.currentTarget) return;
     const target = returnFocus.current;
     returnFocus.current = null;
     if (target?.isConnected && typeof target.focus === "function") target.focus();
@@ -107,6 +117,8 @@ const Sheet = ({
   // A modal dialog makes the page inert, but Tab can still leave it for the browser's own UI: keep it inside.
   const onKeyDown = (event) => {
     if (event.key !== "Tab") return;
+    // A dialog opened inside this one (a menu's action sheet) keeps Tab to itself.
+    if (event.target?.closest?.("dialog") !== dialog.current) return;
     const items = [...dialog.current.querySelectorAll(TABBABLE)].filter(tabbable);
     if (items.length === 0) {
       event.preventDefault();
@@ -130,10 +142,13 @@ const Sheet = ({
       aria-describedby={describedBy}
       data-size={size === "md" ? undefined : size}
       data-centered={centered ? "" : undefined}
+      data-drawer={drawer || undefined}
+      data-scrim={scrim || undefined}
+      data-reader-theme={readerTheme || undefined}
       onClose={onNativeClose}
       // Escape fires `cancel`; a dialog that must stay open for now (a confirm while its action runs) ignores it.
       onCancel={(event) => {
-        if (!dismissible) event.preventDefault();
+        if (event.target === event.currentTarget && !dismissible) event.preventDefault();
       }}
       onKeyDown={onKeyDown}
       // Only a press that starts and ends on the backdrop closes it (a drag out of a field must not).
@@ -148,7 +163,10 @@ const Sheet = ({
     >
       <div className="flex min-h-0 flex-1 flex-col">
         {!centered && (
-          <span aria-hidden="true" className="mx-auto mt-2 h-1 w-9 shrink-0 rounded-full bg-outline md:hidden" />
+          <span
+            aria-hidden="true"
+            className={cx("mx-auto mt-2 h-1 w-9 shrink-0 rounded-full bg-outline", drawer ? "lg:hidden" : "md:hidden")}
+          />
         )}
         <div
           className={cx(

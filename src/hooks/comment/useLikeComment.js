@@ -44,11 +44,13 @@ export const useLikeComment = () => {
       // Cancel outgoing refetches
       await queryClient.cancelQueries({ queryKey: ["chapterComments"] });
       await queryClient.cancelQueries({ queryKey: ["postComments"] });
+      await queryClient.cancelQueries({ queryKey: ["paragraphComments"] });
       await queryClient.cancelQueries({ queryKey: ["commentReplies"] });
 
       // Snapshot previous values
       const previousChapterComments = queryClient.getQueriesData({ queryKey: ["chapterComments"] });
       const previousPostComments = queryClient.getQueriesData({ queryKey: ["postComments"] });
+      const previousParagraphComments = queryClient.getQueriesData({ queryKey: ["paragraphComments"] });
       const previousReplies = queryClient.getQueriesData({ queryKey: ["commentReplies"] });
 
       // Optimistically update chapter comments
@@ -91,6 +93,26 @@ export const useLikeComment = () => {
         };
       });
 
+      // Optimistically update paragraph comments (the reader's paragraph threads)
+      queryClient.setQueriesData({ queryKey: ["paragraphComments"] }, (old) => {
+        if (!old) return old;
+        return {
+          ...old,
+          pages: old.pages.map((page) => ({
+            ...page,
+            items: page.items.map((comment) =>
+              comment.id === commentId
+                ? {
+                    ...comment,
+                    isLikedByCurrentUser: true,
+                    likesCount: comment.likesCount + 1,
+                  }
+                : comment
+            ),
+          })),
+        };
+      });
+
       // Optimistically update replies
       queryClient.setQueriesData({ queryKey: ["commentReplies"] }, (old) => {
         if (!old) return old;
@@ -111,7 +133,7 @@ export const useLikeComment = () => {
         };
       });
 
-      return { previousChapterComments, previousPostComments, previousReplies };
+      return { previousChapterComments, previousPostComments, previousParagraphComments, previousReplies };
     },
     onError: (err, commentId, context) => {
       // Rollback on error
@@ -119,6 +141,9 @@ export const useLikeComment = () => {
         queryClient.setQueryData(queryKey, data);
       });
       context?.previousPostComments.forEach(([queryKey, data]) => {
+        queryClient.setQueryData(queryKey, data);
+      });
+      context?.previousParagraphComments?.forEach(([queryKey, data]) => {
         queryClient.setQueryData(queryKey, data);
       });
       context?.previousReplies.forEach(([queryKey, data]) => {
@@ -132,6 +157,9 @@ export const useLikeComment = () => {
       });
       queryClient.invalidateQueries({
         queryKey: ["postComments"],
+      });
+      queryClient.invalidateQueries({
+        queryKey: ["paragraphComments"],
       });
       queryClient.invalidateQueries({
         queryKey: ["commentReplies"],

@@ -1,37 +1,32 @@
-import { BASE_URL } from "../../constants/base-url";
 import Cookies from "js-cookie";
-import { TOKEN_KEY } from "../../constants/token-key";
 import { useQuery } from "@tanstack/react-query";
+import { TOKEN_KEY } from "../../constants/token-key";
+import { takeEarly } from "../../utils/early-fetch";
+import { readerNovelUrl, requestError } from "../../utils/chapter-early";
 
-const getNovel = async (novelSlug) => {
-  const accessToken = Cookies.get(TOKEN_KEY);
-
-  try {
-    const response = await fetch(`${BASE_URL}/api/novel/${novelSlug}`, {
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-      },
-    });
-
-    if (!response.ok) {
-      // The status tells a missing novel (404/400: maybe a renamed novel's old slug, useOldSlugRedirect) from a failure.
-      const error = new Error("Error loading novel");
-      error.status = response.status;
-      throw error;
-    }
-
-    const data = await response.json();
-    return data;
-  } catch (error) {
-    console.error(error);
-    throw error;
-  }
+/**
+ * GET /api/novel/{slug} for the chapter reader, with her token (a draft novel answers its author only). The reader's
+ * request may have started already (startChapterEarly, from index.html or the route): that answer is taken instead of
+ * asking again. A failure is an Error with the HTTP `status`: 404 or 400 means no novel by that slug (maybe a renamed
+ * novel's old slug, useOldSlugRedirect), and is not retried.
+ */
+const getNovel = async (slug) => {
+  const url = readerNovelUrl(slug);
+  const early = takeEarly(url);
+  if (early) return early;
+  const token = Cookies.get(TOKEN_KEY);
+  const response = await fetch(url, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+  if (!response.ok) throw requestError("Error loading novel", response.status);
+  return response.json();
 };
 
-export const useGetNovelBySlug = (slug) => {
-  return useQuery({
+const isMissing = (error) => error?.status === 404 || error?.status === 400;
+
+export const useGetNovelBySlug = (slug) =>
+  useQuery({
     queryKey: ["novel", slug],
     queryFn: () => getNovel(slug),
-    retry: (failures, error) => error?.status !== 404 && error?.status !== 400 && failures < 1,
+    enabled: Boolean(slug),
+    staleTime: 5 * 60 * 1000,
+    retry: (failures, error) => !isMissing(error) && failures < 1,
   });
-};

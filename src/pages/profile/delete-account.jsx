@@ -1,106 +1,135 @@
-import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useId, useRef, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, CheckCircle2, EyeOff, Loader2, LogIn, Trash2 } from "lucide-react";
+import { CircleCheck, EyeOff, LogIn, Trash2, TriangleAlert } from "lucide-react";
 import PageMeta from "../../components/common/PageMeta";
+import AuthStatus from "../../components/auth/AuthStatus";
+import FormAlert from "../../components/auth/FormAlert";
 import GoogleAuthButton from "../../components/auth/GoogleAuthButton";
+import { forgetTermsConsent } from "../../components/auth/terms-consent";
+import { useFocusFirstInvalid } from "../../components/auth/useFocusFirstInvalid";
 import { useGetWalletBalance } from "../../hooks/wallet/useGetWalletBalance";
 import { useAccountToDelete, useDeleteAccount } from "../../hooks/user/useDeleteAccount";
 import useAuthStore from "../../store/authTokenStore";
+import Avatar from "../../ui/Avatar";
+import Button from "../../ui/Button";
+import Card from "../../ui/Card";
+import ConfirmDialog from "../../ui/ConfirmDialog";
+import Container from "../../ui/Container";
+import Icon from "../../ui/Icon";
+import PageHeader from "../../ui/PageHeader";
+import Skeleton from "../../ui/Skeleton";
+import SkeletonRegion from "../../ui/SkeletonRegion";
+import TextField from "../../ui/TextField";
+import { formatNumber } from "../../ui/format";
+import { signedInRecently } from "../../utils/recent-sign-in";
 import { rememberReturnPath } from "../../utils/return-path";
+import { isConfirmWord } from "./delete-account/confirm-word";
 
 const PATH = "/delete-account";
 const SUPPORT_EMAIL = "support@sardnovels.com";
 
-// The API accepts a Google-only account's own token for 10 minutes after it signed in; a minute is left for confirming.
-const RECENT_SIGN_IN_SECONDS = 9 * 60;
-
-// When the access token was issued (its "iat", seconds), read from the token itself; null if it can't be read.
-const tokenIssuedAt = (token) => {
-  try {
-    const payload = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
-    const padded = payload.padEnd(payload.length + ((4 - (payload.length % 4)) % 4), "=");
-    const iat = Number(JSON.parse(atob(padded)).iat);
-    return Number.isFinite(iat) ? iat : null;
-  } catch {
-    return null;
-  }
-};
-
-const signedInRecently = (token) => {
-  const iat = token ? tokenIssuedAt(token) : null;
-  return iat !== null && Date.now() / 1000 - iat < RECENT_SIGN_IN_SECONDS;
-};
-
-// The typed confirmation, without diacritics, tatweel or surrounding spaces.
-const normalizeWord = (text) => text.replace(/[\u064B-\u065F\u0670\u0640]/g, "").trim();
-
-const InfoCard = ({ icon, title, items, tone = "neutral" }) => {
-  const Icon = icon;
+/** One of «ما يُحذف», «ما يبقى دون اسمك», «ما تخسره»: a card with its h2 and the list (the worker shows the same texts). */
+const InfoCard = ({ icon, title, items }) => {
+  const headingId = useId();
   return (
-    <section
-      className={`rounded-xl border p-5 ${
-        tone === "danger" ? "border-red-500/30 bg-red-500/5" : "border-gray-800 bg-[#2C2C2C]"
-      }`}
-    >
-      <h2 className="flex items-center gap-2 text-lg text-white noto-sans-arabic-bold mb-3">
-        <Icon className={`w-5 h-5 flex-shrink-0 ${tone === "danger" ? "text-red-400" : "text-gray-400"}`} aria-hidden="true" />
+    <Card as="section" aria-labelledby={headingId}>
+      <h2 id={headingId} className="flex items-center gap-2 text-title-md text-on-surface lg:text-title-lg">
+        <Icon icon={icon} size={20} className="text-on-surface-variant" />
         {title}
       </h2>
-      <ul className="list-disc ps-5 space-y-2 text-gray-300 noto-sans-arabic-medium leading-7 marker:text-gray-500">
+      <ul className="mt-3 flex list-disc flex-col gap-2 ps-5 text-body-lg text-on-surface marker:text-on-surface-variant">
         {items.map((item) => (
           <li key={item}>{item}</li>
         ))}
       </ul>
-    </section>
+    </Card>
   );
 };
 
-const inputClass =
-  "w-full bg-[#1C1C1C] text-white rounded-lg px-4 py-3 noto-sans-arabic-medium border border-gray-700 focus:outline-none focus:ring-2 focus:ring-red-500/70";
+/** Her account is being read: the account line and a field, in their shapes. */
+const ConfirmSkeleton = ({ label }) => (
+  <SkeletonRegion label={label} className="flex flex-col gap-4">
+    <Skeleton variant="text" className="w-40 text-title-md" />
+    <span className="flex items-center gap-3">
+      <Skeleton variant="avatar" className="size-10" />
+      <Skeleton variant="text" className="w-1/2 text-body-md" />
+    </span>
+    <Skeleton className="h-14 w-full rounded-input" />
+    <Skeleton className="h-14 w-full rounded-input" />
+  </SkeletonRegion>
+);
 
+/**
+ * /delete-account (docs/design/page-inventory.md Phase 4; Google Play lists it): what deleting does, in max-w-text (the
+ * same texts as the SEO worker's page, deleteAccount in src/locale/ar), then the form in max-w-form: signed out, why to
+ * sign in; signed in, the account being deleted (read fresh for this very token), what happens to her points, the
+ * proof (her password, or for an account made with Google a sign-in from the last 10 minutes), the word «حذف», and
+ * «حذف حسابي نهائياً», which asks once more in a ConfirmDialog before DELETE /api/User/me. The API's refusals are said
+ * above the button; a wrong password stays here, an old Google sign-in asks for a new one, a 401 signs her out. Done,
+ * the session ends here and the page says so. Its head tags are fixed (tests/seo-meta golden).
+ */
 const DeleteAccountPage = () => {
   const { t } = useTranslation();
-  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { token, isAuthenticated, deleteToken } = useAuthStore();
   const { data: me, isLoading: loadingMe } = useAccountToDelete(isAuthenticated ? token : null);
   const signedIn = isAuthenticated && Boolean(me?.id);
   const { data: wallet } = useGetWalletBalance(signedIn);
   const { mutateAsync: deleteAccount, isPending: deleting } = useDeleteAccount();
+  const form = useRef(null);
+  const actionId = useId();
 
   const [password, setPassword] = useState("");
   const [typed, setTyped] = useState("");
+  const [submitted, setSubmitted] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const [confirmOpen, setConfirmOpen] = useState(false);
   const [error, setError] = useState(null);
   // The API said the Google sign-in behind the token isn't recent enough (the reader waited too long).
   const [googleExpired, setGoogleExpired] = useState(false);
   const [deleted, setDeleted] = useState(false);
+  useFocusFirstInvalid(form, attempt);
 
   // An API without the field asks for the password, as it always did.
   const hasPassword = me?.hasPassword !== false;
   const googleConfirmed = !hasPassword && !googleExpired && signedInRecently(token);
   const canConfirm = hasPassword || googleConfirmed;
-  const wordTyped = normalizeWord(typed) === t("deleteAccount.confirm.word");
-  const canSubmit = canConfirm && wordTyped && (!hasPassword || password.length > 0) && !deleting;
+  const issues = {
+    password: hasPassword && !password,
+    word: !isConfirmWord(typed, t("deleteAccount.confirm.word")),
+  };
   const balance = Number(wallet?.currentBalance);
 
   const signOutHere = () => {
     deleteToken();
+    forgetTermsConsent();
     queryClient.clear();
   };
 
-  const submit = async (event) => {
+  // «حذف حسابي نهائياً»: the fields first, then the confirmation.
+  const ask = (event) => {
     event.preventDefault();
-    if (!canSubmit) return;
+    if (!canConfirm || deleting) return;
+    setSubmitted(true);
+    if (issues.password || issues.word) {
+      setAttempt((count) => count + 1);
+      return;
+    }
     setError(null);
+    setConfirmOpen(true);
+  };
+
+  const confirm = async () => {
     try {
       await deleteAccount({ token, password: hasPassword ? password : undefined });
+      setConfirmOpen(false);
       // The API refuses this session's token from now on.
       signOutHere();
       setDeleted(true);
       window.scrollTo({ top: 0 });
     } catch (err) {
+      setConfirmOpen(false);
       if (err.status === 401) {
         signOutHere();
       } else if (err.code === "ReauthenticationRequired" && !hasPassword) {
@@ -108,11 +137,6 @@ const DeleteAccountPage = () => {
       }
       setError(err.message);
     }
-  };
-
-  const goSignIn = () => {
-    rememberReturnPath(PATH);
-    navigate("/login");
   };
 
   const meta = (
@@ -123,163 +147,186 @@ const DeleteAccountPage = () => {
     return (
       <>
         {meta}
-        <div className="min-h-screen bg-[#1C1C1C] px-4 py-16">
-          <div className="max-w-xl mx-auto text-center rounded-xl border border-gray-800 bg-[#2C2C2C] p-8" role="status">
-            <CheckCircle2 className="mx-auto w-14 h-14 text-green-400 mb-4" aria-hidden="true" />
-            <h1 className="text-2xl text-white noto-sans-arabic-extrabold mb-3">{t("deleteAccount.done.title")}</h1>
-            <p className="text-gray-300 noto-sans-arabic-medium leading-8 mb-6">{t("deleteAccount.done.text")}</p>
-            <Link
-              to="/"
-              className="inline-flex items-center justify-center rounded-lg bg-[#4A9EFF] px-6 py-3 text-white noto-sans-arabic-bold hover:bg-[#3A8EEF] transition-colors"
+        <Container width="text" className="pt-6 lg:pt-8">
+          <div role="status" className="mx-auto max-w-96 py-10">
+            <AuthStatus
+              focus
+              icon={CircleCheck}
+              title={t("deleteAccount.done.title")}
+              actions={
+                <Button href="/" fullWidth>
+                  {t("deleteAccount.done.home")}
+                </Button>
+              }
             >
-              {t("deleteAccount.done.home")}
-            </Link>
+              <p className="text-body-lg">{t("deleteAccount.done.text")}</p>
+            </AuthStatus>
           </div>
-        </div>
+        </Container>
       </>
+    );
+  }
+
+  let action;
+  if (isAuthenticated && loadingMe) {
+    action = <ConfirmSkeleton label={t("deleteAccount.confirm.loading")} />;
+  } else if (!signedIn) {
+    action = (
+      <div className="flex flex-col items-start gap-3">
+        <h2 id={actionId} className="text-title-md text-on-surface lg:text-title-lg">
+          {t("deleteAccount.signedOut.title")}
+        </h2>
+        <p className="text-body-lg text-on-surface-variant">
+          {isAuthenticated ? t("deleteAccount.confirm.sessionEnded") : t("deleteAccount.signedOut.text")}
+        </p>
+        {/* A deletion refused with 401 signed this browser out: the reason stays, above the way back in. */}
+        {error && <FormAlert className="w-full">{error}</FormAlert>}
+        <Button
+          href="/login"
+          icon={LogIn}
+          mirror
+          onClick={() => rememberReturnPath(PATH)}
+          className="mt-1 w-full sm:w-auto"
+        >
+          {t("deleteAccount.signedOut.signIn")}
+        </Button>
+      </div>
+    );
+  } else {
+    const name = me.displayName || me.userName;
+    action = (
+      <form ref={form} onSubmit={ask} noValidate className="flex flex-col gap-4">
+        <h2 id={actionId} className="text-title-md text-on-surface lg:text-title-lg">
+          {t("deleteAccount.confirm.title")}
+        </h2>
+
+        <div className="flex flex-col gap-2">
+          <p className="text-body-md text-on-surface-variant">{t("deleteAccount.confirm.account")}</p>
+          <p className="flex items-center gap-3">
+            <Avatar src={me.profilePhoto} name={name} size={40} decorative />
+            <span className="flex min-w-0 flex-col">
+              <span className="truncate text-title-sm text-on-surface">{me.displayName}</span>
+              <span className="truncate text-body-sm text-on-surface-variant">
+                <bdi dir="ltr">@{me.userName}</bdi>
+              </span>
+            </span>
+          </p>
+        </div>
+
+        <p className="flex items-start gap-2 rounded-input bg-surface-container-high p-3 text-body-md text-on-surface">
+          <Icon icon={TriangleAlert} size={20} className="mt-0.5 text-on-surface-variant" />
+          <span>
+            {balance > 0
+              ? t("deleteAccount.confirm.balance", { points: formatNumber(balance) })
+              : t("deleteAccount.confirm.balanceUnknown")}
+          </span>
+        </p>
+
+        {hasPassword ? (
+          <TextField
+            id="delete-account-password"
+            type="password"
+            label={t("deleteAccount.confirm.password")}
+            value={password}
+            onChange={(event) => {
+              setPassword(event.target.value);
+              setError(null);
+            }}
+            error={submitted && issues.password ? t("account.delete.passwordEmpty") : undefined}
+            autoComplete="current-password"
+            dir="ltr"
+          />
+        ) : googleConfirmed ? (
+          <p className="text-body-md text-on-surface">{t("deleteAccount.confirm.googleRecent")}</p>
+        ) : (
+          <div className="flex flex-col gap-3">
+            <p className="text-body-md text-on-surface">{t("deleteAccount.confirm.googleNeeded")}</p>
+            <div className="sm:max-w-sm">
+              {/* askConsent: the picker may be given another Google account, and the API's callback makes an account
+                  for an address that has none, so the 13+ terms come first here too (once per browser). */}
+              <GoogleAuthButton
+                label={t("deleteAccount.confirm.googleButton")}
+                returnTo={PATH}
+                selectAccount
+                askConsent
+              />
+            </div>
+          </div>
+        )}
+
+        {canConfirm && (
+          <TextField
+            id="delete-account-word"
+            label={t("deleteAccount.confirm.typeWord")}
+            value={typed}
+            onChange={(event) => setTyped(event.target.value)}
+            error={submitted && issues.word ? t("account.delete.wordMismatch") : undefined}
+            autoComplete="off"
+          />
+        )}
+
+        {error && <FormAlert>{error}</FormAlert>}
+
+        {canConfirm && (
+          <div>
+            <Button type="submit" variant="destructive" icon={Trash2} loading={deleting} className="-ms-3">
+              {t("deleteAccount.confirm.submit")}
+            </Button>
+          </div>
+        )}
+      </form>
     );
   }
 
   return (
     <>
       {meta}
-      <div className="min-h-screen bg-[#1C1C1C]">
-        <div className="max-w-3xl mx-auto px-4 sm:px-6 py-8 md:py-12 space-y-6">
-          <div>
-            <h1 className="text-2xl md:text-3xl text-white noto-sans-arabic-extrabold mb-3">{t("deleteAccount.title")}</h1>
-            <p className="text-gray-300 noto-sans-arabic-medium leading-8">{t("deleteAccount.intro")}</p>
-          </div>
+      <Container width="text" className="flex flex-col gap-6 pt-6 lg:gap-8 lg:pt-8">
+        <PageHeader title={t("deleteAccount.title")} description={t("deleteAccount.intro")} />
 
-          <InfoCard icon={Trash2} title={t("deleteAccount.deleted.title")} items={t("deleteAccount.deleted.items", { returnObjects: true })} />
-          <InfoCard icon={EyeOff} title={t("deleteAccount.anonymized.title")} items={t("deleteAccount.anonymized.items", { returnObjects: true })} />
-          <InfoCard icon={AlertTriangle} title={t("deleteAccount.lost.title")} items={t("deleteAccount.lost.items", { returnObjects: true })} tone="danger" />
+        <div className="flex flex-col gap-4">
+          <InfoCard
+            icon={Trash2}
+            title={t("deleteAccount.deleted.title")}
+            items={t("deleteAccount.deleted.items", { returnObjects: true })}
+          />
+          <InfoCard
+            icon={EyeOff}
+            title={t("deleteAccount.anonymized.title")}
+            items={t("deleteAccount.anonymized.items", { returnObjects: true })}
+          />
+          <InfoCard
+            icon={TriangleAlert}
+            title={t("deleteAccount.lost.title")}
+            items={t("deleteAccount.lost.items", { returnObjects: true })}
+          />
+        </div>
 
-          <section className="rounded-xl border border-gray-700 bg-[#2C2C2C] p-5 md:p-6" aria-labelledby="delete-account-action">
-            {isAuthenticated && loadingMe ? (
-              <div className="flex items-center justify-center gap-3 py-8 text-gray-300 noto-sans-arabic-medium">
-                <Loader2 className="w-6 h-6 animate-spin" aria-hidden="true" />
-                {t("deleteAccount.confirm.loading")}
-              </div>
-            ) : !signedIn ? (
-              <div className="space-y-4">
-                <h2 id="delete-account-action" className="text-xl text-white noto-sans-arabic-bold">
-                  {t("deleteAccount.signedOut.title")}
-                </h2>
-                <p className="text-gray-300 noto-sans-arabic-medium leading-7">
-                  {isAuthenticated ? t("deleteAccount.confirm.sessionEnded") : t("deleteAccount.signedOut.text")}
-                </p>
-                <button
-                  type="button"
-                  onClick={goSignIn}
-                  className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#4A9EFF] px-6 py-3 text-white noto-sans-arabic-bold hover:bg-[#3A8EEF] transition-colors w-full sm:w-auto"
-                >
-                  <LogIn className="w-5 h-5" aria-hidden="true" />
-                  {t("deleteAccount.signedOut.signIn")}
-                </button>
-              </div>
-            ) : (
-              <form onSubmit={submit} className="space-y-5" noValidate>
-                <h2 id="delete-account-action" className="text-xl text-white noto-sans-arabic-bold">
-                  {t("deleteAccount.confirm.title")}
-                </h2>
-
-                <p className="text-gray-300 noto-sans-arabic-medium">
-                  {t("deleteAccount.confirm.account")}{" "}
-                  <span className="text-white noto-sans-arabic-bold">{me.displayName}</span>{" "}
-                  <bdi className="text-gray-400" dir="ltr">@{me.userName}</bdi>
-                </p>
-
-                <p className="flex items-start gap-2 rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-red-200 noto-sans-arabic-medium leading-7">
-                  <AlertTriangle className="w-5 h-5 mt-1 flex-shrink-0 text-red-400" aria-hidden="true" />
-                  <span>
-                    {balance > 0
-                      ? t("deleteAccount.confirm.balance", { points: balance.toLocaleString("ar-EG") })
-                      : t("deleteAccount.confirm.balanceUnknown")}
-                  </span>
-                </p>
-
-                {hasPassword ? (
-                  <div className="space-y-2">
-                    <label htmlFor="delete-account-password" className="block text-white noto-sans-arabic-bold">
-                      {t("deleteAccount.confirm.password")}
-                    </label>
-                    <input
-                      id="delete-account-password"
-                      type="password"
-                      autoComplete="current-password"
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      placeholder={t("deleteAccount.confirm.passwordPlaceholder")}
-                      className={inputClass}
-                    />
-                  </div>
-                ) : googleConfirmed ? (
-                  <p className="text-gray-300 noto-sans-arabic-medium leading-7">{t("deleteAccount.confirm.googleRecent")}</p>
-                ) : (
-                  <div className="space-y-4">
-                    <p className="text-gray-300 noto-sans-arabic-medium leading-7">{t("deleteAccount.confirm.googleNeeded")}</p>
-                    <div className="sm:max-w-sm">
-                      <GoogleAuthButton label={t("deleteAccount.confirm.googleButton")} returnTo={PATH} selectAccount />
-                    </div>
-                  </div>
-                )}
-
-                {canConfirm && (
-                  <div className="space-y-2">
-                    <label htmlFor="delete-account-word" className="block text-white noto-sans-arabic-bold">
-                      {t("deleteAccount.confirm.typeWord")}
-                    </label>
-                    <input
-                      id="delete-account-word"
-                      type="text"
-                      autoComplete="off"
-                      value={typed}
-                      onChange={(e) => setTyped(e.target.value)}
-                      placeholder={t("deleteAccount.confirm.word")}
-                      className={inputClass}
-                    />
-                  </div>
-                )}
-
-                {error && (
-                  <p role="alert" className="rounded-lg border border-red-500/40 bg-red-500/10 p-3 text-red-300 noto-sans-arabic-medium">
-                    {error}
-                  </p>
-                )}
-
-                {canConfirm && (
-                  <button
-                    type="submit"
-                    disabled={!canSubmit}
-                    className="inline-flex items-center justify-center gap-2 rounded-lg bg-red-600 px-6 py-3 text-white noto-sans-arabic-bold hover:bg-red-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed w-full sm:w-auto"
-                  >
-                    {deleting ? (
-                      <>
-                        <Loader2 className="w-5 h-5 animate-spin" aria-hidden="true" />
-                        {t("deleteAccount.confirm.deleting")}
-                      </>
-                    ) : (
-                      <>
-                        <Trash2 className="w-5 h-5" aria-hidden="true" />
-                        {t("deleteAccount.confirm.submit")}
-                      </>
-                    )}
-                  </button>
-                )}
-              </form>
-            )}
-          </section>
-
-          <p className="text-sm text-gray-400 noto-sans-arabic-medium leading-7">
+        <div className="flex w-full max-w-form flex-col gap-4">
+          <Card as="section" aria-labelledby={actionId}>
+            {action}
+          </Card>
+          <p className="text-body-sm text-on-surface-variant">
             <Trans
               i18nKey="deleteAccount.support"
               components={{
-                mail: <a href={`mailto:${SUPPORT_EMAIL}`} dir="ltr" className="text-[#4A9EFF] hover:underline" />,
+                mail: <a href={`mailto:${SUPPORT_EMAIL}`} dir="ltr" className="text-accent-text hover:underline" />,
               }}
             />
           </p>
         </div>
-      </div>
+      </Container>
+
+      <ConfirmDialog
+        open={confirmOpen}
+        onClose={() => setConfirmOpen(false)}
+        onConfirm={confirm}
+        destructive
+        loading={deleting}
+        title={t("account.delete.confirmTitle")}
+        message={t("account.delete.confirmMessage")}
+        confirmLabel={t("account.delete.confirmAction")}
+      />
     </>
   );
 };

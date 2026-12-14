@@ -1,8 +1,15 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import { CircleCheck } from "lucide-react";
+import PageMeta from "../../components/common/PageMeta";
+import AuthPanel from "../../components/auth/AuthPanel";
+import AuthStatus from "../../components/auth/AuthStatus";
 import useAuthStore from "../../store/authTokenStore";
-import { takeReturnPath } from "../../utils/return-path";
+import Button from "../../ui/Button";
+import Spinner from "../../ui/Spinner";
+import { rememberSignIn } from "../../utils/recent-sign-in";
+import { peekReturnPath, takeReturnPath } from "../../utils/return-path";
 
 // The API redirects here with the JWT in the URL fragment (#token=...), which browsers never
 // send to servers. The query form (?token=...) is still accepted while an older API is deployed.
@@ -14,19 +21,30 @@ const readTokenFromUrl = () => {
 
 // passwordReset=1: this Google sign-in took over an account whose email address was never verified (someone may have
 // registered it with this person's address), so the password on it was removed and its other sessions ended.
-const readPasswordResetFromUrl = () =>
-  new URLSearchParams(window.location.hash.slice(1)).get("passwordReset") === "1";
+const readPasswordResetFromUrl = () => new URLSearchParams(window.location.hash.slice(1)).get("passwordReset") === "1";
 
+const COUNTDOWN_SECONDS = 3;
+
+/**
+ * /auth/success (docs/design/page-inventory.md Phase 4): where Google's sign-in comes back. It stores the token from the
+ * hash (or the query), notes when this browser received it (utils/recent-sign-in), strips it from the address bar, and
+ * goes back to the page that sent the reader to sign in (utils/return-path) or home, after a 3-second countdown that
+ * says which («المتابعة الآن» goes at once). When the sign-in removed a password (passwordReset=1) it says so and waits
+ * for «متابعة». A centered state page, noindex.
+ */
 const AuthSuccess = () => {
   const { t } = useTranslation();
-  const { setToken } = useAuthStore();
-
+  const setToken = useAuthStore((state) => state.setToken);
   const navigate = useNavigate();
-  const [countdown, setCountdown] = useState(3);
+  const [countdown, setCountdown] = useState(COUNTDOWN_SECONDS);
   // Read before the effect strips the fragment from the address bar.
   const [passwordReset] = useState(readPasswordResetFromUrl);
-  // A page that sent the reader to sign in (/delete-account) gets them back; everyone else goes home.
-  const [returnTo] = useState(() => takeReturnPath() ?? "/");
+  // A page that sent the reader to sign in (/delete-account, /settings…) gets them back; everyone else goes home. Peeked
+  // while rendering (React may render twice), taken once the page is up: leaving it any other way (the header, «تعيين
+  // كلمة مرور جديدة») must not leave it behind for the next sign-in in this tab.
+  const [returnTo] = useState(() => peekReturnPath() ?? "/");
+
+  const leave = () => navigate(returnTo, { replace: true });
 
   useEffect(() => {
     const token = readTokenFromUrl();
@@ -34,18 +52,21 @@ const AuthSuccess = () => {
     // Only handle port redirect in development
     if (import.meta.env.DEV) {
       const currentPort = window.location.port;
-      const expectedPort = '5173';
-      
+      const expectedPort = "5173";
+
       if (currentPort !== expectedPort && token) {
         // Redirect to the correct dev port with the token
         const correctUrl = `${window.location.protocol}//${window.location.hostname}:${expectedPort}/auth/success#token=${encodeURIComponent(token)}${passwordReset ? "&passwordReset=1" : ""}`;
         window.location.replace(correctUrl);
-        return;
+        return undefined;
       }
     }
 
+    takeReturnPath();
+
     if (token) {
       setToken(token);
+      rememberSignIn(token);
     }
 
     // Strip the token from the address bar and history so it can't be copied, shared or leaked.
@@ -54,110 +75,62 @@ const AuthSuccess = () => {
     }
 
     // The notice about the removed password waits for the reader to continue.
-    if (passwordReset) return;
+    if (passwordReset) return undefined;
 
-    // Countdown timer
-    const timer = setInterval(() => {
-      setCountdown((prev) => {
-        if (prev <= 1) {
-          clearInterval(timer);
-          navigate(returnTo, { replace: true });
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-
+    const timer = setInterval(() => setCountdown((left) => Math.max(0, left - 1)), 1000);
     return () => clearInterval(timer);
-  }, []);
+  }, [passwordReset, setToken]);
+
+  useEffect(() => {
+    if (passwordReset || countdown > 0) return;
+    navigate(returnTo, { replace: true });
+  }, [countdown, passwordReset, navigate, returnTo]);
 
   return (
-    <div
-      className="min-h-screen flex items-center justify-center"
-      style={{ backgroundColor: "#2c2c2c" }}
-    >
-      <div className="max-w-md w-full mx-4">
-        <div
-          className="rounded-lg p-8 text-center shadow-2xl"
-          style={{ backgroundColor: "#3c3c3c" }}
-        >
-          {/* Success Icon */}
-          <div className="mx-auto w-16 h-16 mb-6 bg-blue-500 rounded-full flex items-center justify-center">
-            <svg
-              className="w-8 h-8 text-white"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M5 13l4 4L19 7"
-              />
-            </svg>
-          </div>
-
-          {/* Success Message */}
-          <h1 className="text-2xl font-bold text-white mb-4">
-            {t("auth.success.title")}
-          </h1>
-
-          {passwordReset ? (
-            <>
-              <div
-                role="alert"
-                className="mb-6 rounded-lg border border-amber-400/40 bg-amber-400/10 p-4 text-start"
-              >
-                <p className="text-amber-300 font-bold mb-2">
-                  {t("auth.success.passwordRemovedTitle")}
-                </p>
-                <p className="text-gray-200 text-sm leading-7">
-                  {t("auth.success.passwordRemovedMessage")}
-                </p>
-              </div>
-
-              <div className="flex flex-col items-center gap-4">
-                <button
-                  type="button"
-                  onClick={() => navigate(returnTo, { replace: true })}
-                  className="w-full rounded-lg bg-blue-500 py-3 font-semibold text-white transition-colors hover:bg-blue-600 cursor-pointer"
-                >
+    <>
+      <PageMeta title={t("account.success.metaTitle")} robots="noindex" />
+      <AuthPanel>
+        {passwordReset ? (
+          <AuthStatus
+            icon={CircleCheck}
+            title={t("auth.success.title")}
+            actions={
+              <>
+                <Button fullWidth onClick={leave}>
                   {t("auth.success.continue")}
-                </button>
-                <Link
-                  to="/forgot-password"
-                  replace
-                  className="text-blue-400 hover:text-blue-300 hover:underline"
-                >
+                </Button>
+                <Button variant="text" fullWidth href="/forgot-password" replace>
                   {t("auth.success.setNewPassword")}
-                </Link>
-              </div>
-            </>
-          ) : (
-            <>
-              <p className="text-gray-300 mb-6">{t("auth.success.message")}</p>
-
-              {/* Countdown */}
-              <div className="mb-6">
-                <div className="text-blue-400 font-semibold text-lg">
-                  {t("auth.success.redirecting")} {countdown}{" "}
-                  {countdown !== 1
-                    ? t("auth.success.seconds")
-                    : t("auth.success.second")}
-                  ...
-                </div>
-              </div>
-
-              {/* Loading Animation */}
-              <div className="flex justify-center">
-                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-500"></div>
-              </div>
-            </>
-          )}
-        </div>
-      </div>
-    </div>
+                </Button>
+              </>
+            }
+          >
+            <div role="alert" className="rounded-card bg-surface-container-high p-4 text-start">
+              <p className="text-title-sm text-on-surface">{t("auth.success.passwordRemovedTitle")}</p>
+              <p className="mt-1 text-body-md text-on-surface-variant">{t("auth.success.passwordRemovedMessage")}</p>
+            </div>
+          </AuthStatus>
+        ) : (
+          <AuthStatus
+            icon={CircleCheck}
+            title={t("auth.success.title")}
+            actions={
+              <Button variant="tonal" fullWidth onClick={leave}>
+                {t("account.success.continueNow")}
+              </Button>
+            }
+          >
+            <p>{t("account.success.message")}</p>
+            <p className="flex items-center justify-center gap-2 text-on-surface">
+              <Spinner size={16} />
+              <span>
+                {t(returnTo === "/" ? "account.success.toHome" : "account.success.toPage", { count: countdown })}
+              </span>
+            </p>
+          </AuthStatus>
+        )}
+      </AuthPanel>
+    </>
   );
 };
 

@@ -1,53 +1,32 @@
 import { useMutation } from "@tanstack/react-query";
 import { BASE_URL } from "../../constants/base-url";
-import { throwIfRateLimited } from "../../utils/rate-limit";
-import { readApiError } from "../../utils/api-error";
+import i18n from "../../i18n";
+import { apiErrorWithDetails } from "../../utils/api-error";
 
-const login = async (formData) => {
-  try {
-    const response = await fetch(`${BASE_URL}/api/identity/Login`, {
-      method: "POST",
-      body: JSON.stringify(formData),
-      headers: {
-        "Content-Type": "application/json",
-      },
-    });
+// POST /api/identity/Login { loginCardinality (an email or a user name), password } → { accessToken }. A refusal is
+// { code, message } with an Arabic message, which the error carries with its code: 403 InvalidCredentials, 403
+// AccountSuspended (until when, or for good), 429 TooManySignInAttempts (locked for a while after repeated wrong
+// passwords) or the rate limiter's 429.
+const login = async ({ loginCardinality, password }) => {
+  const response = await fetch(`${BASE_URL}/api/identity/Login`, {
+    method: "POST",
+    body: JSON.stringify({ loginCardinality, password }),
+    headers: { "Content-Type": "application/json" },
+  });
 
-    // 429 - account temporarily locked after failed sign-ins, or too many requests from this IP
-    throwIfRateLimited(response);
-
-    // Handle 403 - Invalid credentials (plain text), or an account a moderator suspended: JSON with code
-    // AccountSuspended and an Arabic message saying until when (or that it is permanent).
-    if (response.status === 403) {
-      const { code, message } = await readApiError(response);
-      throw new Error(code === "AccountSuspended" && message ? message : "البريد الإلكتروني أو كلمة المرور غير صحيحة");
-    }
-
-    // Try to parse JSON response
-    let data;
-    try {
-      data = await response.json();
-    } catch (jsonError) {
-      // If JSON parsing fails, throw a generic error
-      throw new Error("حدث خطأ في الاتصال بالخادم");
-    }
-
-    // Check if the HTTP request was successful
-    if (!response.ok) {
-      // If there's an error message in the response, use it
-      throw new Error(data.message || data.title || "Login failed");
-    }
-
-    // If we get here and have an accessToken, login was successful
-    if (!data.accessToken) {
-      throw new Error("No access token received");
-    }
-
-    return data.accessToken;
-  } catch (error) {
-    console.error("Login error:", error);
-    throw error;
+  if (!response.ok) {
+    const fallback =
+      response.status === 429
+        ? i18n.t("auth.errors.tooManyRequests")
+        : response.status === 403
+          ? "البريد الإلكتروني أو كلمة المرور غير صحيحة"
+          : i18n.t("account.login.failed");
+    throw await apiErrorWithDetails(response, fallback);
   }
+
+  const data = await response.json().catch(() => null);
+  if (!data?.accessToken) throw new Error(i18n.t("account.login.failed"));
+  return data.accessToken;
 };
 
 export const useLogin = () => {

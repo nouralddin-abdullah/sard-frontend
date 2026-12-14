@@ -38,12 +38,12 @@ const LAYOUT = {
 
 // The pages the phase is checked on (the lead's list): the layout each uses, whether it needs a member, and whether a
 // later phase has moved it onto the tokens (`migrated`: it follows the theme instead of staying dark; the home since 1A,
-// the novel page since 1B, /android and /privacy since 6A).
+// the novel page since 1B, /android and /privacy since 6A, the chapter reader since 1C, /login since 4).
 const PAGES = [
   { name: "home", path: "/", layout: "standard", migrated: true },
   { name: "novel", path: `/novel/${encodeURIComponent(NOVEL_SLUG)}`, layout: "standard", migrated: true },
-  { name: "chapter", path: `/novel/${encodeURIComponent(NOVEL_SLUG)}/chapter/${CHAPTER_ID}`, layout: "reader" },
-  { name: "login", path: "/login", layout: "auth" },
+  { name: "chapter", path: `/novel/${encodeURIComponent(NOVEL_SLUG)}/chapter/${CHAPTER_ID}`, layout: "reader", migrated: true },
+  { name: "login", path: "/login", layout: "auth", migrated: true },
   { name: "dashboard", path: "/dashboard/works", layout: "studio", member: true },
   { name: "android", path: "/android", layout: "standard", migrated: true },
   { name: "privacy", path: "/privacy", layout: "standard", migrated: true },

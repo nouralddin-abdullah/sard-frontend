@@ -348,3 +348,49 @@ export const chapterDescription = ({ novel, title, position, texts = [], locked 
   const said = locked ? "" : texts.filter((text) => countLetters(text) >= 3).join(" ");
   return clip(`${lead} على سرد. ${said || plainText(novel?.summary)}`, DESCRIPTION_MAX);
 };
+
+/**
+ * A chapter page's title tag, as the SEO worker writes it: «{chapter} - {novel} | سرد», the chapter's and the novel's
+ * own titles as stored. chapter, novel: the API's ({ title }).
+ */
+export const chapterPageTitle = ({ chapter, novel }) => `${chapter?.title ?? ""} - ${novel?.title ?? ""} | ${SITE_NAME}`;
+
+/**
+ * A BreadcrumbList for a page's trail, as the worker writes it: «سرد» (the home) first, then each { name, url }.
+ */
+export const breadcrumbListJsonLd = (items) => ({
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  itemListElement: [{ name: SITE_NAME, url: `${SITE_URL}/` }, ...items].map((item, i) => ({
+    "@type": "ListItem",
+    position: i + 1,
+    name: item.name,
+    item: item.url,
+  })),
+});
+
+/**
+ * A chapter page's `Chapter` (schema.org), as the worker writes it. url: the chapter's canonical address; novelUrl: the
+ * novel's; position: 1-based in the novel's list (null when it isn't listed); published, modified: ISO times or null.
+ * The author's profile link is the account's (novel.author.userName, encoded).
+ */
+export const chapterJsonLd = ({ chapter, novel, url, novelUrl, position, published, modified }) => {
+  const userName = novel?.author?.userName;
+  return {
+    "@context": "https://schema.org",
+    "@type": "Chapter",
+    name: chapter?.title,
+    url,
+    position: position ? position : undefined,
+    inLanguage: "ar",
+    author: {
+      "@type": "Person",
+      name: novel?.author?.displayName || "",
+      url: userName ? `${SITE_URL}/profile/${encodeURIComponent(userName)}` : undefined,
+    },
+    isPartOf: { "@type": "Book", name: novel?.title, url: novelUrl },
+    isAccessibleForFree: !chapter?.isLocked,
+    datePublished: published ?? undefined,
+    dateModified: modified ?? undefined,
+  };
+};

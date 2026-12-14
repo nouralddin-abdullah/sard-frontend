@@ -35,12 +35,18 @@ const preloadFonts = () => ({
 // esbuild that Vite ships, for old browsers (es2015): it runs before the app's polyfills.
 const EARLY_MARKER = "/*sard:early*/";
 const SHELL_ROOT = /\/src\/ui\/layout\/shell-chunk\.js$/;
-const READER_ROOT = /\/src\/pages\/novel\/chapter-reader\.jsx$/;
+const READER_ROOT = /\/src\/pages\/novel\/reader\/ReaderPage\.jsx$/;
 const EARLY_ENTRY = fileURLToPath(new URL("./src/early/entry.js", import.meta.url));
 const CHUNK_SOURCES = {
   __SARD_HOME_CHUNKS__: /\/src\/pages\/home\/page\.jsx$/,
   __SARD_SHELL_CHUNKS__: SHELL_ROOT,
+  __SARD_READER_CHUNKS__: READER_ROOT,
 };
+// The chapter reader's reading face, preloaded from the HTML on its route when it is hers (Phase 1C): Noto Naskh
+// Arabic at 400, the text's, in both subsets (the Latin one holds the full stop, the comma and the digits, so every
+// chapter needs it). Not the bold face (the title, bold words): measured on slow 4G, its 65 KB in the first seconds
+// cost the first paragraph more (+0.3 s LCP) than its later arrival costs the page (one short relayout, CLS 0.001).
+const READER_FONTS = /(?:^|\/)noto-naskh-arabic-(?:arabic|latin)-400-normal-[\w-]+\.woff2$/;
 
 /** For each lazy chunk in CHUNK_SOURCES, the files to preload: it and its imports, minus what the entry loads anyway. */
 const chunkLists = (bundle) => {
@@ -71,13 +77,43 @@ const chunkLists = (bundle) => {
   return lists;
 };
 
+/**
+ * The reader's style sheets (its chunk's and its imports', which hold the reading fonts' @font-face rules; without
+ * them the page waits a round trip for its CSS after its code) and its reading face's files, for the early script.
+ */
+const readerAssets = (bundle) => {
+  const assets = { __SARD_READER_STYLES__: [], __SARD_READER_FONTS__: [] };
+  if (!bundle) return assets;
+  const chunks = Object.values(bundle).filter((output) => output.type === "chunk");
+  const entryCss = new Set(chunks.filter((chunk) => chunk.isEntry).flatMap((chunk) => [...(chunk.viteMetadata?.importedCss ?? [])]));
+  const reader =
+    chunks.find((chunk) => READER_ROOT.test(chunk.facadeModuleId ?? "")) ??
+    chunks.find((chunk) => chunk.moduleIds.some((moduleId) => READER_ROOT.test(moduleId)));
+  if (!reader) throw new Error(`sard-early-script: no chunk for ${READER_ROOT}`);
+  const seen = new Set();
+  const styles = new Set();
+  const walk = (file) => {
+    if (seen.has(file)) return;
+    seen.add(file);
+    const chunk = bundle[file];
+    for (const css of chunk?.viteMetadata?.importedCss ?? []) if (!entryCss.has(css)) styles.add(css);
+    for (const dependency of chunk?.imports ?? []) walk(dependency);
+  };
+  walk(reader.fileName);
+  assets.__SARD_READER_STYLES__ = [...styles].map((file) => `/${file}`);
+  assets.__SARD_READER_FONTS__ = Object.keys(bundle)
+    .filter((file) => READER_FONTS.test(file))
+    .map((file) => `/${file}`);
+  return assets;
+};
+
 const earlyScript = () => ({
   name: "sard-early-script",
   transformIndexHtml: {
     order: "post",
     handler(html, ctx) {
       if (!html.includes(EARLY_MARKER)) return html;
-      const lists = chunkLists(ctx.bundle);
+      const lists = { ...chunkLists(ctx.bundle), ...readerAssets(ctx.bundle) };
       const result = buildSync({
         entryPoints: [EARLY_ENTRY],
         bundle: true,

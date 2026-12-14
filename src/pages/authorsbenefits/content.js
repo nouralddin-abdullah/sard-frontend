@@ -17,7 +17,7 @@ import {
 //   - the app: Sard for Android on Google Play (build 7, sard-app docs/decisions.md), offline downloads
 //     (sard-app data/services/offline), its writer studio and chapter editor (sard-app docs/design-system.md «Writer
 //     studio», «Chapter editor»: drafts kept on the phone, offline writing, scheduled publishing, the earnings page);
-//   - paragraph comments: Comments.ParagraphId (backend), components/novel/ChapterParagraph.jsx (web reader);
+//   - paragraph comments: Comments.ParagraphId (backend), pages/novel/reader/ReaderParagraph.jsx (web reader);
 //   - notifications: INotificationService (new chapter to readers who have the novel in their library; comments,
 //     reviews, gifts and subscriptions to the author);
 //   - the web studio: pages/work (create, cover, chapter editor with drafts, chapter order, early-access setup);

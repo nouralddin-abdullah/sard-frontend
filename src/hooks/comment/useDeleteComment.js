@@ -39,11 +39,13 @@ export const useDeleteComment = () => {
       // Cancel outgoing refetches
       await queryClient.cancelQueries({ queryKey: ["chapterComments"] });
       await queryClient.cancelQueries({ queryKey: ["postComments"] });
+      await queryClient.cancelQueries({ queryKey: ["paragraphComments"] });
       await queryClient.cancelQueries({ queryKey: ["commentReplies"] });
 
       // Snapshot previous values
       const previousChapterComments = queryClient.getQueriesData({ queryKey: ["chapterComments"] });
       const previousPostComments = queryClient.getQueriesData({ queryKey: ["postComments"] });
+      const previousParagraphComments = queryClient.getQueriesData({ queryKey: ["paragraphComments"] });
       const previousReplies = queryClient.getQueriesData({ queryKey: ["commentReplies"] });
 
       // Optimistically remove from chapter comments
@@ -72,6 +74,19 @@ export const useDeleteComment = () => {
         };
       });
 
+      // Optimistically remove from paragraph comments (the reader's paragraph threads)
+      queryClient.setQueriesData({ queryKey: ["paragraphComments"] }, (old) => {
+        if (!old) return old;
+        return {
+          ...old,
+          pages: old.pages.map((page) => ({
+            ...page,
+            items: page.items.filter((comment) => comment.id !== commentId),
+            totalItemsCount: Math.max(0, page.totalItemsCount - 1),
+          })),
+        };
+      });
+
       // Optimistically remove from replies
       queryClient.setQueriesData({ queryKey: ["commentReplies"] }, (old) => {
         if (!old) return old;
@@ -85,7 +100,7 @@ export const useDeleteComment = () => {
         };
       });
 
-      return { previousChapterComments, previousPostComments, previousReplies };
+      return { previousChapterComments, previousPostComments, previousParagraphComments, previousReplies };
     },
     onError: (err, commentId, context) => {
       // Rollback on error
@@ -93,6 +108,9 @@ export const useDeleteComment = () => {
         queryClient.setQueryData(queryKey, data);
       });
       context?.previousPostComments?.forEach(([queryKey, data]) => {
+        queryClient.setQueryData(queryKey, data);
+      });
+      context?.previousParagraphComments?.forEach(([queryKey, data]) => {
         queryClient.setQueryData(queryKey, data);
       });
       context?.previousReplies?.forEach(([queryKey, data]) => {
@@ -106,6 +124,9 @@ export const useDeleteComment = () => {
       });
       queryClient.invalidateQueries({
         queryKey: ["postComments"],
+      });
+      queryClient.invalidateQueries({
+        queryKey: ["paragraphComments"],
       });
       queryClient.invalidateQueries({
         queryKey: ["commentReplies"],

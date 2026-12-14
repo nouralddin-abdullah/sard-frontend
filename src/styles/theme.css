@@ -450,6 +450,70 @@
   .sard-sheet[data-centered][open] { opacity: 0; scale: 0.98; }
 }
 html:has(.sard-sheet[open]) { overflow: hidden; }
+/* Drawer (§11.9): the reader's chapter list (inline start, 360) and its comments (inline end, 420) from 1024, full
+   height, sliding in from their edge (:dir() picks the sign); a bottom sheet below 1024, between 768 and 1023 too. */
+@media (min-width: 48rem) and (max-width: 63.999rem) {
+  .sard-sheet[data-drawer] {
+    margin: auto 0 0;
+    width: 100%;
+    max-height: 90dvh;
+    border-radius: 24px 24px 0 0;
+    opacity: 1;
+    scale: none;
+    translate: 0 100%;
+    transition: translate 150ms cubic-bezier(0.33, 1, 0.68, 1), overlay 150ms allow-discrete, display 150ms allow-discrete;
+  }
+  .sard-sheet[data-drawer][open] {
+    translate: 0 0;
+    transition: translate 250ms cubic-bezier(0.33, 1, 0.68, 1), overlay 250ms allow-discrete, display 250ms allow-discrete;
+  }
+  @starting-style {
+    .sard-sheet[data-drawer][open] { translate: 0 100%; }
+  }
+}
+@media (min-width: 64rem) {
+  .sard-sheet[data-drawer] {
+    margin-block: 0;
+    height: 100dvh;
+    max-height: 100dvh;
+    width: min(var(--drawer-width, 360px), calc(100% - 48px));
+    max-width: none;
+    border-radius: 0;
+    opacity: 1;
+    scale: none;
+    transition: translate 150ms cubic-bezier(0.33, 1, 0.68, 1), overlay 150ms allow-discrete, display 150ms allow-discrete;
+  }
+  .sard-sheet[data-drawer="start"] {
+    --drawer-width: 360px;
+    margin-inline: 0 auto;
+    border-start-end-radius: 24px;
+    border-end-end-radius: 24px;
+  }
+  .sard-sheet[data-drawer="end"] {
+    --drawer-width: 420px;
+    margin-inline: auto 0;
+    border-start-start-radius: 24px;
+    border-end-start-radius: 24px;
+  }
+  .sard-sheet[data-drawer="start"]:dir(rtl),
+  .sard-sheet[data-drawer="end"]:dir(ltr) { translate: 100% 0; }
+  .sard-sheet[data-drawer="start"]:dir(ltr),
+  .sard-sheet[data-drawer="end"]:dir(rtl) { translate: -100% 0; }
+  .sard-sheet[data-drawer][open] {
+    translate: 0 0;
+    transition: translate 250ms cubic-bezier(0.33, 1, 0.68, 1), overlay 250ms allow-discrete, display 250ms allow-discrete;
+  }
+  @starting-style {
+    .sard-sheet[data-drawer="start"][open]:dir(rtl),
+    .sard-sheet[data-drawer="end"][open]:dir(ltr) { translate: 100% 0; }
+    .sard-sheet[data-drawer="start"][open]:dir(ltr),
+    .sard-sheet[data-drawer="end"][open]:dir(rtl) { translate: -100% 0; }
+  }
+}
+/* A clear scrim (the reader's settings, which change the page while she watches): the page stays in full view and
+   the sheet floats on the floating shadow instead (§8). */
+.sard-sheet[data-scrim="clear"]::backdrop { background-color: transparent; }
+.sard-sheet[data-scrim="clear"] { box-shadow: var(--floating-shadow); }
 
 /* 9. Toasts (sonner injects its CSS at runtime; these selectors outrank it) */
 :root [data-sonner-toaster][data-sonner-theme] {
