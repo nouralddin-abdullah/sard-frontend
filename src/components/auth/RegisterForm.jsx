@@ -5,6 +5,7 @@ import { useRegister } from "../../hooks/auth/useRegister";
 import useAuthStore from "../../store/authTokenStore";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
+import { takeReturnPath } from "../../utils/return-path";
 import Button from "../ui/button";
 
 // Validation helper component for character count
@@ -313,7 +314,8 @@ export default function RegisterForm() {
       const token = await register(formData);
 
       setToken(token);
-      navigate("/", { replace: true });
+      // A page that sent the guest here (the writer pages' «ابدأ الكتابة الآن») gets her back: utils/return-path.
+      navigate(takeReturnPath() ?? "/", { replace: true });
       toast.success(t("auth.register.accountCreatedMessage"));
     } catch (error) {
       console.error(error);

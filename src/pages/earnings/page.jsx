@@ -1,361 +1,197 @@
-import React from "react";
-import "@fontsource/markazi-text/400.css";
-import "@fontsource/markazi-text/500.css";
-import "@fontsource/markazi-text/600.css";
-import "@fontsource/markazi-text/700.css";
-import { Link } from "react-router-dom";
-import { Helmet } from "react-helmet-async";
-import vodafoneLogo from "../../assets/vodaphonecash.png";
-import instapayLogo from "../../assets/InstaPay_Logo.png";
-import paypalLogo from "../../assets/Paypal_2014_logo.webp";
-import earningsBackground from "../../assets/earnings-background.webp";
+import { HandCoins, Wallet } from "lucide-react";
+import PageMeta from "../../components/common/PageMeta";
 import { PAYOUT_RULES, WITHDRAWAL_REVIEW } from "../../constants/payout-rules";
+import Button from "../../ui/Button";
+import Card from "../../ui/Card";
+import Icon from "../../ui/Icon";
+import { formatNumber } from "../../ui/format";
+import { walletPath } from "../../ui/layout/nav";
+import CheckList from "../writers/CheckList";
+import ClosingCta from "../writers/ClosingCta";
+import FaqSection from "../writers/FaqSection";
+import FeatureCard from "../writers/FeatureCard";
+import StepList from "../writers/StepList";
+import WriterCta from "../writers/WriterCta";
+import WriterHero from "../writers/WriterHero";
+import WriterSection from "../writers/WriterSection";
+import { faqJsonLd } from "../writers/faq";
+import EarlyAccessMock from "../writers/mocks/EarlyAccessMock";
+import EarningsMock from "../writers/mocks/EarningsMock";
+import GiftRowsMock from "../writers/mocks/GiftRowsMock";
+import MockFrame from "../writers/mocks/MockFrame";
+import { useWriterCta } from "../writers/useWriterCta";
+import { CLOSING, FAQ, HERO, META, READER_POINTS, SOURCES, STEPS, WITHDRAW } from "./content";
+import { workedExample } from "./worked-example";
 
-const EarningsPage = () => {
+const PATH = "/earnings";
+// The rules the example applies (worked-example.js has their sources).
+const EXAMPLE_RULES = [
+  "يصلك سعر الاشتراك وقيمة الهدية كاملين بالنقاط.",
+  "بعد 30 يومًا من كسبها تصبح النقاط قابلة للسحب.",
+  "عند السحب تُحسب كل 10 نقاط بجنيه، ويُقتطع 10%.",
+];
+const MOCKS = [GiftRowsMock, EarlyAccessMock];
+
+const points = (value) => `${formatNumber(value)} نقطة`;
+// Arabic counts: 11 to 99 take the accusative singular («20 جنيهًا»), 3 to 10 and from 100 the genitive («200 جنيه»).
+const pounds = (value) => {
+  const tens = value % 100;
+  return `${formatNumber(value)} ${tens >= 11 && tens <= 99 ? "جنيهًا" : "جنيه"}`;
+};
+
+/** «مثال بالأرقام»: the example's figures, worked out from the rules (worked-example.js), as a statement. */
+const WorkedExample = () => {
+  const example = workedExample();
+  const rows = [
+    {
+      // No-break spaces keep «8 × 200» on one line.
+      label: `اشتراكات الوصول المبكر (${formatNumber(example.subscribers)}\u00A0×\u00A0${formatNumber(example.price)})`,
+      value: points(example.subscriptions),
+    },
+    { label: "هدايا من القرّاء", value: points(example.gifts) },
+    { label: "المجموع في محفظتك", value: points(example.total), strong: true },
+    { label: "قيمته عند السحب (كل 10 نقاط بجنيه)", value: pounds(example.pounds) },
+    { label: "الاقتطاع عند السحب (10%)", value: pounds(example.deduction) },
+    { label: "تستلم", value: pounds(example.net), strong: true },
+  ];
   return (
-    <div className="relative flex h-auto w-full flex-col bg-[#101018]" style={{ backgroundImage: `url(${earningsBackground})`, backgroundSize: 'cover', backgroundPosition: 'center', backgroundRepeat: 'no-repeat', backgroundAttachment: 'fixed' }}>
-      {/* Dark overlay for better text readability */}
-      <div className="fixed inset-0 bg-black/60 z-0"></div>
-      
-      <Helmet>
-        <title>نظام الأرباح للكتّاب - سرد</title>
-        <meta name="description" content="حوّل كلماتك إلى مصدر دخل. نظام مبتكر يمكّن الكتّاب من تحقيق الربح مباشرة من دعم قرائهم على سرد" />
-        <link rel="canonical" href="https://www.sardnovels.com/earnings" />
-      </Helmet>
+    <Card padded={false} className="p-4 lg:p-6">
+      <dl className="divide-y divide-outline-variant">
+        {rows.map((row) => (
+          <div key={row.label} className="flex items-baseline justify-between gap-4 py-3 first:pt-0 last:pb-0">
+            <dt className={row.strong ? "text-title-sm text-on-surface" : "text-body-md text-on-surface-variant"}>{row.label}</dt>
+            <dd className={row.strong ? "shrink-0 text-title-lg text-on-surface tabular-nums" : "shrink-0 text-title-sm text-on-surface tabular-nums"}>
+              {row.value}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </Card>
+  );
+};
 
-      {/* Hero Section */}
-      <div className="relative flex h-auto min-h-screen w-full flex-col items-center justify-center overflow-hidden">
-        <Link 
-          to="/"
-          className="absolute top-8 right-8 z-20"
-        >
-          <h1 className="text-white text-3xl font-bold noto-sans-arabic-extrabold hover:text-[#B76E4F] transition-colors">
-            سرد
-          </h1>
-        </Link>
-        <div className="absolute inset-0 z-0">
-          <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-[#B76E4F]/20 rounded-full blur-3xl animate-pulse"></div>
-          <div className="absolute bottom-1/4 right-1/4 w-96 h-96 bg-[#B76E4F]/20 rounded-full blur-3xl animate-pulse" style={{ animationDelay: "1s" }}></div>
-        </div>
-        
-        <div className="relative z-10 flex h-full grow flex-col px-4 sm:px-6 md:px-8 lg:px-10 max-w-7xl mx-auto w-full">
-          <div className="flex flex-1 justify-center py-20">
-            <div className="flex flex-col max-w-4xl flex-1 text-center items-center">
-              <div className="flex min-h-[480px] flex-col gap-6 items-center justify-center p-4">
-                <div className="flex flex-col gap-4 text-center">
-                  <h1 
-                    className="text-white text-5xl font-black leading-tight tracking-tight md:text-7xl noto-sans-arabic-extrabold"
-                    style={{ textShadow: "0 0 15px rgba(183, 110, 79, 0.5)" }}
-                  >
-                    حوّل كلماتك إلى مصدر دخل
-                  </h1>
-                  <h2 className="text-gray-300 text-lg font-normal leading-normal md:text-xl max-w-2xl mx-auto" style={{ fontFamily: "'Markazi Text', serif", fontWeight: 400 }}>
-                    نظام مبتكر يمكّن الكتّاب من تحقيق الربح مباشرة من دعم قرائهم على سرد.
-                  </h2>
-                </div>
-                <button
-                  onClick={() => window.scrollTo({ top: window.innerHeight, behavior: 'smooth' })}
-                  className="flex min-w-[84px] max-w-[480px] cursor-pointer items-center justify-center overflow-hidden rounded-full h-12 px-8 bg-[#B76E4F] text-white text-base font-bold leading-normal tracking-wide transition-all hover:scale-105 noto-sans-arabic-bold"
-                  style={{ boxShadow: "0 0 15px 0px rgba(183, 110, 79, 0.5)" }}
-                  onMouseEnter={(e) => e.currentTarget.style.boxShadow = "0 0 25px 5px rgba(183, 110, 79, 0.5)"}
-                  onMouseLeave={(e) => e.currentTarget.style.boxShadow = "0 0 15px 0px rgba(183, 110, 79, 0.5)"}
+/**
+ * «نظام الأرباح» (docs/design/page-inventory.md Phase 6B): how a writer earns on Sard, exactly as the product works.
+ * The promise (the page's h1 since before the redesign) and «ابدأ الكتابة الآن»; the two sources (gifts, early access);
+ * where readers' points come from; the path from a reader's support to the writer's wallet; a worked example computed
+ * from the rules; the withdrawal terms the terms of use leave to this page (/terms 5.5); questions; the call again.
+ */
+const EarningsPage = () => {
+  const cta = useWriterCta();
+  return (
+    <>
+      <PageMeta title={META.title} description={META.description} path={PATH} jsonLd={faqJsonLd(FAQ)} />
+      <div className="flex flex-col gap-14 lg:gap-20">
+        <WriterHero
+          id="earnings-title"
+          icon={HandCoins}
+          label={HERO.label}
+          title={HERO.title}
+          lead={HERO.lead}
+          cta={<WriterCta secondary={{ href: "#withdraw", label: "شروط السحب" }} />}
+          illustration={<EarningsMock />}
+        />
+
+        <WriterSection id="sources" title="مصدران للأرباح" lead="كلاهما من قرّائك، وكلاهما يصلك كاملًا بالنقاط.">
+          <ul className="grid gap-4 lg:grid-cols-2">
+            {SOURCES.map((source, index) => {
+              const Mock = MOCKS[index];
+              return (
+                <Card as="li" key={source.title} padded={false} className="flex flex-col gap-5 p-4 lg:p-6">
+                  <div className="flex items-center gap-3">
+                    <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-surface-container-high">
+                      <Icon icon={source.icon} size={24} className="text-on-surface" />
+                    </span>
+                    <h3 className="text-title-lg text-on-surface">{source.title}</h3>
+                  </div>
+                  <p className="text-body-lg text-on-surface-variant">{source.text}</p>
+                  <CheckList items={source.facts} />
+                  <MockFrame caption={source.caption} className="mt-auto">
+                    <Mock />
+                  </MockFrame>
+                </Card>
+              );
+            })}
+          </ul>
+        </WriterSection>
+
+        <WriterSection id="reader-points" title={READER_POINTS.title} lead={READER_POINTS.lead}>
+          <ul className="grid gap-3 sm:grid-cols-2 lg:gap-4">
+            {READER_POINTS.ways.map((way) => (
+              <FeatureCard key={way.title} icon={way.icon} title={way.title} text={way.text} row />
+            ))}
+          </ul>
+        </WriterSection>
+
+        <WriterSection id="path" title="من دعم القارئ إلى محفظتك">
+          <StepList steps={STEPS} />
+        </WriterSection>
+
+        <WriterSection id="example" title="مثال بالأرقام">
+          <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,36rem)] lg:items-start lg:gap-16">
+            <div className="flex flex-col gap-4">
+              <p className="text-body-lg text-on-surface-variant">
+                روايتك فيها 30 فصلًا، وفعّلت الوصول المبكر بسعر 200 نقطة للاشتراك. هكذا تُحسب أرباح شهر:
+              </p>
+              <CheckList items={EXAMPLE_RULES} />
+              <p className="text-body-sm text-on-surface-variant">مثال توضيحي يطبّق قواعد البرنامج، وليس وعدًا بأرباح.</p>
+            </div>
+            <WorkedExample />
+          </div>
+        </WriterSection>
+
+        <WriterSection id="withdraw" title={WITHDRAW.title} lead={WITHDRAW.lead}>
+          <div className="flex flex-col gap-4">
+            <dl className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-5 lg:gap-4">
+              {WITHDRAW.facts.map((fact) => (
+                <div
+                  key={fact.label}
+                  className="flex flex-col gap-1 rounded-card bg-surface-container p-4 last:col-span-2 md:last:col-span-1"
                 >
-                  <span className="truncate">اكتشف المزيد</span>
-                </button>
-              </div>
-              <button aria-label="انتقل للأسفل" 
-                onClick={() => window.scrollTo({ top: window.innerHeight, behavior: 'smooth' })}
-                className="absolute bottom-10 animate-bounce text-white cursor-pointer bg-transparent border-none"
-              >
-                <svg className="w-10 h-10" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                </svg>
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* How It Works Section */}
-      <div className="w-full max-w-4xl mx-auto px-4 sm:px-6 md:px-8 lg:px-10 relative z-10 py-8">
-        <div className="py-20 px-8 bg-[#F5F5DC]/95 backdrop-blur-md rounded-3xl border border-white/30 shadow-2xl">
-          <h2 className="text-[#1a1a1a] text-4xl font-bold leading-tight tracking-tight px-4 pb-12 pt-5 text-center noto-sans-arabic-extrabold">
-            مسار تحقيق الأرباح
-          </h2>
-          
-          <div className="grid grid-cols-[auto_1fr] gap-x-4 px-4 relative">
-            {/* Glowing vertical line */}
-            <div 
-              className="absolute w-0.5 bg-gradient-to-b from-[#B76E4F]/30 via-[#B76E4F] to-[#B76E4F]/30"
-              style={{
-                top: "28px",
-                bottom: "28px",
-                left: "calc(20px - 1px)",
-                right: "auto"
-              }}
-            ></div>
-
-            {/* Step 1 */}
-            <div className="flex flex-col items-center gap-1 pt-3 z-10">
-              <div className="bg-[#FFF8F0] p-2 rounded-full border border-[#B76E4F]/50" style={{ boxShadow: "0 0 15px 0px rgba(183, 110, 79, 0.5)" }}>
-                <svg className="w-6 h-6 text-[#B76E4F]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                </svg>
-              </div>
-              <div className="w-0 h-2 grow"></div>
-            </div>
-            <div className="flex flex-1 flex-col py-3">
-              <p className="text-[#1a1a1a] text-lg font-medium leading-normal noto-sans-arabic-bold">أنشئ وانشر</p>
-              <p className="text-[#4a4a4a] text-base font-normal leading-normal" style={{ fontFamily: "'Markazi Text', serif", fontWeight: 400 }}>
-                يقوم الكاتب بنشر أعماله الإبداعية على المنصة.
-              </p>
-            </div>
-
-            {/* Step 2 */}
-            <div className="flex flex-col items-center gap-1 z-10">
-              <div className="w-0 h-2"></div>
-              <div className="bg-[#FFF8F0] p-2 rounded-full border border-[#B76E4F]/50" style={{ boxShadow: "0 0 15px 0px rgba(183, 110, 79, 0.5)" }}>
-                <svg className="w-6 h-6 text-[#B76E4F]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
-                </svg>
-              </div>
-              <div className="w-0 h-2 grow"></div>
-            </div>
-            <div className="flex flex-1 flex-col py-3">
-              <p className="text-[#1a1a1a] text-lg font-medium leading-normal noto-sans-arabic-bold">دعم القراء</p>
-              <p className="text-[#4a4a4a] text-base font-normal leading-normal" style={{ fontFamily: "'Markazi Text', serif", fontWeight: 400 }}>
-                يقوم القراء بشحن حساباتهم بالنقاط لدعم كتّابهم المفضلين.
-              </p>
-            </div>
-
-            {/* Step 3 */}
-            <div className="flex flex-col items-center gap-1 z-10">
-              <div className="w-0 h-2"></div>
-              <div className="bg-[#FFF8F0] p-2 rounded-full border border-[#B76E4F]/50" style={{ boxShadow: "0 0 15px 0px rgba(183, 110, 79, 0.5)" }}>
-                <svg className="w-6 h-6 text-[#B76E4F]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v13m0-13V6a2 2 0 112 2h-2zm0 0V5.5A2.5 2.5 0 109.5 8H12zm-7 4h14M5 12a2 2 0 110-4h14a2 2 0 110 4M5 12v7a2 2 0 002 2h10a2 2 0 002-2v-7" />
-                </svg>
-              </div>
-              <div className="w-0 h-2 grow"></div>
-            </div>
-            <div className="flex flex-1 flex-col py-3">
-              <p className="text-[#1a1a1a] text-lg font-medium leading-normal noto-sans-arabic-bold">إهداء النقاط</p>
-              <p className="text-[#4a4a4a] text-base font-normal leading-normal" style={{ fontFamily: "'Markazi Text', serif", fontWeight: 400 }}>
-                يرسل القراء هدايا افتراضية (تعتمد على النقاط) للكتّاب الذين يعجبون بهم.
-              </p>
-            </div>
-
-            {/* Step 4 */}
-            <div className="flex flex-col items-center gap-1 z-10">
-              <div className="w-0 h-2"></div>
-              <div className="bg-[#FFF8F0] p-2 rounded-full border border-[#B76E4F]/50" style={{ boxShadow: "0 0 15px 0px rgba(183, 110, 79, 0.5)" }}>
-                <svg className="w-6 h-6 text-[#B76E4F]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z" />
-                </svg>
-              </div>
-              <div className="w-0 h-2 grow"></div>
-            </div>
-            <div className="flex flex-1 flex-col py-3">
-              <p className="text-[#1a1a1a] text-lg font-medium leading-normal noto-sans-arabic-bold">تحقيق الأرباح</p>
-              <p className="text-[#4a4a4a] text-base font-normal leading-normal" style={{ fontFamily: "'Markazi Text', serif", fontWeight: 400 }}>
-                تصل قيمة الهدية كاملة إلى رصيد الكاتب بالنقاط، وتصبح قابلة للسحب بعد 30 يومًا من استلامها.
-              </p>
-            </div>
-
-            {/* Step 5 */}
-            <div className="flex flex-col items-center gap-1 pb-3 z-10">
-              <div className="w-0 h-2"></div>
-              <div className="bg-[#FFF8F0] p-2 rounded-full border border-[#B76E4F]/50" style={{ boxShadow: "0 0 15px 0px rgba(183, 110, 79, 0.5)" }}>
-                <svg className="w-6 h-6 text-[#B76E4F]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
-              </div>
-            </div>
-            <div className="flex flex-1 flex-col py-3">
-              <p className="text-[#1a1a1a] text-lg font-medium leading-normal noto-sans-arabic-bold">سحب الأرباح</p>
-              <p className="text-[#4a4a4a] text-base font-normal leading-normal" style={{ fontFamily: "'Markazi Text', serif", fontWeight: 400 }}>
-                يمكن للكتّاب سحب أرباحهم بسهولة وأمان ابتداءً من 1000 نقطة، ويستلمون 90% من قيمة النقاط المسحوبة.
-              </p>
-            </div>
-          </div>
-        </div>
-
-        {/* Benefits Showcase Section */}
-        <div className="py-20 px-8 bg-[#F5F5DC]/95 backdrop-blur-md rounded-3xl border border-white/30 shadow-2xl mt-8">
-          <div className="flex flex-col gap-10 px-4">
-            <div className="text-center">
-              <h2 className="text-[#1a1a1a] text-4xl font-bold leading-tight tracking-tight px-4 pb-3 pt-5 noto-sans-arabic-extrabold">
-                لماذا تكتب على سرد؟
-              </h2>
-              <p className="text-[#4a4a4a] text-lg font-normal leading-normal max-w-3xl mx-auto" style={{ fontFamily: "'Markazi Text', serif", fontWeight: 400 }}>
-                انضم إلى مجتمع يدعم الإبداع ويقدره. نوفر لك الأدوات اللازمة لتحويل شغفك بالكتابة إلى مصدر دخل حقيقي.
-              </p>
-            </div>
-            
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 p-0">
-              {/* Benefit 1 */}
-              <div className="flex flex-1 flex-col gap-4 rounded-lg border border-[#B76E4F]/20 bg-[#FFF8F0]/95 p-6 backdrop-blur-sm transition-all hover:border-[#B76E4F]/50 hover:-translate-y-1" 
-                style={{ transition: "all 0.3s ease" }}
-                onMouseEnter={(e) => e.currentTarget.style.boxShadow = "0 0 15px 0px rgba(183, 110, 79, 0.3)"}
-                onMouseLeave={(e) => e.currentTarget.style.boxShadow = "none"}
-              >
-                <div className="p-2 bg-[#B76E4F]/20 rounded-full w-fit">
-                  <svg className="w-8 h-8 text-[#B76E4F]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
-                  </svg>
+                  <dt className="text-body-sm text-on-surface-variant">{fact.label}</dt>
+                  <dd className="text-title-md text-on-surface">{fact.value}</dd>
                 </div>
-                <div className="flex flex-col gap-1">
-                  <h3 className="text-[#1a1a1a] text-lg font-bold leading-tight noto-sans-arabic-bold">أعلى نسبة ربح</h3>
-                  <p className="text-[#4a4a4a] text-sm font-normal leading-normal" style={{ fontFamily: "'Markazi Text', serif", fontWeight: 400 }}>
-                    يصلك دعم القراء كاملًا بالنقاط، وتستلم 90% من قيمتها عند السحب، وهي من أعلى النسب في المجال.
-                  </p>
-                </div>
-              </div>
-
-              {/* Benefit 2 */}
-              <div className="flex flex-1 flex-col gap-4 rounded-lg border border-[#B76E4F]/20 bg-[#FFF8F0]/95 p-6 backdrop-blur-sm transition-all hover:border-[#B76E4F]/50 hover:-translate-y-1"
-                style={{ transition: "all 0.3s ease" }}
-                onMouseEnter={(e) => e.currentTarget.style.boxShadow = "0 0 15px 0px rgba(183, 110, 79, 0.3)"}
-                onMouseLeave={(e) => e.currentTarget.style.boxShadow = "none"}
-              >
-                <div className="p-2 bg-[#B76E4F]/20 rounded-full w-fit">
-                  <svg className="w-8 h-8 text-[#B76E4F]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
-                  </svg>
-                </div>
-                <div className="flex flex-col gap-1">
-                  <h3 className="text-[#1a1a1a] text-lg font-bold leading-tight noto-sans-arabic-bold">دعم مباشر من مجتمعك</h3>
-                  <p className="text-[#4a4a4a] text-sm font-normal leading-normal" style={{ fontFamily: "'Markazi Text', serif", fontWeight: 400 }}>
-                    تواصل مع قرائك واحصل على دعمهم المباشر لتقدير أعمالك.
-                  </p>
-                </div>
-              </div>
-
-              {/* Benefit 3 */}
-              <div className="flex flex-1 flex-col gap-4 rounded-lg border border-[#B76E4F]/20 bg-[#FFF8F0]/95 p-6 backdrop-blur-sm transition-all hover:border-[#B76E4F]/50 hover:-translate-y-1"
-                style={{ transition: "all 0.3s ease" }}
-                onMouseEnter={(e) => e.currentTarget.style.boxShadow = "0 0 15px 0px rgba(183, 110, 79, 0.3)"}
-                onMouseLeave={(e) => e.currentTarget.style.boxShadow = "none"}
-              >
-                <div className="p-2 bg-[#B76E4F]/20 rounded-full w-fit">
-                  <svg className="w-8 h-8 text-[#B76E4F]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z" />
-                  </svg>
-                </div>
-                <div className="flex flex-col gap-1">
-                  <h3 className="text-[#1a1a1a] text-lg font-bold leading-tight noto-sans-arabic-bold">نظام نقاط مرن</h3>
-                  <p className="text-[#4a4a4a] text-sm font-normal leading-normal" style={{ fontFamily: "'Markazi Text', serif", fontWeight: 400 }}>
-                    نقاط القراء لا تنتهي صلاحيتها أبداً، مما يشجع على الدعم المستمر.
-                  </p>
-                </div>
-              </div>
-
-              {/* Benefit 4 */}
-              <div className="flex flex-1 flex-col gap-4 rounded-lg border border-[#B76E4F]/20 bg-[#FFF8F0]/95 p-6 backdrop-blur-sm transition-all hover:border-[#B76E4F]/50 hover:-translate-y-1"
-                style={{ transition: "all 0.3s ease" }}
-                onMouseEnter={(e) => e.currentTarget.style.boxShadow = "0 0 15px 0px rgba(183, 110, 79, 0.3)"}
-                onMouseLeave={(e) => e.currentTarget.style.boxShadow = "none"}
-              >
-                <div className="p-2 bg-[#B76E4F]/20 rounded-full w-fit">
-                  <svg className="w-8 h-8 text-[#B76E4F]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-                  </svg>
-                </div>
-                <div className="flex flex-col gap-1">
-                  <h3 className="text-[#1a1a1a] text-lg font-bold leading-tight noto-sans-arabic-bold">عمليات دفع آمنة وسلسة</h3>
-                  <p className="text-[#4a4a4a] text-sm font-normal leading-normal" style={{ fontFamily: "'Markazi Text', serif", fontWeight: 400 }}>
-                    عمليات سحب آمنة وسريعة عبر وسائل دفع متعددة وموثوقة.
-                  </p>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Payment Methods Section */}
-        <div className="py-20 px-8 bg-[#F5F5DC]/95 backdrop-blur-md rounded-3xl border border-white/30 shadow-2xl mt-8 mb-8">
-          <div className="text-center mb-12">
-            <h2 className="text-[#1a1a1a] text-4xl font-bold leading-tight tracking-tight px-4 pb-3 pt-5 noto-sans-arabic-extrabold">
-              عمليات دفع وسحب مرنة
-            </h2>
-            <p className="text-[#4a4a4a] text-lg font-normal leading-normal max-w-3xl mx-auto" style={{ fontFamily: "'Markazi Text', serif", fontWeight: 400 }}>
-              نحن ندعم أشهر طرق الدفع لضمان تجربة سلسة لك وللقراء.
-            </p>
-          </div>
-          
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-start">
-            {/* Recharge Info */}
-            <div className="bg-[#FFF8F0]/95 border border-[#B76E4F]/20 p-8 rounded-lg text-center flex flex-col items-center shadow-lg">
-              <h3 className="text-[#B76E4F] text-2xl font-bold mb-2 noto-sans-arabic-bold">شحن النقاط</h3>
-              <p className="text-[#4a4a4a] mb-6" style={{ fontFamily: "'Markazi Text', serif", fontWeight: 400 }}>الحد الأدنى للشحن</p>
-              <p className="text-[#1a1a1a] text-5xl font-bold mb-8 noto-sans-arabic-extrabold">
-                500 <span className="text-xl text-[#4a4a4a]" style={{ fontFamily: "'Markazi Text', serif", fontWeight: 400 }}>نقطة</span>
-              </p>
-              <p className="text-[#4a4a4a] text-sm mb-4" style={{ fontFamily: "'Markazi Text', serif", fontWeight: 400 }}>وسائل الشحن المتاحة:</p>
-              <div className="flex justify-center items-center gap-6">
-                <img 
-                  className="h-8 grayscale opacity-70 hover:grayscale-0 hover:opacity-100 transition-all" 
-                  src={instapayLogo} 
-                  alt="شعار إنستاباي" 
-                />
-                <img 
-                  className="h-8 grayscale opacity-70 hover:grayscale-0 hover:opacity-100 transition-all" 
-                  src={vodafoneLogo} 
-                  alt="شعار فودافون كاش" 
-                />
-                <img 
-                  className="h-8 grayscale opacity-70 hover:grayscale-0 hover:opacity-100 transition-all" 
-                  src={paypalLogo} 
-                  alt="شعار باي بال" 
-                />
-              </div>
-            </div>
-
-            {/* Withdrawal Info */}
-            <div className="bg-[#FFF8F0]/95 border border-[#B76E4F]/20 p-8 rounded-lg text-center flex flex-col items-center shadow-lg">
-              <h3 className="text-[#B76E4F] text-2xl font-bold mb-2 noto-sans-arabic-bold">سحب الأرباح</h3>
-              <p className="text-[#4a4a4a] mb-6" style={{ fontFamily: "'Markazi Text', serif", fontWeight: 400 }}>الحد الأدنى للسحب</p>
-              <p className="text-[#1a1a1a] text-5xl font-bold mb-8 noto-sans-arabic-extrabold">
-                1000 <span className="text-xl text-[#4a4a4a]" style={{ fontFamily: "'Markazi Text', serif", fontWeight: 400 }}>نقطة</span>
-              </p>
-              <p className="text-[#4a4a4a] text-sm mb-4" style={{ fontFamily: "'Markazi Text', serif", fontWeight: 400 }}>وسائل السحب المتاحة:</p>
-              <div className="flex justify-center items-center gap-6">
-                <img 
-                  className="h-8 grayscale opacity-70 hover:grayscale-0 hover:opacity-100 transition-all" 
-                  src={instapayLogo} 
-                  alt="شعار إنستاباي" 
-                />
-                <img 
-                  className="h-8 grayscale opacity-70 hover:grayscale-0 hover:opacity-100 transition-all" 
-                  src={vodafoneLogo} 
-                  alt="شعار فودافون كاش" 
-                />
-                <img 
-                  className="h-8 grayscale opacity-70 hover:grayscale-0 hover:opacity-100 transition-all" 
-                  src={paypalLogo} 
-                  alt="شعار باي بال" 
-                />
-              </div>
-            </div>
-          </div>
-
-          {/* Withdrawal rules, as the API enforces them (src/constants/payout-rules.js) */}
-          <div className="bg-[#FFF8F0]/95 border border-[#B76E4F]/20 p-8 rounded-lg shadow-lg mt-8">
-            <h3 className="text-[#B76E4F] text-2xl font-bold mb-6 text-center noto-sans-arabic-bold">شروط سحب الأرباح</h3>
-            <ul className="flex flex-col gap-3">
-              {[...PAYOUT_RULES, WITHDRAWAL_REVIEW].map((rule) => (
-                <li key={rule} className="flex items-start gap-3">
-                  <span aria-hidden="true" className="mt-2.5 h-2 w-2 flex-shrink-0 rounded-full bg-[#B76E4F]"></span>
-                  <p className="text-[#4a4a4a] text-lg leading-relaxed" style={{ fontFamily: "'Markazi Text', serif", fontWeight: 400 }}>
-                    {rule}
-                  </p>
-                </li>
               ))}
-            </ul>
+            </dl>
+            <Card padded={false} className="flex flex-col gap-5 p-4 lg:p-6">
+              <div className="flex flex-col gap-3">
+                <h3 className="text-title-md text-on-surface">طرق الاستلام</h3>
+                <ul className="flex flex-wrap gap-2">
+                  {WITHDRAW.methods.map((method) => (
+                    <li key={method}>
+                      <span className="inline-flex h-8 items-center rounded-full bg-surface-container-high px-3 text-label-lg text-on-surface">
+                        {method}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              <div className="flex flex-col gap-3">
+                <h3 className="text-title-md text-on-surface">القواعد كاملة</h3>
+                <CheckList items={[...PAYOUT_RULES, WITHDRAWAL_REVIEW]} />
+              </div>
+              <div className="flex flex-col items-start gap-3 border-t border-outline-variant pt-5">
+                <p className="text-body-md text-on-surface">{WITHDRAW.where}</p>
+                {cta.userName && (
+                  <Button href={walletPath(cta.userName)} variant="outlined" size="compact" icon={Wallet}>
+                    افتح محفظتك
+                  </Button>
+                )}
+              </div>
+            </Card>
           </div>
-        </div>
+        </WriterSection>
+
+        <FaqSection id="faq" title="أسئلة عن الأرباح" items={FAQ} />
+
+        <ClosingCta
+          id="earnings-closing"
+          title={CLOSING.title}
+          text={CLOSING.text}
+          secondary={{ href: "/authorsbenefits", label: "مميزات الكتّاب" }}
+        />
       </div>
-    </div>
+    </>
   );
 };
 

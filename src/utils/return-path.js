@@ -3,8 +3,9 @@
 // 15 minutes; only the paths listed here are ever followed.
 const KEY = "sard-return-path";
 const MAX_AGE_MS = 15 * 60 * 1000;
-// The member pages a guest is asked to sign in for (the shell's sign-in state, src/ui/layout/GuestEmptyState.jsx).
-const ALLOWED = new Set(["/delete-account", "/notifications", "/settings", "/library"]);
+// The member pages a guest is asked to sign in for (the shell's sign-in state, src/ui/layout/GuestEmptyState.jsx), and
+// the writer studio, where the writer pages' «ابدأ الكتابة الآن» takes a guest after she signs up (pages/writers).
+const ALLOWED = new Set(["/delete-account", "/notifications", "/settings", "/library", "/dashboard/works"]);
 
 export const rememberReturnPath = (path) => {
   if (!ALLOWED.has(path)) return;

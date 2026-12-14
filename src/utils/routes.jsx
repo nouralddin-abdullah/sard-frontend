@@ -123,8 +123,7 @@ const routes = [
   },
   {
     url: "/authorsbenefits",
-    layout: "bare",
-    legacy: true,
+    layout: "standard",
     component: <MetsardPage />,
   },
   {
@@ -302,8 +301,7 @@ const routes = [
   },
   {
     url: "/earnings",
-    layout: "bare",
-    legacy: true,
+    layout: "standard",
     component: <EarningsPage />,
   },
   {

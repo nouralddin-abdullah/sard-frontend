@@ -282,9 +282,9 @@ for (const width of [320, 390, 1440]) {
       await expect.poll(async () => (await readerBar.boundingBox()).y).toBe(0);
       expect((await banner(page).boundingBox()).y).toBeLessThan(-bannerHeight);
 
-      // The author pages' bar.
+      // The writer pages' bar: the site header since Phase 6B (the standard layout), sticky like the rest.
       await page.goto("/authorsbenefits");
-      const authorsBar = page.locator("div.sticky.top-0").first();
+      const authorsBar = page.locator("[data-site-header]");
       await expect(authorsBar).toBeVisible();
       expect((await authorsBar.boundingBox()).y).toBe(bannerHeight);
       await page.evaluate(() => window.scrollTo(0, 600));

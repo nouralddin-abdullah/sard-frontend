@@ -237,8 +237,8 @@ const ROUTES = [
   [`/dashboard/works/${WORK}/edit`, "studio", true],
   [`/dashboard/works/${WORK}/chapters/new`, "studio", true],
   [`/novel/${NOVEL_ID}/wikipedia/${WIKI_ENTRY_ID}/edit`, "studio", true],
-  ["/authorsbenefits", "bare"],
-  ["/earnings", "bare"],
+  ["/authorsbenefits", "standard"],
+  ["/earnings", "standard"],
   ["/metwekpeida", "bare"],
 ];
 

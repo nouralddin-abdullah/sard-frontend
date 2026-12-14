@@ -31,6 +31,12 @@ const MIGRATED = [
   "src/components/common/AuthRequiredModal.jsx",
   "src/components/novel/AddNovelToReadingListModal.jsx",
   "src/components/profile/CreateReadingListModal.jsx",
+  // Phase 1A-b: index.html's early script (no markup, but held to the same rules if it ever has any).
+  "src/early/**",
+  // Phase 6B (writer pages): «مميزات الكتّاب», «نظام الأرباح» and the pieces they share.
+  "src/pages/authorsbenefits/**",
+  "src/pages/earnings/**",
+  "src/pages/writers/**",
 ];
 
 /** Where italic is part of the content (the chapter reader and editor, §6). None migrated yet. */
