@@ -703,7 +703,7 @@ for (const variant of [{ name: "390", width: 390, height: 844 }, { name: "1440",
 
     test("without the chapter list the end card says so and retries; it never says this is the last chapter", async ({ page, baseURL }) => {
       const state = readerState({ listDelayMs: 2500 });
-      const { guard } = await openReader(page, baseURL, BOOK, LONG, { state });
+      await openReader(page, baseURL, BOOK, LONG, { state });
       // While the list comes: a line where the next button goes, and nothing about the last chapter.
       await expect(endCard(page).locator('[aria-busy="true"]')).toBeAttached();
       await expect(page.getByText("وصلت إلى آخر فصل منشور")).toHaveCount(0);
@@ -712,8 +712,7 @@ for (const variant of [{ name: "390", width: 390, height: 844 }, { name: "1440",
       // The list fails (500, then the one retry): the end card says it and offers a retry that asks again.
       state.listDelayMs = 0;
       state.listFails = true;
-      await page.evaluate(() => window.__sardQueryClientForTests?.clear?.());
-      await openReader(page, baseURL, BOOK, LONG, { state });
+      const { guard } = await openReader(page, baseURL, BOOK, LONG, { state });
       const card = endCard(page);
       await expect(card.getByText("تعذّر تحميل قائمة الفصول، فلا نعرف الفصل التالي بعد.")).toBeVisible({ timeout: 10000 });
       await expect(page.getByText("وصلت إلى آخر فصل منشور")).toHaveCount(0);
@@ -724,7 +723,9 @@ for (const variant of [{ name: "390", width: 390, height: 844 }, { name: "1440",
       await card.getByRole("button", { name: "إعادة المحاولة" }).click();
       await expect(card.getByRole("link", { name: `الفصل التالي: ${BLOCKS.title}` })).toBeVisible();
       await expect(bottomBar(page).locator('a[rel="next"]')).toHaveAttribute("href", readerPath(BOOK, BLOCKS));
-      expectClean(guard, { allow: [/500/, /Failed to load chapters/] });
+      // The list's 500s are the browser's own console lines; nothing else.
+      expect(guard.errors.filter((line) => !/status of 500/.test(line))).toEqual([]);
+      expect(guard.network.unmocked).toEqual([]);
     });
 
     test("offline: the next chapter says there is no connection (with the way back), and loads when it is back", async ({ page, context, baseURL }) => {
@@ -818,12 +819,16 @@ test.describe("review fixes, phone", () => {
       expect(page.url()).toBe(blocksUrl);
     }
 
-    // Closed with × or Escape, the sheet takes its step off: the next Back goes to the chapter before.
+    // Closed with × or Escape, the sheet takes its step off: the next Back goes to the chapter before. (Wait for that
+    // step to be gone: Playwright's goBack picks its entry when called, a person's Back comes after it.)
+    const stepGone = () => expect.poll(() => page.evaluate(() => Boolean(window.history.state?.sardReaderPanel))).toBe(false);
     await page.getByRole("button", { name: "قائمة الفصول" }).click();
     await page.getByRole("dialog", { name: /فصول/ }).getByRole("button", { name: "إغلاق" }).click();
+    await stepGone();
     await bottomBar(page).getByRole("button", { name: /^تعليقات الفصل/ }).click();
     await page.keyboard.press("Escape");
     await expect(page.locator("dialog[open]")).toHaveCount(0);
+    await stepGone();
     await page.goBack();
     await expect(page.locator("h1")).toHaveText(LONG.title);
 

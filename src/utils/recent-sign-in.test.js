@@ -2,7 +2,13 @@
 // Unit tests for src/utils/recent-sign-in.js: npm run test:unit (node --test, no dependency).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { RECENT_SIGN_IN_SECONDS, readSignIn, rememberSignIn, signedInRecently, tokenIssuedAt } from "./recent-sign-in.js";
+import {
+  RECENT_SIGN_IN_SECONDS,
+  readSignIn,
+  rememberSignIn,
+  signedInRecently,
+  tokenIssuedAt,
+} from "./recent-sign-in.js";
 
 // A JWT with this payload (base64url, no padding); the signature is not read.
 const token = (payload) => {

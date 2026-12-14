@@ -25,7 +25,9 @@ const REASONS = {
 
 /** The reason key for `error` (cancelled, unavailable, interaction, incomplete, setup, failed), or null for none. */
 export const googleFailureReason = (error) => {
-  const code = String(error ?? "").trim().toLowerCase();
+  const code = String(error ?? "")
+    .trim()
+    .toLowerCase();
   if (!code) return null;
   return Object.hasOwn(REASONS, code) ? REASONS[code] : "failed";
 };

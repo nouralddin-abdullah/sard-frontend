@@ -16,6 +16,12 @@ export const tokenIssued = (secondsAgo) => {
   return `${part({ alg: "HS256", typ: "JWT" })}.${part({ sub: ME.id, iat })}.visual`;
 };
 
+/** A real 1×1 PNG (a picture the browser can open), for the profile's picture pickers. */
+export const PNG_1X1 = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=",
+  "base64"
+);
+
 /** 23 blocked members, most recent first (two pages of 20). */
 export const BLOCKED = Array.from({ length: 23 }, (_, index) => ({
   userId: `b1000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}`,
@@ -144,7 +150,8 @@ export const accountApi = async (page, state = accountState()) => {
     }
 
     if (method === "GET" && path === "/api/User/my-profile") {
-      if (!signedIn) return route.fulfill({ status: 401, body: "" });
+      // An expired or revoked token: the API's 401 has no body (the JWT challenge).
+      if (!signedIn || state.fail.has("meExpired")) return route.fulfill({ status: 401, body: "" });
       if (state.fail.has("me")) return json(route, { code: "ServerError", message: MESSAGES.serverError }, 500);
       return json(route, state.me);
     }
@@ -179,6 +186,7 @@ export const accountApi = async (page, state = accountState()) => {
     if (method === "POST" && path === "/api/User/set-password") {
       write(`POST ${path} ${JSON.stringify(Object.keys(request.postDataJSON()))}`);
       await hold();
+      if (refuse("setPasswordExpired")) return route.fulfill({ status: 401, body: "" });
       if (refuse("setPasswordReauth")) return json(route, { code: "ReauthenticationRequired", message: MESSAGES.reauthRequired }, 403);
       if (refuse("setPasswordAlreadySet")) {
         state.me = { ...state.me, hasPassword: true };
@@ -213,6 +221,7 @@ export const accountApi = async (page, state = accountState()) => {
     if (method === "DELETE" && path === "/api/User/me") {
       write(`DELETE ${path} ${request.postData() ?? ""}`);
       await hold();
+      if (refuse("deleteExpired")) return route.fulfill({ status: 401, body: "" });
       if (refuse("deleteWrongPassword")) return json(route, { code: "ReauthenticationFailed", message: MESSAGES.deleteWrongPassword }, 403);
       if (refuse("deleteReauth")) return json(route, { code: "ReauthenticationRequired", message: MESSAGES.deleteReauth }, 403);
       return route.fulfill({ status: 204 });

@@ -1,7 +1,7 @@
 /* global Buffer */
 import { expect, test } from "@playwright/test";
 import { setSession } from "./fixtures/api.js";
-import { BLOCKED, MESSAGES, accountApi, accountState, tokenIssued } from "./fixtures/account.js";
+import { BLOCKED, MESSAGES, PNG_1X1, accountApi, accountState, tokenIssued } from "./fixtures/account.js";
 import {
   VARIANTS,
   badLinks,
@@ -88,6 +88,14 @@ const backFromGoogle = async (page) => {
   await expect(page).not.toHaveURL(/accounts\.google\.com/);
 };
 const consentStored = (page) => page.evaluate(() => localStorage.getItem("sard-terms-consent"));
+
+/** The 13+ sheet a Google button opens while this browser has no consent on record: checked, then «متابعة». */
+const acceptConsentSheet = async (page) => {
+  const sheet = page.getByRole("dialog", { name: "قبل المتابعة مع Google" });
+  await expect(sheet).toBeVisible();
+  await sheet.getByRole("checkbox").check();
+  await sheet.getByRole("button", { name: "متابعة" }).click();
+};
 const returnPath = (page) => page.evaluate(() => JSON.parse(sessionStorage.getItem("sard-return-path"))?.path ?? null);
 const field = (page, name) => page.locator("main").getByRole("textbox", { name, exact: true });
 const passwordField = (page, label) => page.locator("main").getByLabel(label, { exact: true });
@@ -525,7 +533,21 @@ test.describe("signing in and up (390)", () => {
     await expect(page.locator("main h1")).toHaveText("فشل في التوثيق");
     await expect(page.locator("main")).toContainText("واجهنا مشكلة أثناء محاولة توثيق حسابك. يرجى المحاولة مرة أخرى.");
     await expect(page.locator("main")).toContainText("تفاصيل الخطأ:");
-    await expect(page.locator("main")).toContainText("auth_failed");
+    // Each code the API's Google callback sends has its Arabic reason; the raw value never shows.
+    for (const [query, reason] of [
+      ["error=auth_failed", "تعذّر علينا إكمال تسجيل دخولك بحساب Google."],
+      ["error=access_denied&error_description=The%20user%20denied%20access", "ألغيت تسجيل الدخول بحساب Google قبل أن يكتمل"],
+      ["error=no_code", "لم يُكمل Google تسجيل الدخول."],
+      ["error=temporarily_unavailable", "خدمة تسجيل الدخول في Google غير متاحة الآن."],
+      ["error=consent_required", "يحتاج Google أن تختار حسابك وتوافق من جديد."],
+      ["error=redirect_uri_mismatch", "بسبب خلل من جهتنا"],
+      ["error=brand_new_code", "تعذّر علينا إكمال تسجيل دخولك بحساب Google."],
+    ]) {
+      await open(page, `/auth/error?${query}`);
+      const main = page.locator("main");
+      await expect(main).toContainText(reason);
+      await expect(main).not.toContainText(/auth_failed|access_denied|denied access|no_code|temporarily|consent_required|redirect_uri|brand_new/);
+    }
     await expect(page.locator("main").getByRole("link", { name: "اتصل بالدعم" })).toHaveAttribute("href", "mailto:support@sardnovels.com");
     await expect(page.locator("main").getByRole("link", { name: "تسجيل الدخول بالبريد" })).toHaveAttribute("href", "/login");
     await open(page, "/auth/error");
@@ -533,14 +555,36 @@ test.describe("signing in and up (390)", () => {
     expectClean(guard);
   });
 
-  test("/auth/success: «المتابعة الآن» goes back to the saved page at once", async ({ page, baseURL }) => {
+  test("/auth/success: says where she goes; «المتابعة الآن» goes back to the saved page at once", async ({ page, baseURL }) => {
     const { guard } = await prepare(page, baseURL);
     await page.addInitScript(() => {
+      if (sessionStorage.getItem("sard-test-once")) return;
+      sessionStorage.setItem("sard-test-once", "1");
       sessionStorage.setItem("sard-return-path", JSON.stringify({ path: "/library", at: Date.now() }));
     });
     await open(page, "/auth/success");
+    await expect(page.getByText("ستعود إلى الصفحة التي كنت فيها خلال 3\u00a0ثوانٍ…")).toBeVisible();
+    await expect(page.getByText("ستعود إلى الصفحة التي كنت فيها خلال ثانيتين…")).toBeVisible();
     await page.getByRole("button", { name: "المتابعة الآن" }).click();
     await expect(page).toHaveURL(/\/library$/);
+
+    // Without a saved page: home, said so.
+    await open(page, "/auth/success");
+    await expect(page.getByText("تنتقل إلى الصفحة الرئيسية خلال 3\u00a0ثوانٍ…")).toBeVisible();
+    expectClean(guard);
+  });
+
+  test("/auth/success: leaving it another way doesn't leave the saved page for the next sign-in", async ({ page, baseURL }) => {
+    const { guard } = await prepare(page, baseURL);
+    await page.addInitScript(() => {
+      if (sessionStorage.getItem("sard-test-once")) return;
+      sessionStorage.setItem("sard-test-once", "1");
+      sessionStorage.setItem("sard-return-path", JSON.stringify({ path: "/settings", at: Date.now() }));
+    });
+    await open(page, "/auth/success#passwordReset=1");
+    await page.locator("main").getByRole("link", { name: "تعيين كلمة مرور جديدة" }).click();
+    await expect(page).toHaveURL(/\/forgot-password$/);
+    expect(await returnPath(page)).toBeNull();
     expectClean(guard);
   });
 });
@@ -602,11 +646,15 @@ test.describe("settings (1440)", () => {
     await expect(page.getByText("حجم الصورة 6.00 ميغابايت، والحد الأقصى 5 ميغابايت.")).toBeVisible();
     await page.locator("#profile-photo-input").setInputFiles({ name: "cover.gif", mimeType: "image/gif", buffer: Buffer.alloc(10) });
     await expect(page.getByText("الصيغة غير مدعومة. اختر صورة JPEG أو PNG أو WebP.")).toBeVisible();
+    // Named .png but not a picture the browser can open: refused too, never sent.
+    await page.locator("#profile-photo-input").setInputFiles({ name: "broken.png", mimeType: "image/png", buffer: Buffer.alloc(2048) });
+    await expect(page.getByText("تعذّر فتح هذه الصورة، فقد تكون تالفة. اختر صورة أخرى.")).toBeVisible();
+    await expect(page.getByText("صورة جديدة، تُحفظ مع التعديلات")).toHaveCount(0);
     expect(state.writes).toHaveLength(1);
 
     state.refuse.clear();
     await field(page, "اسم المستخدم").fill("layla-noor");
-    await page.locator("#profile-photo-input").setInputFiles({ name: "me.png", mimeType: "image/png", buffer: Buffer.alloc(2048) });
+    await page.locator("#profile-photo-input").setInputFiles({ name: "me.png", mimeType: "image/png", buffer: PNG_1X1 });
     await expect(page.getByText("صورة جديدة، تُحفظ مع التعديلات")).toBeVisible();
     await expect(page.locator("section#profile img[src^='blob:']")).toHaveCount(1);
     await page.getByRole("button", { name: "حفظ التعديلات" }).click();
@@ -667,6 +715,8 @@ test.describe("settings (1440)", () => {
     await section.getByRole("button", { name: "تعيين كلمة المرور" }).click();
     await expect(section.getByText(MESSAGES.reauthRequired)).toBeVisible();
     await section.getByRole("button", { name: "سجّل الدخول بحساب Google" }).click();
+    // Another Google account in the picker could make a new account: the 13+ terms first (none on record here).
+    await acceptConsentSheet(page);
     await page.waitForURL(/accounts\.google\.com/);
     expect(new URL(page.url()).searchParams.get("prompt")).toBe("select_account");
     await backFromGoogle(page);
@@ -800,6 +850,7 @@ test.describe("deleting the account (390)", () => {
     await open(page, "/delete-account", page.getByRole("heading", { level: 2, name: "تأكيد حذف الحساب" }));
     await expect(page.getByRole("button", { name: "حذف حسابي نهائياً" })).toHaveCount(0);
     await page.getByRole("button", { name: "سجّل الدخول بحساب Google" }).click();
+    await acceptConsentSheet(page);
     await page.waitForURL(/accounts\.google\.com/);
     expect(new URL(page.url()).searchParams.get("prompt")).toBe("select_account");
     await backFromGoogle(page);
@@ -935,3 +986,157 @@ for (const width of [768, 1024]) {
     }
   });
 }
+
+// ---------------------------------------------------------------------------------------------------------------------
+// The Phase 4 fix round: a device clock set fast, a session that ended, Google's error codes in Arabic, the 13+ terms
+// before the re-sign-in buttons; at 390 and 1440.
+
+for (const variant of [VARIANTS[0], VARIANTS[3]]) {
+  test.describe(`fix round at ${variant.name}`, () => {
+    test.use(contextOptions(variant));
+    const name = (page) => `account-fix-${page}-${variant.name}`;
+
+    test("a clock 15 minutes fast: right after a sign-in a first password can be set, and a Google account deleted", async ({
+      page,
+      baseURL,
+    }) => {
+      // The device's clock runs 15 minutes ahead of the server's (the token's iat is the server's).
+      await page.addInitScript(() => {
+        const realNow = Date.now.bind(Date);
+        Date.now = () => realNow() + 15 * 60 * 1000;
+      });
+      const { guard } = await prepare(page, baseURL, {
+        token: tokenIssued(5),
+        me: { ...accountState().me, hasPassword: false },
+      });
+      await open(page, "/login");
+      await field(page, "البريد أو اسم المستخدم").fill("layla-noor");
+      await passwordField(page, "كلمة المرور").fill("secret123");
+      await page.getByRole("button", { name: "تسجيل الدخول", exact: true }).click();
+      await expect(page).toHaveURL(/\/$/);
+
+      await open(page, "/settings", page.getByRole("heading", { level: 2, name: "تعيين كلمة مرور" }));
+      const section = page.locator("section#password");
+      await expect(passwordField(page, "كلمة المرور الجديدة")).toBeVisible();
+      await expect(section.getByRole("button", { name: "سجّل الدخول بحساب Google" })).toHaveCount(0);
+      await screenshot(page, name("clock-fast-set-password"), { locator: section });
+
+      await open(page, "/delete-account", page.getByRole("heading", { level: 2, name: "تأكيد حذف الحساب" }));
+      await expect(page.getByText("سجّلت الدخول بحساب Google قبل قليل")).toBeVisible();
+      await expect(page.getByRole("button", { name: "حذف حسابي نهائياً" })).toBeVisible();
+      expectClean(guard);
+    });
+
+    test("a session that ended on /settings: the sign-in state says so, and this browser is signed out", async ({
+      page,
+      context,
+      baseURL,
+    }) => {
+      await signIn(context, baseURL);
+      const { guard, state } = await prepare(page, baseURL, { fail: new Set(["meExpired"]) });
+      await open(page, "/settings", page.getByText("انتهت جلستك. سجّل الدخول مرة أخرى لتعديل إعداداتك."));
+      await expectStructure(page, variant, "الإعدادات");
+      await expect(page.locator("main").getByRole("alert")).toHaveCount(0);
+      await expect(page.locator("main").getByRole("button", { name: "إعادة المحاولة" })).toHaveCount(0);
+      expect((await context.cookies()).some((cookie) => cookie.name === TOKEN)).toBe(false);
+      await shot(page, name("settings-session-ended"));
+      await page.locator("main").getByRole("link", { name: "تسجيل الدخول" }).click();
+      await expect(page).toHaveURL(/\/login$/);
+      expect(await returnPath(page)).toBe("/settings");
+      expect(state.writes).toEqual([]);
+      // The shell's own read of the profile (useGetLoggedInUser, unchanged) logs the empty 401 body it can't parse.
+      expectClean(
+        { ...guard, errors: guard.errors.filter((error) => !/Unexpected end of JSON input/.test(error)) },
+        [401]
+      );
+    });
+
+    test("/auth/error with Google's code: the reason in Arabic, never the code", async ({ page, baseURL }) => {
+      const { guard } = await prepare(page, baseURL);
+      await open(page, "/auth/error?error=access_denied&error_description=The%20user%20denied%20access");
+      await expectStructure(page, variant, "فشل في التوثيق");
+      await expect(page.locator("main")).toContainText("ألغيت تسجيل الدخول بحساب Google قبل أن يكتمل");
+      await expect(page.locator("main")).not.toContainText(/access_denied|denied/);
+      await shot(page, name("auth-error-access-denied"));
+      expectClean(guard);
+    });
+
+    test("the re-sign-in Google button on /settings asks the 13+ terms first", async ({ page, context, baseURL }) => {
+      await signIn(context, baseURL, tokenIssued(3600));
+      const { guard } = await prepare(page, baseURL, { me: { ...accountState().me, hasPassword: false } });
+      await open(page, "/settings", page.getByRole("heading", { level: 2, name: "تعيين كلمة مرور" }));
+      await page.locator("section#password").getByRole("button", { name: "سجّل الدخول بحساب Google" }).click();
+      const sheet = page.getByRole("dialog", { name: "قبل المتابعة مع Google" });
+      await expect(sheet).toBeVisible();
+      await settle(page);
+      await screenshot(page, name("settings-google-consent"), { fullPage: false });
+      await page.keyboard.press("Escape");
+      await expect(page.locator("section#password").getByRole("button", { name: "سجّل الدخول بحساب Google" })).toBeFocused();
+      // With the terms on record, it goes straight to Google.
+      await page.evaluate(() => localStorage.setItem("sard-terms-consent", "1"));
+      await page.locator("section#password").getByRole("button", { name: "سجّل الدخول بحساب Google" }).click();
+      await page.waitForURL(/accounts\.google\.com/);
+      expectClean(guard);
+    });
+  });
+}
+
+test.describe("a session that ended during a write (390)", () => {
+  test.use(contextOptions(VARIANTS[0]));
+
+  test("set-password answering 401: says the session ended, and offers to sign in back to /settings", async ({ page, context, baseURL }) => {
+    await signIn(context, baseURL, tokenIssued(60));
+    const { guard } = await prepare(page, baseURL, {
+      me: { ...accountState().me, hasPassword: false },
+      refuse: new Set(["setPasswordExpired"]),
+    });
+    await open(page, "/settings", page.getByRole("heading", { level: 2, name: "تعيين كلمة مرور" }));
+    const section = page.locator("section#password");
+    await passwordField(page, "كلمة المرور الجديدة").fill("new-secret-1");
+    await passwordField(page, "تأكيد كلمة المرور الجديدة").fill("new-secret-1");
+    await section.getByRole("button", { name: "تعيين كلمة المرور" }).click();
+    await expect(section.getByRole("alert")).toContainText("انتهت جلستك. سجّل الدخول مرة أخرى.");
+    await screenshot(page, "account-fix-set-password-401-390-dark", { locator: section });
+    await section.getByRole("alert").getByRole("link", { name: "تسجيل الدخول" }).click();
+    await expect(page).toHaveURL(/\/login$/);
+    expect(await returnPath(page)).toBe("/settings");
+    expectClean(guard, [401]);
+  });
+
+  test("delete answering 401: signed out here, the reason kept above «تسجيل الدخول»", async ({ page, context, baseURL }) => {
+    await signIn(context, baseURL);
+    const { guard } = await prepare(page, baseURL, { refuse: new Set(["deleteExpired"]) });
+    await open(page, "/delete-account", page.getByRole("heading", { level: 2, name: "تأكيد حذف الحساب" }));
+    await passwordField(page, "كلمة المرور").fill("secret123");
+    await field(page, "اكتب كلمة «حذف» للتأكيد").fill("حذف");
+    await page.getByRole("button", { name: "حذف حسابي نهائياً" }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "حذف", exact: true }).click();
+    await expect(page.getByRole("heading", { level: 2, name: "سجّل الدخول لحذف حسابك" })).toBeVisible();
+    await expect(alert(page)).toHaveText("انتهت جلستك، سجّل الدخول مرة أخرى ثم أعد المحاولة");
+    await expect(page.locator("main").getByRole("link", { name: "تسجيل الدخول" })).toHaveAttribute("href", "/login");
+    expect((await context.cookies()).some((cookie) => cookie.name === TOKEN)).toBe(false);
+    await screenshot(page, "account-fix-delete-401-390-dark", { locator: page.locator("main section").last() });
+    expectClean(guard, [401]);
+  });
+});
+
+test.describe("settings extras (1440)", () => {
+  test.use(contextOptions(VARIANTS[2]));
+
+  test("«عرض ملفي», and the list of sections marks the one being read", async ({ page, context, baseURL }) => {
+    await signIn(context, baseURL);
+    const { guard } = await prepare(page, baseURL);
+    await open(page, "/settings", page.getByRole("heading", { level: 2, name: "الملف الشخصي" }));
+    await expect(page.locator("section#profile").getByRole("link", { name: "عرض ملفي" })).toHaveAttribute("href", "/profile/layla-noor");
+    const nav = page.getByRole("navigation", { name: "أقسام الإعدادات" });
+    const current = () => nav.locator('[aria-current="location"]');
+    await expect(current()).toHaveText("الملف الشخصي");
+    await nav.getByRole("link", { name: "المساعدة والمعلومات" }).click();
+    await expect(current()).toHaveText(/المساعدة والمعلومات|حذف الحساب/);
+    await nav.getByRole("link", { name: "تغيير كلمة المرور" }).click();
+    await expect(current()).toHaveText("تغيير كلمة المرور");
+    await expect(current()).toHaveCount(1);
+    await screenshot(page, "account-fix-settings-nav-1440-dark", { fullPage: false });
+    expectClean(guard);
+  });
+});

@@ -123,7 +123,9 @@ const AuthSuccess = () => {
             <p>{t("account.success.message")}</p>
             <p className="flex items-center justify-center gap-2 text-on-surface">
               <Spinner size={16} />
-              <span>{t(returnTo === "/" ? "account.success.toHome" : "account.success.toPage", { count: countdown })}</span>
+              <span>
+                {t(returnTo === "/" ? "account.success.toHome" : "account.success.toPage", { count: countdown })}
+              </span>
             </p>
           </AuthStatus>
         )}

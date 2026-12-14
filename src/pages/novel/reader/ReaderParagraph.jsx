@@ -47,9 +47,11 @@ const AddMarker = ({ active, onClick }) => {
       aria-label={t("reader.commentOnParagraph")}
       className={cx(
         "sard-marker absolute end-0 -bottom-3 z-10 inline-flex h-6 items-center rounded-full bg-surface-container-high px-2 font-sans text-on-surface-variant select-none state-layer hit-target",
-        "pointer-events-none opacity-0 transition-opacity duration-150 ease-out-cubic",
-        "group-hover:pointer-events-auto group-hover:opacity-100 focus-visible:pointer-events-auto focus-visible:opacity-100",
-        active && "pointer-events-auto opacity-100"
+        "transition-opacity duration-150 ease-out-cubic",
+        // One or the other, never both: with both, the stylesheet's order decides (and puts "none" last).
+        active
+          ? "pointer-events-auto opacity-100"
+          : "pointer-events-none opacity-0 group-hover:pointer-events-auto group-hover:opacity-100 focus-visible:pointer-events-auto focus-visible:opacity-100"
       )}
     >
       <Icon icon={MessageSquarePlus} size={14} />
