@@ -1,32 +1,8 @@
-import { useState } from "react";
-import { BookMarked, ChevronRight } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import Anchor from "../../../ui/Anchor";
 import Button from "../../../ui/Button";
-import Icon from "../../../ui/Icon";
-
-/** An entry's picture (3:4, the 6% frame), or the wiki icon on a quiet tone without one or when it fails to load. */
-const EntryPicture = ({ src }) => {
-  const [failed, setFailed] = useState(false);
-  return (
-    <span className="relative flex aspect-[3/4] w-full items-center justify-center overflow-hidden rounded-input bg-surface-container-highest image-frame">
-      {src && !failed ? (
-        <img
-          src={src}
-          alt=""
-          width={150}
-          height={200}
-          loading="lazy"
-          decoding="async"
-          onError={() => setFailed(true)}
-          className="absolute inset-0 size-full object-cover"
-        />
-      ) : (
-        <Icon icon={BookMarked} size={28} className="text-outline" />
-      )}
-    </span>
-  );
-};
+import EntryPicture from "../wiki/EntryPicture";
 
 /**
  * «الموسوعة» (shown when the novel's wiki has entries): its first entries as cards, each a link to the entry (picture,
@@ -43,9 +19,9 @@ const WikiPanel = ({ novel, entries, total }) => {
               href={`/novel/${novel.id}/wikipedia/${entry.id}`}
               className="group relative flex flex-col gap-2 rounded-input"
             >
-              <EntryPicture src={entry.imageUrl} />
+              <EntryPicture src={entry.imageUrl} hover />
               <span className="flex flex-col">
-                <span className="line-clamp-2 text-title-sm text-on-surface group-hover:underline">
+                <span className="line-clamp-2 break-words text-title-sm text-on-surface">
                   <bdi>{entry.name.trim()}</bdi>
                 </span>
                 {entry.section && <span className="truncate text-body-sm text-on-surface-variant">{entry.section}</span>}

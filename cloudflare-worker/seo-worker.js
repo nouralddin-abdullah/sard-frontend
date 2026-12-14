@@ -1349,6 +1349,8 @@ async function renderWikiEntry(rawNovelId, rawEntityId, env) {
   const image = httpUrl(entity.imageUrl);
   const attributes = Object.entries(entity.attributes || {}).filter(([key]) => key.trim());
   const articles = (entity.articles || []).filter((a) => a?.title || a?.content);
+  // Each relationship as the API sends it from this entry's side: `label` is what this entry is, `reverseLabel` what the
+  // other one is (the editor's two fields), so the line under the other's name says what that one is, as the app shows it.
   const relationships = (entity.relationships || []).filter((r) => r?.targetEntityId && hasRealWikiName(r.targetEntityName));
   const gallery = (entity.galleryImages || []).filter((g) => httpUrl(g?.imageUrl));
 
@@ -1393,7 +1395,7 @@ async function renderWikiEntry(rawNovelId, rawEntityId, env) {
     ${paragraphs.map((p) => `<p>${escapeHtml(p)}</p>`).join('\n    ')}
     ${attributes.length ? `<h2>السمات</h2>\n    <dl>\n${attributes.map(([key, value]) => `      <dt>${escapeHtml(key)}</dt><dd>${escapeHtml(attributeText(value))}</dd>`).join('\n')}\n    </dl>` : ''}
     ${articles.map((a) => `<section>\n      <h2>${escapeHtml(a.title || '')}</h2>\n      ${htmlToText(a.content).split('\n').filter(Boolean).map((p) => `<p>${escapeHtml(p)}</p>`).join('\n      ')}\n    </section>`).join('\n    ')}
-    ${relationships.length ? `<h2>العلاقات</h2>\n    <ul>\n${relationships.map((r) => `      <li><a href="${wikiPath}/${String(r.targetEntityId).toLowerCase()}">${escapeHtml(r.targetEntityName.trim())}</a>${r.label ? `: ${escapeHtml(r.label)}` : ''}</li>`).join('\n')}\n    </ul>` : ''}
+    ${relationships.length ? `<h2>العلاقات</h2>\n    <ul>\n${relationships.map((r) => `      <li><a href="${wikiPath}/${String(r.targetEntityId).toLowerCase()}">${escapeHtml(r.targetEntityName.trim())}</a>${String(r.reverseLabel ?? '').trim() ? `: ${escapeHtml(String(r.reverseLabel).trim())}` : ''}</li>`).join('\n')}\n    </ul>` : ''}
     ${gallery.length ? `<h2>معرض الصور</h2>\n    ${gallery.map((g, i) => `<img src="${escapeHtml(httpUrl(g.imageUrl))}" alt="${escapeHtml(g.caption || `${name} - صورة ${i + 1}`)}" loading="lazy">`).join('\n    ')}` : ''}
     </article>
     <p><a href="${wikiPath}">العودة إلى موسوعة رواية ${escapeHtml(novel.title)}</a></p>
