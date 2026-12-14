@@ -1,7 +1,8 @@
 // The reading fonts (docs/design/web-design-system.md §5.2): Noto Naskh Arabic (the default) and Amiri, regular and
 // bold, Arabic and Latin subsets only; Tajawal is the site's own. Fontsource declares them with font-display: swap and
-// unicode-range, so a page downloads only the faces and subsets its text uses. Naskh 400/700 is preloaded from the HTML
-// on this route (src/early/early.js) and again by ReaderMeta when the reader opens from another page.
+// unicode-range, so a page downloads only the faces and subsets its text uses. Naskh 400 (Arabic and Latin) is preloaded
+// from the HTML on this route (src/early/early.js) and again by ReaderMeta when the reader opens from another page; the
+// bold face is not (preloading it cost the first paragraph 0.3 s: vite.config.js READER_FONTS).
 import "@fontsource/noto-naskh-arabic/arabic-400.css";
 import "@fontsource/noto-naskh-arabic/latin-400.css";
 import "@fontsource/noto-naskh-arabic/arabic-700.css";
@@ -27,6 +28,9 @@ import useReaderSettings from "./useReaderSettings";
 const FONT_FAMILY = { naskh: "var(--font-reading)", tajawal: "var(--font-sans)", amiri: "var(--font-amiri)" };
 
 const isMissing = (error) => error?.status === 404 || error?.status === 400;
+// No connection: TanStack Query holds the request (networkMode "online") and sends it when the connection is back; until
+// then it is pending with nothing to wait for on screen, so the reader says it is offline instead of loading forever.
+const waitsForConnection = (query) => query.isPending && query.fetchStatus === "paused";
 
 /**
  * The page colour behind everything while the reader is open: the root element's background (overscroll, the strip
@@ -83,14 +87,20 @@ const ReaderPage = () => {
     [theme, settings.custom, settings.font, settings.size, settings.lineHeight]
   );
 
+  const waiting = waitsForConnection(novelQuery) ? novelQuery : validId && novel && waitsForConnection(chapterQuery) ? chapterQuery : null;
+
   let content;
-  if (novelQuery.isPending || renamed.checking || (validId && novel && chapterQuery.isPending)) {
-    content = <ReaderSkeleton />;
+  if (waiting) {
+    content = <ChapterLoadError offline onRetry={() => waiting.refetch()} retrying={false} novel={novel} novelSlug={novelSlug} />;
+  } else if (novelQuery.isPending || renamed.checking || (validId && novel && chapterQuery.isPending)) {
+    content = <ReaderSkeleton novelSlug={novelSlug} />;
   } else if (novelMissing || !validId || isMissing(chapterQuery.error)) {
     content = <ChapterNotFound novel={novel} />;
   } else if (novelQuery.error || chapterQuery.error || !novel || !chapter) {
     const failed = novelQuery.error ? novelQuery : chapterQuery;
-    content = <ChapterLoadError error={failed.error} onRetry={() => failed.refetch()} retrying={failed.isFetching} novel={novel} />;
+    content = (
+      <ChapterLoadError error={failed.error} onRetry={() => failed.refetch()} retrying={failed.isFetching} novel={novel} novelSlug={novelSlug} />
+    );
   } else {
     content = (
       <ReaderView

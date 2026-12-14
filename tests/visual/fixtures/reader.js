@@ -50,7 +50,8 @@ export const LONG = {
   novelId: BOOK_ID,
   title: "الرسالة الأولى",
   author: AUTHOR,
-  commentsCount: 2,
+  // Its own thread (3 top-level comments) and its paragraphs' (12 + 3): the API counts top-level comments only.
+  commentsCount: 3,
   totalCommentsCount: 18,
   publishedAt: "2026-11-02T18:00:00.0000000Z",
   nextChapterSlug: null,

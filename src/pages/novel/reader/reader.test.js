@@ -14,7 +14,7 @@ import {
   orderedParagraphs,
   pageTurn,
   scrollProgress,
-  totalComments,
+  chapterComments,
 } from "./reader.js";
 import { MIN_CONTRAST, contrastRatio, customTokens, isLightPage, mix, shownRatio } from "./reader-colors.js";
 
@@ -46,14 +46,16 @@ test("the reader's addresses: the encoded slug and the lower-case id, as the SEO
   assert.equal(isChapterId("8d2e4f6a-1b3c-4d5e-8f90-a1b2c3d4e5f"), false);
 });
 
-test("paragraphs in order; locked means no text for this reader; comments in total", () => {
+test("paragraphs in order; locked means no text for this reader; the chapter's own comments", () => {
   assert.deepEqual(orderedParagraphs([{ id: "b", orderIndex: 1 }, { id: "a", orderIndex: 0 }]).map((p) => p.id), ["a", "b"]);
   assert.equal(isLockedForReader({ isLocked: true, paragraphs: [] }), true);
   assert.equal(isLockedForReader({ isLocked: true, paragraphs: [{ id: "p" }] }), false, "a subscriber or the author reads it");
   assert.equal(isLockedForReader({ isLocked: false, paragraphs: [] }), false);
-  assert.equal(totalComments({ totalCommentsCount: 4, commentsCount: 1 }), 4);
-  assert.equal(totalComments({ commentsCount: 2 }), 2);
-  assert.equal(totalComments({}), 0);
+  // The chapter's own thread, never its paragraphs' (production 2e3210c6…: 0 of its own, 2 in total).
+  assert.equal(chapterComments({ totalCommentsCount: 4, commentsCount: 1 }), 1);
+  assert.equal(chapterComments({ totalCommentsCount: 2, commentsCount: 0 }), 0);
+  assert.equal(chapterComments({ commentsCount: 2 }), 2);
+  assert.equal(chapterComments({}), 0);
 });
 
 test("?p= opens a paragraph's comments, ?comments the chapter's (the app's addresses)", () => {

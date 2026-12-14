@@ -83,16 +83,24 @@ export const normalizeSettings = (raw) => {
   };
 };
 
+/** What the old reader drew by default: 18px at line height 2.0 (`leading-[2]`). */
+export const LEGACY = Object.freeze({ size: 18, lineHeight: 2 });
+
 const OLD_FONTS = { noto: "naskh", cairo: "naskh", scheherazade: "naskh", amiri: "amiri", tajawal: "tajawal" };
 
 /**
  * The new settings from the old keys (`read(key)` gives a key's stored string or null), as the Phase 1C table says:
  * - readerTheme: dark -> null (follow the site), light and sepia kept;
  * - readerFontFamily: noto, cairo, scheherazade -> naskh; amiri and tajawal kept;
- * - readerFontSize: 18 (the old default) -> 20; other values kept;
+ * - readerFontSize: kept as it is, 18 included (the old default);
+ * - lineHeight: the old reader's 2.0 (it had no setting for it);
  * - readerContinueReading -> autoNext; readerFocusMode -> focusMode;
  * - readerCustomBgColor / readerCustomTextColor -> custom { page, ink }, and the theme is "custom" while
  *   readerCustomColors was on.
+ * The rule (the lead's decision, 2026-12-14): a returning reader sees exactly what she saw before. The old reader saved
+ * every setting, its defaults included, the first time it opened, so a stored 18 is almost always the old default
+ * rather than a choice and can't be told apart from one: it stays 18 at the old 2.0 line height. Only a reader with
+ * nothing stored gets the new defaults (20 / 1.9). Amiri is still drawn at size × 1.08 (fontPixels).
  * Null when none of the old keys is there (nothing to migrate).
  */
 export const migrateLegacy = (read) => {
@@ -104,13 +112,13 @@ export const migrateLegacy = (read) => {
   if (values.readerCustomColors === "true") theme = "custom";
 
   const oldSize = Number.parseInt(values.readerFontSize, 10);
-  const size = Number.isFinite(oldSize) ? (oldSize === 18 ? 20 : clampSize(oldSize)) : DEFAULTS.size;
+  const size = Number.isFinite(oldSize) ? clampSize(oldSize) : LEGACY.size;
 
   return normalizeSettings({
     theme,
     font: OLD_FONTS[values.readerFontFamily] ?? DEFAULTS.font,
     size,
-    lineHeight: DEFAULTS.lineHeight,
+    lineHeight: LEGACY.lineHeight,
     autoNext: values.readerContinueReading === "true",
     focusMode: values.readerFocusMode === "true",
     custom: { page: values.readerCustomBgColor, ink: values.readerCustomTextColor },

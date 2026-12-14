@@ -247,13 +247,16 @@ test.describe("reader behaviour, phone", () => {
       reader: JSON.parse(localStorage.getItem("sard-reader")),
       old: ["readerTheme", "readerFontFamily", "readerFontSize", "readerContinueReading", "readerCustomColors", "readerCustomBgColor", "readerCustomTextColor", "readerFocusMode"].filter((key) => localStorage.getItem(key) !== null),
     }));
-    expect(stored.reader).toEqual({ theme: "sepia", font: "naskh", size: 20, lineHeight: 1.9, autoNext: true, focusMode: false, custom: { page: "#123456", ink: "#fedcba" } });
+    // She sees what she saw: the old default 18 stays 18, at the old reader's line height 2.0 (18 / 36px).
+    expect(stored.reader).toEqual({ theme: "sepia", font: "naskh", size: 18, lineHeight: 2, autoNext: true, focusMode: false, custom: { page: "#123456", ink: "#fedcba" } });
     expect(stored.old).toEqual([]);
     await expect(readerRoot(page)).toHaveAttribute("data-reader-theme", "sepia");
     const text = page.locator(".sard-block p").first();
-    await expect(text).toHaveCSS("font-size", "20px");
-    await expect(text).toHaveCSS("line-height", "38px");
+    await expect(text).toHaveCSS("font-size", "18px");
+    await expect(text).toHaveCSS("line-height", "36px");
     expect(await text.evaluate((p) => getComputedStyle(p).fontFamily)).toMatch(/^"?Noto Naskh Arabic/);
+    await settle(page);
+    await screenshot(page, "reader-migrated-18-390", { fullPage: false });
 
   });
 
@@ -266,7 +269,7 @@ test.describe("reader behaviour, phone", () => {
       theme: "custom",
       font: "amiri",
       size: 24,
-      lineHeight: 1.9,
+      lineHeight: 2,
       autoNext: false,
       focusMode: true,
       custom: { page: "#203040", ink: "#f0f0f0" },
@@ -431,6 +434,11 @@ test.describe("reader behaviour, phone", () => {
     const mine = { id: "cc000000-0000-4000-8000-0000000000aa", user: { id: ME.id, userName: ME.userName, displayName: ME.displayName, profilePhoto: null }, content: "تعليقي القديم", attachedImageUrl: null, likesCount: 0, isLikedByCurrentUser: false, createdAt: "2026-12-13T21:00:00.0000000Z", totalRepliesCount: 0, hasMoreReplies: false };
     state.threads[LONG.id] = [...state.threads[LONG.id], mine];
     await openReader(page, baseURL, BOOK, LONG, { state });
+    // The chapter's comments button counts the chapter's own thread (commentsCount), never its paragraphs' (the API
+    // counts top-level comments only: a paragraph comment or a reply leaves it as it is, a delete takes one off).
+    // Read from its label: behind an open sheet the page is inert, out of the accessibility tree.
+    const chapterCount = () => page.locator('nav[aria-label="التنقل بين الفصول"] button[aria-label^="تعليقات الفصل"]').getAttribute("aria-label");
+    expect(await chapterCount()).toBe("تعليقات الفصل، 3 تعليقات");
 
     // The marker of the paragraph with three comments: its thread, the paragraph quoted.
     await page.getByRole("button", { name: "3 تعليقات على الفقرة" }).click();
@@ -448,6 +456,7 @@ test.describe("reader behaviour, phone", () => {
     // Its marker counts her comment.
     // (The page behind the open sheet is inert, out of the accessibility tree: found by its label.)
     await expect(page.locator('button[aria-label="4 تعليقات على الفقرة"]')).toBeAttached();
+    expect(await chapterCount(), "a paragraph's comment is not the chapter's").toBe("تعليقات الفصل، 3 تعليقات");
 
     // Like, then the chapter's comments: replies, a reply, delete her own, report someone else's.
     await thread.getByRole("button", { name: /^إعجاب/ }).first().click();
@@ -466,6 +475,7 @@ test.describe("reader behaviour, phone", () => {
     await chapterComments.getByRole("button", { name: "إرسال" }).click();
     await expect(page.locator("[data-sonner-toast]").filter({ hasText: "نُشر ردّك" })).toBeVisible();
     expect(state.writes).toContain(`POST /api/comment/chapter/${LONG.id}`);
+    expect(await chapterCount(), "a reply counts nowhere").toBe("تعليقات الفصل، 3 تعليقات");
 
     const own = chapterComments.locator("article").filter({ hasText: "تعليقي القديم" });
     await own.getByRole("button", { name: "خيارات التعليق" }).click();
@@ -474,6 +484,7 @@ test.describe("reader behaviour, phone", () => {
     await expect(page.locator("[data-sonner-toast]").filter({ hasText: "حُذف التعليق" })).toBeVisible();
     expect(state.writes).toContain("DELETE /api/comment/cc000000-0000-4000-8000-0000000000aa");
     await expect(chapterComments.getByText("تعليقي القديم")).toHaveCount(0);
+    expect(await chapterCount(), "her deleted comment: one less").toBe("تعليقات الفصل، تعليقان");
 
     const other = chapterComments.locator("article").filter({ hasText: "This chapter was beautiful" });
     await other.getByRole("button", { name: "خيارات التعليق" }).click();

@@ -27,6 +27,11 @@ import { chapterCanonical } from "./reader";
  * BreadcrumbList JSON-LD. `listed`: the chapter's entry in the novel's list (its date and place) or null; `position`
  * its 1-based place.
  */
+// The robots values of the SEO worker's chapter page, word for word (seo-worker.js: chapterPage's robots, and html()'s
+// default for an indexable page), so the app's head and the crawlers' are the same.
+const ROBOTS_INDEXABLE = "index, follow, max-image-preview:large";
+const ROBOTS_THIN = "noindex, follow";
+
 const ReaderMeta = memo(({ novel, chapter, listed, position, preloadFont }) => {
   const title = chapterPageTitle({ chapter, novel });
   const texts = chapterTexts(chapter.paragraphs);
@@ -46,7 +51,7 @@ const ReaderMeta = memo(({ novel, chapter, listed, position, preloadFont }) => {
       {preloadFont && <link rel="preload" as="font" type="font/woff2" href={naskhLatin400} crossOrigin="" />}
       <title>{title}</title>
       <meta name="description" content={description} />
-      {thin && <meta name="robots" content="noindex, follow" />}
+      <meta name="robots" content={thin ? ROBOTS_THIN : ROBOTS_INDEXABLE} />
       <link rel="canonical" href={url} />
       {published && <meta property="article:published_time" content={published} />}
 

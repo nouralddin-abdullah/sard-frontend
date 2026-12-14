@@ -29,7 +29,13 @@ const ReportModal = lazy(() => import("../../../../components/common/ReportModal
 
 const SORTS = ["recent", "oldest", "mostliked"];
 
-/** Counts in the reader's copy of the chapter (the markers, the bottom bar, the end card) follow her own comments. */
+/**
+ * Counts in the reader's copy of the chapter (the markers, the bottom bar, the end card) follow her own comments, by
+ * the API's rule (SocialCounters.AdjustForComment): only a top-level comment counts, ±1 when it is posted or deleted
+ * (the replies under it never counted, so they go uncounted with it); a paragraph's moves that paragraph's
+ * commentsCount and the chapter's totalCommentsCount, a chapter comment the chapter's commentsCount and
+ * totalCommentsCount. A reply changes no count.
+ */
 const useAdjustCounts = (chapterQueryKey) => {
   const queryClient = useQueryClient();
   return (delta, paragraphId) =>
@@ -123,7 +129,7 @@ const CommentsPanel = ({ open, onClose, chapterId, chapterQueryKey, novelAuthorI
         parentCommentId,
         currentUser: member,
       });
-      adjustCounts(1, paragraphId);
+      if (!parentCommentId) adjustCounts(1, paragraphId);
       toast.success(parentCommentId ? t("comments.replyPosted") : t("comments.posted"));
       if (parentCommentId) setExpanded((current) => ({ ...current, [parentCommentId]: true }));
       setReplyTo(null);
@@ -143,7 +149,7 @@ const CommentsPanel = ({ open, onClose, chapterId, chapterQueryKey, novelAuthorI
     if (!target) return;
     remove.mutate(target.comment.id, {
       onSuccess: () => {
-        adjustCounts(-(1 + (target.parent ? 0 : Number(target.comment.totalRepliesCount) || 0)), paragraphId);
+        if (!target.parent) adjustCounts(-1, paragraphId);
         toast.success(t("comments.deleted"));
         setDeleting(null);
         // The «⋮» that opened this left with the comment: focus goes to the sheet's title, not to <body>.

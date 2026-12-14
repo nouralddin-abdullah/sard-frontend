@@ -77,9 +77,12 @@ test("migration table (page-inventory Phase 1C): theme, font, size, auto-next, c
   for (const old of ["noto", "cairo", "scheherazade"]) assert.equal(migrate({ readerFontFamily: old }).font, "naskh", old);
   assert.equal(migrate({ readerFontFamily: "amiri" }).font, "amiri");
   assert.equal(migrate({ readerFontFamily: "tajawal" }).font, "tajawal");
-  // readerFontSize: 18 -> 20; other values kept.
-  assert.equal(migrate({ readerFontSize: "18" }).size, 20);
-  for (const size of [14, 16, 22, 24, 28, 32]) assert.equal(migrate({ readerFontSize: String(size) }).size, size);
+  // readerFontSize: every value kept, the old default 18 included (she sees what she saw), at the old line height 2.0.
+  assert.equal(migrate({ readerFontSize: "18" }).size, 18);
+  for (const size of [14, 16, 20, 22, 24, 28, 32]) assert.equal(migrate({ readerFontSize: String(size) }).size, size);
+  assert.equal(migrate({ readerFontSize: "18" }).lineHeight, 2);
+  assert.equal(migrate({ readerTheme: "light" }).size, 18, "no size stored: the old default, not the new one");
+  assert.equal(migrate({ readerTheme: "light" }).lineHeight, 2);
   // readerContinueReading -> autoNext; readerFocusMode -> focusMode.
   assert.equal(migrate({ readerContinueReading: "true" }).autoNext, true);
   assert.equal(migrate({ readerContinueReading: "false" }).autoNext, false);
@@ -112,8 +115,8 @@ test("the first visit migrates the old keys into sard-reader once and deletes th
   assert.deepEqual(settings, {
     theme: "sepia",
     font: "naskh",
-    size: 20,
-    lineHeight: 1.9,
+    size: 18,
+    lineHeight: 2,
     autoNext: true,
     focusMode: true,
     custom: { page: "#2c2c2c", ink: "#ffffff" },

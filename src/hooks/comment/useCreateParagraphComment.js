@@ -58,8 +58,9 @@ export const useCreateParagraphComment = () => {
       return { success: true };
     },
     onMutate: async ({ paragraphId, content, attachedImage, parentCommentId }) => {
-      // Cancel outgoing refetches
-      await queryClient.cancelQueries(["paragraphComments", paragraphId]);
+      // Cancel this paragraph's outgoing refetches (a filter object: a bare array is no filter in TanStack Query 5 and
+      // would cancel every query in flight).
+      await queryClient.cancelQueries({ queryKey: ["paragraphComments", paragraphId] });
 
       // Snapshot previous value
       const previousComments = queryClient.getQueryData(["paragraphComments", paragraphId, "recent"]);

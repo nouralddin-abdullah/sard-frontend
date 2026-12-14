@@ -28,7 +28,7 @@ import {
   novelHref,
   openedFromLink,
   pageTurn,
-  totalComments,
+  chapterComments,
 } from "./reader";
 import useReaderBars from "./useReaderBars";
 
@@ -93,6 +93,13 @@ const ReaderView = ({ novel, chapter, chapterKey, settings, onSettingsChange, th
 
   const chaptersQuery = useGetNovelChapters(novel.id);
   const chapters = useMemo(() => chaptersQuery.data ?? [], [chaptersQuery.data]);
+  // Next and previous come from the list (the API's nextChapterSlug can't open a chapter: the address takes its id).
+  // Until it is here nothing is said about them; a failure, or no connection (the request waits), offers a retry.
+  const listState = chaptersQuery.data
+    ? "ready"
+    : chaptersQuery.isError || chaptersQuery.fetchStatus === "paused"
+      ? "failed"
+      : "loading";
   const { index, position, previous, next } = chapterNeighbours(chapters, chapter.id);
   const listed = index >= 0 ? chapters[index] : null;
   const locked = isLockedForReader(chapter);
@@ -102,7 +109,7 @@ const ReaderView = ({ novel, chapter, chapterKey, settings, onSettingsChange, th
   const subscribed = Boolean(privilege?.isSubscribed);
   const lockedOf = useCallback((item) => Boolean(item?.isLocked) && !subscribed && !isAuthor, [subscribed, isAuthor]);
   const hrefOf = useCallback((item) => chapterHref(novel.slug, item.id), [novel.slug]);
-  const comments = totalComments(chapter);
+  const comments = chapterComments(chapter);
 
   useTrackProgress(chapter, !locked);
 
@@ -235,6 +242,7 @@ const ReaderView = ({ novel, chapter, chapterKey, settings, onSettingsChange, th
       <ReaderTopBar
         novel={novel}
         chapter={chapter}
+        member={Boolean(member)}
         visible={bars.visible}
         barRef={topBar}
         listOpen={listOpen}
@@ -288,6 +296,9 @@ const ReaderView = ({ novel, chapter, chapterKey, settings, onSettingsChange, th
           next={next}
           nextHref={next ? hrefOf(next) : undefined}
           nextLocked={lockedOf(next)}
+          list={listState}
+          onRetryList={() => chaptersQuery.refetch()}
+          retryingList={chaptersQuery.isFetching}
           autoNext={settings.autoNext}
           paused={panelOpen}
           comments={comments}

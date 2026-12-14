@@ -1,4 +1,4 @@
-import { ALargeSmall, ArrowLeft, BookOpen, EllipsisVertical, House, List, Share2 } from "lucide-react";
+import { ALargeSmall, ArrowLeft, BookOpen, EllipsisVertical, House, LibraryBig, List, Share2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import IconButton from "../../../ui/IconButton";
 import Menu from "../../../ui/Menu";
@@ -9,11 +9,11 @@ import { novelHref } from "./reader";
 /**
  * The reader's top bar (docs/design/web-design-system.md §12 «Reader»): 56 tall on the page colour; back to the novel,
  * the novel's title over the chapter's, the chapter list, the reading settings and «المزيد» (the novel's page, share
- * the chapter, the home). It sticks under the site banner, then at the top of the screen once the banner has scrolled
+ * the chapter, «مكتبتي» for a member, the home). It sticks under the site banner, then at the top of the screen once the banner has scrolled
  * away (the slot, `div.sticky.top-0`, never moves; the bar slides out of it, clipped, when it hides: the text under it
  * never moves). On desktop its row is the content width (960).
  */
-const ReaderTopBar = ({ novel, chapter, visible, barRef, listOpen, settingsOpen, settingsButtonRef, onOpenList, onOpenSettings, onShare }) => {
+const ReaderTopBar = ({ novel, chapter, member = false, visible, barRef, listOpen, settingsOpen, settingsButtonRef, onOpenList, onOpenSettings, onShare }) => {
   const { t } = useTranslation();
   const novelTitle = novel.title?.trim() || "";
   const chapterTitle = chapter.title?.trim() || t("novel.untitledChapter");
@@ -59,6 +59,11 @@ const ReaderTopBar = ({ novel, chapter, visible, barRef, listOpen, settingsOpen,
             <MenuItem icon={Share2} onSelect={onShare}>
               {t("reader.shareChapter")}
             </MenuItem>
+            {member && (
+              <MenuItem icon={LibraryBig} href="/library">
+                {t("reader.myLibrary")}
+              </MenuItem>
+            )}
             <MenuItem icon={House} href="/">
               {t("reader.home")}
             </MenuItem>

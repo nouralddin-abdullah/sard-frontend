@@ -12,7 +12,11 @@ import { TOKEN_KEY } from "../constants/token-key.js";
 // It needs only `win` and `doc`, so the inline early script can run it (bundled for es2015, before the polyfills).
 
 const CHAPTER_PAGE = /^\/novel\/([^/]+)\/chapter\/([^/]+)\/?$/;
-/** How long an answer waits for the page after it came (as the novel page's, novel-early.js). */
+/**
+ * How long an answer waits for the page after it came (as the novel page's, novel-early.js). Kept at 10 s on purpose:
+ * past it (only on the slowest connections) the reader asks again, and the API still counts one read per visitor and
+ * day (ViewTrackingService.TryRecordUniqueView), so a late page costs a request, never a second read.
+ */
 export const EARLY_MAX_AGE_MS = 10000;
 
 /** GET /api/novel/{slug}, exactly as the reader asks for it (useGetNovelBySlug). */

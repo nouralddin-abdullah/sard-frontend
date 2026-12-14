@@ -437,7 +437,7 @@ not. Swiper is removed from home. `AuthRequiredModal` and `AddNovelToReadingList
 |---|---|
 | `readerTheme` | `dark` → `null` (follow the site); `light` and `sepia` are kept |
 | `readerFontFamily` | `noto`, `cairo`, `scheherazade` → `naskh`; `amiri` and `tajawal` are kept |
-| `readerFontSize` | 18 → 20; other values are kept |
+| `readerFontSize` | every value is kept, 18 included, and a migrated reader keeps the old line height 2.0 (lead, 2026-12-14: the old reader stored its defaults on first open, so returning readers must see exactly what they saw; only new readers get 20 / 1.9) |
 | `readerContinueReading` | → `autoNext` (kept, D5) |
 | `readerCustom*` | → `custom: { page, ink }`, theme `custom` when it was in use (kept, D5) |
 | `readerFocusMode` | → `focusMode` (kept, D5) |

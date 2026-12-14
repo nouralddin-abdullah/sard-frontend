@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { BookmarkPlus, ChevronRight, Gift, Lock, MessageSquare, X } from "lucide-react";
+import { BookmarkPlus, ChevronRight, Gift, Lock, MessageSquare, RotateCw, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import Anchor from "../../../ui/Anchor";
 import Button from "../../../ui/Button";
 import Icon from "../../../ui/Icon";
 import IconButton from "../../../ui/IconButton";
+import Skeleton from "../../../ui/Skeleton";
+import SkeletonRegion from "../../../ui/SkeletonRegion";
 import { formatNumber } from "../../../ui/format";
 
 /** The auto-next countdown, in seconds (D5: a short, visible countdown; never a jump without it). */
@@ -64,8 +66,25 @@ const useAutoNext = ({ enabled, cardRef, onGo }) => {
  * next chapter as the primary button (its title; a lock and the early-access offer when it is locked for her; «وصلت
  * إلى آخر فصل منشور» after the last one), the chapter's comments with their count («اكتب أول تعليق» when there are
  * none), a gift for the author and add to a reading list. With auto-next on, the next button counts down first.
+ * The next chapter comes from the novel's chapter list (`list`): while it loads, a line in the button's place; when it
+ * failed (or there is no connection), that is said, with «إعادة المحاولة» (`onRetryList`). Never «آخر فصل» without it.
  */
-const EndOfChapterCard = ({ next, nextHref, nextLocked, autoNext, paused = false, comments, onNext, onLockedNext, onComments, onGift, onAddToList }) => {
+const EndOfChapterCard = ({
+  next,
+  nextHref,
+  nextLocked,
+  list = "ready",
+  onRetryList,
+  retryingList = false,
+  autoNext,
+  paused = false,
+  comments,
+  onNext,
+  onLockedNext,
+  onComments,
+  onGift,
+  onAddToList,
+}) => {
   const { t } = useTranslation();
   const card = useRef(null);
   const nextTitle = next ? next.title?.trim() || t("novel.untitledChapter") : "";
@@ -114,7 +133,21 @@ const EndOfChapterCard = ({ next, nextHref, nextLocked, autoNext, paused = false
             </Button>
           </div>
         )}
-        {!next && <p className="text-body-lg text-on-surface">{t("reader.end.last")}</p>}
+        {list === "loading" && (
+          <SkeletonRegion label={t("reader.end.loadingNext")}>
+            {/* The next button's shape (48 tall, round ends). */}
+            <Skeleton variant="avatar" className="h-12 w-full" />
+          </SkeletonRegion>
+        )}
+        {list === "failed" && (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <p className="min-w-0 flex-1 text-body-md text-on-surface">{t("reader.end.listFailed")}</p>
+            <Button variant="tonal" size="compact" icon={RotateCw} loading={retryingList} onClick={onRetryList}>
+              {t("ui.retry")}
+            </Button>
+          </div>
+        )}
+        {list === "ready" && !next && <p className="text-body-lg text-on-surface">{t("reader.end.last")}</p>}
         <div className="flex items-center gap-2">
           <Button variant="outlined" icon={MessageSquare} onClick={onComments} className="min-w-0 flex-1">
             <span className="truncate">

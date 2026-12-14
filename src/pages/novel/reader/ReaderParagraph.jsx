@@ -34,7 +34,9 @@ const CountMarker = ({ count, onClick }) => {
 /**
  * A paragraph without comments: the same marker with a plus, out of the text's flow at the paragraph's end corner. It
  * shows on hover (pointer devices), on keyboard focus, and on the paragraph she tapped while the bars are up (touch),
- * so commenting on any paragraph stays one tap away without dotting the page with markers.
+ * so commenting on any paragraph stays one tap away without dotting the page with markers. Hidden, it takes no taps:
+ * its 48 touch area lies over the blank end of the last line, where a tap shows or hides the bars (Tab still reaches
+ * it, and shows it). Hover only counts where the pointer hovers (Tailwind's hover variants are in @media (hover)).
  */
 const AddMarker = ({ active, onClick }) => {
   const { t } = useTranslation();
@@ -45,8 +47,9 @@ const AddMarker = ({ active, onClick }) => {
       aria-label={t("reader.commentOnParagraph")}
       className={cx(
         "sard-marker absolute end-0 -bottom-3 z-10 inline-flex h-6 items-center rounded-full bg-surface-container-high px-2 font-sans text-on-surface-variant select-none state-layer hit-target",
-        "opacity-0 transition-opacity duration-150 ease-out-cubic group-hover:opacity-100 focus-visible:opacity-100",
-        active && "opacity-100"
+        "pointer-events-none opacity-0 transition-opacity duration-150 ease-out-cubic",
+        "group-hover:pointer-events-auto group-hover:opacity-100 focus-visible:pointer-events-auto focus-visible:opacity-100",
+        active && "pointer-events-auto opacity-100"
       )}
     >
       <Icon icon={MessageSquarePlus} size={14} />

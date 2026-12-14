@@ -55,8 +55,12 @@ export const hasParagraphs = (chapter) => Array.isArray(chapter?.paragraphs) && 
  */
 export const isLockedForReader = (chapter) => Boolean(chapter?.isLocked) && !hasParagraphs(chapter);
 
-/** A chapter's comments in total: the chapter's own and its paragraphs' (the API's totalCommentsCount). */
-export const totalComments = (chapter) => Number(chapter?.totalCommentsCount ?? chapter?.commentsCount) || 0;
+/**
+ * The chapter's own comments (the API's commentsCount: top-level comments on the chapter, not its paragraphs'), what
+ * its comments button and the end card count, as the thread they open lists, the old reader and the app
+ * (reader_screen.dart). totalCommentsCount adds the paragraphs' comments, which their markers show.
+ */
+export const chapterComments = (chapter) => Number(chapter?.commentsCount) || 0;
 
 /**
  * What a reader link opens over the chapter, the app's addresses (sard-app routes.dart): `?p=<paragraph id>` a
