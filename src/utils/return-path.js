@@ -5,18 +5,23 @@ const KEY = "sard-return-path";
 const MAX_AGE_MS = 15 * 60 * 1000;
 // The member pages a guest is asked to sign in for (the shell's sign-in state, src/ui/layout/GuestEmptyState.jsx), the
 // writer studio, where the writer pages' «ابدأ الكتابة الآن» and the wiki guide's last call take a guest after she signs
-// in (pages/writers, pages/wekipeida), and the competition page, which asks a guest to sign in before she joins.
+// in (pages/writers, pages/wekipeida), a new novel's form, which sends a guest to sign in first
+// (components/auth/protected-route.jsx), and the competition page, which asks a guest to sign in before she joins.
 const ALLOWED = new Set([
   "/delete-account",
   "/notifications",
   "/settings",
   "/library",
   "/dashboard/works",
+  "/novel/create",
   "/contests/im-special",
 ]);
+// And a novel's page in the studio (protected-route.jsx sends a guest from it to sign in): only that exact shape.
+const WORK_PAGE = /^\/dashboard\/works\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/edit$/i;
+const allowed = (path) => ALLOWED.has(path) || (typeof path === "string" && WORK_PAGE.test(path));
 
 export const rememberReturnPath = (path) => {
-  if (!ALLOWED.has(path)) return;
+  if (!allowed(path)) return;
   try {
     sessionStorage.setItem(KEY, JSON.stringify({ path, at: Date.now() }));
   } catch {
@@ -28,7 +33,7 @@ export const rememberReturnPath = (path) => {
 export const peekReturnPath = () => {
   try {
     const saved = JSON.parse(sessionStorage.getItem(KEY) ?? "null");
-    return saved && ALLOWED.has(saved.path) && Date.now() - saved.at < MAX_AGE_MS ? saved.path : null;
+    return saved && allowed(saved.path) && Date.now() - saved.at < MAX_AGE_MS ? saved.path : null;
   } catch {
     return null;
   }

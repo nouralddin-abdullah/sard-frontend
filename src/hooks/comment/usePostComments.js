@@ -2,11 +2,12 @@ import { useInfiniteQuery } from "@tanstack/react-query";
 import { BASE_URL } from "../../constants/base-url";
 import { TOKEN_KEY } from "../../constants/token-key";
 import Cookies from "js-cookie";
+import { apiError } from "../../utils/api-error";
 
 /**
  * Hook to fetch paginated post comments
  * @param {string} postId - Post ID
- * @param {string} sorting - Sort order: 'recent', 'oldest', 'popular'
+ * @param {string} sorting - Sort order: 'recent', 'oldest', 'mostliked'
  * @param {object} options - Additional options (e.g., enabled)
  */
 export const usePostComments = (postId, sorting = "recent", options = {}) => {
@@ -27,8 +28,9 @@ export const usePostComments = (postId, sorting = "recent", options = {}) => {
         { headers }
       );
 
+      // 404 PostUnavailable «هذا المنشور غير متاح» to someone the post's author blocked (#52): its Arabic message.
       if (!response.ok) {
-        throw new Error("Failed to fetch comments");
+        throw await apiError(response, "تعذّر تحميل التعليقات");
       }
 
       return response.json();
