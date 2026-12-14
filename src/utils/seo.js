@@ -5,9 +5,10 @@ import { GENRE_PAGES } from "../content/genre-pages.js";
 import { normalizeArabic, stripDecoration } from "./arabic-text.js";
 import { GENRES } from "./genreSections.js";
 import { translateGenre } from "./translate-genre.js";
+import { SITE_URL } from "./site-url.js";
 import { countLetters } from "./wiki-pages.js";
 
-export const SITE_URL = "https://www.sardnovels.com";
+export { SITE_URL };
 export const SITE_NAME = "سرد";
 export const SITE_TITLE = "سرد - منصة القراءة والكتابة العربية";
 export const DEFAULT_SHARE_IMAGE = `${SITE_URL}/og-default.jpg`;

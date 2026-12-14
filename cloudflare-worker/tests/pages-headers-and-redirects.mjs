@@ -137,7 +137,7 @@ test("/explore has one 301 to the catalogue page; the legacy redirects stay", ()
 test("the worker routes /delete-account and never the whole site", () => {
   assert.ok(wrangler.includes('pattern = "www.sardnovels.com/delete-account*"'));
   assert.ok(wrangler.includes('pattern = "www.sardnovels.com/"'));
-  assert.equal(/pattern = "[^"]*\/\*"\s*\n\s*zone_name/.test(wrangler.replace(/www\.sardnovels\.com\/(genre|profile|novel|api\/og)\/\*/g, "")), false);
+  assert.equal(/pattern = "[^"]*\/\*"\s*\n\s*zone_name/.test(wrangler.replace(/www\.sardnovels\.com\/(genre|profile|novel|api\/og|cdn\/covers)\/\*/g, "")), false);
 });
 
 test("dev-only routes are skipped: the /__ui style guide is not a production route", () => {

@@ -1,0 +1,83 @@
+import { BASE_URL } from "../constants/base-url.js";
+import { COVER_SIZES } from "../ui/novel/cover-sizes.js";
+import { coverSources } from "./cover-image.js";
+
+// The novel page's first request, started before the page's code has arrived (Phase 1B; the home's version is
+// src/early). Its LCP image is the cover, which can only be asked for once the novel is known, and the novel was asked
+// for only after the page's chunk had downloaded and run. startNovelEarly asks the API as soon as the route is known and
+// preloads the cover the moment the answer comes, while the chunk is still on its way; useNovelDetails takes the answer
+// (takeEarly in early-fetch.js) instead of asking again. Everything here is a hint: when it fails, the page asks itself.
+//
+// It needs only `win` and `doc`, so index.html's early script (src/early/early.js) can call it too, which would start
+// the request while the app's entry downloads (a follow-up: that script belongs to the home's phase).
+
+const NOVEL_PAGE = /^\/novel\/([^/]+)\/?$/;
+// Paths under /novel/ that are other pages, not a novel's slug.
+const NOT_A_SLUG = new Set(["create"]);
+
+/** GET /api/novel/{slug}, exactly as useNovelDetails asks for it. */
+export const novelUrl = (slug) => `${BASE_URL}/api/novel/${encodeURIComponent(slug)}`;
+
+/** The slug of a novel page's path, decoded as React Router gives it, or null for any other path. */
+export const novelSlugOf = (pathname) => {
+  const match = NOVEL_PAGE.exec(String(pathname ?? ""));
+  if (!match) return null;
+  let slug;
+  try {
+    slug = decodeURIComponent(match[1]);
+  } catch {
+    return null;
+  }
+  return slug.trim() && !NOT_A_SLUG.has(slug) ? slug : null;
+};
+
+/** The hero cover's preload attributes ({ srcset, sizes } or { href }), the same files NovelCover asks for; or null. */
+export const heroPreload = (novel) => {
+  const sources = coverSources(novel?.coverImageUrl);
+  if (!sources) return null;
+  return sources.srcSet ? { srcset: sources.srcSet, sizes: COVER_SIZES.hero } : { href: sources.src };
+};
+
+/** A failed novel request as an Error with the HTTP status (404: no such slug, so the page tries the old-slug rule). */
+export const novelError = (status) => {
+  const error = new Error("Failed to fetch novel details");
+  error.status = status;
+  return error;
+};
+
+/** Adds <link rel="preload" as="image" fetchpriority="high"> for the hero cover; nothing without one. */
+export const preloadHero = (doc, novel) => {
+  const preload = heroPreload(novel);
+  if (!preload || !doc?.head) return;
+  const link = doc.createElement("link");
+  link.rel = "preload";
+  link.as = "image";
+  link.setAttribute("fetchpriority", "high");
+  if (preload.srcset) {
+    link.setAttribute("imagesrcset", preload.srcset);
+    link.setAttribute("imagesizes", preload.sizes);
+  } else {
+    link.href = preload.href;
+  }
+  doc.head.appendChild(link);
+};
+
+/**
+ * On a novel page (the path in `win.location`), asks for the novel unless someone already did, keeps the request in
+ * window.__sardEarly for useNovelDetails, and preloads its cover when the answer comes.
+ */
+export const startNovelEarly = ({ win, doc }) => {
+  const slug = novelSlugOf(win?.location?.pathname);
+  if (!slug || typeof win.fetch !== "function") return;
+  const url = novelUrl(slug);
+  const early = win.__sardEarly || (win.__sardEarly = {});
+  if (early[url]) return;
+  const request = win.fetch(url).then((response) => {
+    if (!response.ok) throw novelError(response.status);
+    return response.json();
+  });
+  early[url] = request;
+  request.then((novel) => preloadHero(doc, novel)).catch(() => {
+    // The page asks again and shows its own error (or the renamed novel).
+  });
+};

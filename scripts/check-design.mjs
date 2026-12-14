@@ -33,6 +33,22 @@ const MIGRATED = [
   "src/components/profile/CreateReadingListModal.jsx",
   // Phase 1A-b: index.html's early script (no markup, but held to the same rules if it ever has any).
   "src/early/**",
+  // Phase 1B: the novel page, its parts, and the sheets it opens (review, gift, early access, share, report, confirm).
+  "src/pages/novel/page.jsx",
+  "src/pages/novel/details/**",
+  "src/components/novel/ReviewModal.jsx",
+  "src/components/novel/SendGiftModal.jsx",
+  "src/components/novel/UnlockPrivilegeModal.jsx",
+  "src/components/common/ShareModal.jsx",
+  "src/components/common/ReportModal.jsx",
+  "src/components/common/ConfirmModal.jsx",
+  "src/utils/novel-early.js",
+  // Phase 2A: discover (/search), the genre pages, the leaderboard, a novel's supporters, and the follow button.
+  "src/pages/search/**",
+  "src/pages/genre/**",
+  "src/pages/leaderboard/**",
+  "src/pages/novel/supporters.jsx",
+  "src/components/common/FollowToggle.jsx",
   // Phase 6B (writer pages): «مميزات الكتّاب», «نظام الأرباح» and the pieces they share.
   "src/pages/authorsbenefits/**",
   "src/pages/earnings/**",

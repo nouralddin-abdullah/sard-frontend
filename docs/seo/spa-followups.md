@@ -116,6 +116,8 @@ to the old one (and browsers keep a 301). The app has fresh data and only needs 
 - Never navigate to the slug that was asked for (no loop when the API can't find its own slug).
 - A small backend endpoint (`GET /api/novel/by-prefix/{5 hex}` returning the current slug) would save the list
   request; the list works today.
+- **Done in Phase 1B** (`useOldSlugRedirect`, used by the novel page and the chapter reader; the rule is
+  `findRenamedSlug` in `src/pages/novel/details/novel-page.js`, unit-tested).
 
 ### 5b. Novel page
 
@@ -129,6 +131,12 @@ to the old one (and browsers keep a 301). The app has fresh data and only needs 
 | links to other novels | «روايات أخرى نشرها {account display name}» (the account's other novels with chapters, newest first, up to 12) and «روايات مشابهة» (6 novels with chapters sharing a genre, the main genre first, not the author's own), as real `<a href>` links with `displayNovelTitle` as text. The worker picks the similar ones from `/api/seo/sitemap` + `/api/novel`; the app can use the same lists, or `GET /api/novel/{id}/recommendations?count=6` (exists, not checked against the worker's choice) | none |
 
 No `FAQPage` JSON-LD: Google no longer shows FAQ rich results, and the visible text is what search and AI answers read.
+
+**Done in Phase 1B** (`src/pages/novel/page.jsx`, `details/NovelMeta.jsx`): title, description (with `free`), og:title,
+`noindex, follow` without a published chapter, the canonical and og:url as the encoded API slug, no keywords; the
+status in the header stats, the download question and answer, «روايات أخرى نشرها …» (the account's works) and «روايات
+مشابهة» (the recommendations, without the author's own; near-duplicates are not filtered as the worker does). The not-found
+view of a novel is `noindex`. Still open: the Book JSON-LD is the app's old one (url aligned only), not the worker's.
 
 ### 5c. Chapter reader
 

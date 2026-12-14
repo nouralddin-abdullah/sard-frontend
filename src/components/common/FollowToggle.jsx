@@ -1,104 +1,64 @@
-import React, { useState, useEffect } from "react";
-import { useToggleFollow } from "../../hooks/user/useToggleFollow";
-import Button from "../ui/button";
+import { useState } from "react";
+import { Check, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { useTranslation } from "react-i18next";
-import { Plus } from "lucide-react";
-import AuthRequiredModal from "./AuthRequiredModal";
+import { useToggleFollow } from "../../hooks/user/useToggleFollow";
 import { useGetLoggedInUser } from "../../hooks/user/useGetLoggedInUser";
+import Button from "../../ui/Button";
+import AuthRequiredModal from "./AuthRequiredModal";
 
-const FollowToggle = ({ isFollowing, userId, compact = false }) => {
+/**
+ * Follow a member (docs/design/page-inventory.md §2, Phase 2A): a Button toggle, primary «تابع» while not following and
+ * tonal «متابع» once following (the app's follow button inverts the same way). Optimistic: it turns at once and turns
+ * back, with the API's reason in a toast, if the request is refused. A guest is asked to sign in first. `compact` is the
+ * 40-tall size for rows (search results, follower lists); the props are the old component's, so its callers are
+ * unchanged.
+ */
+const FollowToggle = ({ isFollowing, userId, compact = false, className }) => {
   const { t } = useTranslation();
-
-  const [isFollowedState, setIsFollowedState] = useState(isFollowing ?? false);
-  const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
+  const [following, setFollowing] = useState(Boolean(isFollowing));
+  const [lastProp, setLastProp] = useState(isFollowing);
+  const [authOpen, setAuthOpen] = useState(false);
   const { data: currentUser } = useGetLoggedInUser();
-
   const { mutateAsync: toggleFollow, isPending } = useToggleFollow();
 
-  // Update local state when prop changes
-  useEffect(() => {
-    if (isFollowing !== undefined) {
-      setIsFollowedState(isFollowing);
-    }
-  }, [isFollowing]);
+  // A new value from the server (a refetch after the toggle, another page of results) wins over the local one.
+  if (isFollowing !== lastProp) {
+    setLastProp(isFollowing);
+    if (isFollowing !== undefined && isFollowing !== null) setFollowing(Boolean(isFollowing));
+  }
 
-  const handleFollow = async () => {
+  const onClick = async () => {
     if (!currentUser) {
-      setIsAuthModalOpen(true);
+      setAuthOpen(true);
       return;
     }
-
+    const before = following;
+    setFollowing(!before);
     try {
-      // Save current state before changing it
-      const currentFollowState = isFollowedState;
-      
-      // Optimistic update - change UI immediately
-      setIsFollowedState((prev) => !prev);
-      
-      // Pass the state BEFORE the change to the API
-      await toggleFollow({ isFollowed: currentFollowState, userId });
+      // The API is told the state before the change (follow when not following, unfollow when following).
+      await toggleFollow({ isFollowed: before, userId });
     } catch (error) {
-      console.error(error);
+      console.warn("Follow: the change was refused or failed", error);
       // The API's Arabic reason (you can't follow this member...), or the hook's own.
-      toast.error(error?.message || "حدث خطأ ما، يرجى المحاولة مرة أخرى");
-      // Revert on error
-      setIsFollowedState((prev) => !prev);
+      toast.error(error?.message || t("common.followFailed"));
+      setFollowing(before);
     }
   };
 
-  if (compact) {
-    return (
-      <>
-      <button
-        onClick={handleFollow}
-        disabled={isPending}
-        className={`font-semibold px-4 py-1.5 rounded-full transition-opacity text-sm noto-sans-arabic-bold ${
-          isFollowedState
-            ? "bg-white/10 text-white hover:bg-white/20"
-            : "bg-blue-500 text-white hover:bg-blue-600"
-        } ${isPending ? "opacity-50 cursor-not-allowed" : ""}`}
-      >
-        {isFollowedState ? t("common.followed") : t("common.follow")}
-      </button>
-      
-      {/* Auth Required Modal */}
-      <AuthRequiredModal
-        isOpen={isAuthModalOpen}
-        onClose={() => setIsAuthModalOpen(false)}
-        action="لمتابعة المستخدم"
-      />
-      </>
-    );
-  }
-
   return (
     <>
-    <Button
-      variant={isFollowedState ? "secondary" : "primary"}
-      onClick={handleFollow}
-      className="noto-sans-arabic-bold"
-      disabled={isPending}
-      isLoading={isPending}
-    >
-      {isFollowedState ? (
-        <span className="noto-sans-arabic-bold">{t("common.followed")}</span>
-      ) : (
-        <p className="flex items-center gap-1 noto-sans-arabic-bold">
-          <span>{t("common.follow")}</span>
-          <span>
-            <Plus />{" "}
-          </span>
-        </p>
-      )}
-    </Button>
-    
-    {/* Auth Required Modal */}
-    <AuthRequiredModal
-      isOpen={isAuthModalOpen}
-      onClose={() => setIsAuthModalOpen(false)}
-      action="لمتابعة المستخدم"
-    />
+      <Button
+        variant={following ? "tonal" : "primary"}
+        size={compact ? "compact" : "default"}
+        icon={following ? Check : Plus}
+        loading={isPending}
+        onClick={onClick}
+        className={className}
+      >
+        {following ? t("common.followed") : t("common.follow")}
+      </Button>
+      <AuthRequiredModal isOpen={authOpen} onClose={() => setAuthOpen(false)} action={t("common.followAuth")} />
     </>
   );
 };

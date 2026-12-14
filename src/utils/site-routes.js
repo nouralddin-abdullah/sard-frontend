@@ -1,4 +1,4 @@
-import { SITE_URL } from "./seo.js";
+import { SITE_URL } from "./site-url.js";
 
 export const HOME_PATH = "/";
 export const ABOUT_PATH = "/about";

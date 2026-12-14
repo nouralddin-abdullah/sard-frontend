@@ -1,6 +1,6 @@
 {
   "_about": "Head tags of each route in tests/seo-meta/harness.js as react-helmet-async leaves them, with the API mocked by tests/seo-meta/fixtures. Compared by tests/seo-meta.build.spec.js; rewritten only by UPDATE_SEO_GOLDEN=1.",
-  "_capturedFrom": "commit 1bdbad0 (the design docs commit, before the redesign changed any page), vite build + vite preview; then genre, genre-page-2 from the working tree of claude/beautiful-goodall-m3r4zp (SEO batch 2026-12-13: genre titles and descriptions from src/content/genre-pages.js); then authorsbenefits, earnings from Phase 6B writer pages (working tree); then authorsbenefits, earnings from the working tree",
+  "_capturedFrom": "commit 1bdbad0 (the design docs commit, before the redesign changed any page), vite build + vite preview; then genre, genre-page-2 from the working tree of claude/beautiful-goodall-m3r4zp (SEO batch 2026-12-13: genre titles and descriptions from src/content/genre-pages.js); then authorsbenefits, earnings from Phase 6B writer pages (working tree); then authorsbenefits, earnings from the working tree; then novel from Phase 1B novel page (working tree of claude/beautiful-goodall-m3r4zp): novelTitle/novelDescription, og:title displayNovelTitle, canonical = encoded API slug, no keywords; then leaderboard from Phase 2A (working tree): robots noindex, follow, as public/_headers sends it (docs/seo/spa-followups.md §1a)",
   "about": {
     "canonical": "https://www.sardnovels.com/about",
     "description": "سرد منصة عربية لقراءة الروايات وكتابتها: روايات أصلية يكتبها كتّاب عرب في الفانتازيا والرومانسية والغموض والأكشن والخيال العلمي، تُنشر فصلاً بعد فصل.",
@@ -779,7 +779,7 @@
     },
     "otherHelmetTags": {},
     "path": "/leaderboard",
-    "robots": null,
+    "robots": "noindex, follow",
     "title": "لوحة المتصدرين | سرد",
     "twitter": {
       "twitter:card": "summary_large_image",
@@ -882,12 +882,10 @@
     }
   },
   "novel": {
-    "canonical": "https://www.sardnovels.com/novel/3f9a2-ظل-الأمير-الأخير",
-    "description": "في مملكةٍ تحكمها الظلال، يستيقظ سيف ابن الحدّاد ليجد على كفّه ختم العائلة المالكة التي أُبيدت قبل عشرين عاماً. بين حرّاس الملك الجديد الذين يطاردونه، وساحرةٍ عج...",
+    "canonical": "https://www.sardnovels.com/novel/3f9a2-%D8%B8%D9%84-%D8%A7%D9%84%D8%A3%D9%85%D9%8A%D8%B1-%D8%A7%D9%84%D8%A3%D8%AE%D9%8A%D8%B1",
+    "description": "في مملكةٍ تحكمها الظلال، يستيقظ سيف ابن الحدّاد ليجد على كفّه ختم العائلة المالكة التي أُبيدت قبل عشرين عاماً. بين… اقرأها مجاناً على سرد أو حمّلها في التطبيق.",
     "h1": {
-      "logo": [
-        "سَرْد"
-      ],
+      "logo": [],
       "page": [
         "ظل الأمير الأخير"
       ]
@@ -912,11 +910,11 @@
         "inLanguage": "ar",
         "name": "ظل الأمير الأخير",
         "numberOfPages": 3,
-        "url": "https://www.sardnovels.com/novel/3f9a2-ظل-الأمير-الأخير"
+        "url": "https://www.sardnovels.com/novel/3f9a2-%D8%B8%D9%84-%D8%A7%D9%84%D8%A3%D9%85%D9%8A%D8%B1-%D8%A7%D9%84%D8%A3%D8%AE%D9%8A%D8%B1"
       }
     ],
     "og": {
-      "og:description": "في مملكةٍ تحكمها الظلال، يستيقظ سيف ابن الحدّاد ليجد على كفّه ختم العائلة المالكة التي أُبيدت قبل عشرين عاماً. بين حرّاس الملك الجديد الذين يطاردونه، وساحرةٍ عج...",
+      "og:description": "في مملكةٍ تحكمها الظلال، يستيقظ سيف ابن الحدّاد ليجد على كفّه ختم العائلة المالكة التي أُبيدت قبل عشرين عاماً. بين… اقرأها مجاناً على سرد أو حمّلها في التطبيق.",
       "og:image": "https://www.sardnovels.com/api/og/novel/3f9a2-%D8%B8%D9%84-%D8%A7%D9%84%D8%A3%D9%85%D9%8A%D8%B1-%D8%A7%D9%84%D8%A3%D8%AE%D9%8A%D8%B1?v=4c1d8e2f9a7b4c3d8e1f2a3b4c5d6e7f",
       "og:image:alt": "غلاف رواية ظل الأمير الأخير",
       "og:image:height": "630",
@@ -924,21 +922,19 @@
       "og:image:width": "1200",
       "og:locale": "ar_AR",
       "og:site_name": "سرد",
-      "og:title": "ظل الأمير الأخير - ليلى نور",
+      "og:title": "ظل الأمير الأخير",
       "og:type": "book",
-      "og:url": "https://www.sardnovels.com/novel/3f9a2-ظل-الأمير-الأخير"
+      "og:url": "https://www.sardnovels.com/novel/3f9a2-%D8%B8%D9%84-%D8%A7%D9%84%D8%A3%D9%85%D9%8A%D8%B1-%D8%A7%D9%84%D8%A3%D8%AE%D9%8A%D8%B1"
     },
-    "otherHelmetTags": {
-      "meta keywords": "ظل الأمير الأخير, رواية, فانتازيا, مغامرة, ليلى نور"
-    },
+    "otherHelmetTags": {},
     "path": "/novel/3f9a2-%D8%B8%D9%84-%D8%A7%D9%84%D8%A3%D9%85%D9%8A%D8%B1-%D8%A7%D9%84%D8%A3%D8%AE%D9%8A%D8%B1",
     "robots": null,
-    "title": "ظل الأمير الأخير - سرد | منصة الروايات العربية",
+    "title": "رواية ظل الأمير الأخير - قراءة وتحميل | سرد",
     "twitter": {
       "twitter:card": "summary_large_image",
-      "twitter:description": "في مملكةٍ تحكمها الظلال، يستيقظ سيف ابن الحدّاد ليجد على كفّه ختم العائلة المالكة التي أُبيدت قبل عشرين عاماً. بين حرّاس الملك الجديد الذين يطاردونه، وساحرةٍ عج...",
+      "twitter:description": "في مملكةٍ تحكمها الظلال، يستيقظ سيف ابن الحدّاد ليجد على كفّه ختم العائلة المالكة التي أُبيدت قبل عشرين عاماً. بين… اقرأها مجاناً على سرد أو حمّلها في التطبيق.",
       "twitter:image": "https://www.sardnovels.com/api/og/novel/3f9a2-%D8%B8%D9%84-%D8%A7%D9%84%D8%A3%D9%85%D9%8A%D8%B1-%D8%A7%D9%84%D8%A3%D8%AE%D9%8A%D8%B1?v=4c1d8e2f9a7b4c3d8e1f2a3b4c5d6e7f",
-      "twitter:title": "ظل الأمير الأخير - ليلى نور"
+      "twitter:title": "ظل الأمير الأخير"
     }
   },
   "privacy": {

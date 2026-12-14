@@ -25,7 +25,8 @@ const deleteReview = async (novelId) => {
 		throw new Error(errorData.message || "Failed to delete review");
 	}
 
-	return response.json();
+	// 204 No Content (the API's answer): nothing to read.
+	return response.status === 204 ? { success: true } : response.json().catch(() => ({ success: true }));
 };
 
 export const useDeleteReview = () => {

@@ -128,6 +128,8 @@ const API_ROUTES = [
   }],
   ["GET", /^\/api\/gift\/leaderboard\/(AllTime|Weekly|Monthly)$/, () => GIFT_LEADERBOARD],
   ["GET", /^\/api\/gift\/novel\/([^/]+)$/, () => paged([], 1, 4, 0, 0)],
+  // The novel page's «داعمو الكاتب» (Phase 1B): the leaderboard's supporters, as GET /api/gift/novel/{id}/top-supporters lists them.
+  ["GET", /^\/api\/gift\/novel\/([^/]+)\/top-supporters$/, () => GIFT_LEADERBOARD.supporters],
   ["GET", /^\/api\/novel\/([^/]+)$/, ([, slug]) => (slug === NOVEL.slug ? NOVEL : { status: 404, body: {} })],
   ["GET", /^\/api\/novel\/([^/]+)\/chapter$/, ([, id]) => (id === NOVEL.id ? CHAPTERS : { status: 404, body: {} })],
   ["GET", /^\/api\/novel\/([^/]+)\/recommendations$/, ([, id], url) =>

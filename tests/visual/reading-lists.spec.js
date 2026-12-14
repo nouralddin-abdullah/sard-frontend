@@ -27,7 +27,7 @@ const openNovel = async (page) => {
 };
 
 test.describe("reading-list sheets on the novel page", () => {
-  test.use(contextOptions(VARIANTS[2])); // 1440 dark (the novel page is still legacy and dark)
+  test.use(contextOptions(VARIANTS[2])); // 1440 dark
 
   test("guest: «أضف لقائمة القراءة» opens the sign-in sheet; Escape closes it and gives focus back", async ({ page, baseURL }) => {
     const guard = await preparePage(page, baseURL);

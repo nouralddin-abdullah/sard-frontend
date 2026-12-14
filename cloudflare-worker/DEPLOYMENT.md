@@ -32,6 +32,7 @@ npx wrangler deploy
 | `www.sardnovels.com/profile/*` | member profiles |
 | `www.sardnovels.com/novel/*` | novels, chapters and novel wikis |
 | `www.sardnovels.com/api/og/*` | share images |
+| `www.sardnovels.com/cdn/covers/*` | the novels' standard covers for the web app (`serveCover`: the bucket's file, a year in the edge cache) |
 | `www.sardnovels.com/sitemap*` | `sitemap.xml` (and `sitemap-N.xml` past 50,000 URLs) |
 | `www.sardnovels.com/privacy*` | the privacy policy |
 | `www.sardnovels.com/terms*` | the terms of use |
@@ -58,6 +59,11 @@ curl -s -A "$UA" https://www.sardnovels.com/delete-account | grep -E "<title>|ca
 curl -s -A "$UA" -o /dev/null -w "%{http_code} %{redirect_url}\n" http://www.sardnovels.com/genre/fantasy   # 301 https://...
 curl -s -A "$UA" -o /dev/null -w "%{http_code}\n" "https://www.sardnovels.com/novel/%20"                  # 404
 curl -sI https://www.sardnovels.com/genre/fantasy       # a normal visitor: the app, no X-Rendered-By header
+# A cover through the site (Phase 1B; the app asks for covers here once the worker is deployed, and falls back to the
+# bucket's r2.dev URL if this fails): 200 image/webp, Cache-Control "public, max-age=31536000, immutable"; the second
+# request is served from the edge cache. Anything that isn't a standard cover file is a 404.
+curl -sI https://www.sardnovels.com/cdn/covers/novel-covers/9a38d320-0b80-440c-9631-bfd16b39fafd/93d70e30d6824cf2bf5ca9a9569b405c/320.webp
+curl -s -o /dev/null -w "%{http_code}\n" https://www.sardnovels.com/cdn/covers/profile-images/x.webp           # 404
 ```
 
 Since SEO batch 2 the crawler pages also go to the AI search and answer crawlers (OAI-SearchBot, ChatGPT-User,
