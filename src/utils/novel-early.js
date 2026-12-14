@@ -63,8 +63,25 @@ export const preloadHero = (doc, novel) => {
 };
 
 /**
+ * While the page's code downloads the main thread is idle: let the browser load its Arabic number and date data then
+ * (the first Intl formatter of a locale pays for it, about 50 ms at 4x CPU), rather than in the page's first render,
+ * whose formatters (src/ui/format.js) are then quick to make.
+ */
+const warmIntl = (win) => {
+  const later = typeof win.requestIdleCallback === "function" ? win.requestIdleCallback.bind(win) : (fn) => win.setTimeout(fn, 1);
+  later(() => {
+    try {
+      new Intl.NumberFormat("ar", { numberingSystem: "latn", notation: "compact" }).format(1250);
+      new Intl.DateTimeFormat("ar", { numberingSystem: "latn", day: "numeric", month: "long", year: "numeric" }).format(0);
+    } catch {
+      // Only a head start.
+    }
+  });
+};
+
+/**
  * On a novel page (the path in `win.location`), asks for the novel unless someone already did, keeps the request in
- * window.__sardEarly for useNovelDetails, and preloads its cover when the answer comes.
+ * window.__sardEarly for useNovelDetails, preloads its cover when the answer comes, and warms up Intl meanwhile.
  */
 export const startNovelEarly = ({ win, doc }) => {
   const slug = novelSlugOf(win?.location?.pathname);
@@ -80,4 +97,5 @@ export const startNovelEarly = ({ win, doc }) => {
   request.then((novel) => preloadHero(doc, novel)).catch(() => {
     // The page asks again and shows its own error (or the renamed novel).
   });
+  if (typeof win.setTimeout === "function") warmIntl(win);
 };

@@ -99,22 +99,31 @@ const screenshot = async (page, name, locator) => {
   await (locator ? locator.screenshot({ path }) : page.screenshot({ path, fullPage: false }));
 };
 
-/** The date the novel page shows for an instant, as its chapter list formats it, in the browser's time zone. */
+/**
+ * The day the novel page shows for an instant, as its chapter list formats it (src/ui/format.js formatDate since Phase
+ * 1B: «21 سبتمبر 2026», Western digits), in the browser's time zone.
+ */
 const shownDate = (page, iso) =>
   page.evaluate(
-    (at) => new Date(at).toLocaleDateString("ar-EG", { year: "numeric", month: "2-digit", day: "2-digit", calendar: "gregory" }),
+    (at) =>
+      new Intl.DateTimeFormat("ar", { numberingSystem: "latn", day: "numeric", month: "long", year: "numeric" }).format(
+        new Date(at)
+      ),
     iso
   );
 
-/** The row of the novel page's chapter list for this chapter (a locked one links nowhere until one subscribes). */
-const row = (page, c) => page.locator("a").filter({ has: page.locator(`span[title="${c.title}"]`) });
+// Within a week of now the list says how long ago instead («منذ 4 أيام»); the <time> keeps the exact instant.
+const WEEK = 7 * 24 * 60 * 60 * 1000;
+const recent = (iso) => NOW.getTime() - Date.parse(iso) < WEEK;
+
+/** The row of the novel page's chapter list for this chapter (Phase 1B: a ChapterRow link in the chapters tab). */
+const row = (page, c) => page.getByRole("tabpanel").locator("ol a").filter({ hasText: c.title });
 
 /** A chapter's card in the author's chapter list. */
 const card = (page, c) => page.getByTestId(`chapter-card-${c.id}-container`);
 
-/** The novel page's panel with the chapters tab. */
-const chaptersPanel = (page) =>
-  page.locator("div.rounded-xl").filter({ has: page.getByRole("button", { name: "الفصول", exact: true }) }).last();
+/** The novel page's chapters tab panel. */
+const chaptersPanel = (page) => page.getByRole("tabpanel");
 
 for (const width of [390, 1440]) {
   test.describe(`Chapter dates at ${width}px`, () => {
@@ -131,7 +140,8 @@ for (const width of [390, 1440]) {
       for (const c of [FIRST, PUBLISHED_LATER, LOCKED]) {
         const date = row(page, c).locator("time");
         await expect(date).toHaveAttribute("datetime", new Date(c.publishedAt).toISOString());
-        await expect(date).toHaveText(await shownDate(page, c.publishedAt));
+        if (recent(c.publishedAt)) await expect(date).toHaveText(/^منذ /);
+        else await expect(date).toHaveText(await shownDate(page, c.publishedAt));
       }
       // Written on 2 Sep, out on 20 Sep 22:30 UTC: 21 Sep in Riyadh, not the day it was written.
       await expect(row(page, PUBLISHED_LATER).locator("time")).toHaveText(await shownDate(page, "2026-09-21T12:00:00Z"));

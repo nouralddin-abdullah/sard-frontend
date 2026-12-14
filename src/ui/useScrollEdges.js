@@ -22,7 +22,9 @@ export const useScrollEdges = (ref) => {
       setEdges((previous) => (previous.start === next.start && previous.end === next.end ? previous : next));
     };
 
-    update();
+    // The sizes are read when the ResizeObserver reports, after the browser's own layout (its first report comes right
+    // after observe()), not here: reading them as the effect runs forced a layout of the whole page (about 90 ms at 4x
+    // CPU on the novel page, Phase 1B). Without ResizeObserver, read them now and on every change.
     element.addEventListener("scroll", update, { passive: true });
     const resize = typeof ResizeObserver === "function" ? new ResizeObserver(update) : null;
     const observeItems = () => {
@@ -31,9 +33,12 @@ export const useScrollEdges = (ref) => {
       resize.observe(element);
       for (const child of element.children) resize.observe(child);
     };
-    observeItems();
+    if (resize) observeItems();
+    else update();
     const mutations =
-      typeof MutationObserver === "function" ? new MutationObserver(() => (observeItems(), update())) : null;
+      typeof MutationObserver === "function"
+        ? new MutationObserver(() => (resize ? observeItems() : update()))
+        : null;
     mutations?.observe(element, { childList: true });
 
     return () => {
