@@ -1,540 +1,299 @@
-import { useState, useRef, useEffect, useCallback } from "react";
-import { X, ThumbsUp, MessageCircle, Flag, ChevronDown, Image as ImageIcon, Loader2, Trash2 } from "lucide-react";
-import { usePostComments } from "../../hooks/comment/usePostComments";
-import { useCreatePostComment } from "../../hooks/comment/useCreatePostComment";
-import { useLikeComment } from "../../hooks/comment/useLikeComment";
-import { useUnlikeComment } from "../../hooks/comment/useUnlikeComment";
-import { useDeleteComment } from "../../hooks/comment/useDeleteComment";
-import { useGetLoggedInUser } from "../../hooks/user/useGetLoggedInUser";
-import { getTimeAgo } from "../../utils/date";
+import { Suspense, lazy, useEffect, useRef, useState } from "react";
+import { MessageSquare } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import CommentReplies from "../novel/CommentReplies";
-import ConfirmModal from "./ConfirmModal";
+import { useCreatePostComment } from "../../hooks/comment/useCreatePostComment";
+import { useDeleteComment } from "../../hooks/comment/useDeleteComment";
+import { useLikeComment } from "../../hooks/comment/useLikeComment";
+import { usePostComments } from "../../hooks/comment/usePostComments";
+import { useUnlikeComment } from "../../hooks/comment/useUnlikeComment";
+import { useGetLoggedInUser } from "../../hooks/user/useGetLoggedInUser";
+import Button from "../../ui/Button";
+import ChoiceChips from "../../ui/ChoiceChips";
+import ConfirmDialog from "../../ui/ConfirmDialog";
+import EmptyState from "../../ui/EmptyState";
+import ErrorRetryPanel from "../../ui/ErrorRetryPanel";
+import LoadMore from "../../ui/LoadMore";
+import Sheet from "../../ui/Sheet";
+import Skeleton from "../../ui/Skeleton";
+import SkeletonRegion from "../../ui/SkeletonRegion";
+import CommentComposer from "../../ui/social/CommentComposer";
+import CommentItem from "../../ui/social/CommentItem";
+import CommentReplies from "../../ui/social/CommentReplies";
+import { formatNumber } from "../../ui/format";
 import AuthRequiredModal from "./AuthRequiredModal";
-import ReportModal from "./ReportModal";
-import { DEFAULT_AVATAR_SVG } from "./SafeImage";
 
-const PostCommentPanel = ({ isOpen, postId, onCommentCountChange }) => {
-  const [expandedReplies, setExpandedReplies] = useState({});
-  const [sortBy, setSortBy] = useState("recent");
-  const [showSortDropdown, setShowSortDropdown] = useState(false);
-  const [newComment, setNewComment] = useState("");
-  const [replyingTo, setReplyingTo] = useState(null);
-  const [selectedImage, setSelectedImage] = useState(null);
-  const [imagePreview, setImagePreview] = useState(null);
-  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
-  const [commentToDelete, setCommentToDelete] = useState(null);
-  const [likingCommentId, setLikingCommentId] = useState(null);
-  const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
-  const [authModalAction, setAuthModalAction] = useState("لتنفيذ هذا الإجراء");
+const ReportModal = lazy(() => import("./ReportModal"));
+
+const SORTS = ["recent", "oldest", "mostliked"];
+
+/**
+ * A profile post's comments (docs/design/page-inventory.md Phase 3B: PostCommentPanel using CommentItem), as the
+ * reader's comments sheet: a bottom sheet on phones and a dialog from 768, with the order (newest, oldest, most liked),
+ * the comments with their replies («عرض N ردود»), more as she scrolls, and the composer pinned at the bottom (a reply
+ * says whom it answers; a picture can go with the words). The same requests as before (GET and POST
+ * /api/comment/post/{postId}, the replies, like, unlike, delete, report); a guest is asked to sign in to comment, like
+ * or report. A refusal (a block, #52) is said with the API's Arabic message.
+ *
+ * `header` is shown above the comments, with `title` for the sheet (the post's own sheet, opened by ?post=: the post,
+ * then its discussion); without them the title counts the comments. `showComments` false shows the header alone (the
+ * post is loading, can't be shown, or is by someone she blocked). `returnFocusTo` is the Sheet's (where focus goes on
+ * close when what opened it is gone: the post's own sheet after she deletes the post).
+ */
+const PostCommentPanel = ({
+  isOpen,
+  onClose,
+  postId,
+  onCommentCountChange,
+  title,
+  header,
+  showComments = true,
+  returnFocusTo,
+}) => {
+  const { t } = useTranslation();
+  const { data: me } = useGetLoggedInUser();
+  const member = me?.id ? me : null;
+  const [sort, setSort] = useState("recent");
+  const [expanded, setExpanded] = useState({});
+  const [replyTo, setReplyTo] = useState(null);
+  const [deleting, setDeleting] = useState(null);
+  const [likingId, setLikingId] = useState(null);
   const [reportTarget, setReportTarget] = useState(null);
+  const [reportOpened, setReportOpened] = useState(false);
+  if (reportTarget && !reportOpened) setReportOpened(true);
+  const [authAction, setAuthAction] = useState(null);
+  const [authOpen, setAuthOpen] = useState(false);
+  const composer = useRef(null);
 
-  const panelRef = useRef(null);
-  const sortDropdownRef = useRef(null);
-  const fileInputRef = useRef(null);
-  const textareaRef = useRef(null);
+  const query = usePostComments(postId, sort, { enabled: Boolean(isOpen) && showComments });
+  const comments = query.data?.pages.flatMap((page) => page.items ?? []) ?? [];
+  const total = Number(query.data?.pages[0]?.totalItemsCount) || 0;
+  const create = useCreatePostComment();
+  const like = useLikeComment();
+  const unlike = useUnlikeComment();
+  const remove = useDeleteComment();
 
-  // Get current logged-in user
-  const { data: currentUser } = useGetLoggedInUser();
-  const currentUserId = currentUser?.id;
-
-  // API Hooks
-  const {
-    data: commentsData,
-    fetchNextPage,
-    hasNextPage,
-    isFetchingNextPage,
-    isLoading: isLoadingComments,
-    refetch: refetchComments,
-  } = usePostComments(postId, sortBy, { enabled: isOpen });
-
-  const createCommentMutation = useCreatePostComment();
-  const likeCommentMutation = useLikeComment();
-  const unlikeCommentMutation = useUnlikeComment();
-  const deleteCommentMutation = useDeleteComment();
-
-  // Flatten comments from pages
-  const comments = commentsData?.pages.flatMap((page) => page.items) || [];
-  
-  // Update parent component with comment count when data changes
+  // The post's own count follows its comments (the old panel's onCommentCountChange).
+  const firstTotal = query.data?.pages?.[0]?.totalItemsCount;
   useEffect(() => {
-    if (commentsData?.pages?.[0]?.totalItemsCount !== undefined && onCommentCountChange) {
-      onCommentCountChange(commentsData.pages[0].totalItemsCount);
-    }
-  }, [commentsData, onCommentCountChange]);
+    if (firstTotal !== undefined) onCommentCountChange?.(Number(firstTotal) || 0);
+  }, [firstTotal, onCommentCountChange]);
 
-  // Close dropdown when clicking outside
+  // Closed: the delete question and the report go with it.
   useEffect(() => {
-    const handleClickOutside = (event) => {
-      if (sortDropdownRef.current && !sortDropdownRef.current.contains(event.target)) {
-        setShowSortDropdown(false);
-      }
-    };
+    if (isOpen) return;
+    setDeleting(null);
+    setReportTarget(null);
+  }, [isOpen]);
 
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
+  const askToSignIn = (action) => {
+    setAuthAction(action);
+    setAuthOpen(true);
+  };
 
-  // Handle infinite scroll
-  const handleScroll = useCallback((e) => {
-    const { scrollTop, clientHeight, scrollHeight } = e.currentTarget;
-    if (scrollHeight - scrollTop <= clientHeight * 1.5 && hasNextPage && !isFetchingNextPage) {
-      fetchNextPage();
-    }
-  }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
-
-  // Handle like/unlike toggle
-  const handleLike = async (commentId, isCurrentlyLiked) => {
-    if (!currentUserId) {
-      setAuthModalAction("للإعجاب بالتعليقات");
-      setIsAuthModalOpen(true);
-      return;
-    }
-
-    if (likingCommentId === commentId) return; // Prevent double-click
-
-    setLikingCommentId(commentId);
-
+  const toggleLike = async (comment) => {
+    if (!member) return askToSignIn(t("comments.auth.like"));
+    setLikingId(comment.id);
     try {
-      if (isCurrentlyLiked) {
-        await unlikeCommentMutation.mutateAsync(commentId);
-        toast.success("تم إلغاء الإعجاب");
-      } else {
-        await likeCommentMutation.mutateAsync(commentId);
-        toast.success("تم الإعجاب بالتعليق");
-      }
+      if (comment.isLikedByCurrentUser) await unlike.mutateAsync(comment.id);
+      else await like.mutateAsync(comment.id);
     } catch (error) {
-      toast.error(error.message || "فشل تحديث الإعجاب");
+      toast.error(error.message || t("comments.likeFailed"));
     } finally {
-      setLikingCommentId(null);
+      setLikingId(null);
     }
   };
 
-  const handleImageSelect = (e) => {
-    const file = e.target.files[0];
-    if (file && file.type.startsWith('image/')) {
-      setSelectedImage(file);
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setImagePreview(reader.result);
-      };
-      reader.readAsDataURL(file);
+  const send = async ({ content, image }) => {
+    if (!member) {
+      askToSignIn(t("comments.auth.post"));
+      return false;
     }
-  };
-
-  const handleRemoveImage = () => {
-    setSelectedImage(null);
-    setImagePreview(null);
-    if (fileInputRef.current) {
-      fileInputRef.current.value = '';
-    }
-  };
-
-  // Auto-resize textarea
-  const handleTextareaChange = (e) => {
-    setNewComment(e.target.value);
-    
-    // Reset height to auto to get the correct scrollHeight
-    if (textareaRef.current) {
-      textareaRef.current.style.height = 'auto';
-      // Set height based on scrollHeight, with max of 200px
-      const newHeight = Math.min(textareaRef.current.scrollHeight, 200);
-      textareaRef.current.style.height = `${newHeight}px`;
-    }
-  };
-
-  const handleSubmit = async () => {
-    if (!newComment.trim() && !selectedImage) return;
-    
-    if (!currentUser) {
-      setAuthModalAction("للتعليق");
-      setIsAuthModalOpen(true);
-      return;
-    }
-
-    if (newComment.length > 2000) {
-      toast.error("التعليق يجب أن لا يتجاوز 2000 حرف");
-      return;
-    }
-
-    const parentCommentIdToExpand = replyingTo;
-
+    const parentCommentId = replyTo?.threadId ?? null;
     try {
-      await createCommentMutation.mutateAsync({
-        postId,
-        content: newComment,
-        attachedImage: selectedImage,
-        parentCommentId: replyingTo,
-        currentUser, // For optimistic update
-      });
-
-      toast.success(replyingTo ? "تمت إضافة الرد بنجاح" : "تم إضافة التعليق بنجاح");
-      
-      // Auto-expand replies if this was a reply
-      if (parentCommentIdToExpand) {
-        setExpandedReplies(prev => ({
-          ...prev,
-          [parentCommentIdToExpand]: true
-        }));
-      }
-
-      setNewComment("");
-      setReplyingTo(null);
-      handleRemoveImage();
-      
-      // Reset textarea height
-      if (textareaRef.current) {
-        textareaRef.current.style.height = 'auto';
-      }
+      await create.mutateAsync({ postId, content, attachedImage: image, parentCommentId, currentUser: member });
+      toast.success(parentCommentId ? t("comments.replyPosted") : t("comments.posted"));
+      if (parentCommentId) setExpanded((current) => ({ ...current, [parentCommentId]: true }));
+      setReplyTo(null);
+      return true;
     } catch (error) {
-      toast.error(error.message || "فشل إضافة التعليق");
+      toast.error(error.message || t("comments.postFailed"));
+      return false;
     }
   };
 
-  const handleDeleteComment = (commentId) => {
-    setCommentToDelete(commentId);
-    setDeleteModalOpen(true);
+  const confirmDelete = () => {
+    const target = deleting;
+    if (!target) return;
+    remove.mutate(target.comment.id, {
+      onSuccess: () => {
+        toast.success(t("comments.deleted"));
+        setDeleting(null);
+        // The «⋮» that opened this left with the comment: focus goes to the sheet's title, not to <body>.
+        requestAnimationFrame(() => document.querySelector("dialog[open] h2[tabindex='-1']")?.focus());
+      },
+      onError: (error) => toast.error(error.message || t("comments.deleteFailed")),
+    });
   };
 
-  const confirmDelete = async () => {
-    if (!commentToDelete) return;
-
-    try {
-      await deleteCommentMutation.mutateAsync(commentToDelete);
-      toast.success("تم حذف التعليق بنجاح");
-      setDeleteModalOpen(false);
-      setCommentToDelete(null);
-    } catch (error) {
-      toast.error(error.message || "فشل حذف التعليق");
-    }
+  /** The actions of a comment, or of a reply under `parent` (a reply to a reply answers in the same thread). */
+  const itemProps = (comment, parent = null) => {
+    const own = Boolean(member) && comment.user?.id === member.id;
+    return {
+      own,
+      liking: likingId === comment.id,
+      onLike: () => toggleLike(comment),
+      onReply: () => {
+        setReplyTo({ threadId: parent?.id ?? comment.id, name: comment.user?.displayName || comment.user?.userName || "" });
+        composer.current?.focus();
+      },
+      onDelete: own ? () => setDeleting({ comment, parent }) : undefined,
+      onReport: own
+        ? undefined
+        : () => (member ? setReportTarget({ type: "Comment", id: comment.id }) : askToSignIn(t("comments.auth.report"))),
+    };
   };
 
-  const cancelDelete = () => {
-    setDeleteModalOpen(false);
-    setCommentToDelete(null);
-  };
+  let list = null;
+  if (!showComments) list = null;
+  else if (query.isPending) {
+    list = (
+      <SkeletonRegion className="flex flex-col gap-4 py-3">
+        {[0, 1, 2].map((row) => (
+          <span key={row} className="flex gap-3">
+            <Skeleton variant="avatar" className="size-10" />
+            <Skeleton variant="text" lines={3} className="flex-1 text-body-md" />
+          </span>
+        ))}
+      </SkeletonRegion>
+    );
+  } else if (query.error && comments.length === 0) {
+    list = (
+      <ErrorRetryPanel
+        error={query.error}
+        message={t("comments.loadFailed")}
+        onRetry={() => query.refetch()}
+        retrying={query.isFetching}
+        className="my-4"
+      />
+    );
+  } else if (comments.length === 0) {
+    list = <EmptyState icon={MessageSquare} title={t("comments.empty")} description={t("comments.emptyChapter")} />;
+  } else {
+    list = (
+      <>
+        <ul className="divide-y divide-outline-variant">
+          {comments.map((comment) => {
+            const replies = Number(comment.totalRepliesCount) || 0;
+            const shown = Boolean(expanded[comment.id]);
+            return (
+              <li key={comment.id} className="pb-1">
+                <CommentItem comment={comment} {...itemProps(comment)} />
+                {replies > 0 && !shown && (
+                  <Button
+                    variant="text"
+                    size="compact"
+                    onClick={() => setExpanded((current) => ({ ...current, [comment.id]: true }))}
+                    className="ms-12 -mt-1 mb-1"
+                  >
+                    {t("comments.showReplies", { count: replies, formatted: formatNumber(replies) })}
+                  </Button>
+                )}
+                {shown && (
+                  <>
+                    <CommentReplies parent={comment} itemProps={itemProps} />
+                    <Button
+                      variant="text"
+                      size="compact"
+                      onClick={() => setExpanded((current) => ({ ...current, [comment.id]: false }))}
+                      className="ms-12 mb-1"
+                    >
+                      {t("comments.hideReplies")}
+                    </Button>
+                  </>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+        <LoadMore
+          hasMore={Boolean(query.hasNextPage)}
+          loading={query.isFetchingNextPage}
+          error={query.isFetchNextPageError ? query.error : null}
+          onLoadMore={() => query.fetchNextPage()}
+          pagesLoaded={query.data?.pages.length ?? 1}
+          loadedCount={comments.length}
+          className="mt-2"
+        />
+      </>
+    );
+  }
 
-  if (!isOpen) return null;
+  const sheetTitle =
+    title ?? (total > 0 ? t("comments.titleCount", { count: total, formatted: formatNumber(total) }) : t("comments.title"));
 
   return (
-    <div className="border-t border-neutral-600 bg-[#3C3C3C]">
-      <div ref={panelRef} className="flex flex-col">
-        {/* Header */}
-        <div className="flex items-center justify-between p-4 border-b border-[#5A5A5A]">
-          <div className="flex items-center gap-3">
-            <h2 className="text-white text-xl noto-sans-arabic-bold">
-              التعليقات ({commentsData?.pages[0]?.totalItemsCount || 0})
-            </h2>
-          </div>
-          
-          <div className="flex items-center gap-2">
-            {/* Sort Dropdown */}
-            <div className="relative" ref={sortDropdownRef}>
-              <button
-                onClick={() => setShowSortDropdown(!showSortDropdown)}
-                className="flex items-center gap-1 px-3 py-2 bg-[#5A5A5A] rounded-lg text-white noto-sans-arabic-medium text-sm hover:bg-[#6A6A6A] transition-colors"
-              >
-                <span>
-                  {sortBy === "recent" ? "الأحدث" : sortBy === "oldest" ? "الأقدم" : "الأكثر شعبية"}
-                </span>
-                <ChevronDown size={16} />
-              </button>
-
-              {showSortDropdown && (
-                <div className="absolute left-0 top-full mt-2 w-40 bg-[#2C2C2C] rounded-lg shadow-lg overflow-hidden z-10">
-                  <button
-                    onClick={() => {
-                      setSortBy("recent");
-                      setShowSortDropdown(false);
-                    }}
-                    className="w-full px-4 py-2 text-right text-white noto-sans-arabic-medium text-sm hover:bg-[#3C3C3C] transition-colors"
-                  >
-                    الأحدث
-                  </button>
-                  <button
-                    onClick={() => {
-                      setSortBy("oldest");
-                      setShowSortDropdown(false);
-                    }}
-                    className="w-full px-4 py-2 text-right text-white noto-sans-arabic-medium text-sm hover:bg-[#3C3C3C] transition-colors"
-                  >
-                    الأقدم
-                  </button>
-                  <button
-                    onClick={() => {
-                      setSortBy("popular");
-                      setShowSortDropdown(false);
-                    }}
-                    className="w-full px-4 py-2 text-right text-white noto-sans-arabic-medium text-sm hover:bg-[#3C3C3C] transition-colors"
-                  >
-                    الأكثر شعبية
-                  </button>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-
-        {/* Comments List */}
-        <div 
-          className="overflow-y-auto custom-scrollbar p-4 space-y-4 max-h-[600px]"
-          onScroll={handleScroll}
-        >
-          {isLoadingComments ? (
-            <div className="flex items-center justify-center py-8">
-              <Loader2 className="w-8 h-8 animate-spin text-[#4A9EFF]" />
-            </div>
-          ) : comments.length === 0 ? (
-            <div className="text-center py-8 text-[#B0B0B0] noto-sans-arabic-medium">
-              لا توجد تعليقات بعد. كن أول من يعلق!
-            </div>
-          ) : (
-            <>
-              {comments.map((comment) => (
-                <div key={comment.id} className="space-y-3">
-                  {/* Main Comment */}
-                  <div className="hover:bg-[#2C2C2C] rounded-lg p-3 transition-colors">
-                    {/* User Info */}
-                    <div className="flex items-start gap-3 mb-2">
-                      <img
-                        src={comment.user?.profilePhoto || DEFAULT_AVATAR_SVG}
-                        alt={comment.user?.displayName}
-                        className="w-10 h-10 rounded-full object-cover flex-shrink-0"
-                      />
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-2 mb-1">
-                          <span className="text-white noto-sans-arabic-medium text-sm">
-                            {comment.user?.displayName || "مستخدم"}
-                          </span>
-                          <span className="text-[#686868] noto-sans-arabic-medium text-xs">
-                            @{comment.user?.userName || "user"}
-                          </span>
-                        </div>
-                        <span className="text-[#686868] noto-sans-arabic-medium text-xs">
-                          {getTimeAgo(comment.createdAt)}
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* Comment Content */}
-                    <p className="text-white noto-sans-arabic-medium text-sm leading-relaxed mb-3 pr-13 whitespace-pre-wrap">
-                      {comment.content}
-                    </p>
-
-                    {/* Comment Image */}
-                    {comment.attachedImageUrl && (
-                      <div className="pr-13 mb-3">
-                        <img 
-                          src={comment.attachedImageUrl} 
-                          alt="Comment attachment" 
-                          className="max-w-full h-auto rounded-lg max-h-80 object-cover"
-                        />
-                      </div>
-                    )}
-
-                    {/* Actions */}
-                    <div className="flex items-center gap-4 pr-13">
-                      {/* Like button - show count for everyone, but only allow click if not own comment */}
-                      {comment.user?.id !== currentUserId ? (
-                        <button aria-label={`إعجاب (${comment.likesCount || 0})`} aria-pressed={!!comment.isLikedByCurrentUser}
-                          onClick={() => handleLike(comment.id, comment.isLikedByCurrentUser)}
-                          disabled={likingCommentId === comment.id}
-                          className={`flex items-center gap-1 transition-colors disabled:opacity-50 ${
-                            comment.isLikedByCurrentUser ? "text-[#FF4444]" : "text-[#686868] hover:text-[#FF4444]"
-                          }`}
-                        >
-                          <ThumbsUp size={16} fill={comment.isLikedByCurrentUser ? "#FF4444" : "none"} />
-                          <span className="noto-sans-arabic-medium text-xs">{comment.likesCount || 0}</span>
-                        </button>
-                      ) : (
-                        /* Show likes count for comment owner (non-clickable) */
-                        <div className="flex items-center gap-1 text-[#686868]">
-                          <ThumbsUp size={16} fill="none" />
-                          <span className="noto-sans-arabic-medium text-xs">{comment.likesCount || 0}</span>
-                        </div>
-                      )}
-
-                      <button
-                        onClick={() => setReplyingTo(comment.id)}
-                        className="flex items-center gap-1 text-[#686868] hover:text-[#0077FF] transition-colors"
-                      >
-                        <MessageCircle size={16} />
-                        <span className="noto-sans-arabic-medium text-xs">رد</span>
-                      </button>
-
-                      {comment.user?.id === currentUserId && (
-                        <button
-                          onClick={() => handleDeleteComment(comment.id)}
-                          disabled={deleteCommentMutation.isPending}
-                          className="flex items-center gap-1 text-[#686868] hover:text-red-500 transition-colors disabled:opacity-50"
-                        >
-                          <Trash2 size={16} />
-                          <span className="noto-sans-arabic-medium text-xs">حذف</span>
-                        </button>
-                      )}
-
-                      {comment.user?.id !== currentUserId && (
-                        <button
-                          onClick={() => setReportTarget({ type: "Comment", id: comment.id })}
-                          className="flex items-center gap-1 text-[#686868] hover:text-red-500 transition-colors"
-                        >
-                          <Flag size={16} />
-                          <span className="noto-sans-arabic-medium text-xs">إبلاغ</span>
-                        </button>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Replies */}
-                  {comment.totalRepliesCount > 0 && (
-                    <div className="pr-10">
-                      {!expandedReplies[comment.id] ? (
-                        <button
-                          onClick={() => setExpandedReplies(prev => ({ ...prev, [comment.id]: true }))}
-                          className="text-[#4A9EFF] text-sm noto-sans-arabic-medium hover:underline"
-                        >
-                          عرض {comment.totalRepliesCount} {comment.totalRepliesCount === 1 ? "رد" : "ردود"}
-                        </button>
-                      ) : (
-                        <>
-                          <CommentReplies
-                            parentCommentId={comment.id}
-                            currentUserId={currentUserId}
-                            onClose={() => setExpandedReplies(prev => ({ ...prev, [comment.id]: false }))}
-                            onLike={handleLike}
-                            onDelete={async (replyId) => {
-                              try {
-                                await deleteCommentMutation.mutateAsync(replyId);
-                                toast.success("تم حذف الرد بنجاح");
-                              } catch (error) {
-                                toast.error("فشل حذف الرد");
-                              }
-                            }}
-                            likeCommentMutation={likeCommentMutation}
-                            unlikeCommentMutation={unlikeCommentMutation}
-                            deleteCommentMutation={deleteCommentMutation}
-                          />
-                        </>
-                      )}
-                    </div>
-                  )}
-                </div>
-              ))}
-
-              {isFetchingNextPage && (
-                <div className="flex items-center justify-center py-4">
-                  <Loader2 className="w-6 h-6 animate-spin text-[#4A9EFF]" />
-                </div>
-              )}
-            </>
-          )}
-        </div>
-
-        {/* Comment Input - Sticky at Bottom */}
-        <div className="border-t border-[#5A5A5A] p-4 bg-[#3C3C3C]">
-          {replyingTo && (
-            <div className="flex items-center justify-between mb-2 px-3 py-2 bg-[#2C2C2C] rounded-lg">
-              <span className="text-[#686868] noto-sans-arabic-medium text-sm">
-                الرد على {comments.find(c => c.id === replyingTo)?.user?.displayName || "..."}
-              </span>
-              <button aria-label="إلغاء الرد"
-                onClick={() => setReplyingTo(null)}
-                className="text-[#686868] hover:text-white transition-colors"
-              >
-                <X size={16} />
-              </button>
-            </div>
-          )}
-
-          <div className="flex items-end gap-2">
-            <img
-              src={currentUser?.profilePhoto || DEFAULT_AVATAR_SVG}
-              alt="أنت"
-              className="w-10 h-10 rounded-full object-cover flex-shrink-0"
+    <>
+      <Sheet
+        open={Boolean(isOpen)}
+        onClose={onClose}
+        size="lg"
+        title={sheetTitle}
+        returnFocusTo={returnFocusTo}
+        footer={
+          showComments && (
+            <CommentComposer
+              ref={composer}
+              replyTo={replyTo}
+              onCancelReply={() => setReplyTo(null)}
+              sending={create.isPending}
+              onSend={send}
             />
-            <div className="flex-1 flex flex-col gap-2">
-              {/* Image Preview */}
-              {imagePreview && (
-                <div className="relative inline-block">
-                  <img 
-                    src={imagePreview} 
-                    alt="Preview" 
-                    className="max-w-full h-auto rounded-lg max-h-40 object-cover"
-                  />
-                  <button aria-label="إزالة الصورة"
-                    onClick={handleRemoveImage}
-                    className="absolute top-2 left-2 bg-black bg-opacity-60 text-white rounded-full p-1 hover:bg-opacity-80 transition-colors"
-                  >
-                    <X size={16} />
-                  </button>
-                </div>
-              )}
+          )
+        }
+      >
+        {header}
+        {showComments && (
+          <>
+            {header && (
+              <h3 className="mt-2 border-t border-outline-variant pt-4 text-title-md text-on-surface">
+                {total > 0 ? t("comments.titleCount", { count: total, formatted: formatNumber(total) }) : t("comments.title")}
+              </h3>
+            )}
+            <ChoiceChips
+              label={t("comments.sort")}
+              value={sort}
+              onChange={setSort}
+              layout="scroll"
+              options={SORTS.map((value) => ({ value, label: t(`comments.sorts.${value}`) }))}
+              className={header ? "mt-3" : undefined}
+            />
+            <div className="mt-2">{list}</div>
+          </>
+        )}
+      </Sheet>
 
-              <textarea
-                ref={textareaRef}
-                value={newComment}
-                onChange={handleTextareaChange}
-                placeholder="اكتب تعليقاً..."
-                className="w-full bg-[#5A5A5A] text-white rounded-lg px-4 py-3 noto-sans-arabic-medium text-sm resize-none focus:outline-none focus:ring-2 focus:ring-[#0077FF] placeholder-[#797979] overflow-hidden"
-                rows="2"
-                style={{ minHeight: "60px", maxHeight: "200px" }}
-              />
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept="image/*"
-                    onChange={handleImageSelect}
-                    className="hidden"
-                  />
-                  <button 
-                    onClick={() => fileInputRef.current?.click()}
-                    className="text-[#686868] hover:text-white transition-colors"
-                    aria-label="إضافة صورة"
-                  >
-                    <ImageIcon size={20} />
-                  </button>
-                </div>
-                <button
-                  onClick={handleSubmit}
-                  disabled={(!newComment.trim() && !selectedImage) || createCommentMutation.isPending}
-                  className={`px-6 py-2 rounded-lg noto-sans-arabic-medium text-sm transition-colors flex items-center gap-2 ${
-                    (newComment.trim() || selectedImage) && !createCommentMutation.isPending
-                      ? "bg-[#0077FF] text-white hover:bg-[#0066DD]"
-                      : "bg-[#5A5A5A] text-[#797979] cursor-not-allowed"
-                  }`}
-                >
-                  {createCommentMutation.isPending && <Loader2 className="w-4 h-4 animate-spin" />}
-                  نشر
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Delete Confirmation Modal */}
-      <ConfirmModal
-        isOpen={deleteModalOpen}
-        onClose={cancelDelete}
+      <ConfirmDialog
+        open={Boolean(deleting)}
+        onClose={() => setDeleting(null)}
         onConfirm={confirmDelete}
-        title="حذف التعليق"
-        message="هل أنت متأكد من حذف هذا التعليق؟ لن تتمكن من التراجع عن هذا الإجراء."
-        confirmText="حذف"
-        cancelText="إلغاء"
-        isLoading={deleteCommentMutation.isPending}
+        destructive
+        loading={remove.isPending}
+        title={deleting?.parent ? t("comments.deleteReplyTitle") : t("comments.deleteTitle")}
+        message={
+          !deleting?.parent && Number(deleting?.comment.totalRepliesCount) > 0
+            ? t("comments.deleteWithReplies")
+            : t("comments.deleteMessage")
+        }
+        confirmLabel={t("comments.delete")}
       />
-
-      {/* Auth Required Modal */}
-      <AuthRequiredModal
-        isOpen={isAuthModalOpen}
-        onClose={() => setIsAuthModalOpen(false)}
-        action={authModalAction}
-      />
-
-      <ReportModal target={reportTarget} onClose={() => setReportTarget(null)} />
-    </div>
+      <AuthRequiredModal isOpen={authOpen} onClose={() => setAuthOpen(false)} action={authAction} />
+      {reportOpened && (
+        <Suspense fallback={null}>
+          <ReportModal target={reportTarget} onClose={() => setReportTarget(null)} />
+        </Suspense>
+      )}
+    </>
   );
 };
 

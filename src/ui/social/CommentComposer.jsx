@@ -1,10 +1,10 @@
 import { useEffect, useId, useImperativeHandle, useRef, useState } from "react";
 import { ArrowUp, ImagePlus, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import Icon from "../../../../ui/Icon";
-import IconButton from "../../../../ui/IconButton";
-import { formatNumber } from "../../../../ui/format";
-import { cx } from "../../../../utils/cx";
+import Icon from "../Icon";
+import IconButton from "../IconButton";
+import { formatNumber } from "../format";
+import { cx } from "../../utils/cx";
 
 /** The longest comment the API takes (as the old panel checked). */
 const MAX_LENGTH = 2000;
@@ -12,9 +12,10 @@ const MAX_LENGTH = 2000;
 const COUNT_FROM = 1800;
 
 /**
- * The comment box pinned at the bottom of the comments sheet (the app's composer): whom a reply answers (with a way to
- * stop replying), a picture's 64 thumbnail with «×», the picture button, the words (growing with them up to a few
- * lines) and «إرسال» (ArrowUp, §9), off until there is something to send. Enter is a new line; the button sends.
+ * The comment box pinned at the bottom of a comments sheet (the app's composer), for the reader's comments and a
+ * profile post's: whom a reply answers (with a way to stop replying), a picture's 64 thumbnail with «×», the picture
+ * button, the words (growing with them up to a few lines) and «إرسال» (ArrowUp, §9), off until there is something to
+ * send. Enter is a new line; the button sends.
  * `onSend({ content, image })` resolves true once posted (the box empties) or false (it keeps her words). `ref.focus()`
  * puts the cursor in the words.
  */

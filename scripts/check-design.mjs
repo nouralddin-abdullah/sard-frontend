@@ -105,6 +105,30 @@ const MIGRATED = [
   "src/pages/novel/create.jsx",
   "src/components/work/**",
   "src/components/auth/protected-route.jsx",
+  // Phase 3B and 3C: the profile, its header and tabs (posts, works, reading lists, the wallet), the sheets they open
+  // (a post's comments, the composer, the follow lists, top-up and withdrawal), and the post card and its block menu.
+  "src/pages/profile/page.jsx",
+  "src/pages/profile/member/**",
+  "src/components/profile/AboutMe.jsx",
+  "src/components/profile/BlockToggle.jsx",
+  "src/components/profile/CreatePostModal.jsx",
+  "src/components/profile/FollowersModal.jsx",
+  "src/components/profile/Library.jsx",
+  "src/components/profile/MyNovels.jsx",
+  "src/components/profile/PointsWallet.jsx",
+  "src/components/profile/RechargePointsModal.jsx",
+  "src/components/profile/WithdrawPointsModal.jsx",
+  "src/components/profile/useBlockActions.js",
+  "src/components/profile/wallet/**",
+  "src/components/common/AboutMePost.jsx",
+  "src/components/common/PostCommentPanel.jsx",
+  // Phase 2B: a novel's wiki and its entries, their parts, and the section and entry sheets.
+  "src/pages/novel/wikipedia.jsx",
+  "src/pages/novel/entity-details.jsx",
+  "src/pages/novel/wiki/**",
+  "src/components/novel/CreateCategoryModal.jsx",
+  "src/components/novel/CreateEntityModal.jsx",
+  "src/constants/category-icons.js",
 ];
 
 /** Where italic is part of the content (the chapter reader and editor, §6). None migrated yet. */

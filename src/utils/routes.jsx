@@ -164,7 +164,6 @@ const routes = [
   {
     url: "/profile/:username",
     layout: "standard",
-    legacy: true,
     component: <ProfilePage />,
   },
   {
@@ -231,7 +230,6 @@ const routes = [
   {
     url: "/novel/:novelId/wikipedia",
     layout: "standard",
-    legacy: true,
     component: <NovelWikipediaPage />,
   },
   {
@@ -243,7 +241,6 @@ const routes = [
   {
     url: "/novel/:novelId/wikipedia/:entityId",
     layout: "standard",
-    legacy: true,
     component: <EntityDetailsPage />,
   },
   {

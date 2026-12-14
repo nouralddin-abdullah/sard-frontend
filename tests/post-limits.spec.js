@@ -98,7 +98,7 @@ const characters = (text) => [...new Intl.Segmenter(undefined, { granularity: "g
 
 const openComposer = async (page) => {
   await page.goto(`/profile/${ME.userName}`);
-  await page.getByText("أكتب شئ").click();
+  await page.getByRole("button", { name: "اكتب منشورك…" }).click();
   const dialog = page.getByRole("dialog", { name: "ماذا يدور في ذهنك؟" });
   await expect(dialog).toBeVisible();
   return dialog;
@@ -117,7 +117,7 @@ for (const width of [390, 1440]) {
 
       // Arabic and right to left, and nothing wider than the screen.
       await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
-      await expect(dialog.locator("xpath=..")).toHaveAttribute("dir", "rtl");
+      expect(await dialog.evaluate((element) => getComputedStyle(element).direction)).toBe("rtl");
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
       const box = dialog.getByRole("textbox", { name: "نص المنشور" });
       const counter = dialog.locator("#post-content-count");
@@ -138,7 +138,7 @@ for (const width of [390, 1440]) {
       // 5001 emoji: 10,002 UTF-16 units, 5001 characters: over the limit, and posting is blocked.
       await box.fill("🌹".repeat(5001));
       await expect(counter).toHaveText("5001/5000");
-      await expect(counter).toHaveClass(/text-red-400/);
+      await expect(counter).toHaveClass(/text-error/);
       await expect(dialog.getByRole("alert")).toHaveText("المنشور أطول من 5000 حرف، اختصره لتتمكن من النشر.");
       await expect(box).toHaveAttribute("aria-invalid", "true");
       await expect(publish).toBeDisabled();
@@ -186,7 +186,7 @@ for (const width of [390, 1440]) {
       // The new post, a picture without text, has no empty text block.
       const picture = page.getByRole("img", { name: "صورة المنشور" });
       await expect(picture).toBeVisible();
-      const card = picture.locator("xpath=ancestor::div[contains(@class, 'rounded-xl')][1]");
+      const card = picture.locator("xpath=ancestor::article[1]");
       await expect(card.locator("p.whitespace-pre-wrap")).toHaveCount(0);
       await screenshot(page, "post-picture-only", card);
     });

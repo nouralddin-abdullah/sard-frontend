@@ -1,15 +1,16 @@
 import { useTranslation } from "react-i18next";
-import { useCommentReplies } from "../../../../hooks/comment/useCommentReplies";
-import Button from "../../../../ui/Button";
-import ErrorRetryPanel from "../../../../ui/ErrorRetryPanel";
-import Skeleton from "../../../../ui/Skeleton";
-import SkeletonRegion from "../../../../ui/SkeletonRegion";
-import CommentItem from "../../../../ui/social/CommentItem";
+import { useCommentReplies } from "../../hooks/comment/useCommentReplies";
+import Button from "../Button";
+import ErrorRetryPanel from "../ErrorRetryPanel";
+import Skeleton from "../Skeleton";
+import SkeletonRegion from "../SkeletonRegion";
+import CommentItem from "./CommentItem";
 
 /**
- * A comment's replies, one level under it and indented by 48 with no thread lines (§11.15), oldest first (the API's
- * GET /api/comment/chapter/comments/{id}, as before): «عرض المزيد من الردود» for the next page, and every reply a
- * CommentItem with the same actions as a comment («رد» answers in the same thread).
+ * A comment's replies, on a chapter or a profile post, one level under it and indented by 48 with no thread lines
+ * (§11.15), oldest first (the API's GET /api/comment/chapter/comments/{id}, which serves a post's replies too):
+ * «عرض المزيد من الردود» for the next page, and every reply a CommentItem with the same actions as a comment («رد»
+ * answers in the same thread).
  */
 const CommentReplies = ({ parent, itemProps }) => {
   const { t } = useTranslation();

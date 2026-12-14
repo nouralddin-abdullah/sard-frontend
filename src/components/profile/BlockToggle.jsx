@@ -1,60 +1,60 @@
 import { useState } from "react";
-import { Ban, Loader2 } from "lucide-react";
-import { toast } from "sonner";
-import ConfirmModal from "../common/ConfirmModal";
-import { useSetBlocked } from "../../hooks/user/useBlockUser";
+import { Ban, EllipsisVertical } from "lucide-react";
+import { useTranslation } from "react-i18next";
+import Button from "../../ui/Button";
+import ConfirmDialog from "../../ui/ConfirmDialog";
+import IconButton from "../../ui/IconButton";
+import Menu from "../../ui/Menu";
+import MenuItem from "../../ui/MenuItem";
+import useBlockActions from "./useBlockActions";
 
-// «حظر» / «إلغاء الحظر» on another member's profile. Blocking asks first: it ends the follows between the two, hides
-// the blocked member's comments, reviews and posts from the blocker, and keeps them from following, answering or
-// notifying the blocker, or opening the blocker's profile.
+/**
+ * Blocking another member from their profile (docs/design/page-inventory.md Phase 3B: BlockToggle through a menu, as
+ * the app's profile «⋮»): a «خيارات الحساب» menu with «حظر {name}» or «إلغاء حظر {name}». Blocking asks first: it ends
+ * the follows between the two, hides the blocked member's comments, reviews and posts from the blocker, and keeps them
+ * from following, answering or notifying the blocker, or opening the blocker's profile. While blocked, «إلغاء الحظر»
+ * also sits next to the menu, where the follow button was (the API refuses following until the block is lifted).
+ * Same props as before.
+ */
 const BlockToggle = ({ userId, displayName, isBlocked }) => {
-  const [isConfirming, setIsConfirming] = useState(false);
-  const { mutateAsync: setBlocked, isPending } = useSetBlocked();
+  const { t } = useTranslation();
+  const [confirming, setConfirming] = useState(false);
+  const { apply, pending } = useBlockActions(userId);
 
-  const apply = async (blocked) => {
-    try {
-      await setBlocked({ userId, blocked });
-      toast.success(blocked ? "تم حظر المستخدم" : "تم إلغاء حظر المستخدم");
-      setIsConfirming(false);
-    } catch (error) {
-      toast.error(error.message);
-    }
+  const block = async () => {
+    if (await apply(true)) setConfirming(false);
   };
-
-  if (isBlocked) {
-    return (
-      <button
-        onClick={() => apply(false)}
-        disabled={isPending}
-        className="flex items-center gap-2 bg-neutral-700 py-1.5 px-3 md:py-2 rounded-md hover:bg-neutral-600 transition-colors disabled:opacity-50 noto-sans-arabic-medium text-sm md:text-base"
-      >
-        {isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Ban className="w-4 h-4" />}
-        إلغاء الحظر
-      </button>
-    );
-  }
 
   return (
     <>
-      <button
-        onClick={() => setIsConfirming(true)}
-        aria-label="حظر المستخدم"
-        title="حظر المستخدم"
-        className="flex items-center gap-2 bg-neutral-700 py-1.5 px-2 md:py-2 md:px-3 rounded-md hover:bg-neutral-600 transition-colors"
+      {isBlocked && (
+        <Button variant="tonal" size="compact" icon={Ban} loading={pending} onClick={() => apply(false)}>
+          {t("profile.block.unblock")}
+        </Button>
+      )}
+      <Menu
+        label={t("profile.block.menu")}
+        trigger={(props) => <IconButton icon={EllipsisVertical} label={t("profile.block.menu")} {...props} />}
       >
-        <Ban className="w-[18px] h-[18px] md:w-5 md:h-5" />
-        <span className="hidden md:block noto-sans-arabic-medium">حظر</span>
-      </button>
-
-      <ConfirmModal
-        isOpen={isConfirming}
-        onClose={() => setIsConfirming(false)}
-        onConfirm={() => apply(true)}
-        title={`حظر ${displayName}؟`}
-        message="لن ترى تعليقاته ومراجعاته ومنشوراته، ولن يتمكن من متابعتك أو الرد على تعليقاتك أو التعليق على منشوراتك أو فتح ملفك الشخصي. ستُلغى المتابعة بينكما، ويمكنك إلغاء الحظر في أي وقت."
-        confirmText="حظر"
-        isLoading={isPending}
-        loadingText="جاري الحظر..."
+        {isBlocked ? (
+          <MenuItem icon={Ban} onSelect={() => apply(false)}>
+            {t("profile.block.unblockName", { name: displayName })}
+          </MenuItem>
+        ) : (
+          <MenuItem icon={Ban} destructive onSelect={() => setConfirming(true)}>
+            {t("profile.block.block", { name: displayName })}
+          </MenuItem>
+        )}
+      </Menu>
+      <ConfirmDialog
+        open={confirming}
+        onClose={() => setConfirming(false)}
+        onConfirm={block}
+        destructive
+        loading={pending}
+        title={t("profile.block.title", { name: displayName })}
+        message={t("profile.block.message")}
+        confirmLabel={t("profile.block.confirm")}
       />
     </>
   );

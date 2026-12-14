@@ -7,6 +7,8 @@ import assert from "node:assert/strict";
 // builds its Intl formatters, hence the dynamic import.
 process.env.TZ = "Asia/Riyadh";
 const { formatCompact, formatDate, formatDateInline, formatDayTime, formatNumber, formatScore } = await import("./format.js");
+const { formatCompact, formatDate, formatDateInline, formatDateTime, formatDateTimeInline, formatMonth, formatNumber, formatScore } =
+  await import("./format.js");
 
 const NBSP = "\u00A0";
 
@@ -88,4 +90,18 @@ test("formatDayTime: the day and the hour to come, one unit, the year only when 
   assert.equal(formatDayTime("2027-01-02T06:05:00Z", now), `2${NBSP}يناير${NBSP}2027${NBSP}في${NBSP}9:05${NBSP}ص`);
   assert.equal(formatDayTime(null, now), "");
   assert.equal(formatDayTime("not a date", now), "");
+test("formatMonth writes the month's name and the year, in the reader's time zone", () => {
+  assert.equal(formatMonth("2026-05-30T09:41:27.3317705"), "مايو 2026");
+  // 22:30 UTC on 31 May is already June in Riyadh (UTC+3): the API's dates are UTC with or without the "Z".
+  assert.equal(formatMonth("2026-05-31T22:30:00"), "يونيو 2026");
+  assert.equal(formatMonth("2026-05-31T22:30:00Z"), "يونيو 2026");
+  for (const value of [null, undefined, "", "not a date", "0001-01-01T00:00:00"]) assert.equal(formatMonth(value), "", String(value));
+});
+
+test("formatDateTime adds the time of day, in the reader's time zone", () => {
+  // Riyadh is UTC+3: 12:05 UTC is 3:05 in the afternoon there.
+  assert.equal(formatDateTime("2026-12-03T12:05:00"), "3 ديسمبر 2026 في 3:05 م");
+  assert.equal(formatDateTime("2026-12-03T22:30:00Z"), "4 ديسمبر 2026 في 1:30 ص");
+  for (const value of [null, undefined, "", "not a date", "0001-01-01T00:00:00"]) assert.equal(formatDateTime(value), "", String(value));
+  assert.equal(formatDateTimeInline("2026-12-03T12:05:00"), ["3", "ديسمبر", "2026", "في", "3:05", "م"].join(NBSP));
 });
