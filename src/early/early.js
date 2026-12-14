@@ -25,7 +25,7 @@ export const HOME_EARLY_URLS = [rankingsUrl("Trending", TRENDING_PAGE_SIZE, 1), 
 
 // The routes whose layout has no shell (src/utils/routes.jsx: "reader" and "bare"). early.test.js checks this list
 // against routes.jsx, so a route that changes layout fails the unit tests until it is updated here.
-const NO_SHELL = [/^\/novel\/[^/]+\/chapter\/[^/]+\/?$/, /^\/metwekpeida\/?$/, /^\/__ui\/?$/];
+const NO_SHELL = [/^\/novel\/[^/]+\/chapter\/[^/]+\/?$/, /^\/__ui\/?$/];
 
 /** Whether a path's layout draws the site's shell (standard, sign-in, studio: AppRouter's SHELL_LAYOUTS). */
 export const hasShell = (pathname) => !NO_SHELL.some((pattern) => pattern.test(pathname));
