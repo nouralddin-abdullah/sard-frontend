@@ -51,14 +51,18 @@ Sard is Arabic-only and RTL. Every example below assumes `<html lang="ar" dir="r
 
 ### 2.2 Rollout flag
 
-Light mode stays off for real visitors until every route is migrated. Phase 7 in the inventory turns it on.
+Light mode reached every visitor in Phase 7, once every route was migrated (D2).
 
-- `VITE_THEME_SWITCHING=1` at build time turns switching on for everyone. Add `VITE_THEME_SWITCHING=0` to a committed
-  `.env` file in Phase 0A, so Vite always has a value to replace.
-- `localStorage["sard-theme-preview"] = "1"` turns it on for one browser. Builders, the owner and Playwright use this.
+- `VITE_THEME_SWITCHING=1` in the committed `.env` turns switching on for everyone (`0` until Phase 7). It is the rollback
+  lever: `0` puts every visitor back on the dark site without a code change. A build environment variable of the same
+  name (the Cloudflare Pages project's settings) wins over `.env`, so that must not hold `0`.
+- `localStorage["sard-theme-preview"] = "1"` turns switching on for one browser while the flag is `0`. Builders, the owner
+  and Playwright used it before Phase 7; the visual harness still sets it.
 - While switching is off, the page is always `data-theme="dark"` and no theme control is shown.
-- Each route in `src/utils/routes.jsx` gets `legacy: true` until its phase lands. A legacy route forces `dark` while it is
-  mounted (see `useForcedTheme` below). This makes "turn light mode on early" a one-line change (open decision D2).
+- Until Phase 7, each route not yet rewritten carried `legacy: true` in `src/utils/routes.jsx` and was forced dark while it
+  was mounted (`useForcedTheme`), with the old base styles scoped to it. Phase 7 removed the forcing, the hook and those
+  styles: every page follows the theme. (The one flag left on `main`, on the wiki entry editor, is inert; Phase 5C
+  deletes it.)
 
 ### 2.3 No-flash script (`index.html`)
 
@@ -100,8 +104,6 @@ The theme store is a Zustand store `useTheme()` that holds `{ mode, resolved, en
 - For one frame it sets `data-theme-switching` on `<html>`, so nothing animates during the switch.
 - It listens to `matchMedia("(prefers-color-scheme: light)")` while `mode === "system"`.
 - It listens to the `storage` event to sync tabs.
-- `useForcedTheme("dark")` is for legacy routes and screenshot tests. It sets the attribute on mount and restores the
-  resolved theme on unmount.
 - `ThemeControl` is a segmented control (§9.4) with فاتح / داكن / تلقائي. It renders nothing when `enabled` is false.
   It appears in:
   - the account menu,
@@ -144,6 +146,8 @@ against WCAG AA. The figures are in §3.3.
 | `accent-text` | `#4DA3FD` | **web:** `#0A66C2` (app `#0B6FD6`) | Text links that must look like links, «تقرأ الآن», «جديد» |
 | `accent-container` | `#11263D` | `#E6F1FE` | Text selection, «جديد» pill background |
 | `on-accent` | `#FFFFFF` | `#FFFFFF` | The check mark on a checked box, the switch thumb |
+| `field` **web:** | `#242424` (= `surface-container-high`) | `#E4E4E7` (= `surface-container-highest`) | The fill of text fields, text areas, selects and search fields (D19). The reader's page themes keep their own `surface-container-high` |
+| `panel` **web:** | `#171717` (= `surface-container-low`) | `#F4F4F5` (= `surface-container`) | The panel the sign-in pages sit in from 768 (D19) |
 
 Derived values are not tokens. Use opacity modifiers at the point of use, so they also follow the reader themes:
 
@@ -155,6 +159,12 @@ Derived values are not tokens. Use opacity modifiers at the point of use, so the
 | Disabled fill | `bg-on-surface/12` |
 | Disabled label | `text-on-surface/38` |
 | Scrim | `--scrim`: `rgb(0 0 0 / .6)` dark, `rgb(0 0 0 / .4)` light |
+
+**Why `field` and `panel` (D19, Phase 7):** light mode's tone steps are smaller than dark mode's (one step on a card is
+1.06:1 against 1.10:1 in dark) and wash out on a bright screen, so a field one step above a card (`surface-container-high` on `surface-container`, 1.06:1) and the
+sign-in panel on the page (`surface-container-low` on `surface`, 1.04:1) all but disappeared. In light, a field is one
+step darker (`#E4E4E7`: 1.15:1 on a card, as visible as the app's own fields on its page) and the panel one step up
+(`#F4F4F5`, like every card). Dark keeps its values. Still tone, not lines (§1).
 
 **Why the three web changes:**
 
@@ -203,13 +213,16 @@ Derived values are not tokens. Use opacity modifiers at the point of use, so the
 | `accent` as indicator or focus ring vs surface / container | 5.33 / 4.85 | 3.52 / 3.20 |
 | `on-error` on `error` (destructive confirm) | 5.55 | 5.73 |
 | `accent-text` on `accent-container` | 5.83 | 4.98 |
+| `field` vs `surface` / `surface-container` / `panel` (tone, no minimum) | 1.21 / 1.10 / 1.16 | 1.27 / 1.15 / 1.15 |
+| `on-surface-variant` (a field's label) / `outline-strong` (its focus ring) on `field` | 6.01 / 3.04 | 5.01 / 3.09 |
 
 ---
 
 ## 4. The CSS (paste-ready)
 
-Create `src/styles/theme.css` and import it in `src/index.css` straight after `@import "tailwindcss";`. It is
-additive: legacy pages keep working, because the default Tailwind palette is not reset until Phase 7.
+Create `src/styles/theme.css` and import it in `src/index.css` straight after `@import "tailwindcss";`. It was
+additive while legacy pages remained; Phase 7 reset Tailwind's default palette (`--color-*: initial`), so the tokens are the
+only colours, and added `field` and `panel` (D19). The block below is the file as of Phase 7, in short where noted.
 
 ```css
 /* ==========================================================================
@@ -238,6 +251,8 @@ additive: legacy pages keep working, because the default Tailwind palette is not
   --outline: #6E6E6E;
   --outline-strong: #6E6E6E;            /* web: control borders (= outline in dark) */
   --outline-variant: #262626;
+  --field: #242424;                     /* web: filled fields (= surface-container-high), D19 */
+  --panel: #171717;                     /* web: the sign-in panel (= surface-container-low), D19 */
   --primary: #F5F5F5;
   --on-primary: #121212;
   --error: #F2555A;
@@ -267,6 +282,8 @@ additive: legacy pages keep working, because the default Tailwind palette is not
   --outline: #A1A1A6;
   --outline-strong: #808086;            /* web: 3:1 on every light surface */
   --outline-variant: #EBEBEC;
+  --field: #E4E4E7;                     /* web: one step darker than high, D19 */
+  --panel: #F4F4F5;                     /* web: one step up from low, D19 */
   --primary: #121212;
   --on-primary: #FFFFFF;
   --error: #C4262D;                     /* web: app #D92D34 */
@@ -289,6 +306,7 @@ additive: legacy pages keep working, because the default Tailwind palette is not
 [data-reader-theme] {
   background-color: var(--surface);
   color: var(--on-surface);
+  --field: var(--surface-container-high);  /* each page theme's own (custom included) */
 }
 [data-reader-theme="light"] {
   color-scheme: light;
@@ -372,6 +390,7 @@ additive: legacy pages keep working, because the default Tailwind palette is not
 /* 4. Tailwind mapping (runtime values -> utilities such as bg-surface,
    text-on-surface-variant, bg-surface-container-high, text-accent-text).    */
 @theme inline {
+  --color-*: initial;                   /* Phase 7: no default palette */
   --color-surface: var(--surface);
   --color-surface-container-lowest: var(--surface-container-lowest);
   --color-surface-container-low: var(--surface-container-low);
@@ -395,6 +414,8 @@ additive: legacy pages keep working, because the default Tailwind palette is not
   --color-accent-text: var(--accent-text);
   --color-accent-container: var(--accent-container);
   --color-on-accent: var(--on-accent);
+  --color-field: var(--field);
+  --color-panel: var(--panel);
   --color-scrim: var(--scrim);
 }
 
@@ -441,7 +462,6 @@ additive: legacy pages keep working, because the default Tailwind palette is not
   :root {
     background-color: var(--surface);
     color: var(--on-surface);
-    scrollbar-color: var(--surface-container-highest) transparent;
     scrollbar-gutter: stable;
     font-synthesis-weight: none;          /* never fake bold; synthetic italic is allowed */
     -webkit-tap-highlight-color: transparent;
@@ -454,6 +474,12 @@ additive: legacy pages keep working, because the default Tailwind palette is not
     font-family: var(--font-sans);
     font-size: 1rem;
     line-height: 1.6;
+  }
+  /* Every scrollbar, the page's and each scrolling area's (Phase 7, from index.css's legacy webkit rules): thin, an
+     outline-tone thumb on no track; per element, so the reader's page themes colour theirs. */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--outline) transparent;
   }
   :focus-visible {
     outline: 2px solid var(--accent);
@@ -1092,7 +1118,7 @@ transition. It does not hide on scroll.
 
 - `<form role="search" action="/search">` with `<input type="search" name="q" enterkeyhint="search">`, so it works with
   no JS.
-- Visual: a `rounded-full bg-surface-container-high` pill. It is 40 tall inside a 48 hit row on mobile and 40 on desktop.
+- Visual: a `rounded-full bg-field` pill (`field`: §3.1, D19). It is 40 tall inside a 48 hit row on mobile and 40 on desktop.
 - Contents: `ps-4 pe-1`, a `Search` icon (20, variant) at the start, input text `body-md`, placeholder «ابحث عن رواية أو كاتب»
   in `on-surface-variant`.
 - Clear button: a 32px `X` icon button in a slot at the end that is always reserved, so the text never jumps. It is hidden
@@ -1109,7 +1135,9 @@ transition. It does not hide on scroll.
 
 **Text field** (`TextField`): filled, with a floating label inside, as in the app.
 
-- Box: `rounded-input bg-surface-container-high`, at least 56 tall, `px-4`. No border at rest.
+- Box: `rounded-input bg-field` (`surface-container-high` in dark, one step darker in light: D19), at least 56 tall, `px-4`.
+  No border at rest. Every filled text input uses `bg-field`: the primitives (`src/ui/field-styles.js`), the comment and
+  post composers, the amount and quantity inputs, the share link.
 - Label: when empty, `body-lg` in `on-surface-variant`, vertically centered. When focused or filled it moves to the top 8px as `label-md`.
   Use `placeholder=" "` with `peer-placeholder-shown`; an autofilled input counts as filled.
 - Input text: `body-lg on-surface`, `pt-6 pb-2`.
@@ -1603,7 +1631,7 @@ full-screen spinner. `PageErrorBoundary` wraps the `<Outlet>`, keyed by pathname
 | `reader` | Chapter reader | Banner + the reader's own top and bottom bars. No site header, footer or bottom nav |
 | `auth` | Login, register, forgot/change password, `/auth/success`, `/auth/error` | Minimal header (logo only, and «رجوع» to the return path) + a centered form column + `LegalLinks` footer |
 | `studio` | `/dashboard/works`, `/novel/create`, work edit, chapter editor, wiki entry edit | `StudioHeader` (logo, «استوديو الكتابة», «العودة إلى سرد», avatar) and no bottom nav |
-| `bare` | Interim only: legacy pages that still draw their own header (`/authorsbenefits`, `/earnings`, `/metwekpeida`) until Phase 6B | Banner only |
+| `bare` | The dev style guide (`/__ui`) only; until Phase 6B also the pages that drew their own header (`/authorsbenefits`, `/earnings`, `/metwekpeida`) | Banner only |
 
 **Standard page:**
 
@@ -1652,7 +1680,8 @@ rows with covers and progress (library, reading lists) takes the content width.
 **Auth:**
 
 - `max-w-form`, `pt-10`.
-- From `md`, the form sits in a `bg-surface-container-low rounded-sheet p-8` panel. On mobile it is flat on the surface.
+- From `md`, the form sits in a `bg-panel rounded-sheet p-8` panel (`panel`: `surface-container-low` in dark, `surface-container`
+  in light, D19). On mobile it is flat on the surface.
 - The page has one h1 in `headline-sm`.
 - Google is a full-width outlined button. Then «أو», then the fields, then the primary submit.
 - The single blue link is the prompt for the other screen. The legal links are bold `on-surface`.
@@ -1831,12 +1860,14 @@ potrace logo.pbm -s --flat -o logo.svg
 
 ## 17. Enforcement
 
-**`scripts/check-design.mjs`** (Phase 0B). It runs over `src/ui/**` and over every file a phase has migrated. Each phase adds its files to the
-list in the script. It fails on:
+**`scripts/check-design.mjs`** (Phase 0B). Since Phase 7 it runs over every source file under `src/` (until then, over
+`src/ui/**` and the files each phase added to its list); the only files it skips are the wiki entry editor's, which Phase
+5C rewrites (its `NOT_YET` list goes when that lands). It fails on:
 
 - hex or `rgb(` in `className`, or `style` colours,
 - `bg-[#`, `text-[#`, `border-[#`,
-- `text-white`, `bg-black`, and any `(gray|slate|zinc|neutral|blue|red|green|yellow|amber|purple)-\d` utility,
+- `text-white`, `bg-black`, and any Tailwind palette utility (`gray-800`, `red-500`, …): since Phase 7 theme.css removes
+  the palette, so such a class would style nothing,
 - `font-semibold`, `font-black`, `font-light`, `tracking-`, `uppercase`, `italic` (except in the reader and editor),
 - `text-[\d` (arbitrary font size),
 - `shadow-` other than `shadow-floating`,
@@ -1864,7 +1895,7 @@ In each case below I picked a default so the work can start. The reasons are giv
 | # | Decision | Default chosen | Why | Alternative |
 |---|---|---|---|---|
 | D1 | Theme on first visit | Follow the OS (`system`); dark if unknown | The web convention; honours the visitor's setting; dark fallback = the app default and today's look | Dark for everyone, like the app |
-| D2 | When light mode reaches visitors | Behind `VITE_THEME_SWITCHING` until Phase 7, when every page is migrated | No mixed half-old, half-new light pages | Turn it on after Phase 3. Unmigrated routes are forced dark through `legacy: true`, which is already built in, so this costs one line |
+| D2 | When light mode reaches visitors | Behind `VITE_THEME_SWITCHING` until Phase 7, when every page is migrated. **Done in Phase 7:** the flag is `1` in `.env`, and the forcing of unmigrated routes is gone | No mixed half-old, half-new light pages | Turn it on after Phase 3. Unmigrated routes are forced dark through `legacy: true`, which is already built in, so this costs one line |
 | D3 | Bottom nav labels | Icon-only, as in the app, with `aria-label`s | Same identity and muscle memory as the app | Add `label-sm` labels under the icons. Web first-timers from search may not know the compass and library icons |
 | D4 | Three light-mode contrast fixes (`accent-text #0A66C2`, `error #C4262D`, new `outline-strong #808086`) | Web uses them now | App values fail AA inside cards and for control borders | Port them back to the app so both match exactly |
 | D5 | Reader features | **Lead's override:** keep auto-next (a switch, off by default, with a visible countdown), focus mode, and custom colours as a fourth «مخصص» theme. Fonts are Naskh, Tajawal and Amiri: saved `noto`, `cairo` and `scheherazade` map to Naskh. Saved size 18 becomes 20 | The redesign restyles and removes no feature while the owner is away; the font map keeps everyone's setting working | Drop them to match the app (the owner's call later) |
@@ -1881,4 +1912,4 @@ In each case below I picked a default so the work can start. The reasons are giv
 | D16 | Swiper | Replaced by CSS scroll-snap shelves | One less dependency; native scrolling | Keep Swiper on the home page |
 | D17 | Studio entry | Desktop header shows «استوديو الكتابة» to every signed-in user; the mobile header pen shows only for authors (as in the app) | Recruits new writers on desktop and keeps the mobile header calm | Authors only everywhere |
 | D18 | Home «رواية الأسبوع المميزة» | Kept as the first home section (the build spec asserts it) | It is existing editorial content | Drop it and update the spec's marker to the new h1 |
-| D19 | Light-mode contrast of tonal areas: the auth panel (`surface-container-low` on `surface`, 1.04:1) and filled fields on cards (`surface-container-high` on `surface-container`, 1.06:1; 1.12:1 on the auth panel) | Left as the tokens give it until the light-mode launch (Phase 7) decides it; text contrast is fine everywhere (Phase 4 review) | Decorative tone steps, and the floating labels already mark the fields; changing tokens now would touch every migrated page | An `outline-variant` border on light panels and fields, or one step darker field tone in light |
+| D19 | Light-mode contrast of tonal areas: the auth panel (`surface-container-low` on `surface`, 1.04:1) and filled fields on cards (`surface-container-high` on `surface-container`, 1.06:1; 1.12:1 on the auth panel) | **Decided in Phase 7: tone, not lines.** Two web tokens (§3.1): `field`, the fill of every filled text input, is one step darker in light (`#E4E4E7`: 1.15:1 on a card, 1.27:1 on the page, about the step the app's own fields have on its page); `panel`, the sign-in panel from 768, is one step up in light (`surface-container`, 1.10:1, like every card). Dark keeps its values; the reader's page themes keep their own `surface-container-high` for fields | A hairline would break §1's "tone, not lines", and `outline-variant` is itself only 1.08:1 on a light card, so it wouldn't mark a field; one token per role changes the fields and the panel everywhere at once, and nothing else | An `outline-variant` border on light panels and fields (rejected above) |

@@ -244,7 +244,7 @@ const CreatePostModal = ({ isOpen, onClose }) => {
           aria-invalid={contentTooLong}
           aria-describedby="post-content-count"
           className={cx(
-            "field-sizing-content min-h-40 max-h-[50dvh] min-w-0 flex-1 resize-none rounded-input bg-surface-container-high px-4 py-3 text-body-lg text-on-surface outline-hidden placeholder:text-on-surface-variant focus-visible:inset-ring focus-visible:inset-ring-outline-strong",
+            "field-sizing-content min-h-40 max-h-[50dvh] min-w-0 flex-1 resize-none rounded-input bg-field px-4 py-3 text-body-lg text-on-surface outline-hidden placeholder:text-on-surface-variant focus-visible:inset-ring focus-visible:inset-ring-outline-strong",
             contentTooLong && "inset-ring inset-ring-error"
           )}
         />

@@ -185,6 +185,30 @@ Legend for the route table:
 These have no importer and no route; this was checked by grep on 2026-12-13. Delete them in the phase that touches their area, or in
 Phase 7. Per the project safety rule, list them first (`ls` / `git grep`), then delete.
 
+**Phase 7 (2026-12-14) deleted what was left of this list**, after an import-graph check from `src/main.jsx` (dev routes
+included) and a grep for each file. Earlier phases had removed the rest. Deleted in Phase 7:
+
+- `components/ui/{button,input,modal,select}.jsx`, `components/common/{Card,FollowFrame,GenreBadge,NovelCover,SafeImage}.jsx`
+  (`NovelCover` was the old path that re-exported `ui/novel/NovelCover`), `components/profile/{BadgesList,UpdateUserModal}.jsx`
+- `utils/dummy.js`, `utils/format-views.js`, `hooks/entity/useUploadGalleryImage.js` (Phase 5C deletes it too),
+  `src/css/custom.css`, `ui/theme/useForcedTheme.js`
+- `src/App.css` (Swiper, `--home-*`, `.btn-underline`, `.chapter-scroll`: no user left)
+- `src/assets/{react.svg,mainPicture.jpg,metsard-13.jpg,earnings-background.webp,metsard-1.webp,sard-author.png}`
+- `src/locale/en` and its import in `src/i18n.js`
+- `I'mspecial-ex.html`, `example-nav.html` (and `index.css`'s `@source not` line for the first)
+- In `index.css`: the `[data-legacy]` base styles, the global `img` rules (`min-height`, hidden empty `src`, `img::before`), the
+  Material Symbols `@font-face` and classes, `.tajawal-*`, `.animate-shake`, `.animate-float`, the webkit scrollbar rules and
+  `.custom-scrollbar*` / `.scrollbar-hide` (the thin outline-tone scrollbar is now one standard rule in `theme.css`)
+- In `main.jsx`: the global `img` error handler. Covers (`NovelCover`) and avatars (`Avatar`) already handled a failure
+  themselves; the five images that leaned on the handler now do too (a comment's picture, the share sheet's preview, a
+  reading list's cover, the settings' banner, the wiki gallery)
+- Dependencies: `swiper`, `react-icons`, `@fontsource/{cairo,markazi-text,material-symbols-outlined,noto-sans-arabic,
+  scheherazade-new}`
+
+Kept on purpose: the `.noto-sans-arabic-*` classes in `index.css` (stored wiki articles carry them; `safe-html.js` keeps
+them), `public/badge-*.png` (public URLs the dead `BadgesList` handed out as images; stored data may still point at them), `design-review/` and `social-bot-auth.txt` (the owner's call;
+neither is served).
+
 **Pages:**
 - `pages/contests/page.jsx` (not routed).
 
@@ -639,6 +663,12 @@ Googlebot check on the legal pages and `/android`.
 seven pages is unchanged.
 
 ### Phase 7: Light-mode launch and clean-up
+
+**Done 2026-12-14**, with every page migrated but the wiki entry editor (Phase 5C, which lands before this ships):
+`VITE_THEME_SWITCHING=1`; the forcing of unmigrated
+routes, `useForcedTheme` and the legacy base styles removed (the wiki editor's inert `legacy: true` goes with 5C);
+`--color-*: initial`; `lint:design` over all of `src/` (but the 5C files, until it lands); D19 decided (`field`, `panel`
+tokens, DS §3.1); the §4 deletions above; `/login` and `/register` set the default head themselves (`DefaultMeta`).
 
 **Scope:**
 

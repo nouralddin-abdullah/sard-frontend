@@ -7,8 +7,8 @@ const SECTIONS = ["أكمل القراءة", "الأكثر رواجًا", "وص�
 
 /**
  * /__shell, /__shell/studio, /__shell/auth: a page on the tokens inside each layout shell (docs/design/page-inventory.md,
- * Phase 0C), so the header, footer, bottom nav and account menu can be reviewed in light and dark before any page is
- * migrated (every real route is still legacy, and so forced dark). Dev builds only, like /__ui.
+ * Phase 0C), so the header, footer, bottom nav and account menu can be reviewed in light and dark on their own, around a
+ * page that asks nothing of the API. Dev builds only, like /__ui.
  */
 const ShellPreviewPage = ({ layout = "standard" }) => (
   <>

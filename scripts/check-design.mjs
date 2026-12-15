@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 // The design-system guard (docs/design/web-design-system.md §17): `npm run lint:design`.
 //
-// It checks the files that follow the design system (MIGRATED below) for what the system forbids: hard-coded colours,
-// Tailwind's default palette, physical left/right utilities and styles, weights and type the scale doesn't have,
-// shadows other than shadow-floating, the `dark:` variant in components, icon sets other than Lucide (and Lucide icons
-// rendered without the Icon wrapper), and the legacy font and slider packages. Each phase adds the files it migrates to
-// MIGRATED in the same change (docs/design/page-inventory.md §5.0, C3).
+// It checks every source file under src/ (but NOT_YET below) for what the system forbids: hard-coded colours, Tailwind's
+// default palette (theme.css removes it, so such a class would style nothing), physical left/right utilities and
+// styles, weights and type the scale doesn't have, shadows other than shadow-floating, the `dark:` variant (the tokens
+// switch with the theme, and the reader has its own page themes), icon sets other than Lucide (and Lucide icons
+// rendered without the Icon wrapper), and the legacy font and slider packages (docs/design/page-inventory.md §5.0, C3).
 //
-//   node scripts/check-design.mjs              every migrated file
-//   node scripts/check-design.mjs <file>...    only these files (migrated or not)
+//   node scripts/check-design.mjs              every file under src/
+//   node scripts/check-design.mjs <file>...    only these files
 //
 // A deliberate exception carries a `design-ok: <reason>` comment on its line or the line above. A file whose content
 // needs colours (the style guide's sample covers) says `design-ok-file: <reason>` once; that lifts the colour rules only.
@@ -19,128 +19,17 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 
-/** Files that follow the design system: a folder ending in "/**" means everything under it. */
-const MIGRATED = [
-  "src/ui/**",
-  // Phase 0C: the shell (src/ui/layout is under src/ui) and the app files around it.
-  "src/App.jsx",
-  "src/components/common/AppRouter.jsx",
-  "src/utils/routes.jsx",
-  // Phase 1A: the home page and the sheets it opens (sign-in, add to a reading list, new reading list).
-  "src/pages/home/**",
-  "src/components/common/AuthRequiredModal.jsx",
-  "src/components/novel/AddNovelToReadingListModal.jsx",
-  "src/components/profile/CreateReadingListModal.jsx",
-  // Phase 1A-b: index.html's early script (no markup, but held to the same rules if it ever has any).
-  "src/early/**",
-  // Phase 1B: the novel page, its parts, and the sheets it opens (review, gift, early access, share, report, confirm).
-  "src/pages/novel/page.jsx",
-  "src/pages/novel/details/**",
-  "src/components/novel/ReviewModal.jsx",
-  "src/components/novel/SendGiftModal.jsx",
-  "src/components/novel/UnlockPrivilegeModal.jsx",
-  "src/components/common/ShareModal.jsx",
-  "src/components/common/ReportModal.jsx",
-  "src/components/common/ConfirmModal.jsx",
-  "src/utils/novel-early.js",
-  // Phase 2A: discover (/search), the genre pages, the leaderboard, a novel's supporters, and the follow button.
-  "src/pages/search/**",
-  "src/pages/genre/**",
-  "src/pages/leaderboard/**",
-  "src/pages/novel/supporters.jsx",
-  "src/components/common/FollowToggle.jsx",
-  // Phase 6B (writer pages): «مميزات الكتّاب», «نظام الأرباح» and the pieces they share.
-  "src/pages/authorsbenefits/**",
-  "src/pages/earnings/**",
-  "src/pages/writers/**",
-  // Phase 6B (about, wiki guide, contests): «عن سرد», the wiki guide, the competition page and its parts, the join
-  // sheet, the rules pages, the competition hooks, and the novel's old leaderboard address (a redirect).
-  "src/pages/landing/**",
-  "src/pages/wekipeida/**",
-  "src/pages/contests/**",
-  "src/components/common/JoinCompetitionModal.jsx",
-  "src/hooks/competition/**",
-  "src/pages/novel/leaderboard.jsx",
-  // Phase 6A (information pages): the legal pages, the help centre and its articles, the not-found page, /android, and
-  // the text-page pieces they share.
-  "src/pages/legal/**",
-  "src/pages/help/**",
-  "src/pages/info/**",
-  "src/pages/not-found/**",
-  "src/components/common/NotFoundPage.jsx",
-  "src/pages/android/**",
-  // Phase 3A: the library, the reading-list pages and their edit sheet, and the notifications.
-  "src/pages/profile/LibraryPage.jsx",
-  "src/pages/profile/library/**",
-  "src/pages/profile/ReadingListPage.jsx",
-  "src/pages/profile/reading-list/**",
-  "src/components/profile/UpdateReadingListModal.jsx",
-  "src/pages/notifications/**",
-  // Phase 1C: the chapter reader (its parts, settings, chapter list and comments; CommentItem is under src/ui) and its
-  // early requests.
-  "src/pages/novel/reader/**",
-  "src/utils/chapter-early.js",
-  // Phase 4: the sign-in pages and their forms, the 13+ consent, the settings and their sections, the blocked list,
-  // and account deletion (protected-route.jsx is Phase 5A's).
-  "src/pages/auth/**",
-  "src/components/auth/AuthDivider.jsx",
-  "src/components/auth/AuthPanel.jsx",
-  "src/components/auth/AuthStatus.jsx",
-  "src/components/auth/ChangePasswordForm.jsx",
-  "src/components/auth/ForgotPaswordForm.jsx",
-  "src/components/auth/FormAlert.jsx",
-  "src/components/auth/GoogleAuthButton.jsx",
-  "src/components/auth/GoogleMark.jsx",
-  "src/components/auth/LoginForm.jsx",
-  "src/components/auth/RegisterForm.jsx",
-  "src/components/auth/SignInAgainLink.jsx",
-  "src/components/auth/TermsConsent.jsx",
-  "src/components/auth/TermsConsentSheet.jsx",
-  "src/components/auth/account-rules.js",
-  "src/components/auth/terms-consent.js",
-  "src/components/auth/useFocusFirstInvalid.js",
-  "src/components/profile/BlockedUsers.jsx",
-  "src/pages/profile/settings.jsx",
-  "src/pages/profile/settings/**",
-  "src/pages/profile/delete-account.jsx",
-  "src/pages/profile/delete-account/**",
-  // Phase 5A: the writer studio's dashboard, a new novel and the work page (its parts, the novel form, the chapters,
-  // early access), the cover picker and crop sheet, the dashboard's pieces, and the protected route.
-  "src/pages/work/dashboard.jsx",
-  "src/pages/work/edit.jsx",
-  "src/pages/work/edit/**",
-  "src/pages/work/studio/**",
-  "src/pages/novel/create.jsx",
-  "src/components/work/**",
-  "src/components/auth/protected-route.jsx",
-  // Phase 5B: the chapter editor (its parts, the toolbar, the dialogs) and its Tiptap extensions.
-  "src/pages/work/chapter-editor.jsx",
-  "src/pages/work/chapter-editor/**",
-  "src/components/editor/**",
-  // Phase 3B and 3C: the profile, its header and tabs (posts, works, reading lists, the wallet), the sheets they open
-  // (a post's comments, the composer, the follow lists, top-up and withdrawal), and the post card and its block menu.
-  "src/pages/profile/page.jsx",
-  "src/pages/profile/member/**",
-  "src/components/profile/AboutMe.jsx",
-  "src/components/profile/BlockToggle.jsx",
-  "src/components/profile/CreatePostModal.jsx",
-  "src/components/profile/FollowersModal.jsx",
-  "src/components/profile/Library.jsx",
-  "src/components/profile/MyNovels.jsx",
-  "src/components/profile/PointsWallet.jsx",
-  "src/components/profile/RechargePointsModal.jsx",
-  "src/components/profile/WithdrawPointsModal.jsx",
-  "src/components/profile/useBlockActions.js",
-  "src/components/profile/wallet/**",
-  "src/components/common/AboutMePost.jsx",
-  "src/components/common/PostCommentPanel.jsx",
-  // Phase 2B: a novel's wiki and its entries, their parts, and the section and entry sheets.
-  "src/pages/novel/wikipedia.jsx",
-  "src/pages/novel/entity-details.jsx",
-  "src/pages/novel/wiki/**",
-  "src/components/novel/CreateCategoryModal.jsx",
-  "src/components/novel/CreateEntityModal.jsx",
-  "src/constants/category-icons.js",
+/**
+ * Every file under src/ follows the design system since Phase 7 (docs/design/page-inventory.md), except these: the
+ * wiki entry editor and its sheets, which Phase 5C rewrites on its own branch. Its merge brings the new files, which
+ * pass, and this list goes then.
+ */
+const NOT_YET = [
+  "src/pages/novel/entity-edit.jsx",
+  "src/components/novel/AddArticleModal.jsx",
+  "src/components/novel/AddAttributeModal.jsx",
+  "src/components/novel/AddRelationshipModal.jsx",
+  "src/components/novel/EditRelationshipModal.jsx",
 ];
 
 /** Where italic is part of the content (the chapter reader and editor, §6): the editor's toolbar names the mark. */
@@ -400,14 +289,10 @@ const walk = (dir) =>
     return EXTENSIONS.has(extname(name)) ? [path] : [];
   });
 
-const migratedFiles = () =>
-  MIGRATED.flatMap((entry) => {
-    if (entry.endsWith("/**")) {
-      const dir = join(ROOT, entry.slice(0, -3));
-      return existsSync(dir) ? walk(dir) : [];
-    }
-    return [join(ROOT, entry)];
-  });
+const sourceFiles = () => {
+  const skipped = new Set(NOT_YET.map((entry) => join(ROOT, entry)));
+  return walk(join(ROOT, "src")).filter((path) => !skipped.has(path));
+};
 
 const lineOf = (token, index) => token.line + (token.value.slice(0, index).match(/\n/g)?.length ?? 0);
 
@@ -505,7 +390,7 @@ const checkFile = (path) => {
 };
 
 const args = process.argv.slice(2);
-const files = args.length ? args.map((arg) => resolve(arg)) : migratedFiles();
+const files = args.length ? args.map((arg) => resolve(arg)) : sourceFiles();
 const problems = files.flatMap((path) => (existsSync(path) ? checkFile(path) : [])).sort((a, b) =>
   a.file === b.file ? a.line - b.line : a.file.localeCompare(b.file)
 );

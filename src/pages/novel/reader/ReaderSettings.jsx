@@ -106,7 +106,7 @@ const ColourField = ({ label, codeLabel, value, onChange }) => {
         onKeyDown={(event) => {
           if (event.key === "Enter") event.currentTarget.blur();
         }}
-        className="h-12 w-24 shrink-0 rounded-input bg-surface-container-high px-3 text-center font-sans text-body-md text-on-surface tabular-nums focus-visible:inset-ring focus-visible:inset-ring-outline-strong focus-visible:outline-hidden"
+        className="h-12 w-24 shrink-0 rounded-input bg-field px-3 text-center font-sans text-body-md text-on-surface tabular-nums focus-visible:inset-ring focus-visible:inset-ring-outline-strong focus-visible:outline-hidden"
       />
     </div>
   );

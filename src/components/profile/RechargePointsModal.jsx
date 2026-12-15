@@ -221,7 +221,7 @@ const RechargePointsModal = ({ isOpen, onClose, onSuccess }) => {
               {t("wallet.recharge_sheet.payTo", { amount: money(quote.total) })}
             </p>
             <p className="mt-1 text-label-md text-on-surface-variant">{t(`wallet.recharge_sheet.${payTo.label}`)}</p>
-            <div className="mt-2 flex items-center gap-2 rounded-input bg-surface-container-high ps-4 pe-1">
+            <div className="mt-2 flex items-center gap-2 rounded-input bg-field ps-4 pe-1">
               <span className="min-w-0 flex-1 truncate py-3 text-body-lg text-on-surface tabular-nums select-all">
                 <bdi dir="ltr">{payTo.value}</bdi>
               </span>

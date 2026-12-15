@@ -29,7 +29,7 @@ const hasBottomNav = () => typeof window.matchMedia === "function" && window.mat
 
 /** The app's one Toaster: inverted, radius 14, no shadow (theme.css block 9), at the bottom centre. */
 const AppToaster = () => {
-  const theme = useTheme((state) => state.applied);
+  const theme = useTheme((state) => state.resolved);
   const layout = useShell((state) => state.layout);
   const narrow = useSyncExternalStore(subscribe, hasBottomNav, () => false);
 

@@ -16,11 +16,12 @@ import {
 } from "./harness.js";
 
 // Phase 0C, the shell (docs/design/page-inventory.md §5.0 and "Phase 0C"): the site header, the bottom nav, the account
-// menu, the footer and the per-route layouts, around the still-legacy pages. C4 screenshots in four variants (legacy
-// routes stay dark in a light preview; /__shell shows the shell on the tokens in both themes), C5 a clean console, C8
-// real links, C10 the keyboard paths of the header menus, the account sheet and the competitions menu, C11 reduced
-// motion, C12 touch targets of the shell, and the phase's own checks: one header and footer per layout, no h1 in the
-// header, «دخول» for guests, the avatar menu for members, the pen for authors, the unread dot.
+// menu, the footer and the per-route layouts. C4 screenshots in four variants (every page follows the theme since Phase
+// 7; /__shell shows the shell alone in both themes), C5 a clean console, C8 real links, C10 the keyboard paths of the
+// header menus, the account sheet and the competitions menu, C11 reduced motion, C12 touch targets of the shell, and the
+// phase's own checks: one header and footer per layout, no h1 in the header, «دخول» for guests, the avatar menu for
+// members, the pen for authors, the unread dot. Phase 7: light mode for every visitor (the theme on a first visit, a
+// stored choice, the footer's control for a guest).
 
 // The novel and chapter of tests/seo-meta/fixtures (served through fixtures/api.js).
 const NOVEL_SLUG = "3f9a2-ظل-الأمير-الأخير";
@@ -36,18 +37,16 @@ const LAYOUT = {
   bare: { header: 0, footer: 0, bottomNav: false },
 };
 
-// The pages the phase is checked on (the lead's list): the layout each uses, whether it needs a member, and whether a
-// later phase has moved it onto the tokens (`migrated`: it follows the theme instead of staying dark; the home since 1A,
-// the novel page since 1B, /android and /privacy since 6A, the chapter reader since 1C, /login since 4, the studio
-// dashboard since 5A).
+// The pages the phase is checked on (the lead's list): the layout each uses and whether it needs a member. Every page
+// follows the theme (Phase 7 removed the forcing of pages not yet rewritten to dark).
 const PAGES = [
-  { name: "home", path: "/", layout: "standard", migrated: true },
-  { name: "novel", path: `/novel/${encodeURIComponent(NOVEL_SLUG)}`, layout: "standard", migrated: true },
-  { name: "chapter", path: `/novel/${encodeURIComponent(NOVEL_SLUG)}/chapter/${CHAPTER_ID}`, layout: "reader", migrated: true },
-  { name: "login", path: "/login", layout: "auth", migrated: true },
-  { name: "dashboard", path: "/dashboard/works", layout: "studio", member: true, migrated: true },
-  { name: "android", path: "/android", layout: "standard", migrated: true },
-  { name: "privacy", path: "/privacy", layout: "standard", migrated: true },
+  { name: "home", path: "/", layout: "standard" },
+  { name: "novel", path: `/novel/${encodeURIComponent(NOVEL_SLUG)}`, layout: "standard" },
+  { name: "chapter", path: `/novel/${encodeURIComponent(NOVEL_SLUG)}/chapter/${CHAPTER_ID}`, layout: "reader" },
+  { name: "login", path: "/login", layout: "auth" },
+  { name: "dashboard", path: "/dashboard/works", layout: "studio", member: true },
+  { name: "android", path: "/android", layout: "standard" },
+  { name: "privacy", path: "/privacy", layout: "standard" },
 ];
 
 // /__shell (dev only): a page on the tokens in each shell, so the shell itself is seen in light and dark.
@@ -131,14 +130,12 @@ for (const variant of VARIANTS) {
     test.use(contextOptions(variant));
 
     for (const item of PAGES) {
-      const kept = item.migrated ? "migrated page follows the theme" : "legacy page kept dark";
-      test(`${item.name}: the ${item.layout} shell, clean, ${kept}`, async ({ page, context, baseURL }) => {
+      test(`${item.name}: the ${item.layout} shell, clean, the page follows the theme`, async ({ page, context, baseURL }) => {
         if (item.member) await signIn(context, baseURL);
         const guard = await preparePage(page, baseURL);
         await page.goto(item.path);
         await settle(page);
-        // Legacy routes stay dark in a light preview (useForcedTheme); the shell follows them.
-        await expectDocument(page, item.migrated ? variant.theme : "dark");
+        await expectDocument(page, variant.theme);
         await expectShell(page, item.layout, { phone });
         await expectNoHorizontalScroll(page);
         expect(await badLinks(page), "links without a real href").toEqual([]);
@@ -194,8 +191,8 @@ for (const width of [768, 1024]) {
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Every route: one header and one footer, or none, per its layout; no legacy navigation left; the shell adds no h1.
-// The pages themselves are legacy (their own requests may lack fixtures here), so only the shell is asserted; the h1
-// count of each page is recorded (the routes with none are listed for their phases).
+// Only the shell is asserted here (each page's own spec gives it its fixtures; some of its requests may lack one here);
+// the h1 count of each page is recorded (the routes with none are listed).
 
 const NOVEL_ID = "3f9a2c71-8b4e-4d1a-9c6f-2e7b5a1d0c84";
 const WIKI_ENTRY_ID = "1e2f3a4b-5c6d-4e7f-8a9b-0c1d2e3f4a51";
@@ -344,25 +341,98 @@ test.describe("header contents on a phone", () => {
   });
 });
 
-test.describe("with theme switching off (production today)", () => {
-  test.use(contextOptions({ width: 1440, height: 900, theme: "light" }));
+// Phase 7: light mode for every visitor (VITE_THEME_SWITCHING=1). These runs drop the harness's preview key, so they see
+// what a visitor sees. The theme is read in the page before the app's code runs (index.html's script, before the first
+// paint), and again once the page has loaded.
 
-  test("no theme control anywhere, and the site stays dark", async ({ page, context, baseURL }) => {
+/** A visitor's browser: the OS scheme, and what is stored (null: nothing, a first visit). */
+const visitor = async (page, stored) => {
+  await page.addInitScript((choice) => {
+    try {
+      localStorage.removeItem("sard-theme-preview");
+      if (choice) localStorage.setItem("sard-theme", choice);
+    } catch {
+      // Storage blocked: the OS decides.
+    }
+    // The theme as index.html's script left it, before the stylesheets and the app.
+    document.addEventListener("DOMContentLoaded", () => {
+      window.__themeAtDomContentLoaded = document.documentElement.getAttribute("data-theme");
+    });
+  }, stored);
+};
+
+const firstPaintTheme = (page) => page.evaluate(() => window.__themeAtDomContentLoaded);
+
+for (const [os, stored, expected, why] of [
+  ["light", null, "light", "a first visit from a light OS gets light"],
+  ["dark", null, "dark", "a first visit from a dark OS gets dark"],
+  ["light", "dark", "dark", "a stored «داكن» wins over a light OS"],
+  ["dark", "light", "light", "a stored «فاتح» wins over a dark OS"],
+  ["light", "system", "light", "a stored «تلقائي» follows the OS"],
+  ["dark", "nonsense", "dark", "an unknown stored value counts as «تلقائي»"],
+]) {
+  test.describe(`theme switching on, ${os} OS, ${stored ?? "nothing"} stored`, () => {
+    test.use(contextOptions({ width: 1440, height: 900, theme: os }));
+
+    test(why, async ({ page, baseURL }) => {
+      const guard = await preparePage(page, baseURL);
+      await visitor(page, stored);
+      await page.goto("/");
+      await settle(page);
+      expect(await firstPaintTheme(page), "before the first paint").toBe(expected);
+      await expectDocument(page, expected);
+      await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute("content", expected === "light" ? "#FFFFFF" : "#121212");
+      // The controls show for everyone: the header's for a guest, the footer's.
+      await expect(page.locator("[data-site-header]").getByRole("button", { name: "المظهر" })).toBeVisible();
+      await expect(page.getByRole("contentinfo").getByRole("radiogroup", { name: "المظهر" })).toBeVisible();
+      expectClean(guard);
+    });
+  });
+}
+
+test.describe("theme switching on: the controls", () => {
+  test.use(contextOptions({ width: 390, height: 844, theme: "light" }));
+
+  test("a guest switches with the footer's control; the choice is stored and holds on the next visit", async ({ page, baseURL }) => {
+    const guard = await preparePage(page, baseURL);
+    await visitor(page, null);
+    await page.goto("/");
+    await settle(page);
+    await expectDocument(page, "light");
+    const control = page.getByRole("contentinfo").getByRole("radiogroup", { name: "المظهر" });
+    await control.scrollIntoViewIfNeeded();
+    await expect(control.getByRole("radio", { name: "تلقائي" })).toHaveAttribute("aria-checked", "true");
+    await control.getByRole("radio", { name: "داكن" }).click();
+    await expectDocument(page, "dark");
+    await expect(control.getByRole("radio", { name: "داكن" })).toHaveAttribute("aria-checked", "true");
+    expect(await page.evaluate(() => localStorage.getItem("sard-theme"))).toBe("dark");
+    await screenshot(page, "footer-theme-dark-390", { locator: page.getByRole("contentinfo"), fullPage: false });
+    // The keyboard: the arrows move the choice (RTL: the left arrow goes to the next one).
+    await control.getByRole("radio", { name: "داكن" }).focus();
+    await page.keyboard.press("ArrowLeft");
+    await expect(control.getByRole("radio", { name: "تلقائي" })).toHaveAttribute("aria-checked", "true");
+    await expect(control.getByRole("radio", { name: "تلقائي" })).toBeFocused();
+    await expectDocument(page, "light");
+    await control.getByRole("radio", { name: "داكن" }).click();
+    // The next visit: before the first paint already.
+    await page.reload();
+    await settle(page);
+    expect(await firstPaintTheme(page)).toBe("dark");
+    await expectDocument(page, "dark");
+    expectClean(guard);
+  });
+
+  test("a member finds «المظهر» in the account sheet (the settings page: auth-settings.spec.js)", async ({ page, context, baseURL }) => {
     await signIn(context, baseURL);
     const guard = await preparePage(page, baseURL);
-    // Undo the harness's preview key: this is what visitors get while VITE_THEME_SWITCHING=0.
-    await page.addInitScript(() => localStorage.removeItem("sard-theme-preview"));
-    await page.goto("/__shell");
+    await visitor(page, null);
+    await page.goto("/");
     await settle(page);
-    await expectDocument(page, "dark");
-    await expect(page.getByRole("radiogroup", { name: "المظهر" })).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "المظهر" })).toHaveCount(0);
-    await page.getByRole("button", { name: "قائمة الحساب" }).click();
-    const menu = page.getByRole("menu", { name: "حسابي" });
-    await expect(menu).toBeVisible();
-    await expect(menu.getByRole("menuitemradio")).toHaveCount(0);
-    await expect(menu.getByRole("group", { name: "المظهر" })).toHaveCount(0);
+    await page.locator("[data-site-header]").getByRole("button", { name: "قائمة الحساب" }).click();
+    const sheet = page.getByRole("dialog", { name: "حسابي" });
+    await expect(sheet.getByRole("group", { name: "المظهر" }).getByRole("menuitemradio")).toHaveCount(3);
     await page.keyboard.press("Escape");
+    await expect(sheet).toBeHidden();
     expectClean(guard);
   });
 });

@@ -66,7 +66,7 @@ const usePageColour = (rootRef, theme, custom) => {
 const ReaderPage = () => {
   const { novelSlug, chapterId } = useParams();
   const [settings, updateSettings] = useReaderSettings();
-  const siteTheme = useTheme((state) => state.applied);
+  const siteTheme = useTheme((state) => state.resolved);
   const theme = resolveTheme(settings.theme, siteTheme);
 
   const novelQuery = useGetNovelBySlug(novelSlug);
