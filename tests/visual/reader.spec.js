@@ -870,3 +870,35 @@ test.describe("review fixes, phone", () => {
     await expect(page.getByRole("menuitem", { name: "مكتبتي" })).toHaveAttribute("href", "/library");
   });
 });
+
+// Phase 7 review: the browser's theme-color while the reader is open is the page theme's surface, and when the reader
+// closes it is the site's theme's as it is then. The site theme can change while she reads (the OS, with «تلقائي»):
+// before the fix, leaving put back the colour of the theme the chapter was opened in (a light site with #121212).
+test.describe("the theme-color across a site theme change while reading", () => {
+  test.use(contextOptions({ width: 1440, height: 900, theme: "dark" }));
+
+  const themeColor = (page) => page.locator('meta[name="theme-color"]').getAttribute("content").then((value) => value?.toUpperCase());
+
+  for (const [readerTheme, whileDark, whileLight] of [
+    [null, "#1B1B1B", "#FFFFFF"],
+    ["sepia", "#F4ECD8", "#F4ECD8"],
+  ]) {
+    test(`page theme ${readerTheme ?? "following the site"}: the OS turns light, then she goes back to the novel`, async ({ page, baseURL }) => {
+      const storage = readerTheme ? { "sard-reader": JSON.stringify({ theme: readerTheme }) } : undefined;
+      const { guard } = await openReader(page, baseURL, NOVEL, NOVEL_CHAPTER, { storage });
+      await expectDocument(page, "dark");
+      await expect.poll(() => themeColor(page)).toBe(whileDark);
+
+      await page.emulateMedia({ colorScheme: "light" });
+      await expectDocument(page, "light");
+      await expect.poll(() => themeColor(page)).toBe(whileLight);
+
+      await page.getByRole("link", { name: "العودة إلى الرواية" }).first().click();
+      await expect(page).toHaveURL(new RegExp(`/novel/${encodeURIComponent(NOVEL.slug)}$`));
+      await expectDocument(page, "light");
+      await expect.poll(() => themeColor(page)).toBe("#FFFFFF");
+      expect(await page.evaluate(() => document.documentElement.style.backgroundColor)).toBe("");
+      expectClean(guard);
+    });
+  }
+});

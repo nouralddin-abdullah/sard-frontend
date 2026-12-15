@@ -1,37 +1,18 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import axios from 'axios';
-import Cookies from 'js-cookie';
-import { TOKEN_KEY } from '../../constants/token-key';
-import { BASE_URL } from '../../constants/base-url';
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { entityRequest, wikiApi } from "./entity-request";
 
+/**
+ * PATCH /api/novels/{novelId}/entities/gallery/{imageId} (JSON { caption }): "" clears it. Resolves once the entry is
+ * read again.
+ */
 export const useUpdateGalleryImage = () => {
   const queryClient = useQueryClient();
-
   return useMutation({
-    mutationFn: async ({ novelId, imageId, caption }) => {
-      const token = Cookies.get(TOKEN_KEY);
-      
-      const response = await axios.patch(
-        `${BASE_URL}/api/novels/${novelId}/entities/gallery/${imageId}`,
-        { 
-          imageId,
-          caption 
-        },
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-            'Content-Type': 'application/json',
-          },
-        }
-      );
-      
-      return response.data;
-    },
-    onSuccess: (data, variables) => {
-      // Invalidate entity queries to refetch updated data
-      queryClient.invalidateQueries({
-        queryKey: ['entity', variables.novelId],
-      });
-    },
+    mutationFn: ({ novelId, imageId, caption }) =>
+      entityRequest("PATCH", `${wikiApi(novelId)}/gallery/${imageId}`, {
+        json: { imageId, caption },
+        fallback: "تعذّر حفظ وصف الصورة",
+      }),
+    onSuccess: (_, { novelId, entityId }) => queryClient.invalidateQueries({ queryKey: ["entity", novelId, entityId] }),
   });
 };

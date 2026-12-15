@@ -47,6 +47,9 @@ const resolve = (enabled, mode) => {
 
 const derive = (state) => ({ resolved: resolve(state.enabled, state.mode) });
 
+/** The theme-color meta's value for a site theme (the surface; §2.1). */
+export const themeColorOf = (theme) => THEME_COLOR[theme] ?? THEME_COLOR.dark;
+
 /** Puts the theme on <html>. A switch turns transitions off while the new colours land (theme.css), so nothing fades. */
 const paint = (theme, switching) => {
   const root = document.documentElement;
@@ -54,7 +57,7 @@ const paint = (theme, switching) => {
   if (switching) root.setAttribute("data-theme-switching", "");
   root.setAttribute("data-theme", theme);
   root.style.colorScheme = theme;
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", THEME_COLOR[theme]);
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", themeColorOf(theme));
   if (switching) {
     getComputedStyle(root).getPropertyValue("color"); // apply the new styles now, with transitions still off
     requestAnimationFrame(() => root.removeAttribute("data-theme-switching"));

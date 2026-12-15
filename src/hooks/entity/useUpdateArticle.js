@@ -1,36 +1,15 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import Cookies from 'js-cookie';
-import { BASE_URL } from '../../constants/base-url';
-import { TOKEN_KEY } from '../../constants/token-key';
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { entityRequest, wikiApi } from "./entity-request";
 
-const updateArticle = async ({ novelId, articleId, data }) => {
-  const token = Cookies.get(TOKEN_KEY);
-
-  const response = await fetch(`${BASE_URL}/api/novels/${novelId}/entities/articles/${articleId}`, {
-    method: 'PATCH',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${token}`,
-    },
-    body: JSON.stringify(data),
-  });
-
-  if (!response.ok) {
-    const error = await response.json();
-    throw new Error(error.message || 'Failed to update article');
-  }
-
-  return response.json();
-};
-
+/**
+ * PATCH /api/novels/{novelId}/entities/articles/{articleId} (JSON): the title and the content she changed, nothing else
+ * (the API applies only the fields sent; the order is the reorder's). Resolves once the entry is read again.
+ */
 export const useUpdateArticle = () => {
   const queryClient = useQueryClient();
-
   return useMutation({
-    mutationFn: updateArticle,
-    onSuccess: (_, variables) => {
-      // Invalidate all entity queries to refetch updated article
-      queryClient.invalidateQueries({ queryKey: ['entity', variables.novelId] });
-    },
+    mutationFn: ({ novelId, articleId, data }) =>
+      entityRequest("PATCH", `${wikiApi(novelId)}/articles/${articleId}`, { json: data, fallback: "تعذّر حفظ المقالة" }),
+    onSuccess: (_, { novelId, entityId }) => queryClient.invalidateQueries({ queryKey: ["entity", novelId, entityId] }),
   });
 };

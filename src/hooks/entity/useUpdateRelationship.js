@@ -1,40 +1,23 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import axios from 'axios';
-import Cookies from 'js-cookie';
-import { BASE_URL } from '../../constants/base-url';
-import { TOKEN_KEY } from '../../constants/token-key';
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { entityRequest, wikiApi } from "./entity-request";
 
-const updateRelationship = async ({ novelId, relationshipId, relationshipData }) => {
-  const token = Cookies.get(TOKEN_KEY);
-  
-  const response = await axios.patch(
-    `${BASE_URL}/api/novels/${novelId}/entities/relationships/${relationshipId}`,
-    relationshipData,
-    {
-      headers: {
-        Authorization: `Bearer ${token}`,
-        'Content-Type': 'application/json',
-      },
-    }
-  );
-  
-  return response.data;
-};
-
+/**
+ * PATCH /api/novels/{novelId}/entities/relationships/{relationshipId} (JSON: label and reverseLabel as the relationship
+ * stores them, from its source's side: the caller swaps them when editing from its target's side). Both entries are
+ * read again.
+ */
 export const useUpdateRelationship = () => {
   const queryClient = useQueryClient();
-
   return useMutation({
-    mutationFn: updateRelationship,
-    onSuccess: (data, variables) => {
-      // Invalidate entity queries to refresh relationships
-      // We need to invalidate both source and target entities
-      queryClient.invalidateQueries({ 
-        queryKey: ['entity', variables.novelId] 
-      });
-      queryClient.invalidateQueries({ 
-        queryKey: ['entities', variables.novelId] 
-      });
-    },
+    mutationFn: ({ novelId, relationshipId, relationshipData }) =>
+      entityRequest("PATCH", `${wikiApi(novelId)}/relationships/${relationshipId}`, {
+        json: relationshipData,
+        fallback: "تعذّر حفظ العلاقة",
+      }),
+    onSuccess: (_, { novelId }) =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["entity", novelId] }),
+        queryClient.invalidateQueries({ queryKey: ["entities", novelId] }),
+      ]),
   });
 };

@@ -61,8 +61,7 @@ Light mode reached every visitor in Phase 7, once every route was migrated (D2).
 - While switching is off, the page is always `data-theme="dark"` and no theme control is shown.
 - Until Phase 7, each route not yet rewritten carried `legacy: true` in `src/utils/routes.jsx` and was forced dark while it
   was mounted (`useForcedTheme`), with the old base styles scoped to it. Phase 7 removed the forcing, the hook and those
-  styles: every page follows the theme. (The one flag left on `main`, on the wiki entry editor, is inert; Phase 5C
-  deletes it.)
+  styles: every page follows the theme.
 
 ### 2.3 No-flash script (`index.html`)
 
@@ -1137,7 +1136,8 @@ transition. It does not hide on scroll.
 
 - Box: `rounded-input bg-field` (`surface-container-high` in dark, one step darker in light: D19), at least 56 tall, `px-4`.
   No border at rest. Every filled text input uses `bg-field`: the primitives (`src/ui/field-styles.js`), the comment and
-  post composers, the amount and quantity inputs, the share link.
+  post composers, the amount and quantity inputs, the share link, the wiki article editor and its read-only attribute
+  rows.
 - Label: when empty, `body-lg` in `on-surface-variant`, vertically centered. When focused or filled it moves to the top 8px as `label-md`.
   Use `placeholder=" "` with `peer-placeholder-shown`; an autofilled input counts as filled.
 - Input text: `body-lg on-surface`, `pt-6 pb-2`.
@@ -1861,8 +1861,7 @@ potrace logo.pbm -s --flat -o logo.svg
 ## 17. Enforcement
 
 **`scripts/check-design.mjs`** (Phase 0B). Since Phase 7 it runs over every source file under `src/` (until then, over
-`src/ui/**` and the files each phase added to its list); the only files it skips are the wiki entry editor's, which Phase
-5C rewrites (its `NOT_YET` list goes when that lands). It fails on:
+`src/ui/**` and the files each phase added to its list). It fails on:
 
 - hex or `rgb(` in `className`, or `style` colours,
 - `bg-[#`, `text-[#`, `border-[#`,

@@ -1,42 +1,20 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import axios from 'axios';
-import Cookies from 'js-cookie';
-import { BASE_URL } from '../../constants/base-url';
-import { TOKEN_KEY } from '../../constants/token-key';
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { entityRequest, wikiApi } from "./entity-request";
 
-const addRelationship = async ({ novelId, relationshipData }) => {
-  const token = Cookies.get(TOKEN_KEY);
-  
-  const response = await axios.post(
-    `${BASE_URL}/api/novels/${novelId}/entities/relationships`,
-    relationshipData,
-    {
-      headers: {
-        Authorization: `Bearer ${token}`,
-        'Content-Type': 'application/json',
-      },
-    }
-  );
-  
-  return response.data;
-};
-
+/**
+ * POST /api/novels/{novelId}/entities/relationships (JSON: sourceEntityId, targetEntityId, relationType, label: what
+ * the source is to the target, reverseLabel: what the target is to the source, description). Both entries are read
+ * again (each shows it from its own side), and the wiki's entries.
+ */
 export const useAddRelationship = () => {
   const queryClient = useQueryClient();
-
   return useMutation({
-    mutationFn: addRelationship,
-    onSuccess: (data, variables) => {
-      // Invalidate entity queries to refresh relationships
-      queryClient.invalidateQueries({ 
-        queryKey: ['entity', variables.novelId, variables.relationshipData.sourceEntityId] 
-      });
-      queryClient.invalidateQueries({ 
-        queryKey: ['entity', variables.novelId, variables.relationshipData.targetEntityId] 
-      });
-      queryClient.invalidateQueries({ 
-        queryKey: ['entities', variables.novelId] 
-      });
-    },
+    mutationFn: ({ novelId, relationshipData }) =>
+      entityRequest("POST", `${wikiApi(novelId)}/relationships`, { json: relationshipData, fallback: "تعذّر إضافة العلاقة" }),
+    onSuccess: (_, { novelId }) =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["entity", novelId] }),
+        queryClient.invalidateQueries({ queryKey: ["entities", novelId] }),
+      ]),
   });
 };

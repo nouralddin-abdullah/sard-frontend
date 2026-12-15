@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // The design-system guard (docs/design/web-design-system.md §17): `npm run lint:design`.
 //
-// It checks every source file under src/ (but NOT_YET below) for what the system forbids: hard-coded colours, Tailwind's
+// It checks every source file under src/ for what the system forbids: hard-coded colours, Tailwind's
 // default palette (theme.css removes it, so such a class would style nothing), physical left/right utilities and
 // styles, weights and type the scale doesn't have, shadows other than shadow-floating, the `dark:` variant (the tokens
 // switch with the theme, and the reader has its own page themes), icon sets other than Lucide (and Lucide icons
@@ -19,21 +19,9 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 
-/**
- * Every file under src/ follows the design system since Phase 7 (docs/design/page-inventory.md), except these: the
- * wiki entry editor and its sheets, which Phase 5C rewrites on its own branch. Its merge brings the new files, which
- * pass, and this list goes then.
- */
-const NOT_YET = [
-  "src/pages/novel/entity-edit.jsx",
-  "src/components/novel/AddArticleModal.jsx",
-  "src/components/novel/AddAttributeModal.jsx",
-  "src/components/novel/AddRelationshipModal.jsx",
-  "src/components/novel/EditRelationshipModal.jsx",
-];
-
-/** Where italic is part of the content (the chapter reader and editor, §6): the editor's toolbar names the mark. */
-const ITALIC_ALLOWED = ["src/pages/work/chapter-editor/EditorToolbar.jsx"];
+/** Where italic is part of the content (the chapter reader and editor, §6): the chapter editor's toolbar names the mark,
+ * and the wiki article editor has an italic button. */
+const ITALIC_ALLOWED = ["src/pages/work/chapter-editor/EditorToolbar.jsx", "src/components/novel/AddArticleModal.jsx"];
 
 const EXTENSIONS = new Set([".js", ".jsx", ".mjs"]);
 
@@ -289,10 +277,8 @@ const walk = (dir) =>
     return EXTENSIONS.has(extname(name)) ? [path] : [];
   });
 
-const sourceFiles = () => {
-  const skipped = new Set(NOT_YET.map((entry) => join(ROOT, entry)));
-  return walk(join(ROOT, "src")).filter((path) => !skipped.has(path));
-};
+/** Every source file under src/: all of it follows the design system since Phase 7 (docs/design/page-inventory.md). */
+const sourceFiles = () => walk(join(ROOT, "src"));
 
 const lineOf = (token, index) => token.line + (token.value.slice(0, index).match(/\n/g)?.length ?? 0);
 

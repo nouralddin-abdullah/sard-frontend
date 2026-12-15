@@ -17,7 +17,7 @@ import { useParams } from "react-router-dom";
 import { useGetChapterById } from "../../../hooks/novel/useGetChapterById";
 import { useGetNovelBySlug } from "../../../hooks/novel/useGetNovelBySlug";
 import { useOldSlugRedirect } from "../../../hooks/novel/useOldSlugRedirect";
-import { useTheme } from "../../../ui/theme/useTheme";
+import { themeColorOf, useTheme } from "../../../ui/theme/useTheme";
 import { customTokens } from "./reader-colors";
 import { fontPixels, resolveTheme } from "./reader-settings";
 import { isChapterId } from "./reader";
@@ -34,26 +34,29 @@ const waitsForConnection = (query) => query.isPending && query.fetchStatus === "
 
 /**
  * The page colour behind everything while the reader is open: the root element's background (overscroll, the strip
- * behind the Android banner's corners) and the browser's theme-color, given back when the reader closes.
+ * behind the Android banner's corners) and the browser's theme-color. When the reader closes, the theme-color is the
+ * site's theme's as it is then, not as it was when the chapter opened: the site theme can change while she reads (the
+ * OS with «تلقائي», «المظهر» in another tab). `site` is the site's theme: a change sets the page colour again, since
+ * the site's own repaint puts its theme-color over the reader's.
  */
-const usePageColour = (rootRef, theme, custom) => {
+const usePageColour = (rootRef, theme, custom, site) => {
   // After the paint (it reads the root's computed colour): neither is seen before the page is.
   useEffect(() => {
     const root = rootRef.current;
     if (!root) return undefined;
     const html = document.documentElement;
     const meta = document.querySelector('meta[name="theme-color"]');
-    const before = { background: html.style.backgroundColor, meta: meta?.getAttribute("content") };
+    const background = html.style.backgroundColor;
     const surface = getComputedStyle(root).getPropertyValue("--surface").trim();
     if (surface) {
       html.style.backgroundColor = surface;
       meta?.setAttribute("content", surface);
     }
     return () => {
-      html.style.backgroundColor = before.background;
-      if (meta && before.meta) meta.setAttribute("content", before.meta);
+      html.style.backgroundColor = background;
+      meta?.setAttribute("content", themeColorOf(useTheme.getState().resolved));
     };
-  }, [rootRef, theme, custom?.page, custom?.ink]);
+  }, [rootRef, theme, custom?.page, custom?.ink, site]);
 };
 
 /**
@@ -116,16 +119,16 @@ const ReaderPage = () => {
   }
 
   return (
-    <ReaderRoot theme={theme} style={style} custom={theme === "custom" ? settings.custom : null}>
+    <ReaderRoot theme={theme} style={style} custom={theme === "custom" ? settings.custom : null} site={siteTheme}>
       {content}
     </ReaderRoot>
   );
 };
 
 /** The page theme's root: the whole viewport in the page colour, text in its ink, and the reading variables. */
-const ReaderRoot = ({ theme, style, custom, children }) => {
+const ReaderRoot = ({ theme, style, custom, site, children }) => {
   const ref = useRef(null);
-  usePageColour(ref, theme, custom);
+  usePageColour(ref, theme, custom, site);
   return (
     <div
       ref={ref}

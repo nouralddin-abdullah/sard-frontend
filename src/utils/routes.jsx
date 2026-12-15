@@ -70,9 +70,7 @@ const ImportantNotesPage = lazy(() => import("../pages/contests/important-notes"
 // Each route names its shell (docs/design/web-design-system.md §12; AppRouter groups the routes under these layout
 // routes): "standard" (site header, footer, bottom nav), "reader" (the chapter reader's own bars), "auth" (the sign-in
 // pages: logo, back, legal links), "studio" (the writer studio's header) or "bare" (no shell: the dev style guide).
-// Every page follows the site theme (Phase 7 removed the forcing of unmigrated pages to dark). The one `legacy: true`
-// left, on the wiki entry editor, is an inert mark that nothing reads any more; Phase 5C, which rewrites that page,
-// deletes it.
+// Every page follows the site theme (Phase 7 removed the forcing of unmigrated pages to dark).
 const routes = [
   // auth
   {
@@ -230,7 +228,6 @@ const routes = [
   {
     url: "/novel/:novelId/wikipedia/:entityId/edit",
     layout: "studio",
-    legacy: true,
     component: <EntityEditPage />,
   },
   {

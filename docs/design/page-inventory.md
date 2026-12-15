@@ -664,11 +664,11 @@ seven pages is unchanged.
 
 ### Phase 7: Light-mode launch and clean-up
 
-**Done 2026-12-14**, with every page migrated but the wiki entry editor (Phase 5C, which lands before this ships):
-`VITE_THEME_SWITCHING=1`; the forcing of unmigrated
-routes, `useForcedTheme` and the legacy base styles removed (the wiki editor's inert `legacy: true` goes with 5C);
-`--color-*: initial`; `lint:design` over all of `src/` (but the 5C files, until it lands); D19 decided (`field`, `panel`
-tokens, DS §3.1); the §4 deletions above; `/login` and `/register` set the default head themselves (`DefaultMeta`).
+**Done 2026-12-14/15**, on top of Phase 5C (every page migrated): `VITE_THEME_SWITCHING=1`; the forcing of unmigrated
+routes, `useForcedTheme`, the last `legacy` flag and the legacy base styles removed; `--color-*: initial`;
+`lint:design` over all of `src/`; D19 decided (`field`, `panel` tokens, DS §3.1); the §4 deletions above; `/login`
+and `/register` set the default head themselves (`DefaultMeta`); pictures in stored HTML (old chapter paragraphs,
+wiki articles) hide when their address is dead (`src/ui/hide-broken-images.js`).
 
 **Scope:**
 
