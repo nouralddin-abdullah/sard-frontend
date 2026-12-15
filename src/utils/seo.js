@@ -131,6 +131,25 @@ export const organizationJsonLd = () => ({
   sameAs: [ANDROID_APP_LISTING],
 });
 
+/** «عن سرد»: the name of /about where crawler pages link it (the app's footer calls it the same). */
+export const ABOUT_PAGE_NAME = "عن سرد";
+
+/**
+ * /about as an AboutPage of the site, about the organization behind it: the home page's Organization (same @id), in
+ * full, so the page says on its own who runs Sard. The app's /about and the worker's write the same block.
+ */
+export const aboutPageJsonLd = () => ({
+  "@context": "https://schema.org",
+  "@type": "AboutPage",
+  "@id": `${SITE_URL}/about#webpage`,
+  url: `${SITE_URL}/about`,
+  name: ABOUT_PAGE_NAME,
+  description: LANDING_DESCRIPTION,
+  inLanguage: "ar",
+  isPartOf: { "@type": "WebSite", "@id": `${SITE_URL}/#website`, name: SITE_NAME, url: `${SITE_URL}/` },
+  mainEntity: { ...organizationJsonLd(), "@context": undefined },
+});
+
 /** Plain text of at most max characters, cut at a word with an ellipsis. */
 export const clip = (text, max = 160) => {
   const clean = String(text ?? "").replace(/\s+/g, " ").trim();
@@ -635,22 +654,67 @@ export const genreBreadcrumbJsonLd = (label, slug) =>
   breadcrumbListJsonLd([{ name: `روايات ${label}`, url: `${SITE_URL}${genrePagePath(slug)}` }]);
 
 /**
- * A member's profile description: the bio, else for an author «{name} على سرد: {their novels}», else «{name} (@{user})
- * على سرد، …». novelTitles: the titles of their public novels (an author has at least one).
+ * A bio says something about its member when it has at least this many letters (about seven words): «كاتبة تكتب عن…»
+ * passes, «١٢ يوم وهختفي» or «كاتب .» doesn't. Emoji and decoration don't count.
  */
-export const profileDescription = ({ name, userName, bio, novelTitles = [] }) =>
-  truncate(bio, DESCRIPTION_MAX) ||
-  (novelTitles.length
-    ? truncate(`${name} على سرد: ${novelTitles.join("، ")}`, DESCRIPTION_MAX)
-    : `${name} (@${userName}) على سرد، منصة القراءة والكتابة العربية.`);
+export const PROFILE_BIO_MIN_LETTERS = 40;
+
+/** True for a bio worth showing as a profile's description (PROFILE_BIO_MIN_LETTERS). */
+export const isDescriptiveBio = (bio) => countLetters(stripDecoration(htmlToText(bio))) >= PROFILE_BIO_MIN_LETTERS;
 
 /**
- * A member's ProfilePage (Person). user: the API's member (/api/User/{name}); name: the shown name; title: the page's
- * title; url: the profile's canonical; novelCount: their public novels.
+ * A member's profile description: a bio that says something (isDescriptiveBio), else for an author «{name} على سرد:
+ * {their novels}» (the titles as search results show them), else the bio as it is, else «{name} (@{user}) على سرد، …».
+ * novelTitles: the titles of their public novels (an author has at least one).
+ */
+export const profileDescription = ({ name, userName, bio, novelTitles = [] }) =>
+  (isDescriptiveBio(bio) && truncate(bio, DESCRIPTION_MAX)) ||
+  (novelTitles.length
+    ? truncate(`${name} على سرد: ${novelTitles.map(displayNovelTitle).join("، ")}`, DESCRIPTION_MAX)
+    : truncate(bio, DESCRIPTION_MAX) || `${name} (@${userName}) على سرد، منصة القراءة والكتابة العربية.`);
+
+/**
+ * Whether a member's profile is worth a search result: one of their public novels has a published chapter, or, when
+ * none has, they are an author whose bio says something (isDescriptiveBio). A member without a public novel, or whose
+ * novels have no chapter yet and no bio to speak of, is noindex: the page has nothing a search could show (the novels'
+ * own pages are noindex too). novels: their public novels as the API lists them (with chapterCount; the first page of
+ * them); novelCount: how many there are. A novel the list doesn't show, or one without a chapter count, counts as
+ * read: the page stays indexable rather than lose a real author.
+ */
+export const isIndexableProfile = ({ novels = [], novelCount, bio }) => {
+  const shown = (novels ?? []).filter((novel) => novel && !novel.isDraft);
+  const count = Math.max(Number(novelCount) || 0, shown.length);
+  if (!count) return false;
+  if (count > shown.length || shown.some((novel) => !Number.isFinite(novel.chapterCount) || novel.chapterCount > 0)) {
+    return true;
+  }
+  return isDescriptiveBio(bio);
+};
+
+/** Sard's own account: its profile is the organization's (organizationJsonLd), not a person's. */
+export const OFFICIAL_ACCOUNT = "sardnovels-official";
+const isOfficialAccount = (userName) => String(userName ?? "").toLowerCase() === OFFICIAL_ACCOUNT;
+
+/**
+ * A member's ProfilePage (Person; for Sard's own account the Organization of the home page, by its @id). user: the
+ * API's member (/api/User/{name}); name: the shown name; title: the page's title; url: the profile's canonical;
+ * novelCount: their public novels.
  */
 export const profilePageJsonLd = ({ user, name, title, url, novelCount }) => {
   const bio = String(user?.userBio || "").trim();
   const sameAs = [user?.facebookUrl, user?.twitterUrl].map(httpUrl).filter(Boolean);
+  const counters = {
+    interactionStatistic: {
+      "@type": "InteractionCounter",
+      interactionType: "https://schema.org/FollowAction",
+      userInteractionCount: user?.totalFollowers || 0,
+    },
+    agentInteractionStatistic: {
+      "@type": "InteractionCounter",
+      interactionType: "https://schema.org/WriteAction",
+      userInteractionCount: novelCount,
+    },
+  };
   return {
     "@context": "https://schema.org",
     "@type": "ProfilePage",
@@ -658,26 +722,19 @@ export const profilePageJsonLd = ({ user, name, title, url, novelCount }) => {
     name: title,
     inLanguage: "ar",
     dateCreated: toIso(user?.createdAt),
-    mainEntity: {
-      "@type": "Person",
-      name,
-      alternateName: `@${user?.userName}`,
-      identifier: user?.userName,
-      url,
-      image: httpUrl(user?.profilePhoto) || undefined,
-      description: bio || undefined,
-      sameAs: sameAs.length ? sameAs : undefined,
-      interactionStatistic: {
-        "@type": "InteractionCounter",
-        interactionType: "https://schema.org/FollowAction",
-        userInteractionCount: user?.totalFollowers || 0,
-      },
-      agentInteractionStatistic: {
-        "@type": "InteractionCounter",
-        interactionType: "https://schema.org/WriteAction",
-        userInteractionCount: novelCount,
-      },
-    },
+    mainEntity: isOfficialAccount(user?.userName)
+      ? { ...publisherJsonLd(), ...counters }
+      : {
+          "@type": "Person",
+          name,
+          alternateName: `@${user?.userName}`,
+          identifier: user?.userName,
+          url,
+          image: httpUrl(user?.profilePhoto) || undefined,
+          description: bio || undefined,
+          sameAs: sameAs.length ? sameAs : undefined,
+          ...counters,
+        },
   };
 };
 

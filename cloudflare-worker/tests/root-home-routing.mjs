@@ -69,7 +69,9 @@ test("root crawler HTML is Home and About crawler HTML is Landing", async () => 
     assert.ok(about.includes(`<meta name="description" content="${LANDING_DESCRIPTION}">`));
     assert.ok(about.includes(`<link rel="canonical" href="${SITE}/about">`));
     assert.ok(about.includes(`<meta property="og:url" content="${SITE}/about">`));
-    assert.equal(about.includes('application/ld+json'), false);
+    // One block: the AboutPage (SEO S5), about the home page's Organization.
+    assert.deepEqual([...about.matchAll(/application\/ld\+json/g)].length, 1);
+    assert.ok(about.includes(`"@type":"AboutPage"`));
     assert.equal(about.includes('href="/home"'), false);
   } finally { globalThis.fetch = original; }
 });

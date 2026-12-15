@@ -55,6 +55,8 @@ import {
   profileTitle,
   websiteJsonLd,
   organizationJsonLd,
+  aboutPageJsonLd,
+  ABOUT_PAGE_NAME,
   displayNovelTitle,
   isCompleteNovel,
   novelTitle,
@@ -74,6 +76,7 @@ import {
   genreBreadcrumbJsonLd,
   profileDescription,
   profilePageJsonLd,
+  isIndexableProfile,
   novelRating,
   novelBookJsonLd,
   novelBreadcrumbJsonLd,
@@ -653,7 +656,7 @@ async function renderLanding(env) {
     title: SITE_TITLE,
     description: LANDING_DESCRIPTION,
     url: `${SITE}${ABOUT_PATH}`,
-    jsonLd: [],
+    jsonLd: [aboutPageJsonLd()],
     partial: !trending.data || !newest.data || !genres.data,
     body: `
   ${siteHeader()}
@@ -1077,8 +1080,9 @@ async function renderProfile(rawUserName, env) {
     url,
     image: DEFAULT_IMAGE,
     ogType: 'profile',
-    // Members without a published novel have nothing for search to show.
-    robots: isAuthor ? undefined : 'noindex, follow',
+    // Members without a published novel, or whose novels have no chapter yet and who say nothing about themselves,
+    // have nothing for search to show (isIndexableProfile, shared with the app's profile page).
+    robots: isIndexableProfile({ novels, novelCount, bio }) ? undefined : 'noindex, follow',
     jsonLd: [profilePage, breadcrumbs([{ name, url }])],
     body: `
   ${siteHeader([{ name }])}
@@ -1525,7 +1529,7 @@ function siteHeader(trail = []) {
 function siteFooter() {
   return `<footer>
     <nav aria-label="الأنواع">تصفح الروايات حسب النوع: ${GENRES.map((g) => `<a href="${genrePath(g.slug)}">${escapeHtml(translateGenre(g.name))}</a>`).join(' | ')}</nav>
-    <p><a href="${ANDROID_BETA_PATH}">${escapeHtml(ANDROID_BETA_NAME)}</a></p>
+    <p><a href="${ANDROID_BETA_PATH}">${escapeHtml(ANDROID_BETA_NAME)}</a> | <a href="${ABOUT_PATH}">${escapeHtml(ABOUT_PAGE_NAME)}</a></p>
     <nav aria-label="الشروط والسياسات">${LEGAL_PAGES.map((p) => `<a href="${p.path}">${escapeHtml(p.name)}</a>`).join(' | ')}</nav>
     <p><a href="/">سرد - منصة القراءة والكتابة العربية</a></p>
   </footer>`;

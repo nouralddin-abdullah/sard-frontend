@@ -94,13 +94,13 @@ test("every JSON-LD block on every page type has a schema.org shape: real types 
       const response = await call(path);
       assert.equal(response.status, 200, path);
       const blocks = jsonLd(await response.text());
-      if (path !== "/about") assert.ok(blocks.length, path);
+      assert.ok(blocks.length, path);
       for (const data of blocks) {
         types.add(data["@type"]);
         assert.deepEqual(schemaProblems(data), [], `${path} ${data["@type"]}`);
       }
     }
-    assert.deepEqual([...types].sort(), ["Article", "Book", "BreadcrumbList", "Chapter", "CollectionPage", "Organization", "ProfilePage", "WebSite"]);
+    assert.deepEqual([...types].sort(), ["AboutPage", "Article", "Book", "BreadcrumbList", "Chapter", "CollectionPage", "Organization", "ProfilePage", "WebSite"]);
   } finally { api.restore(); }
 });
 
