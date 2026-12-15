@@ -108,6 +108,9 @@ test("story text stays story: words a story says, short lines and separators ins
   // «وصلوا على» and «حصل عليه» are not «صلوا على» and «صل عليه»; «يفوت» is not «فوت»; «ملايكة» is not «لايك».
   assert.equal(story(describe([first, second])), `${first} ${second}`);
   assert.equal(story(describe(["الوقت يفوت بسرعة يا ملايكة البيت", second])), `الوقت يفوت بسرعة يا ملايكة البيت ${second}`);
+  // English words that hold «vote» or «insta» are story too (a few novels on Sard are in English).
+  const english = "In an instant the devoted crew turned the ship toward the storm, and nobody said a word for a long time.";
+  assert.equal(chapterDescription({ novel: { title: "Ship" }, title: "One", position: 1, texts: [english, english] }).startsWith(`One من رواية Ship: ${english}`), true);
   // A greeting in the story's dialogue, after it started, stays (it is a weak note: skipped only before the story).
   assert.equal(story(describe(["دخل أحمد الغرفة.", "- السلام عليكم", second])), `دخل أحمد الغرفة. - السلام عليكم ${second}`);
   // A separator inside the story is skipped, the story around it kept.

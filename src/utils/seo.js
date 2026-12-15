@@ -209,7 +209,7 @@ export const summaryText = (summary) =>
         .replace(HASHTAG_LINE, "")
         .replace(HASHTAG_RUN, " ")
         .replace(HASHTAG, (_, before, tag) => `${before}${tag.replace(/_+/g, " ")}`)
-        .replace(/\*{2,}|_{2,}/g, " ")
+        .replace(/\*{2,}|(?<![\p{L}\p{N}])_{2,}|_{2,}(?![\p{L}\p{N}])/gu, " ")
         .replace(/\s+/g, " ")
         .trim()
     )
@@ -402,11 +402,11 @@ export const isThinChapter = (texts) => countLetters((texts || []).join(" ")) < 
 // Strong notes are never story: voting and comment requests, the prayer on the Prophet and Quran quotes that open a
 // chapter, accounts and sponsored-post notices, hashtags. Weak ones are words a story can say too (greetings, apologies,
 // «الحمد لله»): they are skipped only before the story starts. Short words are matched as whole words («فوت», not
-// «يفوت»; «لايك», not «ملايكه»; «صل عليه», not «حصل عليه»).
+// «يفوت»; «لايك», not «ملايكه»; «صل عليه», not «حصل عليه»; «vote», not «devoted»).
 const WORD = (words) => new RegExp(`(?:^|[\\s,.،:؛!؟?"'«»()\\-_*~])(?:${words})(?=$|[\\s,.،:؛!؟?"'«»()\\-_*~])`, "u");
 const STRONG_NOTE_WORDS =
-  /تصويت|صوتو|vote|كومنت|متنسوش|متنساش|ماتنسو|ما تنسو|لا تنسو|لاتنسو|قبل القراءه|قبل ما تقر|قراءه ممتعه|تفاعل|الصلاه علي النبي|الصلاه والسلام علي|اللهم صل|صلي الله عليه|اذكروا الله|اذكرو الله|قال تعالي|قوله تعالي|قال رسول الله|لا اله الا انت سبحانك|انستا|انستگرام|انستجرام|انستقرام|انستغرام|instagram|insta|تيك توك|تيكتوك|tiktok|تلجرام|تليجرام|تيليجرام|telegram|واتباد|wattpad|الاكونت/;
-const STRONG_NOTE_TOKENS = WORD("صلوا علي|صلو علي|صل علي النبي|صل عليه|الفوت|فوت|ڤوت|لايك|لايكات");
+  /تصويت|صوتو|كومنت|متنسوش|متنساش|ماتنسو|ما تنسو|لا تنسو|لاتنسو|قبل القراءه|قبل ما تقر|قراءه ممتعه|تفاعل|الصلاه علي النبي|الصلاه والسلام علي|اللهم صل|صلي الله عليه|اذكروا الله|اذكرو الله|قال تعالي|قوله تعالي|قال رسول الله|لا اله الا انت سبحانك|انستا|انستگرام|انستجرام|انستقرام|انستغرام|instagram|تيك توك|تيكتوك|tiktok|تلجرام|تليجرام|تيليجرام|telegram|واتباد|wattpad|الاكونت/;
+const STRONG_NOTE_TOKENS = WORD("صلوا علي|صلو علي|صل علي النبي|صل عليه|الفوت|فوت|ڤوت|لايك|لايكات|vote|votes|voting|insta");
 // An account on its own line: «writer_123», «@writer.name».
 const ACCOUNT_LINE = /^@?[a-z0-9._-]+$/;
 // Quran brackets and the ornament that marks a verse or a prayer (normalizeArabic drops ۞, so the line as written).

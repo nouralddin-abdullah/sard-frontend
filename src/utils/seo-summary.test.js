@@ -12,7 +12,9 @@ test("Markdown headings and emphasis go, their words stay", () => {
   assert.equal(summaryText("## ملخص رواية «ثمن المبادئ»\nفي عالمٍ تتصارع فيه المبادئ"), "ملخص رواية «ثمن المبادئ» في عالمٍ تتصارع فيه المبادئ");
   assert.equal(summaryText("عاش **سيف** يحب ابنة عمه __سيليا__ بصمت، *ولم* يقل شيئاً."), "عاش سيف يحب ابنة عمه سيليا بصمت، ولم يقل شيئاً.");
   // A lone «*» or «_» in a sentence, a number or a name stays as written.
-  assert.equal(summaryText("الفصل 3 * 2 من قصة ali_99"), "الفصل 3 * 2 من قصة ali_99");
+  assert.equal(summaryText("الفصل 3 * 2 من قصة ali_99 وحساب Hajar__26"), "الفصل 3 * 2 من قصة ali_99 وحساب Hajar__26");
+  // A rule of underscores or stars between two sentences goes.
+  assert.equal(summaryText("نهاية الجزء الأول ______ بداية الثاني ***"), "نهاية الجزء الأول بداية الثاني");
 });
 
 test("tag lists of hashtags go; a lone hashtag in a sentence keeps its words", () => {
