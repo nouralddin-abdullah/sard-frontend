@@ -5,14 +5,16 @@ import Button from "../../../ui/Button";
 import Icon from "../../../ui/Icon";
 import Sheet from "../../../ui/Sheet";
 import TextArea from "../../../ui/TextArea";
-import { LIMITS, PICTURE_ACCEPT, pictureProblem } from "./entry-edit.js";
+import { LIMITS, PICTURE_ACCEPT, apiLength, pictureProblem } from "./entry-edit.js";
 
 /**
  * A picture for the entry's gallery (docs/design/page-inventory.md Phase 5C): the file (JPEG, PNG or WebP of 5 MB at
- * most, checked here before anything is sent), its preview, and an optional caption (500 at most). `onUpload({ file,
- * caption })` is the page's write; it rejects with the words to show, and the sheet keeps the picture and the caption.
+ * most, checked here before anything is sent), its preview, and an optional caption (500 at most, a line break
+ * counting as two: it is posted as a form, apiLength). The sheet empties
+ * itself when a new `session` starts (useSheetDraft), so a reopening keeps the picture and the caption she chose.
+ * `onUpload({ file, caption })` is the page's write; it rejects with the words to show, and the sheet keeps both.
  */
-const GalleryImageSheet = ({ open, onClose, onUpload, saving = false, blocked = false, onDirtyChange }) => {
+const GalleryImageSheet = ({ open, session, onClose, onUpload, saving = false, blocked = false, onDirtyChange, onDone }) => {
   const { t } = useTranslation();
   const formId = useId();
   const pictureLabelId = useId();
@@ -23,16 +25,17 @@ const GalleryImageSheet = ({ open, onClose, onUpload, saving = false, blocked = 
   const [submitError, setSubmitError] = useState(null);
   const input = useRef(null);
   const chooser = useRef(null);
+  const captionField = useRef(null);
   const [opened, setOpened] = useState(Boolean(open));
   if (open && !opened) setOpened(true);
 
+  // A new session: empty.
   useEffect(() => {
-    if (!open) return;
     setFile(null);
     setCaption("");
     setFileError(null);
     setSubmitError(null);
-  }, [open]);
+  }, [session]);
 
   // The preview lives as long as the file.
   useEffect(() => {
@@ -46,9 +49,10 @@ const GalleryImageSheet = ({ open, onClose, onUpload, saving = false, blocked = 
   }, [file]);
 
   const dirty = Boolean(file || caption.trim());
+  const tooLong = apiLength(caption) > LIMITS.caption;
   useEffect(() => {
-    onDirtyChange?.(open && dirty);
-  }, [open, dirty, onDirtyChange]);
+    onDirtyChange?.(dirty);
+  }, [dirty, onDirtyChange]);
 
   if (!opened) return null;
 
@@ -72,9 +76,17 @@ const GalleryImageSheet = ({ open, onClose, onUpload, saving = false, blocked = 
       chooser.current?.focus();
       return;
     }
+    if (tooLong) {
+      captionField.current?.focus();
+      return;
+    }
     setSubmitError(null);
     try {
-      await onUpload({ file, caption: caption.trim() });
+      const done = await onUpload({ file, caption: caption.trim() });
+      if (done === undefined) return;
+      setFile(null);
+      setCaption("");
+      onDone?.();
     } catch (error) {
       setSubmitError(error?.userMessage ?? t("wikiEditor.saveFailed"));
     }
@@ -138,12 +150,15 @@ const GalleryImageSheet = ({ open, onClose, onUpload, saving = false, blocked = 
           />
         </div>
         <TextArea
+          ref={captionField}
           label={t("wikiEditor.gallery.sheet.caption")}
           value={caption}
           maxLength={LIMITS.caption}
+          measure={apiLength}
+          error={tooLong ? t("wikiEditor.details.problems.tooLong", { max: LIMITS.caption }) : null}
           showCount
           rows={3}
-          disabled={saving}
+          readOnly={saving}
           onChange={(event) => setCaption(event.target.value)}
         />
         {submitError && (

@@ -11,9 +11,11 @@ import TextField from "../../ui/TextField";
  * A new attribute of a wiki entry (docs/design/page-inventory.md Phase 5C: the old modal as a Sheet): its name, one
  * value or a list (a line each; the old "*" and "-" bullets are dropped), added to the page's attributes as a row that
  * waits for «حفظ السمات» with the others. Nothing is sent from here. A name the entry already has (Arabic forms aside)
- * is refused, and so is an empty value. `rows` are the attributes on the page; `onAdd({ name, kind, text })`.
+ * is refused, and so is an empty value. `rows` are the attributes on the page; `onAdd({ name, kind, text })`. It
+ * empties itself when a new `session` starts (useSheetDraft): closed with text in it, the page asks first, and a
+ * reopening keeps what she typed; `onDirtyChange` tells the page (the leave guard).
  */
-const AddAttributeModal = ({ isOpen, onClose, onAdd, rows = [] }) => {
+const AddAttributeModal = ({ isOpen, session, onClose, onAdd, onDone, rows = [], onDirtyChange }) => {
   const { t } = useTranslation();
   const formId = useId();
   const [name, setName] = useState("");
@@ -26,18 +28,20 @@ const AddAttributeModal = ({ isOpen, onClose, onAdd, rows = [] }) => {
   const [opened, setOpened] = useState(Boolean(isOpen));
   if (isOpen && !opened) setOpened(true);
 
-  // Empty every time it opens.
+  // A new session: empty.
   useEffect(() => {
-    if (!isOpen) return;
     setName("");
     setKind("text");
     setValue("");
     setErrors({});
-  }, [isOpen]);
-
-  if (!opened) return null;
+  }, [session]);
 
   const filled = Boolean(name.trim() || value.trim());
+  useEffect(() => {
+    onDirtyChange?.(filled);
+  }, [filled, onDirtyChange]);
+
+  if (!opened) return null;
 
   const submit = (event) => {
     event.preventDefault();
@@ -57,7 +61,9 @@ const AddAttributeModal = ({ isOpen, onClose, onAdd, rows = [] }) => {
       return;
     }
     onAdd({ name: cleanValue(name), kind, text: value });
-    onClose();
+    setName("");
+    setValue("");
+    onDone();
   };
 
   const items = listItems(value).length;

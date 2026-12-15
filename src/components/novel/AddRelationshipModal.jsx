@@ -48,11 +48,16 @@ const useCandidates = (novelId, entityId, query, open) => {
  *
  * `onSave({ target, thisIs, otherIs })` is the page's write (it also asks the other entry whether it links back, which
  * this entry's view can't show when that link has no reverse label); it rejects with the words to show, and the sheet
- * keeps everything. `linkedIds` are the entries this one already has a relationship with.
+ * keeps everything. `linkedIds` are the entries this one already has a relationship with, refused as targets while the
+ * API can't save two entries linked twice (`refuseLinked`). The sheet empties itself when a new `session` starts
+ * (useSheetDraft), so a reopening keeps what she chose and typed; the fields are read-only while the save runs.
  */
 const AddRelationshipModal = ({
   isOpen,
+  session,
   onClose,
+  onDone,
+  refuseLinked = true,
   novelId,
   currentEntity,
   linkedIds = [],
@@ -75,20 +80,19 @@ const AddRelationshipModal = ({
   if (isOpen && !opened) setOpened(true);
   const candidates = useCandidates(novelId, currentEntity?.id, query, isOpen);
 
-  // Empty every time it opens.
+  // A new session: empty.
   useEffect(() => {
-    if (!isOpen) return;
     setQuery("");
     setTarget(null);
     setLabels(EMPTY);
     setErrors({});
     setSubmitError(null);
-  }, [isOpen]);
+  }, [session]);
 
   const dirty = Boolean(target || labels.thisIs.trim() || labels.otherIs.trim());
   useEffect(() => {
-    onDirtyChange?.(isOpen && dirty);
-  }, [isOpen, dirty, onDirtyChange]);
+    onDirtyChange?.(dirty);
+  }, [dirty, onDirtyChange]);
 
   // Once an entry is picked, the first field takes the focus.
   const picked = target?.id;
@@ -98,7 +102,7 @@ const AddRelationshipModal = ({
 
   if (!opened) return null;
 
-  const linked = (id) => linkedIds.some((other) => sameId(other, id));
+  const linked = (id) => refuseLinked && linkedIds.some((other) => sameId(other, id));
 
   const submit = async (event) => {
     event.preventDefault();
@@ -117,7 +121,11 @@ const AddRelationshipModal = ({
     }
     setSubmitError(null);
     try {
-      await onSave({ target, thisIs: cleanValue(labels.thisIs), otherIs: cleanValue(labels.otherIs) });
+      const done = await onSave({ target, thisIs: cleanValue(labels.thisIs), otherIs: cleanValue(labels.otherIs) });
+      if (done === undefined) return;
+      setTarget(null);
+      setLabels(EMPTY);
+      onDone?.();
     } catch (error) {
       setSubmitError(error?.userMessage ?? t("wikiEditor.saveFailed"));
     }
@@ -213,6 +221,7 @@ const AddRelationshipModal = ({
             <Button
               variant="text"
               size="compact"
+              disabled={saving}
               onClick={() => {
                 setTarget(null);
                 requestAnimationFrame(() => searchInput.current?.focus());
@@ -259,6 +268,7 @@ const AddRelationshipModal = ({
             }}
             errors={errors}
             firstRef={firstLabel}
+            readOnly={saving}
           />
         )}
         {submitError && (

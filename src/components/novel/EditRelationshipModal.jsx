@@ -9,36 +9,54 @@ import Sheet from "../../ui/Sheet";
 /**
  * A relationship's two sides, edited (docs/design/page-inventory.md Phase 5C: the old modal as a Sheet): what this
  * entry is to the other one and what the other one is to it (RelationshipLabels), both required. `relationship` is a
- * row of entry-edit.js relationshipItems; `onSave({ thisIs, otherIs })` is the page's write, which writes them the
- * right way round whichever entry the relationship was made from, and rejects with the words to show (the sheet keeps
- * what she typed). Saving unchanged labels just closes it.
+ * row of entry-edit.js relationshipItems; the sheet fills itself from it when a new `session` starts (useSheetDraft),
+ * so a reopening keeps what she typed. The fields are read-only while the save runs.
+ *
+ * `onSave({ thisIs, otherIs })` is the page's write, which writes them the right way round whichever entry the
+ * relationship was made from. It resolves with { notice } when the labels were saved but couldn't be checked (the
+ * sheet stays open and says so; nothing is unsaved), or with anything else when done (`onDone`); it rejects with the
+ * words to show, and the sheet keeps what she typed. Saving unchanged labels just closes it.
  */
-const EditRelationshipModal = ({ isOpen, onClose, relationship, currentEntity, onSave, saving = false, blocked = false, onDirtyChange }) => {
+const EditRelationshipModal = ({
+  isOpen,
+  session,
+  onClose,
+  onDone,
+  relationship,
+  currentEntity,
+  onSave,
+  saving = false,
+  blocked = false,
+  onDirtyChange,
+}) => {
   const { t } = useTranslation();
   const formId = useId();
   const [labels, setLabels] = useState({ thisIs: "", otherIs: "" });
+  const [base, setBase] = useState({ thisIs: "", otherIs: "" });
   const [errors, setErrors] = useState({});
   const [submitError, setSubmitError] = useState(null);
+  const [notice, setNotice] = useState(null);
   const firstLabel = useRef(null);
   const [opened, setOpened] = useState(Boolean(isOpen));
   if (isOpen && !opened) setOpened(true);
 
-  // Filled in with the relationship as it is, every time it opens.
+  // A new session: the relationship as it is.
   useEffect(() => {
-    if (!isOpen || !relationship) return;
-    setLabels({ thisIs: relationship.thisIs, otherIs: relationship.otherIs });
+    const start = { thisIs: relationship?.thisIs ?? "", otherIs: relationship?.otherIs ?? "" };
+    setLabels(start);
+    setBase(start);
     setErrors({});
     setSubmitError(null);
-    // Only on opening: a refetch while it is open must not wipe what she typed.
+    setNotice(null);
+    // Only when a session starts: a refetch while it is open must not wipe what she typed.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen]);
+  }, [session]);
 
   const changed =
-    Boolean(relationship) &&
-    (cleanValue(labels.thisIs) !== relationship.thisIs || cleanValue(labels.otherIs) !== relationship.otherIs);
+    Boolean(relationship) && (cleanValue(labels.thisIs) !== base.thisIs || cleanValue(labels.otherIs) !== base.otherIs);
   useEffect(() => {
-    onDirtyChange?.(isOpen && changed);
-  }, [isOpen, changed, onDirtyChange]);
+    onDirtyChange?.(changed);
+  }, [changed, onDirtyChange]);
 
   if (!opened || !relationship) return null;
 
@@ -54,13 +72,19 @@ const EditRelationshipModal = ({ isOpen, onClose, relationship, currentEntity, o
       if (next.thisIs) firstLabel.current?.focus();
       return;
     }
-    if (!changed) {
-      onClose();
+    if (!changed && !submitError) {
+      onDone?.();
       return;
     }
     setSubmitError(null);
+    setNotice(null);
+    const sent = { thisIs: cleanValue(labels.thisIs), otherIs: cleanValue(labels.otherIs) };
     try {
-      await onSave({ thisIs: cleanValue(labels.thisIs), otherIs: cleanValue(labels.otherIs) });
+      const result = await onSave(sent);
+      if (result === undefined) return;
+      setBase(sent);
+      if (result?.notice) setNotice(result.notice);
+      else onDone?.();
     } catch (error) {
       setSubmitError(error?.userMessage ?? t("wikiEditor.saveFailed"));
     }
@@ -71,7 +95,7 @@ const EditRelationshipModal = ({ isOpen, onClose, relationship, currentEntity, o
       open={isOpen}
       onClose={onClose}
       title={t("wikiEditor.relationships.sheet.editTitle", { name: otherName })}
-      closeOnBackdrop={!changed && !saving}
+      closeOnBackdrop={!changed && !saving && !submitError}
       dismissible={!saving}
       footer={
         <Button type="submit" form={formId} loading={saving} disabled={blocked && !saving}>
@@ -97,7 +121,13 @@ const EditRelationshipModal = ({ isOpen, onClose, relationship, currentEntity, o
           }}
           errors={errors}
           firstRef={firstLabel}
+          readOnly={saving}
         />
+        {notice && (
+          <p role="status" className="rounded-input bg-surface-container-high p-3 text-body-md text-on-surface">
+            {notice}
+          </p>
+        )}
         {submitError && (
           <p role="alert" className="rounded-input bg-error-container p-3 text-body-md text-on-error-container">
             {submitError}

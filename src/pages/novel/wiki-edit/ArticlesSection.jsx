@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useId, useMemo, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { FileText, Plus, SquarePen, Trash2, Undo2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -19,6 +20,7 @@ import EditorSection from "./EditorSection";
 import ReorderRow from "./ReorderRow";
 import { articleExcerpt, nextOrderIndex } from "./entry-edit.js";
 import { failureText, withMessage } from "./failure";
+import { focusAfterDelete, neighboursOf, readEntry } from "./read-entry";
 import useReorderList from "./useReorderList";
 
 /**
@@ -33,6 +35,9 @@ import useReorderList from "./useReorderList";
 const ArticlesSection = ({ novelId, entityId, articles, run, busy, onDirty, refetch }) => {
   const { t } = useTranslation();
   const hintId = useId();
+  const queryClient = useQueryClient();
+  const addButton = useRef(null);
+  const deleteTarget = useRef(null);
   const addArticle = useAddArticle();
   const updateArticle = useUpdateArticle();
   const deleteArticle = useDeleteArticle();
@@ -77,18 +82,37 @@ const ArticlesSection = ({ novelId, entityId, articles, run, busy, onDirty, refe
     setSheetOpen(true);
   };
 
+  // The sheet stays mounted (closed) until another article opens, so it closes with its animation and gives the focus back.
   const closeSheet = () => {
     setSheetOpen(false);
     if (draftDirty) setAskDiscard(true);
-    else setDraft(null);
   };
 
-  const saveArticle = ({ title, html, changes }) =>
+  /** The article a save just added, from the entry read again (the ids it didn't have before); null when unknown. */
+  const findCreated = async ({ before, title, html }, since) => {
+    try {
+      const fresh = await readEntry(queryClient, novelId, entityId, { since });
+      const added = (fresh?.articles ?? []).filter((article) => !before.includes(article.id));
+      const match = added.length === 1 ? added[0] : added.find((article) => article.title === title && article.content === html);
+      return match ? { id: match.id } : null;
+    } catch {
+      return null;
+    }
+  };
+
+  const saveArticle = ({ title, html, changes }, { asNew = false } = {}) =>
     run("article", async () => {
-      const article = draft?.article;
+      let target = asNew ? null : (draft?.article ?? null);
+      // A new article saved before, whose id the page couldn't learn then: found first, so this save updates it.
+      if (!target && !asNew && draft?.created) {
+        target = await findCreated(draft.created);
+        if (!target) throw withMessage(new Error("unconfirmed"), t("wikiEditor.articles.sheet.unconfirmed"));
+      }
+      const before = articles.map((article) => article.id);
+      const startedAt = Date.now();
       try {
-        if (article?.id) {
-          await updateArticle.mutateAsync({ novelId, entityId, articleId: article.id, data: changes });
+        if (target?.id) {
+          await updateArticle.mutateAsync({ novelId, entityId, articleId: target.id, data: changes });
         } else {
           await addArticle.mutateAsync({
             novelId,
@@ -97,15 +121,21 @@ const ArticlesSection = ({ novelId, entityId, articles, run, busy, onDirty, refe
           });
         }
       } catch (error) {
-        throw withMessage(
-          error,
-          failureText(t, error, t(article?.id ? "wikiEditor.articles.sheet.saveFailed" : "wikiEditor.articles.sheet.addFailed"))
-        );
+        const fallback = t(target?.id ? "wikiEditor.articles.sheet.saveFailed" : "wikiEditor.articles.sheet.addFailed");
+        throw withMessage(error, error?.code === "ArticleNotFound" ? t("wikiEditor.articles.sheet.gone") : failureText(t, error, fallback));
       }
-      // The sheet closes (with its animation, giving the focus back) and stays mounted until another article opens.
-      setDraftDirty(false);
-      setSheetOpen(false);
-      toast.success(t(article?.id ? "wikiEditor.articles.sheet.saved" : "wikiEditor.articles.sheet.added"));
+      // A new article becomes the draft's article, so a later save (what she typed meanwhile) updates it.
+      const saved = target?.id ? target : await findCreated({ before, title, html }, startedAt);
+      setDraft((current) =>
+        current
+          ? {
+              ...current,
+              article: saved ? { id: saved.id, title, content: html } : current.article,
+              created: saved ? null : { before, title, html },
+            }
+          : current
+      );
+      toast.success(t(target?.id ? "wikiEditor.articles.sheet.saved" : "wikiEditor.articles.sheet.added"));
       return true;
     });
 
@@ -119,6 +149,7 @@ const ArticlesSection = ({ novelId, entityId, articles, run, busy, onDirty, refe
         // Already gone (deleted elsewhere): read the entry again, as a delete would have.
         if (error?.code === "ArticleNotFound") {
           await refetch();
+          if (deleteTarget.current) deleteTarget.current.gone = true;
           setPendingDelete(null);
           toast.info(t("wikiEditor.articles.alreadyDeleted"));
           return;
@@ -127,6 +158,7 @@ const ArticlesSection = ({ novelId, entityId, articles, run, busy, onDirty, refe
         return;
       }
       setLocalOrder((current) => (current ? current.filter((id) => id !== article.id) : current));
+      if (deleteTarget.current) deleteTarget.current.gone = true;
       setPendingDelete(null);
       toast.success(t("wikiEditor.articles.deleted"));
     });
@@ -152,6 +184,13 @@ const ArticlesSection = ({ novelId, entityId, articles, run, busy, onDirty, refe
 
   const ordered = order.map((id) => byId.get(id)).filter(Boolean);
   const pendingTitle = pendingDelete ? titleOf(pendingDelete) : "";
+  const askDelete = (article) => {
+    deleteTarget.current = neighboursOf(
+      ordered.map((item) => item.id),
+      article.id
+    );
+    setPendingDelete(article);
+  };
 
   return (
     <EditorSection
@@ -160,7 +199,7 @@ const ArticlesSection = ({ novelId, entityId, articles, run, busy, onDirty, refe
       description={t("wikiEditor.articles.description")}
       unsaved={orderDirty}
       action={
-        <Button variant="tonal" size="compact" icon={Plus} onClick={() => openDraft(null)} className="w-full sm:w-auto">
+        <Button ref={addButton} variant="tonal" size="compact" icon={Plus} onClick={() => openDraft(null)} className="w-full sm:w-auto">
           {t("wikiEditor.articles.add")}
         </Button>
       }
@@ -207,7 +246,7 @@ const ArticlesSection = ({ novelId, entityId, articles, run, busy, onDirty, refe
                         {t("wikiEditor.articles.edit")}
                       </MenuItem>
                       <MenuSeparator />
-                      <MenuItem icon={Trash2} destructive onSelect={() => setPendingDelete(article)}>
+                      <MenuItem icon={Trash2} destructive onSelect={() => askDelete(article)}>
                         {t("wikiEditor.articles.delete")}
                       </MenuItem>
                     </>
@@ -215,6 +254,7 @@ const ArticlesSection = ({ novelId, entityId, articles, run, busy, onDirty, refe
                 >
                   <button
                     type="button"
+                    data-row-focus={article.id}
                     onClick={() => openDraft(article)}
                     aria-label={t("wikiEditor.articles.open", { title })}
                     className="line-clamp-2 text-start text-title-sm text-on-surface before:absolute before:inset-0"
@@ -247,6 +287,7 @@ const ArticlesSection = ({ novelId, entityId, articles, run, busy, onDirty, refe
           key={draft.key}
           open={sheetOpen}
           onClose={closeSheet}
+          onDone={() => setSheetOpen(false)}
           article={draft.article}
           onSave={saveArticle}
           saving={busy === "article"}
@@ -277,6 +318,7 @@ const ArticlesSection = ({ novelId, entityId, articles, run, busy, onDirty, refe
         onConfirm={confirmDelete}
         destructive
         loading={busy === "article-delete"}
+        returnFocusTo={focusAfterDelete(deleteTarget, () => addButton.current)}
         title={t("wikiEditor.articles.deleteTitle", { title: pendingTitle })}
         message={t("wikiEditor.articles.deleteMessage")}
         confirmLabel={t("wikiEditor.articles.deleteConfirm")}

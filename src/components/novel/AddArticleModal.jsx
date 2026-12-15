@@ -37,11 +37,13 @@ const ToolButton = ({ icon, label, pressed, onPress, disabled }) => (
  * too, so what she edits is what readers see; when it holds what the editor can't keep (pictures, tables), she is told.
  *
  * The sheet stays mounted while her draft lives (the page keys it per article), so closing it loses nothing: the page
- * asks before throwing the draft away. `onSave({ title, html, changes })` is the page's write (one at a time); it
- * rejects with the API's error, which the sheet shows (role="alert") while keeping every word. `onDirtyChange` tells
- * the page whether there is unsaved text (the leave guard).
+ * asks before throwing the draft away. `onSave({ title, html, changes }, { asNew })` is the page's write (one at a
+ * time); it rejects with the API's error, which the sheet shows (role="alert") while keeping every word, and offers
+ * «إضافة كمقالة جديدة» when the article was deleted elsewhere. Done, the sheet calls `onDone`; text typed while the save
+ * was on its way is not lost: the sheet stays open with it, unsaved (a new article is then the page's article, so the
+ * next save updates it). `onDirtyChange` tells the page whether there is unsaved text (the leave guard).
  */
-const AddArticleModal = ({ open, onClose, article = null, onSave, saving = false, blocked = false, onDirtyChange }) => {
+const AddArticleModal = ({ open, onClose, onDone, article = null, onSave, saving = false, blocked = false, onDirtyChange }) => {
   const { t } = useTranslation();
   const formId = useId();
   const bodyId = useId();
@@ -52,6 +54,10 @@ const AddArticleModal = ({ open, onClose, article = null, onSave, saving = false
   const [submitError, setSubmitError] = useState(null);
   const [base, setBase] = useState({ title: article?.title ?? "", html: null });
   const [html, setHtml] = useState("");
+  const [notice, setNotice] = useState(null);
+  // What she has now, for after an await (the submit's own values are what it sent).
+  const latest = useRef({ title: "", html: "" });
+  latest.current = { title, html };
   const editing = Boolean(article?.id);
   // ProseMirror keeps Escape to itself (it prevents the keydown), so the dialog never hears it: the editor passes it on
   // as the × does (the page asks first when there is unsaved text). Not while a save is on its way.
@@ -150,17 +156,31 @@ const AddArticleModal = ({ open, onClose, article = null, onSave, saving = false
       return;
     }
     if (editing && !dirty) {
-      onClose?.();
+      onDone?.();
       return;
     }
+    await send({ asNew: false });
+  };
+
+  /** Sends what she has now; `asNew`: as a new article (the one she edited was deleted elsewhere). */
+  const send = async ({ asNew }) => {
     setSubmitError(null);
+    setNotice(null);
+    const sent = { title, html };
     try {
-      const done = await onSave({ title: title.trim(), html, changes });
+      const done = await onSave({ title: title.trim(), html, changes: asNew ? { title: title.trim(), content: html } : changes }, { asNew });
       // Refused because another write was running: nothing was sent, nothing to say.
       if (done === undefined) return;
-      setBase({ title, html });
+      setBase(sent);
+      const now = latest.current;
+      if (now.title === sent.title && now.html === sent.html) onDone?.();
+      // She kept typing while it was on its way: that stays here, unsaved.
+      else setNotice(t("wikiEditor.articles.sheet.typedDuringSave"));
     } catch (error) {
-      setSubmitError(error?.userMessage ?? t("wikiEditor.saveFailed"));
+      setSubmitError({
+        message: error?.userMessage ?? t("wikiEditor.saveFailed"),
+        gone: error?.code === "ArticleNotFound",
+      });
     }
   };
 
@@ -263,10 +283,20 @@ const AddArticleModal = ({ open, onClose, article = null, onSave, saving = false
             )}
           </div>
         )}
-        {submitError && (
-          <p role="alert" className="rounded-input bg-error-container p-3 text-body-md text-on-error-container">
-            {submitError}
+        {notice && (
+          <p role="status" className="rounded-input bg-surface-container-high p-3 text-body-md text-on-surface">
+            {notice}
           </p>
+        )}
+        {submitError && (
+          <div role="alert" className="flex flex-col items-start gap-2 rounded-input bg-error-container p-3 text-body-md text-on-error-container">
+            <p>{submitError.message}</p>
+            {submitError.gone && (
+              <Button variant="outlined" size="compact" disabled={blocked} onClick={() => send({ asNew: true })}>
+                {t("wikiEditor.articles.sheet.addAsNew")}
+              </Button>
+            )}
+          </div>
         )}
       </form>
     </Sheet>

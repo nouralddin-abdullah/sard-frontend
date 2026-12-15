@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { CircleAlert, ImagePlus, Save, Undo2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { DEFAULT_ICON } from "../../../constants/category-icons";
+import { DEFAULT_ICON, VALID_ICON_IDS } from "../../../constants/category-icons";
 import { useCreateEntity } from "../../../hooks/entity/useCreateEntity";
 import { useUpdateEntity } from "../../../hooks/entity/useUpdateEntity";
 import Button from "../../../ui/Button";
@@ -12,12 +12,13 @@ import TextArea from "../../../ui/TextArea";
 import TextField from "../../../ui/TextField";
 import SaveBar from "../../work/studio/SaveBar";
 import EntryPicture from "../wiki/EntryPicture";
-import { sectionNames as namesOf } from "../wiki/wiki";
+import { sectionNames as namesOf, sameSectionName, sectionIconId, sectionName } from "../wiki/wiki";
 import EditorSection from "./EditorSection";
 import {
   LIMITS,
   PICTURE_ACCEPT,
   SECTION_PLACEHOLDER,
+  apiLength,
   changedDetails,
   detailsFields,
   detailsOf,
@@ -34,6 +35,18 @@ const FIELD_OF = { Name: "name", Section: "section", Role: "role", ShortDescript
 const ORDER = ["name", "section", "role", "shortDescription", "description", "picture"];
 
 /**
+ * The icon a move sends, so the section keeps the icon the wiki shows (a section's icon is its oldest row's, and the
+ * entry may be older than the section's placeholder): the section's own (or the one the wiki gives its name), the
+ * default for a section this save made, else none.
+ */
+const moveIcon = (sections, name, created) => {
+  if (created) return DEFAULT_ICON;
+  const section = (Array.isArray(sections) ? sections : []).find((item) => sameSectionName(sectionName(item), name));
+  const icon = section ? sectionIconId(section) : null;
+  return icon && VALID_ICON_IDS.includes(icon) ? icon : null;
+};
+
+/**
  * «التفاصيل الأساسية» of the entry editor (docs/design/page-inventory.md Phase 5C): the picture (240 at the start from
  * lg; a new one is uploaded with the save), the name, the section, the role, the short description and the
  * description, saved together by «حفظ التفاصيل» (in a bar stuck to the bottom of a phone's screen). A save sends only
@@ -43,9 +56,12 @@ const ORDER = ["name", "section", "role", "shortDescription", "description", "pi
  * The section is a move, never a rename (the API acts on this entry's row only; the wiki's section sheet renames an
  * empty section): an existing section by its stored name, or «قسم جديد…», whose name is checked as the wiki's sheet
  * checks one (required, 50 at most, not a name the wiki has, Arabic forms aside) and which is made as that sheet makes
- * one (its "_section_" row, the default icon) before the entry moves into it. A role or a description once written
- * can't be emptied (the API ignores an empty field): she is told so instead of a save that changes nothing.
- * A failed save keeps everything she typed and says why, under the field the API named or above the bar.
+ * one (its "_section_" row, the default icon) before the entry moves into it; never while the wiki's sections can't be
+ * read (it could make a second section by a name the wiki has). A move sends the section's icon too (moveIcon). A role
+ * or a description once written isn't emptied from here (the API before backend #98 ignores an empty field, and the
+ * editor can't tell which API it has): she is told so instead of a save that may change nothing. The descriptions'
+ * lengths count a line break as two, as the API does (apiLength), and say so as she types. A failed save keeps
+ * everything she typed and says why, under the field the API named or above the bar.
  */
 const DetailsSection = ({ novelId, entityId, entity, dataUpdatedAt, sections, refetchSections, run, busy, onDirty, doublesMessage }) => {
   const { t } = useTranslation();
@@ -88,6 +104,9 @@ const DetailsSection = ({ novelId, entityId, entity, dataUpdatedAt, sections, re
     setValues((current) => ({ ...current, [field]: value }));
     if (errors[field]) setErrors((current) => ({ ...current, [field]: null }));
   };
+
+  // Over the limit as the API counts it, said as she types (a save is refused until it fits).
+  const over = (field) => (apiLength(values[field]) > LIMITS[field] ? problemText(field, "tooLong") : null);
 
   const problemText = (field, problem) => {
     if (!problem) return null;
@@ -146,9 +165,16 @@ const DetailsSection = ({ novelId, entityId, entity, dataUpdatedAt, sections, re
       // A new section: asked again first (one made meanwhile is used as it is), then made as the wiki makes one.
       let section = values.section;
       let created = null;
+      let list = sections;
       if (typed !== null) {
         const { data: fresh } = await refetchSections();
-        const resolved = resolveSection(typed, fresh ? namesOf(fresh.sections) : names);
+        // Unknown, the typed name could be one the wiki has: no section is made blind.
+        if (!Array.isArray(fresh?.sections)) {
+          setAlert(t("wikiEditor.details.sectionsUnknown"));
+          return;
+        }
+        list = fresh.sections;
+        const resolved = resolveSection(typed, namesOf(list));
         section = resolved.name;
         if (!resolved.existing) {
           const row = new FormData();
@@ -179,6 +205,10 @@ const DetailsSection = ({ novelId, entityId, entity, dataUpdatedAt, sections, re
       }
       const form = new FormData();
       for (const [name, value] of detailsFields(sent)) form.append(name, value);
+      if ("section" in sent) {
+        const icon = moveIcon(list, sent.section, created);
+        if (icon) form.append("Icon", icon);
+      }
       if (pictureSent) form.append("ImageFile", pictureSent.file);
       try {
         await updateEntity.mutateAsync({ novelId, entityId, data: form });
@@ -334,9 +364,10 @@ const DetailsSection = ({ novelId, entityId, entity, dataUpdatedAt, sections, re
             label={t("wikiEditor.details.shortDescription")}
             value={values.shortDescription}
             maxLength={LIMITS.shortDescription}
+            measure={apiLength}
             showCount
             rows={3}
-            error={errors.shortDescription}
+            error={errors.shortDescription ?? over("shortDescription")}
             onChange={(event) => set("shortDescription", event.target.value)}
           />
           <TextArea
@@ -344,9 +375,10 @@ const DetailsSection = ({ novelId, entityId, entity, dataUpdatedAt, sections, re
             label={t("wikiEditor.details.description")}
             value={values.description}
             maxLength={LIMITS.description}
+            measure={apiLength}
             showCount
             rows={6}
-            error={errors.description}
+            error={errors.description ?? over("description")}
             helper={t("wikiEditor.details.descriptionHelper")}
             onChange={(event) => set("description", event.target.value)}
           />

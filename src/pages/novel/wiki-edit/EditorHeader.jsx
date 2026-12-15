@@ -6,18 +6,20 @@ import Button from "../../../ui/Button";
 import Pill from "../../../ui/Pill";
 import { formatDate } from "../../../ui/format";
 import { novelPath } from "../details/novel-page.js";
-import { entryPath, sectionIconId, wikiPath } from "../wiki/wiki";
+import { entryPath, sameSectionName, sectionIconId, sectionName, wikiPath } from "../wiki/wiki";
 
 /**
  * The top of the entry editor: the trail سرد › {novel} › موسوعة الرواية › {entry} › تعديل المدخل (the novel's item
- * only when it is known: useWikiNovel never asks GET /api/novel/by-id), the section, the h1 (the entry's saved name, as
+ * only when it is known: useWikiNovel never asks GET /api/novel/by-id), the section (with the icon the wiki shows for
+ * it: the section's own from `sections`, never the entry's), the h1 (the entry's saved name, as
  * the page's h1 was), when it was last changed, «عرض المدخل» (the page as readers see it) and «حذف المدخل» (confirmed by
  * the page). Leaving with unsaved changes asks first (the page's leave guard).
  */
-const EditorHeader = ({ novelId, entityId, novel, entity, name, onDelete, deleting = false, blocked = false }) => {
+const EditorHeader = ({ novelId, entityId, novel, entity, sections, name, onDelete, deleting = false, blocked = false }) => {
   const { t } = useTranslation();
   const section = String(entity.section ?? "").trim();
-  const sectionIcon = ICON_COMPONENTS[sectionIconId({ name: section, icon: entity.icon })];
+  const listed = (Array.isArray(sections) ? sections : []).find((item) => sameSectionName(sectionName(item), section));
+  const sectionIcon = ICON_COMPONENTS[sectionIconId(listed ?? { name: section })];
   const novelTitle = String(novel?.title ?? "").trim();
   const crumbs = [
     { label: t("wiki.home"), href: "/" },

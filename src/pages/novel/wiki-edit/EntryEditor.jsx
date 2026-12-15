@@ -14,7 +14,7 @@ import DetailsSection from "./DetailsSection";
 import EditorHeader from "./EditorHeader";
 import GallerySection from "./GallerySection";
 import RelationshipsSection from "./RelationshipsSection";
-import { duplicateRelations, relationshipItems } from "./entry-edit.js";
+import { duplicateRelations, knowsSides, relationshipItems } from "./entry-edit.js";
 import { failureText } from "./failure";
 import useWriteLock from "./useWriteLock";
 
@@ -40,8 +40,9 @@ const EntryEditor = ({ novelId, entityId, novel, entity, name, query }) => {
   const leave = useLeaveGuard(Object.values(dirtyParts).some(Boolean));
   const refetch = useCallback(() => query.refetch(), [query]);
 
-  // An entry linked twice with one other entry can't be saved by the API (its update fails with a server error).
-  const doubles = duplicateRelations(relationshipItems(entity.relationships, entityId));
+  // An entry linked twice with one other entry can't be saved by the API before backend #98 (its update fails with a
+  // server error); one that says which side each relationship is on has the fix.
+  const doubles = knowsSides(entity.relationships) ? [] : duplicateRelations(relationshipItems(entity.relationships, entityId));
   const doublesMessage = doubles.length
     ? t("wikiEditor.doublesSaveFailed", { name: doubles[0].otherName ?? t("wikiEditor.relationships.deletedEntry") })
     : null;
@@ -69,6 +70,7 @@ const EntryEditor = ({ novelId, entityId, novel, entity, name, query }) => {
         entityId={entityId}
         novel={novel}
         entity={entity}
+        sections={sectionsQuery.data?.sections}
         name={name}
         onDelete={() => setAskDelete(true)}
         deleting={busy === "entry-delete"}

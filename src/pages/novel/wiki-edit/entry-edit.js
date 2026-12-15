@@ -8,10 +8,13 @@ import { sameId, sameSectionName } from "../wiki/wiki.js";
 // - PATCH /api/novels/{novelId}/entities/{entityId} (multipart) applies only the fields sent (UpdateEntityCommandHandler
 //   :90-94), so a save sends what changed and nothing else. A field sent empty (or only spaces) arrives as null and is
 //   ignored (ASP.NET's form binding turns "" into null): a role, short description or description can't be emptied.
+//   Backend #98 lets them be emptied; the editor can't tell which API it talks to, so it keeps refusing an emptied
+//   field, in words that stay true either way («غير متاح في المحرّر حاليًا»).
 // - The entry's section is its own row's Section: sending one moves this entry alone, never the section's other entries.
 //   A new section is created as the wiki page creates one (a "_section_{name}" placeholder row), then the entry moves.
 // - Limits (UpdateEntityCommandValidator, the database): name 200, section 50, role 100, short description 500,
-//   description 5000; an article's title 200 (more is a server error); a relationship's label 100 (the same).
+//   description 5000; an article's title 200 (more is a server error); a relationship's label 100 (the same). A form
+//   post sends each line break as "\r\n", which the API counts as two characters (apiLength).
 // - AttributesJson replaces the attributes whole: a save merges her changes into the attributes as the API has them now.
 
 export const LIMITS = { name: 200, section: 50, role: 100, shortDescription: 500, description: 5000, articleTitle: 200, label: 100, caption: 500 };
@@ -48,6 +51,12 @@ export const detailsOf = (entity) => ({
  */
 export const cleanValue = (value) => text(value).replace(/\r\n?/g, "\n").trim();
 
+/** A field's length as the API counts it once a form posts it: each line break is "\r\n", two characters. */
+export const apiLength = (value) => {
+  const clean = cleanValue(value);
+  return clean.length + (clean.match(/\n/g)?.length ?? 0);
+};
+
 /** The fields whose cleaned value differs from the saved one: { field: value }, the only ones a save sends. */
 export const changedDetails = (values, baseline) => {
   const changes = {};
@@ -80,8 +89,8 @@ export const resolveSection = (name, sectionNames) => {
 
 /**
  * What is wrong with the details before a save, as { field: problem }: a changed name ("required", "invalid": no letter
- * or digit, or the section-row prefix; "tooLong"), a field emptied that the API can't empty ("cannotEmpty"), a value over the
- * limit ("tooLong"), and a new section ("required", "invalid", "tooLong", "exists": the wiki has it, so it is chosen
+ * or digit, or the section-row prefix; "tooLong"), a field emptied that the editor doesn't empty ("cannotEmpty"), a value
+ * over the limit as the API counts it ("tooLong", apiLength), and a new section ("required", "invalid", "tooLong", "exists": the wiki has it, so it is chosen
  * from the list instead). `newSection` is the typed name when she is moving the entry to a new section, else null.
  */
 export const detailsProblems = (values, baseline, { newSection = null, sectionNames = [] } = {}) => {
@@ -91,18 +100,18 @@ export const detailsProblems = (values, baseline, { newSection = null, sectionNa
   if (name !== cleanValue(baseline.name)) {
     if (!name) problems.name = "required";
     else if (!hasRealWikiName(name)) problems.name = "invalid";
-    else if (name.length > LIMITS.name) problems.name = "tooLong";
+    else if (apiLength(name) > LIMITS.name) problems.name = "tooLong";
   }
   for (const field of CANNOT_EMPTY) {
     const value = cleanValue(values[field]);
     if (!value && cleanValue(baseline[field])) problems[field] = "cannotEmpty";
-    else if (value.length > LIMITS[field]) problems[field] = "tooLong";
+    else if (apiLength(value) > LIMITS[field]) problems[field] = "tooLong";
   }
   if (newSection !== null) {
     const section = cleanValue(newSection);
     if (!section) problems.section = "required";
     else if (section.startsWith(SECTION_PLACEHOLDER) || !hasRealWikiName(section)) problems.section = "invalid";
-    else if (section.length > LIMITS.section) problems.section = "tooLong";
+    else if (apiLength(section) > LIMITS.section) problems.section = "tooLong";
     else if (resolveSection(section, sectionNames).existing) problems.section = "exists";
   }
   return problems;
@@ -206,19 +215,25 @@ const sameValue = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 export const rebaseAttributes = (rows, removedKeys, server) => {
   const fresh = server && typeof server === "object" && !Array.isArray(server) ? server : {};
   const has = (key) => Object.prototype.hasOwnProperty.call(fresh, key);
-  const mine = new Map(
-    rows
-      .filter((row) => attributeChanged(row) && !(has(row.key ?? row.name) && sameValue(attributeValue(row), fresh[row.key ?? row.name])))
-      .map((row) => [row.key ?? `new:${row.name}`, row])
+  // A new row's attribute is the server's once the server has one by that name (her save landed, and she typed more
+  // while it was on its way): it carries on as a change of that attribute, never as a second one by the same name.
+  const keyOf = (row) => row.key ?? (has(row.name) && !removedKeys.includes(row.name) ? row.name : null);
+  const mine = rows.filter(
+    (row) => attributeChanged(row) && !(has(row.key ?? row.name) && sameValue(attributeValue(row), fresh[row.key ?? row.name]))
   );
+  const byKey = new Map(mine.filter((row) => keyOf(row) !== null).map((row) => [keyOf(row), row]));
   const removed = removedKeys.filter(has);
   const next = attributeRowsOf(fresh)
     .filter((row) => !removed.includes(row.key))
-    .map((row) => mine.get(row.key) ?? row);
+    .map((row) => {
+      const hers = byKey.get(row.key);
+      if (!hers) return row;
+      return hers.key === null ? { ...hers, key: row.key, original: row.original, originalText: row.originalText } : hers;
+    });
   const kept = new Set(next.map((row) => row.key));
   // Changed rows whose attribute went meanwhile stay, as new ones; new rows the server doesn't have yet stay at the end.
-  const pending = [...mine.values()]
-    .filter((row) => row.key === null || !kept.has(row.key))
+  const pending = mine
+    .filter((row) => keyOf(row) === null || !kept.has(keyOf(row)))
     .map((row) => (row.key === null ? row : { ...row, key: null, originalText: null }));
   return { rows: [...next, ...pending], removedKeys: removed };
 };
@@ -315,6 +330,15 @@ export const relationshipItems = (relationships, entityId) =>
         side,
       };
     });
+
+/**
+ * Whether the API says which entry each relationship was made from (`sourceEntityId`, backend #98): then an edit is
+ * written once from the right side, and two relationships between the same entries no longer break a save. Before
+ * it, the editor learns the side from a read-back and refuses a second link. Any of the given relationship lists
+ * (this entry's, another's) tells.
+ */
+export const knowsSides = (...lists) =>
+  lists.some((list) => (Array.isArray(list) ? list : []).some((relation) => Boolean(relation?.sourceEntityId)));
 
 /** The PATCH body that makes the relationship read `next` from this entry's side, given which side it is on. */
 export const relationshipPatch = (next, side) =>

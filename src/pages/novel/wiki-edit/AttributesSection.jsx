@@ -9,7 +9,6 @@ import ConfirmDialog from "../../../ui/ConfirmDialog";
 import Icon from "../../../ui/Icon";
 import IconButton from "../../../ui/IconButton";
 import TextArea from "../../../ui/TextArea";
-import TextField from "../../../ui/TextField";
 import SaveBar from "../../work/studio/SaveBar";
 import EditorSection from "./EditorSection";
 import {
@@ -22,6 +21,7 @@ import {
   rebaseAttributes,
 } from "./entry-edit.js";
 import { failureText } from "./failure";
+import useSheetDraft from "./useSheetDraft";
 
 /**
  * «السمات» of the entry editor (docs/design/page-inventory.md Phase 5C): each attribute's value in a field (a list's
@@ -30,6 +30,8 @@ import { failureText } from "./failure";
  * that a save replaces, so a save reads them again first and sends them with only her changes on top
  * (entry-edit.js mergeAttributes): an attribute changed elsewhere meanwhile, that she didn't touch, stays. One she
  * didn't touch is sent back exactly as it came (a number stays a number). A failed save keeps every row and says why.
+ * A single value is a line that wraps and grows (a long one stays readable); the add sheet keeps what she typed until
+ * she adds it or chooses to leave it (useSheetDraft).
  */
 const AttributesSection = ({ novelId, entityId, attributes, dataUpdatedAt, run, busy, onDirty, refetch, doublesMessage }) => {
   const { t } = useTranslation();
@@ -38,7 +40,7 @@ const AttributesSection = ({ novelId, entityId, attributes, dataUpdatedAt, run, 
   const [removedKeys, setRemovedKeys] = useState([]);
   const [problems, setProblems] = useState({});
   const [alert, setAlert] = useState(null);
-  const [adding, setAdding] = useState(false);
+  const addDraft = useSheetDraft("attributeAdd", onDirty);
   const [pendingRemove, setPendingRemove] = useState(null);
   const fields = useRef(new Map());
   const nextId = useRef(0);
@@ -113,7 +115,7 @@ const AttributesSection = ({ novelId, entityId, attributes, dataUpdatedAt, run, 
       description={t("wikiEditor.attributes.description")}
       unsaved={dirty}
       action={
-        <Button variant="tonal" size="compact" icon={Plus} onClick={() => setAdding(true)} className="w-full sm:w-auto">
+        <Button variant="tonal" size="compact" icon={Plus} onClick={() => addDraft.openFor(null)} className="w-full sm:w-auto">
           {t("wikiEditor.attributes.add")}
         </Button>
       }
@@ -166,8 +168,9 @@ const AttributesSection = ({ novelId, entityId, attributes, dataUpdatedAt, run, 
                     className="min-w-0 flex-1"
                   />
                 ) : (
-                  <TextField
+                  <TextArea
                     ref={ref}
+                    singleLine
                     label={name}
                     value={row.text}
                     error={problemText(row)}
@@ -198,14 +201,18 @@ const AttributesSection = ({ novelId, entityId, attributes, dataUpdatedAt, run, 
       )}
 
       <AddAttributeModal
-        isOpen={adding}
-        onClose={() => setAdding(false)}
+        isOpen={addDraft.open}
+        session={addDraft.session}
+        onClose={() => addDraft.onClose()}
+        onDone={addDraft.done}
+        onDirtyChange={addDraft.setDirty}
         rows={rows}
         onAdd={(added) => {
           nextId.current += 1;
           setRows((current) => [...current, newAttributeRow(added, `new-${nextId.current}`)]);
         }}
       />
+      {addDraft.dialog}
       <ConfirmDialog
         open={Boolean(pendingRemove)}
         onClose={() => setPendingRemove(null)}

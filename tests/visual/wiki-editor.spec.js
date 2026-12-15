@@ -205,6 +205,13 @@ for (const variant of VARIANTS) {
       if (phone) expect(await smallTargets(page, { root: "dialog[open]" })).toEqual([]);
       await screenshot(page, `wiki-editor-relationship-sheet-${variant.name}`, { fullPage: false });
       await page.keyboard.press("Escape");
+      // Typed text: closing asks first.
+      const discard = page.getByRole("alertdialog", { name: "تجاهل ما كتبته؟" });
+      await expect(discard).toBeVisible();
+      await settle(page);
+      await screenshot(page, `wiki-editor-discard-question-${variant.name}`, { fullPage: false });
+      await discard.getByRole("button", { name: "تجاهل", exact: true }).click();
+      await expect(discard).toBeHidden();
 
       await page.getByRole("button", { name: "إضافة صورة" }).click();
       const upload = dialog(page, "صورة جديدة");
@@ -319,11 +326,11 @@ test.describe("the details", () => {
     expect(writesOf(state, patch).map((write) => lines(bodyOf(write, patch)))).toEqual([{ Role: "الوريث", Description: "وصف جديد.\n\nفقرة ثانية." }]);
     await expect(section(page, "details").getByText("لم يُحفظ", { exact: true })).toHaveCount(0);
 
-    // Another section: the section alone.
+    // Another section: the section alone, with the section's icon (a section's icon is its oldest row's).
     await field(page, "details", "القسم").selectOption("أماكن");
     await page.getByRole("button", { name: "حفظ التفاصيل" }).click();
     await expect.poll(() => writesOf(state, patch).length).toBe(2);
-    expect(bodyOf(writesOf(state, patch)[1], patch)).toEqual({ Section: "أماكن" });
+    expect(bodyOf(writesOf(state, patch)[1], patch)).toEqual({ Section: "أماكن", Icon: "map-pin" });
 
     // A new section that the wiki has under another spelling is refused; a new one is made first, then the entry moves.
     await field(page, "details", "القسم").selectOption({ label: "قسم جديد…" });
@@ -336,7 +343,7 @@ test.describe("the details", () => {
     await expect.poll(() => writesOf(state, patch).length).toBe(3);
     const post = `POST ${API_PATH} `;
     expect(writesOf(state, post).map((write) => bodyOf(write, post))).toEqual([{ Name: "_section_الفصائل", Section: "الفصائل", Icon: "users" }]);
-    expect(bodyOf(writesOf(state, patch)[2], patch)).toEqual({ Section: "الفصائل" });
+    expect(bodyOf(writesOf(state, patch)[2], patch)).toEqual({ Section: "الفصائل", Icon: "users" });
     await expect(field(page, "details", "القسم")).toHaveValue("الفصائل");
     expectClean(guard);
   });
@@ -351,7 +358,7 @@ test.describe("the details", () => {
     await expect(section(page, "details").getByText("اكتب اسم المدخل")).toBeVisible();
     await expect(field(page, "details", "الاسم")).toBeFocused();
     await expect(field(page, "details", "الاسم")).toHaveAttribute("aria-invalid", "true");
-    await expect(section(page, "details").getByText("لا يمكن إفراغ هذا الحقل بعد كتابته.", { exact: false })).toBeVisible();
+    await expect(section(page, "details").getByText("إفراغ هذا الحقل غير متاح في المحرّر حاليًا.", { exact: false })).toBeVisible();
     await field(page, "details", "الاسم").fill("_section_سيف");
     await page.getByRole("button", { name: "حفظ التفاصيل" }).click();
     await expect(section(page, "details").getByText("اكتب اسمًا فيه حرف أو رقم واحد على الأقل")).toBeVisible();

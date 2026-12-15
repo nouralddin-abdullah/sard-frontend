@@ -7,9 +7,10 @@ import { LIMITS } from "./entry-edit.js";
 /**
  * The two sides of a relationship, as the entry pages show them: what this entry is to the other one («سيف بالنسبة إلى
  * سالم: ابن») and what the other one is to it («سالم بالنسبة إلى سيف: أب»), each with a row of common words that fill
- * that field. 100 characters at most each (the API's column). `value` { thisIs, otherIs }, `errors` the same keys.
+ * that field. 100 characters at most each (the API's column). `value` { thisIs, otherIs }, `errors` the same keys;
+ * `readOnly` while the save runs (what she would type then would not be sent).
  */
-const RelationshipLabels = ({ thisName, otherName, value, onChange, errors = {}, firstRef, disabled = false }) => {
+const RelationshipLabels = ({ thisName, otherName, value, onChange, errors = {}, firstRef, readOnly = false }) => {
   const { t } = useTranslation();
   const suggestions = t("wikiEditor.relationships.sheet.suggestions", { returnObjects: true });
   const words = Array.isArray(suggestions) ? suggestions : [];
@@ -22,7 +23,7 @@ const RelationshipLabels = ({ thisName, otherName, value, onChange, errors = {},
         value={value[key]}
         maxLength={LIMITS.label}
         required
-        disabled={disabled}
+        readOnly={readOnly}
         error={errors[key]}
         onChange={(event) => onChange({ ...value, [key]: event.target.value })}
       />
@@ -31,7 +32,7 @@ const RelationshipLabels = ({ thisName, otherName, value, onChange, errors = {},
           <Chip
             key={word}
             selected={value[key].trim() === word}
-            disabled={disabled}
+            disabled={readOnly}
             onClick={() => onChange({ ...value, [key]: word })}
           >
             {word}

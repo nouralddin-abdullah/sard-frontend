@@ -3,6 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   LIMITS,
+  apiLength,
   articleChanges,
   articleExcerpt,
   attributeChanged,
@@ -17,6 +18,7 @@ import {
   detailsProblems,
   droppedArticleParts,
   duplicateRelations,
+  knowsSides,
   hasArticleText,
   linkedWith,
   listItems,
@@ -96,6 +98,14 @@ test("details: what is wrong before a save", () => {
   assert.equal(detailsProblems({ ...baseline, shortDescription: "" }, baseline).shortDescription, "cannotEmpty");
   assert.equal(detailsProblems(baseline, baseline).description, undefined);
   assert.equal(detailsProblems({ ...baseline, description: "و".repeat(5001) }, baseline).description, "tooLong");
+  // A line break counts as two, as the API gets it from a form ("\r\n").
+  assert.equal(apiLength("أ\nب\r\nج "), 7);
+  const lines = `${"و".repeat(2499)}\n${"و".repeat(2499)}`;
+  assert.equal(lines.length, 4999);
+  assert.equal(detailsProblems({ ...baseline, description: lines }, baseline).description, undefined);
+  assert.equal(detailsProblems({ ...baseline, description: `${lines}\nو` }, baseline).description, "tooLong");
+  assert.equal(detailsProblems({ ...baseline, shortDescription: `${"و".repeat(499)}\n` }, baseline).shortDescription, undefined);
+  assert.equal(detailsProblems({ ...baseline, shortDescription: `${"و".repeat(250)}\n${"و".repeat(249)}` }, baseline).shortDescription, "tooLong");
 });
 
 test("details: a new section must be named, valid, short and not one the wiki has", () => {
@@ -219,6 +229,28 @@ test("attributes: her rows over a fresh copy keep her changes and follow the res
   ]);
 });
 
+test("attributes: a new one changed while its save was on its way carries on as a change of the saved one", () => {
+  const added = newAttributeRow({ name: "المهنة", kind: "text", text: "حدّاد" }, "new-1");
+  const typed = { ...added, text: "حدّاد ماهر" };
+  const next = rebaseAttributes([typed], [], { المهنة: "حدّاد" });
+  // One row by that name, the server's attribute, with what she typed since: unsaved, and no «nameTaken».
+  assert.deepEqual(
+    next.rows.map(({ id, key, name, text, originalText }) => [id, key, name, text, originalText]),
+    [["new-1", "المهنة", "المهنة", "حدّاد ماهر", "حدّاد"]]
+  );
+  assert.equal(attributesDirty(next.rows, next.removedKeys), true);
+  assert.deepEqual(attributeProblems(next.rows), {});
+  assert.deepEqual(mergeAttributes({ المهنة: "حدّاد" }, next.rows, next.removedKeys), { المهنة: "حدّاد ماهر" });
+  // A list stays a list.
+  const list = { ...newAttributeRow({ name: "القوى", kind: "list", text: "النار" }, "new-2"), text: "النار\nالريح" };
+  const lists = rebaseAttributes([list], [], { القوى: ["النار"] });
+  assert.deepEqual(lists.rows.map(({ key, kind, text }) => [key, kind, text]), [["القوى", "list", "النار\nالريح"]]);
+  // A name she removed and added again stays new until the removal is saved.
+  const again = rebaseAttributes([added], ["المهنة"], { المهنة: "قديم" });
+  assert.deepEqual(again.rows.map(({ key, text }) => [key, text]), [[null, "حدّاد"]]);
+  assert.deepEqual(again.removedKeys, ["المهنة"]);
+});
+
 test("attributes: what is wrong with the rows she changed or added", () => {
   const rows = attributeRowsOf({ العمر: "20", القوى: ["النار"], "": "قديم" });
   // The old unnamed row, untouched, is not her problem.
@@ -301,6 +333,11 @@ test("relationships: doubles with one entry, a link from the other side, and who
   assert.equal(linkedWith({ relationships: [{ targetEntityId: ENTRY.toUpperCase() }] }, ENTRY), true);
   assert.equal(linkedWith({ relationships: [{ targetEntityId: OTHER }] }, ENTRY), false);
   assert.equal(linkedWith(null, ENTRY), false);
+  // Whether the API says which entry each relationship was made from (backend #98), from any of the lists given.
+  assert.equal(knowsSides(relations.slice(0, 2)), false);
+  assert.equal(knowsSides(relations), true);
+  assert.equal(knowsSides([], null, [{ id: "r", sourceEntityId: OTHER }]), true);
+  assert.equal(knowsSides(undefined), false);
   const entries = [
     { id: ENTRY, name: "سيف" },
     { id: OTHER, name: "سالم الحدّاد" },

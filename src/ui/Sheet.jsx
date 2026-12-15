@@ -29,7 +29,8 @@ const closeDialog = (element) => {
  * (`size` sm 480, md 560, lg 720; footer buttons inline at the end, the primary last). `centered` keeps it a dialog at
  * every width (ConfirmDialog).
  *
- * Behaviour: Escape and × close it (Escape not while `dismissible` is false); a backdrop click closes it unless
+ * Behaviour: Escape and × close it, neither while `dismissible` is false (a save on its way: the × is shown off, so a
+ * closed sheet never hides the save's outcome or loses what was typed); a backdrop click closes it unless
  * `closeOnBackdrop` is false (a form with unsaved input, a confirm). Focus goes to `initialFocus` (a selector), else the
  * first field, else the title; Tab stays inside (it skips what is out of the tab order); on close focus returns to what
  * had it before, or to what `returnFocusTo` gives (a function called on close, returning an element or null): for an
@@ -191,7 +192,7 @@ const Sheet = ({
           >
             {title}
           </h2>
-          {showClose && <IconButton icon={X} label={t("ui.close")} onClick={close} />}
+          {showClose && <IconButton icon={X} label={t("ui.close")} onClick={close} disabled={!dismissible} />}
         </div>
         <div
           data-sheet-body=""

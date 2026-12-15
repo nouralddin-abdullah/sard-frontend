@@ -215,6 +215,9 @@ export const wikiState = (overrides = {}) => ({
   // "articleOrder", "gallery", "galleryOrder", "caption", "relationship", "relationshipEdit", "relationshipDelete",
   // "articleDelete", "galleryDelete".
   relations: null,
+  // The API after backend #98: each relationship says which entry it was made from (sourceEntityId), and two
+  // relationships between the same entries no longer break an entry's save.
+  sides: false,
   gate: null,
   writes: [],
   requests: [],
@@ -266,6 +269,7 @@ const served = (state, entry) => {
     label: mine ? row.label : row.reverseLabel,
     reverseLabel: mine ? row.reverseLabel : row.label,
     description: row.description ?? "",
+    ...(state.sides ? { sourceEntityId: row.source } : {}),
   });
   body.relationships = [
     ...state.relations.filter((row) => row.source === entry.id).map((row) => view(row, true)),
@@ -276,7 +280,7 @@ const served = (state, entry) => {
 
 /** As the API: an entry with two relationships with one other entry (either way) can't be updated (a server error). */
 const linkedTwice = (state, id) => {
-  if (!Array.isArray(state.relations)) return false;
+  if (!Array.isArray(state.relations) || state.sides) return false;
   const others = state.relations
     .filter((row) => row.source === id || row.target === id)
     .map((row) => (row.source === id ? row.target : row.source));
