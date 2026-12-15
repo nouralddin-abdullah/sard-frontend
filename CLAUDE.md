@@ -42,5 +42,5 @@ cd cloudflare-worker && npx wrangler deploy     # SEO worker (see cloudflare-wor
 
 ## Before you say it's done
 
-`npm run build` and `npm run lint` pass; UI checked in the browser in Arabic (RTL), on mobile and desktop widths; for SEO work, the
+`npm run build` (it also runs the strings check), `npm run test:unit` and `npm run lint` pass; UI checked in the browser in Arabic (RTL), on mobile and desktop widths; for SEO work, the
 Googlebot curl check above passes.
