@@ -29,6 +29,19 @@ How to read the table: "Worker page" = the worker renders it for crawlers (route
 Every other public page keeps what it had: the worker renders home, `/about`, genres, profiles, novels, chapters,
 wikis, the legal pages and `/android`; none of them got a `noindex`.
 
+## Profiles (decided 2026-12-15, SEO S5)
+
+| Page | Decision | Why |
+| --- | --- | --- |
+| `/profile/{username}` of a member without a public novel | **noindex, follow** (unchanged) | Nothing for search to show. |
+| `/profile/{username}` of an author none of whose public novels has a published chapter | **noindex, follow**, unless the bio says something (40 letters or more) | The page is a name and a list of novels that are themselves `noindex`. A bio that says something is the one thing such a page could offer. `isIndexableProfile` in `src/utils/seo.js`, used by the worker and the app's profile page; a novel the page didn't read (more than the first page of works) or without a chapter count counts as read, so a real author is never dropped by mistake. Not in the sitemap either way (it lists the authors of novels with chapters). |
+| Every other author's profile | indexable (unchanged) | |
+
+The description of a profile is its bio only when the bio says something (`isDescriptiveBio`: 40 letters or more,
+emoji and decoration not counted); otherwise an author's profile is described by their novels' displayed titles
+(«نورالدين على سرد: …» instead of «١٢ يوم وهختفي»). `/profile/sardnovels-official`, Sard's own account, is marked up as
+the home page's `Organization` (same `@id`), not a `Person`.
+
 ## Thin novels and chapters (decided 2026-12-13, batch 2)
 
 | Page | Decision | Why |

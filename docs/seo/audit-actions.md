@@ -68,6 +68,19 @@ for bad slugs, `noindex` headers, self-canonicals, valid JSON-LD on every page t
 | P2-5 | Genre intros of three or four sentences; «أحدث روايات …» on genre pages links the genre's six newest novels with chapters that the page doesn't list already, with covers | The app's genre page (`spa-followups.md` §5d) |
 | P2-3 | (unchanged) | Thin chapters out of the sitemap: the exact backend change is in `indexing-decisions.md` (the worker can't tell from the sitemap data) |
 
+## Status (SEO S5, 2026-12-15; live once the worker is deployed and `main` is on Pages)
+
+| Item | Done | Still open |
+| --- | --- | --- |
+| P2-2 | Chapter title tags name the novel through `displayNovelTitle` («الفصل التاسع عشر - ديجور الهوى \| سرد», no stored «/ كاملة» or «( جاري تعديل السرد )»), the worker and the app's reader alike. `chapterDescription` judges notes line by line (`chapterTexts` keeps a paragraph's `<br>` as a line break; a short paragraph that is a note as a whole stays one), with the prayer and Quran openers («صلوا على النبي», «الصلاة على النبي», «صل عليه», ﷺ, ۞, ﴿ ﴾), accounts and «انستگرام»/«انستجرام», hashtags, bylines, voting requests and a line repeating the chapter's title; an epigraph between two notes gives way to the story after them (`cloudflare-worker/tests/chapter-notes.mjs`, fixtures from seven live chapters) | Novel-first chapter titles (a separate test, so each CTR effect can be read) |
+| P1-3 extra | Novel descriptions: `summaryText` strips Markdown headings, emphasis, list markers and hashtag tag lists from summaries | «آخر تحديث: …» on the novel page (UI; left for later) |
+| P2-5 | Worker genre pages, first page: «روايات {genre} مكتملة على سرد» (up to 8, most-read first: status Completed from `/api/genre/{slug}/novels?IsCompleted=true`, plus this page's novels that say «مكتملة» in the title) and a sentence naming the genre's three most-read novels with links (`genreMostReadSentence`), built at render time | The same blocks in the app's genre page (`spa-followups.md` §5d) |
+| P2-6 | «روايات أخرى نشرها {account}» lists every other novel of the account (up to 24); a deterministic fill adds a novel the usual picks leave under three links to the «روايات مشابهة» of pages of its genres (at most two more on a page), so every novel with chapters has at least three links from other novels' pages where novels of its genres exist; chapter pages link three of the account's novels and three similar ones (from the cached novel list, no extra API call) | The reader's block in the app; series links (the owner's series field) |
+| P3-11 | Crawler `<img>` (lists and the novel page), `Book.image` (shared helper: the app's too) and the sitemap's `image:loc` use `https://www.sardnovels.com/cdn/covers/…` for standard covers; legacy covers keep their bucket URL; og:image stays `/api/og/novel/{slug}` | Nothing |
+| P2-3, P3-5 | Profiles (`isIndexableProfile`, worker and app): `noindex, follow` when none of the member's public novels has a published chapter and the bio says nothing; a bio is the description only from 40 letters on, else an author's profile lists their novels; `/profile/sardnovels-official` is the home page's `Organization` (same `@id`) | Pen names, real bios, `sameAs` (the members); decorative Unicode in display names |
+| P2-7 | «عن سرد» in every crawler page's footer; `AboutPage` JSON-LD (about the home page's `Organization`) on `/about` in the worker and the app | The page's words («who runs Sard»): the owner's facts |
+| P2-1 | (llms.txt novel list skipped: it needs a new worker route and a cached API call for a file no major AI search engine is known to read) | The list, if wanted later |
+
 ## P1 (next 1 to 2 weeks)
 
 ### P1-1. Content moderation item
