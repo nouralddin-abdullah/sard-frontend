@@ -9,6 +9,11 @@ const chapter = { title: "الفصل الثاني: الصحراء الحمراء
 
 test("the title tag is the worker's: «{chapter} - {novel} | سرد»", () => {
   assert.equal(chapterPageTitle({ chapter, novel }), "الفصل الثاني: الصحراء الحمراء - ظل الأمير الأخير | سرد");
+  // The novel as search results show it: without the status its author stored in the title (SEO S5).
+  assert.equal(
+    chapterPageTitle({ chapter: { title: "البارت الحادي عشر" }, novel: { title: "روح ملاكي ( جاري تعديل السرد )" } }),
+    "البارت الحادي عشر - روح ملاكي | سرد"
+  );
 });
 
 test("Chapter JSON-LD as the worker writes it", () => {
