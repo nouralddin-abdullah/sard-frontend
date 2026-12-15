@@ -1,3 +1,4 @@
+import "../../locale/account";
 import { useCallback, useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Settings } from "lucide-react";

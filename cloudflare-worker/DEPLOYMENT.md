@@ -38,7 +38,7 @@ npx wrangler deploy
 | `www.sardnovels.com/terms*` | the terms of use |
 | `www.sardnovels.com/guidelines*` | the community guidelines |
 | `www.sardnovels.com/android*` | the Android app's production page |
-| `www.sardnovels.com/delete-account*` | what deleting an account does (texts from `src/locale/ar/translation.json`) |
+| `www.sardnovels.com/delete-account*` | what deleting an account does (texts from `src/locale/ar/account.json`) |
 
 ### Order with the web app: the worker first (cover proxy)
 

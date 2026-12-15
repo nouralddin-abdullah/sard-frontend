@@ -1,0 +1,121 @@
+{
+  "reader": {
+    "loading": "جارٍ تحميل الفصل…",
+    "toNovel": "صفحة الرواية",
+    "home": "الصفحة الرئيسية",
+    "notFound": {
+      "metaTitle": "الفصل غير موجود | سرد",
+      "title": "الفصل غير موجود",
+      "message": "ربما حذفه الكاتب أو نقله."
+    },
+    "loadError": {
+      "metaTitle": "تعذّر تحميل الفصل | سرد",
+      "title": "تعذّر تحميل الفصل",
+      "message": "تحقّق من اتصالك بالإنترنت ثم أعد المحاولة.",
+      "offline": "لا يوجد اتصال بالإنترنت. سيُحمَّل الفصل حين يعود الاتصال، أو أعد المحاولة."
+    },
+    "paragraphComments_zero": "لا تعليقات على الفقرة",
+    "paragraphComments_one": "تعليق واحد على الفقرة",
+    "paragraphComments_two": "تعليقان على الفقرة",
+    "paragraphComments_few": "{{formatted}} تعليقات على الفقرة",
+    "paragraphComments_many": "{{formatted}} تعليقًا على الفقرة",
+    "paragraphComments_other": "{{formatted}} تعليق على الفقرة",
+    "commentOnParagraph": "تعليق على الفقرة",
+    "imageFailed": "تعذّر تحميل الصورة",
+    "empty": "لا يوجد محتوى لهذا الفصل بعد",
+    "backToNovel": "العودة إلى الرواية",
+    "chapterList": "قائمة الفصول",
+    "more": "المزيد",
+    "novelPage": "صفحة الرواية",
+    "myLibrary": "مكتبتي",
+    "shareChapter": "مشاركة الفصل",
+    "shareText": "اقرأ «{{chapter}}» من «{{novel}}» على سرد",
+    "by": "بقلم",
+    "progress": "تقدّم القراءة",
+    "progressValue": "قرأت {{percent}}٪ من الفصل",
+    "previousChapter": "الفصل السابق",
+    "nextChapter": "الفصل التالي",
+    "step": "{{label}}: {{title}}",
+    "lockedStep": "{{label}}: {{title}}، ضمن الوصول المبكر",
+    "chapterNav": "التنقل بين الفصول",
+    "chapterComments_zero": "تعليقات الفصل",
+    "chapterComments_one": "تعليقات الفصل، تعليق واحد",
+    "chapterComments_two": "تعليقات الفصل، تعليقان",
+    "chapterComments_few": "تعليقات الفصل، {{formatted}} تعليقات",
+    "chapterComments_many": "تعليقات الفصل، {{formatted}} تعليقًا",
+    "chapterComments_other": "تعليقات الفصل، {{formatted}} تعليق",
+    "auth": {
+      "read": "لقراءة هذا الفصل"
+    },
+    "locked": {
+      "title": "هذا الفصل مقفل",
+      "message": "هذا الفصل ضمن الوصول المبكر. اشترك لتقرأ الفصول المقفلة كلها فور نشرها.",
+      "until": "يُتاح للجميع {{when}}.",
+      "subscribe": "اشترك الآن",
+      "signIn": "سجّل الدخول للاشتراك"
+    },
+    "end": {
+      "label": "نهاية الفصل",
+      "next": "الفصل التالي: {{title}}",
+      "countdown": "الفصل التالي خلال {{seconds}}…",
+      "countdownSpoken": "سيُفتح الفصل التالي خلال {{seconds}} ثوانٍ، ويمكنك الإلغاء.",
+      "nextLocked": "الفصل التالي «{{title}}» ضمن الوصول المبكر.",
+      "unlock": "اشترك لتقرأه الآن",
+      "last": "وصلت إلى آخر فصل منشور",
+      "comments_zero": "التعليقات",
+      "comments_one": "تعليق واحد",
+      "comments_two": "تعليقان",
+      "comments_few": "{{formatted}} تعليقات",
+      "comments_many": "{{formatted}} تعليقًا",
+      "comments_other": "{{formatted}} تعليق",
+      "firstComment": "اكتب أول تعليق",
+      "loadingNext": "جارٍ تحميل الفصل التالي…",
+      "listFailed": "تعذّر تحميل قائمة الفصول، فلا نعرف الفصل التالي بعد.",
+      "gift": "إرسال هدية للكاتب",
+      "addToList": "أضف لقائمة القراءة"
+    },
+    "list": {
+      "titleCount_zero": "الفصول",
+      "titleCount_one": "فصل واحد",
+      "titleCount_two": "فصلان",
+      "titleCount_few": "{{formatted}} فصول",
+      "titleCount_many": "{{formatted}} فصلًا",
+      "titleCount_other": "{{formatted}} فصل",
+      "search": "ابحث في عناوين الفصول",
+      "noMatch": "لا فصل بهذا العنوان",
+      "noMatchHint": "جرّب كلمة أخرى من عنوان الفصل."
+    },
+    "settings": {
+      "title": "إعدادات القراءة",
+      "theme": "الخلفية",
+      "themes": {
+        "light": "فاتح",
+        "sepia": "ورقي",
+        "dark": "داكن",
+        "custom": "مخصص"
+      },
+      "pageColour": "لون الخلفية",
+      "inkColour": "لون النص",
+      "pageColourCode": "رمز لون الخلفية",
+      "inkColourCode": "رمز لون النص",
+      "contrastWeak": "التباين {{ratio}}:1، أقل من 4.5:1، وقد يصعب قراءة النص. جرّب لونين أبعد عن بعضهما.",
+      "contrastOk": "التباين {{ratio}}:1، مريح للقراءة.",
+      "font": "الخط",
+      "fonts": {
+        "naskh": "نسخ",
+        "tajawal": "تجوال",
+        "amiri": "أميري"
+      },
+      "size": "حجم الخط",
+      "smaller": "تصغير الخط",
+      "larger": "تكبير الخط",
+      "lineHeight": "تباعد الأسطر",
+      "tighter": "تقليل تباعد الأسطر",
+      "looser": "زيادة تباعد الأسطر",
+      "autoNext": "الانتقال التلقائي للفصل التالي",
+      "autoNextHint": "في نهاية الفصل يبدأ عدّ تنازلي قصير يمكنك إلغاؤه.",
+      "focusMode": "وضع التركيز",
+      "focusModeHint": "يُخفي الأشرطة وعلامات التعليقات حتى تنقر على الصفحة أو تضغط Esc."
+    }
+  }
+}

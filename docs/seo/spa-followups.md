@@ -102,7 +102,7 @@ shows). Align the app to the worker unless noted; move each value into `src/util
 - `/explore` has a 301 to `/search` in `public/_redirects`. Don't add an `/explore` route without removing it (the
   worker tests fail if you do).
 - `/search` stays the catalogue page that `/explore` points to and the `SearchAction` target.
-- The worker imports `src/locale/ar/translation.json` (`deleteAccount.*`) for `/delete-account`: keep those keys, or
+- The worker imports `src/locale/ar/account.json` (`deleteAccount.*`) for `/delete-account`: keep those keys, or
   change the worker with them.
 
 ## 5. SEO batch 2 (2026-12-13): what the worker does now and the app must match

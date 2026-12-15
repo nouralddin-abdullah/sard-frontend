@@ -1,3 +1,5 @@
+import "../../locale/library";
+import "../../locale/readingLists";
 import { Suspense, lazy, useEffect, useId, useMemo, useRef, useState } from "react";
 import { BookOpen, Compass, LibraryBig } from "lucide-react";
 import Cookies from "js-cookie";

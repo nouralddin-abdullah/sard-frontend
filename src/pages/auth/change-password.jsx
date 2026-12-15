@@ -1,3 +1,4 @@
+import "../../locale/account";
 import { useTranslation } from "react-i18next";
 import PageMeta from "../../components/common/PageMeta";
 import ChangePasswordForm from "../../components/auth/ChangePasswordForm";

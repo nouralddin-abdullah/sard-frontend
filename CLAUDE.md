@@ -23,9 +23,14 @@ cd cloudflare-worker && npx wrangler deploy     # SEO worker (see cloudflare-wor
 ## Rules
 
 - **Sard is Arabic-only; there is no English version and none is planned.** The UI is always Arabic and RTL
-  (`src/i18n.js` forces `ar`). Don't build, translate or test English. New user-facing strings go in
-  `src/locale/ar/translation.json` via i18next (or inline Arabic where the surrounding code does that); there is no
-  `en` locale (removed in the redesign's Phase 7).
+  (`src/i18n.js` forces `ar`). Don't build, translate or test English. New user-facing strings go in `src/locale/ar/`
+  via i18next (or inline Arabic where the surrounding code does that); there is no `en` locale (removed in the
+  redesign's Phase 7).
+- The strings are split by area so a page downloads only its own: `translation.json` is the entry's (the shell, the
+  common UI, what the novel page and the reader share); `<area>.json` (studio, wallet, account, ...) loads with the
+  pages and sheets that import `src/locale/<area>.js` (first import of the file). Put a key in the file of the area that
+  uses it; `npm run test:unit` (`scripts/check-strings.mjs`) fails, naming the key, file and page, when a file uses a
+  key its page doesn't load.
 - Use logical CSS (`ms-`/`me-`/`ps-`/`pe-`, `start`/`end`), not left/right.
 - Correctness and stability over speed; no shortcuts. UI work runs as a Design -> Debug -> Redesign loop until no
   issues remain, and is never left half-finished. (From the project's original Copilot instructions.)

@@ -1,3 +1,4 @@
+import "../../locale/info";
 import { useState } from "react";
 import { Helmet } from "react-helmet-async";
 import { useTranslation } from "react-i18next";

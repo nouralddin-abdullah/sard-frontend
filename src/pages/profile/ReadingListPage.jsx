@@ -1,3 +1,4 @@
+import "../../locale/readingLists";
 import { Suspense, lazy, useEffect, useId, useMemo, useRef, useState } from "react";
 import { ArrowLeft, BookMarked, Compass, House, LibraryBig, Lock } from "lucide-react";
 import { useNavigate, useParams } from "react-router-dom";

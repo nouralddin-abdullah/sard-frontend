@@ -1,3 +1,4 @@
+import "../../locale/info";
 import RulesPage from "./rules/RulesPage";
 import { RULE_PAGES } from "./rules/rules-content";
 

@@ -1,3 +1,4 @@
+import "../../locale/readingLists";
 import { useEffect, useState } from "react";
 import { ListPlus, Plus } from "lucide-react";
 import { useTranslation } from "react-i18next";
