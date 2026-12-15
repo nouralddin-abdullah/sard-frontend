@@ -22,5 +22,62 @@ if (!/^\/novel\/\* \/app-shell 200$/m.test(redirects)) {
   console.error("app-shell: dist/_redirects has no /app-shell rewrites; a 404.html without them would make every app route a 404.");
   process.exit(1);
 }
+// Every production route in src/utils/routes.jsx needs its rewrite, with and without a trailing slash, or Pages answers
+// it 404 (people still see the page, since 404.html is the app, but Google drops it). The worker's test checks this in
+// depth (cloudflare-worker/tests/pages-headers-and-redirects.mjs); the build checks it too, because CI and Pages run
+// only the build. A failed Pages build keeps the live deployment as it was.
+const withoutDevOnlyBlocks = (source) => {
+  let out = source;
+  for (let start = out.indexOf("if (import.meta.env.DEV)"); start >= 0; start = out.indexOf("if (import.meta.env.DEV)")) {
+    let depth = 0;
+    let end = out.indexOf("{", start);
+    for (; end < out.length; end += 1) {
+      if (out[end] === "{") depth += 1;
+      if (out[end] === "}" && --depth === 0) break;
+    }
+    out = out.slice(0, start) + out.slice(end + 1);
+  }
+  return out;
+};
+const ROUTE_CONSTANTS = { HOME_PATH: "/", ABOUT_PATH: "/about" };
+const LEGACY_301 = new Set(["/home", "/home/", "/about/"]);
+const routesSource = withoutDevOnlyBlocks(readFileSync(new URL("../src/utils/routes.jsx", import.meta.url), "utf8"));
+const routes = [...routesSource.matchAll(/url:\s*(?:"([^"]+)"|([A-Z_]+))/g)].map((m) => m[1] ?? ROUTE_CONSTANTS[m[2]] ?? m[2]);
+const rules = redirects
+  .split(/\r?\n/)
+  .map((line) => line.trim())
+  .filter((line) => line && !line.startsWith("#"))
+  .map((line) => {
+    const [from, to, status] = line.split(/\s+/);
+    const regex = new RegExp(
+      `^${from.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*").replace(/:[A-Za-z]\w*/g, "[^/]+")}$`,
+    );
+    return { to, status: Number(status), regex };
+  });
+const missing = [];
+for (const route of routes) {
+  if (route === "*" || route === "/" || LEGACY_301.has(route)) continue;
+  if (!route.startsWith("/")) {
+    missing.push(`${route} (a route constant this script doesn't know: add it to ROUTE_CONSTANTS)`);
+    continue;
+  }
+  const path = route.replace(/:[A-Za-z]\w*/g, "x");
+  for (const variant of [path, `${path}/`]) {
+    if (variant === "/about/") continue;
+    const rule = rules.find((candidate) => candidate.regex.test(variant));
+    if (!(rule?.to === "/app-shell" && rule.status === 200)) missing.push(variant);
+  }
+}
+if (routes.length < 40 || missing.length) {
+  console.error(
+    routes.length < 40
+      ? "app-shell: src/utils/routes.jsx could not be read."
+      : `app-shell: these app routes have no "/app-shell 200" rewrite in public/_redirects, so Pages would answer them 404:\n  ${missing.join("\n  ")}`,
+  );
+  process.exit(1);
+}
+
 for (const name of APP_SHELL_COPIES) copyFileSync(index, new URL(name, dist));
-console.log(`app-shell: dist/index.html copied to ${APP_SHELL_COPIES.map((name) => `dist/${name}`).join(" and ")}.`);
+console.log(
+  `app-shell: ${routes.length} routes have their rewrite; dist/index.html copied to ${APP_SHELL_COPIES.map((name) => `dist/${name}`).join(" and ")}.`,
+);
