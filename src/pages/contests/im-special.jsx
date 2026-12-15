@@ -29,12 +29,16 @@ const PATH = "/contests/im-special";
 /** The page's h1 before the competition arrives (loading, or it failed): read by screen readers only. */
 const FALLBACK_TITLE = "مسابقة أنا مميز";
 
-/** The page's tags, exactly as before the redesign (the name from the API, «أنا مميز» until it arrives). */
+/**
+ * The page's tags, as before the redesign (the name from the API, «أنا مميز» until it arrives), and `noindex, follow`
+ * as public/_headers says for /contests* (docs/seo/indexing-decisions.md), so the page and the header agree.
+ */
 const CompetitionMeta = ({ competition }) => (
   <PageMeta
     title={`مسابقة ${competition?.name || "أنا مميز"} | سرد`}
     description={clip(competition?.description) || "مسابقة الكتابة «أنا مميز» على سرد: الشروط والجوائز والروايات المشاركة."}
     path={PATH}
+    robots="noindex, follow"
   />
 );
 

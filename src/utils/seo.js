@@ -6,7 +6,7 @@ import { normalizeArabic, stripDecoration } from "./arabic-text.js";
 import { GENRES } from "./genreSections.js";
 import { translateGenre } from "./translate-genre.js";
 import { SITE_URL } from "./site-url.js";
-import { countLetters } from "./wiki-pages.js";
+import { countLetters, hasRealWikiName } from "./wiki-pages.js";
 
 export { SITE_URL };
 export const SITE_NAME = "سرد";
@@ -58,6 +58,9 @@ export const genrePageIntro = (genre) => genreTexts(genre)?.intro ?? "";
 
 /** The heading of a genre page's newest novels: «أحدث روايات رومانسية», «أحدث روايات كوميدية». */
 export const genreNewestHeading = (genre) => `أحدث ${genrePhrase(genre)}`;
+
+/** The account deletion page's name in its breadcrumb trail (the app's /delete-account and the worker's). */
+export const DELETE_ACCOUNT_NAME = "حذف الحساب";
 
 /** A member's profile: authors are listed under their novels, everyone else under their name. */
 export const profileTitle = (name, isAuthor) => (isAuthor ? `روايات ${name} | سرد` : `${name} | سرد`);
@@ -375,6 +378,9 @@ export const breadcrumbListJsonLd = (items) => ({
   })),
 });
 
+/** A page directly under the home page as a BreadcrumbList: سرد › {name}, as the worker writes it. path: "/privacy". */
+export const pageBreadcrumbJsonLd = (name, path) => breadcrumbListJsonLd([{ name, url: `${SITE_URL}${path}` }]);
+
 /**
  * A chapter page's `Chapter` (schema.org), as the worker writes it. url: the chapter's canonical address; novelUrl: the
  * novel's; position: 1-based in the novel's list (null when it isn't listed); published, modified: ISO times or null.
@@ -399,4 +405,264 @@ export const chapterJsonLd = ({ chapter, novel, url, novelUrl, position, publish
     datePublished: published ?? undefined,
     dateModified: modified ?? undefined,
   };
+};
+
+// ─── Text, times and links as the SEO worker reads the API (shared, so the app writes the same values) ───
+
+/** Editor HTML -> plain text lines (never re-emitted as HTML): block ends and <br> become line breaks. */
+export const htmlToText = (html) =>
+  String(html || "")
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/<\/(p|div|h[1-6]|li|blockquote)>/gi, "\n")
+    .replace(/<[^>]*>/g, "")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#0?39;/g, "'")
+    .replace(/&amp;/g, "&")
+    .replace(/[ \t]+/g, " ")
+    .trim();
+
+/** Plain text (from editor HTML or text) of at most max characters, cut with an ellipsis: the worker's descriptions. */
+export const truncate = (text, max) => {
+  const clean = htmlToText(text).replace(/\s+/g, " ");
+  return clean.length <= max ? clean : `${clean.slice(0, max - 1).trimEnd()}…`;
+};
+
+/** An API time as ISO 8601 in UTC (API times without a zone designator are UTC); undefined without a valid one. */
+export const toIso = (value) => {
+  if (!value) return undefined;
+  const s = String(value);
+  const date = new Date(/[zZ]|[+-]\d\d:\d\d$/.test(s) ? s : `${s}Z`);
+  return Number.isNaN(date.getTime()) ? undefined : date.toISOString();
+};
+
+/** The URL when it is an absolute http(s) URL, otherwise null (user-supplied links and pictures). */
+export const httpUrl = (value) => {
+  const text = String(value || "").trim();
+  return /^https?:\/\/[^\s"<>]+$/i.test(text) ? text : null;
+};
+
+/** Addresses on the site as the worker links them (slugs and user names percent-encoded). */
+export const novelPagePath = (slug) => `/novel/${encodeURIComponent(slug)}`;
+export const genrePagePath = (slug) => `/genre/${encodeURIComponent(slug)}`;
+export const profilePagePath = (userName) => `/profile/${encodeURIComponent(userName)}`;
+
+// ─── Structured data of the pages the worker renders (the app writes the same blocks) ───
+
+/**
+ * A genre page's CollectionPage: the page's novels as an ItemList. label: the genre's Arabic name; url: the page's
+ * canonical; totalItems: the genre's novel count; offset: the novels before this page; novels: this page's ({ slug,
+ * title }).
+ */
+export const genreCollectionJsonLd = ({ label, url, description, totalItems, offset = 0, novels = [] }) => ({
+  "@context": "https://schema.org",
+  "@type": "CollectionPage",
+  name: `روايات ${label}`,
+  url,
+  description,
+  inLanguage: "ar",
+  isPartOf: { "@type": "WebSite", name: SITE_NAME, url: `${SITE_URL}/` },
+  mainEntity: {
+    "@type": "ItemList",
+    numberOfItems: totalItems,
+    itemListElement: novels.map((n, i) => ({
+      "@type": "ListItem",
+      position: offset + i + 1,
+      url: `${SITE_URL}${novelPagePath(n.slug)}`,
+      name: n.title,
+    })),
+  },
+});
+
+/** A genre page's trail: سرد › روايات {genre} (its first page). */
+export const genreBreadcrumbJsonLd = (label, slug) =>
+  breadcrumbListJsonLd([{ name: `روايات ${label}`, url: `${SITE_URL}${genrePagePath(slug)}` }]);
+
+/**
+ * A member's profile description: the bio, else for an author «{name} على سرد: {their novels}», else «{name} (@{user})
+ * على سرد، …». novelTitles: the titles of their public novels (an author has at least one).
+ */
+export const profileDescription = ({ name, userName, bio, novelTitles = [] }) =>
+  truncate(bio, DESCRIPTION_MAX) ||
+  (novelTitles.length
+    ? truncate(`${name} على سرد: ${novelTitles.join("، ")}`, DESCRIPTION_MAX)
+    : `${name} (@${userName}) على سرد، منصة القراءة والكتابة العربية.`);
+
+/**
+ * A member's ProfilePage (Person). user: the API's member (/api/User/{name}); name: the shown name; title: the page's
+ * title; url: the profile's canonical; novelCount: their public novels.
+ */
+export const profilePageJsonLd = ({ user, name, title, url, novelCount }) => {
+  const bio = String(user?.userBio || "").trim();
+  const sameAs = [user?.facebookUrl, user?.twitterUrl].map(httpUrl).filter(Boolean);
+  return {
+    "@context": "https://schema.org",
+    "@type": "ProfilePage",
+    url,
+    name: title,
+    inLanguage: "ar",
+    dateCreated: toIso(user?.createdAt),
+    mainEntity: {
+      "@type": "Person",
+      name,
+      alternateName: `@${user?.userName}`,
+      identifier: user?.userName,
+      url,
+      image: httpUrl(user?.profilePhoto) || undefined,
+      description: bio || undefined,
+      sameAs: sameAs.length ? sameAs : undefined,
+      interactionStatistic: {
+        "@type": "InteractionCounter",
+        interactionType: "https://schema.org/FollowAction",
+        userInteractionCount: user?.totalFollowers || 0,
+      },
+      agentInteractionStatistic: {
+        "@type": "InteractionCounter",
+        interactionType: "https://schema.org/WriteAction",
+        userInteractionCount: novelCount,
+      },
+    },
+  };
+};
+
+/** A novel's average rating (two decimals) once it has reviews, else null. novel: the API's. */
+export const novelRating = (novel) =>
+  novel?.reviewCount > 0 && novel.totalAverageScore >= 1 ? Math.round(novel.totalAverageScore * 100) / 100 : null;
+
+/**
+ * A novel page's Book. url: the novel's canonical; image: its cover (or share image); chapters: its published chapters
+ * (the API's list), or null when the list couldn't be read (then isAccessibleForFree is unsaid).
+ */
+export const novelBookJsonLd = ({ novel, url, image, chapters }) => {
+  const userName = novel?.author?.userName;
+  const rating = novelRating(novel);
+  const free = Boolean(chapters?.length) && chapters.every((c) => !c.isLocked);
+  return {
+    "@context": "https://schema.org",
+    "@type": "Book",
+    name: novel?.title,
+    url,
+    image,
+    author: {
+      "@type": "Person",
+      name: String(novel?.author?.displayName || "").trim(),
+      url: userName ? `${SITE_URL}${profilePagePath(userName)}` : undefined,
+    },
+    description: novel?.summary || "",
+    genre: (novel?.genresList || []).filter((g) => g?.slug).map((g) => translateGenre(g.name)),
+    inLanguage: "ar",
+    datePublished: toIso(novel?.createdAt),
+    dateModified: toIso(novel?.lastUpdatedAt || novel?.createdAt),
+    aggregateRating: rating
+      ? { "@type": "AggregateRating", ratingValue: rating, bestRating: 5, worstRating: 1, ratingCount: novel.reviewCount }
+      : undefined,
+    publisher: publisherJsonLd(),
+    // Free when no published chapter is locked (early access); unsaid while the chapter list is empty or unknown.
+    isAccessibleForFree: chapters?.length ? free : undefined,
+  };
+};
+
+/** A novel page's trail: سرد › روايات {its first genre} › {novel}. url: the novel's canonical. */
+export const novelBreadcrumbJsonLd = (novel, url) => {
+  const genre = (novel?.genresList || []).find((g) => g?.slug);
+  return breadcrumbListJsonLd([
+    ...(genre ? [{ name: `روايات ${translateGenre(genre.name)}`, url: `${SITE_URL}${genrePagePath(genre.slug)}` }] : []),
+    { name: novel?.title, url },
+  ]);
+};
+
+// ─── A novel's wiki (موسوعة الرواية) ───
+
+/** The entries a wiki page lists and names: those with a real name (src/utils/wiki-pages.js). */
+export const namedWikiEntries = (entries) => (entries || []).filter((e) => hasRealWikiName(e?.name));
+
+/** A novel wiki's title: «موسوعة رواية {novel} | سرد». novelTitle: the novel's title as stored. */
+export const wikiPageTitle = (novelTitle) => `موسوعة رواية ${novelTitle} | ${SITE_NAME}`;
+
+/**
+ * A novel wiki's description: «موسوعة رواية {novel} على سرد: {entry names}. {the first short description of 20+
+ * letters}», cut at 160 characters. entries: namedWikiEntries of the wiki's first page (the worker reads 100).
+ */
+export const wikiPageDescription = (novelTitle, entries) => {
+  const names = entries.map((e) => e.name.trim());
+  const firstLine = entries.map((e) => (e.shortDescription || "").trim()).find((line) => countLetters(line) >= 20);
+  return truncate(
+    entries.length
+      ? `موسوعة رواية ${novelTitle} على سرد: ${names.join("، ")}.${firstLine ? ` ${firstLine}` : ""}`
+      : `موسوعة رواية ${novelTitle} على سرد.`,
+    DESCRIPTION_MAX
+  );
+};
+
+/**
+ * A novel wiki's CollectionPage (its entries as an ItemList) and trail (سرد › {novel} › موسوعة الرواية). url: the wiki's
+ * address (the novel's id in lower case); novelUrl: the novel's canonical; entries: namedWikiEntries.
+ */
+export const wikiJsonLd = ({ novelTitle, novelUrl, url, description, entries }) => [
+  {
+    "@context": "https://schema.org",
+    "@type": "CollectionPage",
+    name: `موسوعة رواية ${novelTitle}`,
+    url,
+    description,
+    inLanguage: "ar",
+    about: { "@type": "Book", name: novelTitle, url: novelUrl },
+    mainEntity: {
+      "@type": "ItemList",
+      numberOfItems: entries.length,
+      itemListElement: entries.map((e, i) => ({
+        "@type": "ListItem",
+        position: i + 1,
+        url: `${url}/${e.id}`,
+        name: e.name.trim(),
+      })),
+    },
+  },
+  breadcrumbListJsonLd([
+    { name: novelTitle, url: novelUrl },
+    { name: "موسوعة الرواية", url },
+  ]),
+];
+
+/** A wiki entry's name as its page shows it: a placeholder name («.») reads «مدخل بلا اسم». */
+export const wikiEntryName = (entity) => (hasRealWikiName(entity?.name) ? entity.name.trim() : "مدخل بلا اسم");
+
+/** A wiki entry's title: «{name} - موسوعة رواية {novel} | سرد». */
+export const wikiEntryTitle = (name, novelTitle) => `${name} - موسوعة رواية ${novelTitle} | ${SITE_NAME}`;
+
+/** A wiki entry's description: its short description, else its text, else «{name} في موسوعة رواية {novel} على سرد.». */
+export const wikiEntryDescription = (entity, name, novelTitle) =>
+  truncate(
+    String(entity?.shortDescription || "").trim() || entity?.description || `${name} في موسوعة رواية ${novelTitle} على سرد.`,
+    DESCRIPTION_MAX
+  );
+
+/**
+ * A wiki entry's Article and trail (سرد › {novel} › موسوعة الرواية › {entry}). url: the entry's address; wikiUrl: the
+ * wiki's; novelUrl: the novel's canonical; image: the entry's picture (httpUrl) or null.
+ */
+export const wikiEntryJsonLd = ({ entity, name, novelTitle, novelUrl, wikiUrl, url, image }) => {
+  const shortDescription = String(entity?.shortDescription || "").trim();
+  return [
+    {
+      "@context": "https://schema.org",
+      "@type": "Article",
+      headline: truncate(`${name} - موسوعة رواية ${novelTitle}`, 110),
+      url,
+      description: truncate(shortDescription || entity?.description, DESCRIPTION_MAX) || undefined,
+      image: image || undefined,
+      inLanguage: "ar",
+      datePublished: toIso(entity?.createdAt),
+      dateModified: toIso(entity?.updatedAt || entity?.createdAt),
+      about: { "@type": "Thing", name, description: shortDescription || undefined },
+      isPartOf: { "@type": "Book", name: novelTitle, url: novelUrl },
+    },
+    breadcrumbListJsonLd([
+      { name: novelTitle, url: novelUrl },
+      { name: "موسوعة الرواية", url: wikiUrl },
+      { name, url },
+    ]),
+  ];
 };

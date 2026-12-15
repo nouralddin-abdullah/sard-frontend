@@ -5,6 +5,7 @@ import { DEFAULT_SHARE_IMAGE, SITE_NAME, SITE_URL } from "../../utils/seo";
  * A page's title, description, canonical and share tags. They replace the defaults in index.html (marked data-rh for
  * that). path is the canonical path ("/genre/fantasy"); leave it out for pages that shouldn't have one (noindex).
  * Crawlers mostly get the SEO worker's HTML of these pages; this keeps the app itself right for everyone else.
+ * jsonLd: one structured-data object, or a list of them (one script each, in order, as the worker writes them).
  */
 const PageMeta = ({ title, description, path, robots, image = DEFAULT_SHARE_IMAGE, type = "website", jsonLd }) => {
   const url = path ? `${SITE_URL}${path}` : null;
@@ -24,11 +25,14 @@ const PageMeta = ({ title, description, path, robots, image = DEFAULT_SHARE_IMAG
     <meta key="twitter:title" name="twitter:title" content={title} />,
     description && <meta key="twitter:description" name="twitter:description" content={description} />,
     <meta key="twitter:image" name="twitter:image" content={image} />,
-    jsonLd && (
-      <script key="jsonld" type="application/ld+json">
-        {JSON.stringify(jsonLd)}
-      </script>
-    ),
+    ...[jsonLd]
+      .flat()
+      .filter(Boolean)
+      .map((data, i) => (
+        <script key={`jsonld-${i}`} type="application/ld+json">
+          {JSON.stringify(data)}
+        </script>
+      )),
   ].filter(Boolean);
 
   return <Helmet>{tags}</Helmet>;

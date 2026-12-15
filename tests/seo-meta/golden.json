@@ -1,6 +1,6 @@
 {
   "_about": "Head tags of each route in tests/seo-meta/harness.js as react-helmet-async leaves them, with the API mocked by tests/seo-meta/fixtures. Compared by tests/seo-meta.build.spec.js; rewritten only by UPDATE_SEO_GOLDEN=1.",
-  "_capturedFrom": "commit 1bdbad0 (the design docs commit, before the redesign changed any page), vite build + vite preview; then genre, genre-page-2 from the working tree of claude/beautiful-goodall-m3r4zp (SEO batch 2026-12-13: genre titles and descriptions from src/content/genre-pages.js); then authorsbenefits, earnings from Phase 6B writer pages (working tree); then authorsbenefits, earnings from the working tree; then novel from Phase 1B novel page (working tree of claude/beautiful-goodall-m3r4zp): novelTitle/novelDescription, og:title displayNovelTitle, canonical = encoded API slug, no keywords; then leaderboard from Phase 2A (working tree): robots noindex, follow, as public/_headers sends it (docs/seo/spa-followups.md §1a); then help, help-article from Phase 6A: /help and its articles say noindex, follow (docs/seo/spa-followups.md §1a); then chapter from Phase 1C chapter reader (working tree of claude/beautiful-goodall-m3r4zp): title and description from chapterPageTitle/chapterDescription as the worker, og:title the title, og:image:alt, canonical and og:url the encoded API slug and lower-case id, the worker's Chapter + BreadcrumbList JSON-LD, no keywords or article:author; then chapter from Phase 1C review fixes (working tree of claude/beautiful-goodall-m3r4zp): chapter robots = the worker's index, follow, max-image-preview:large; then wiki-empty from c806443 (before Phase 2B); then novel-leaderboard from ae63ac6 (main, before Phase 6B)",
+  "_capturedFrom": "commit 1bdbad0 (the design docs commit, before the redesign changed any page), vite build + vite preview; then genre, genre-page-2 from the working tree of claude/beautiful-goodall-m3r4zp (SEO batch 2026-12-13: genre titles and descriptions from src/content/genre-pages.js); then authorsbenefits, earnings from Phase 6B writer pages (working tree); then authorsbenefits, earnings from the working tree; then novel from Phase 1B novel page (working tree of claude/beautiful-goodall-m3r4zp): novelTitle/novelDescription, og:title displayNovelTitle, canonical = encoded API slug, no keywords; then leaderboard from Phase 2A (working tree): robots noindex, follow, as public/_headers sends it (docs/seo/spa-followups.md §1a); then help, help-article from Phase 6A: /help and its articles say noindex, follow (docs/seo/spa-followups.md §1a); then chapter from Phase 1C chapter reader (working tree of claude/beautiful-goodall-m3r4zp): title and description from chapterPageTitle/chapterDescription as the worker, og:title the title, og:image:alt, canonical and og:url the encoded API slug and lower-case id, the worker's Chapter + BreadcrumbList JSON-LD, no keywords or article:author; then chapter from Phase 1C review fixes (working tree of claude/beautiful-goodall-m3r4zp): chapter robots = the worker's index, follow, max-image-preview:large; then wiki-empty from c806443 (before Phase 2B); then novel-leaderboard from ae63ac6 (main, before Phase 6B); then home, privacy, terms, guidelines, android, delete-account, genre, genre-page-2, novel, profile, metwekpeida, contest-im-special, contest-judging-criteria, contest-winning-rules, contest-important-notes from SEO S4b (worker-aligned JSON-LD, noindex on contests and /metwekpeida)",
   "about": {
     "canonical": "https://www.sardnovels.com/about",
     "description": "سرد منصة عربية لقراءة الروايات وكتابتها: روايات أصلية يكتبها كتّاب عرب في الفانتازيا والرومانسية والغموض والأكشن والخيال العلمي، تُنشر فصلاً بعد فصل.",
@@ -41,9 +41,7 @@
     "canonical": "https://www.sardnovels.com/android",
     "description": "حمّل تطبيق سرد لأندرويد من Google Play: قراءة مريحة وبلا إنترنت، ومشاركة الاقتباسات كصور، وإشعارات الفصول الجديدة، مع مكتبتك وحسابك نفسهما على الموقع.",
     "h1": {
-      "logo": [
-        "سَرْد"
-      ],
+      "logo": [],
       "page": [
         "سرد على هاتفك"
       ]
@@ -52,7 +50,26 @@
       "dir": "rtl",
       "lang": "ar"
     },
-    "jsonLd": [],
+    "jsonLd": [
+      {
+        "@context": "https://schema.org",
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          {
+            "@type": "ListItem",
+            "item": "https://www.sardnovels.com/",
+            "name": "سرد",
+            "position": 1
+          },
+          {
+            "@type": "ListItem",
+            "item": "https://www.sardnovels.com/android",
+            "name": "حمّل تطبيق سرد لأندرويد",
+            "position": 2
+          }
+        ]
+      }
+    ],
     "og": {
       "og:description": "حمّل تطبيق سرد لأندرويد من Google Play: قراءة مريحة وبلا إنترنت، ومشاركة الاقتباسات كصور، وإشعارات الفصول الجديدة، مع مكتبتك وحسابك نفسهما على الموقع.",
       "og:image": "https://www.sardnovels.com/og-android.jpg",
@@ -259,9 +276,7 @@
     "canonical": "https://www.sardnovels.com/contests/im-special",
     "description": "مسابقة الكتابة «أنا مميز» على سرد: الشروط والجوائز والروايات المشاركة.",
     "h1": {
-      "logo": [
-        "سَرْد"
-      ],
+      "logo": [],
       "page": [
         "انا مميز"
       ]
@@ -282,7 +297,7 @@
     },
     "otherHelmetTags": {},
     "path": "/contests/im-special",
-    "robots": null,
+    "robots": "noindex, follow",
     "title": "مسابقة انا مميز | سرد",
     "twitter": {
       "twitter:card": "summary_large_image",
@@ -316,7 +331,7 @@
     },
     "otherHelmetTags": {},
     "path": "/contests/important-notes",
-    "robots": null,
+    "robots": "noindex, follow",
     "title": "ملاحظات هامة - المسابقات | سرد",
     "twitter": {
       "twitter:card": "summary_large_image",
@@ -350,7 +365,7 @@
     },
     "otherHelmetTags": {},
     "path": "/contests/judging-criteria",
-    "robots": null,
+    "robots": "noindex, follow",
     "title": "معايير التحكيم - المسابقات | سرد",
     "twitter": {
       "twitter:card": "summary_large_image",
@@ -384,7 +399,7 @@
     },
     "otherHelmetTags": {},
     "path": "/contests/winning-rules",
-    "robots": null,
+    "robots": "noindex, follow",
     "title": "قواعد الفوز - المسابقات | سرد",
     "twitter": {
       "twitter:card": "summary_large_image",
@@ -397,9 +412,7 @@
     "canonical": "https://www.sardnovels.com/delete-account",
     "description": "احذف حسابك في سرد نهائياً: ما يُحذف من بياناتك، وما يبقى دون اسمك، وما تخسره من رصيد وروايات واشتراكات.",
     "h1": {
-      "logo": [
-        "سَرْد"
-      ],
+      "logo": [],
       "page": [
         "حذف حسابك في سرد"
       ]
@@ -408,7 +421,26 @@
       "dir": "rtl",
       "lang": "ar"
     },
-    "jsonLd": [],
+    "jsonLd": [
+      {
+        "@context": "https://schema.org",
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          {
+            "@type": "ListItem",
+            "item": "https://www.sardnovels.com/",
+            "name": "سرد",
+            "position": 1
+          },
+          {
+            "@type": "ListItem",
+            "item": "https://www.sardnovels.com/delete-account",
+            "name": "حذف الحساب",
+            "position": 2
+          }
+        ]
+      }
+    ],
     "og": {
       "og:description": "احذف حسابك في سرد نهائياً: ما يُحذف من بياناتك، وما يبقى دون اسمك، وما تخسره من رصيد وروايات واشتراكات.",
       "og:image": "https://www.sardnovels.com/og-default.jpg",
@@ -538,9 +570,7 @@
     "canonical": "https://www.sardnovels.com/genre/fantasy",
     "description": "روايات فانتازيا عربية أصلية على سرد: عوالم سحرية وممالك ومخلوقات أسطورية يصنعها كتّاب عرب، وتُنشر فصلاً بعد فصل. اقرأها أونلاين وتابع فصولها الجديدة.",
     "h1": {
-      "logo": [
-        "سَرْد"
-      ],
+      "logo": [],
       "page": [
         "فانتازيا"
       ]
@@ -549,9 +579,61 @@
       "dir": "rtl",
       "lang": "ar"
     },
-    "jsonLd": [],
+    "jsonLd": [
+      {
+        "@context": "https://schema.org",
+        "@type": "CollectionPage",
+        "description": "روايات فانتازيا عربية أصلية على سرد: عوالم سحرية وممالك ومخلوقات أسطورية يصنعها كتّاب عرب، وتُنشر فصلاً بعد فصل. اقرأها أونلاين وتابع فصولها الجديدة.",
+        "inLanguage": "ar",
+        "isPartOf": {
+          "@type": "WebSite",
+          "name": "سرد",
+          "url": "https://www.sardnovels.com/"
+        },
+        "mainEntity": {
+          "@type": "ItemList",
+          "itemListElement": [
+            {
+              "@type": "ListItem",
+              "name": "ظل الأمير الأخير",
+              "position": 1,
+              "url": "https://www.sardnovels.com/novel/3f9a2-%D8%B8%D9%84-%D8%A7%D9%84%D8%A3%D9%85%D9%8A%D8%B1-%D8%A7%D9%84%D8%A3%D8%AE%D9%8A%D8%B1"
+            },
+            {
+              "@type": "ListItem",
+              "name": "أسطورة الوادي المنسي",
+              "position": 2,
+              "url": "https://www.sardnovels.com/novel/e1a7c-%D8%A3%D8%B3%D8%B7%D9%88%D8%B1%D8%A9-%D8%A7%D9%84%D9%88%D8%A7%D8%AF%D9%8A-%D8%A7%D9%84%D9%85%D9%86%D8%B3%D9%8A"
+            }
+          ],
+          "numberOfItems": 42
+        },
+        "name": "روايات فانتازيا",
+        "url": "https://www.sardnovels.com/genre/fantasy"
+      },
+      {
+        "@context": "https://schema.org",
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          {
+            "@type": "ListItem",
+            "item": "https://www.sardnovels.com/",
+            "name": "سرد",
+            "position": 1
+          },
+          {
+            "@type": "ListItem",
+            "item": "https://www.sardnovels.com/genre/fantasy",
+            "name": "روايات فانتازيا",
+            "position": 2
+          }
+        ]
+      }
+    ],
     "og": {
       "og:description": "روايات فانتازيا عربية أصلية على سرد: عوالم سحرية وممالك ومخلوقات أسطورية يصنعها كتّاب عرب، وتُنشر فصلاً بعد فصل. اقرأها أونلاين وتابع فصولها الجديدة.",
+      "og:image": "https://www.sardnovels.com/og-default.jpg",
+      "og:locale": "ar_AR",
       "og:site_name": "سرد",
       "og:title": "روايات فانتازيا عربية - اقرأ أونلاين | سرد",
       "og:type": "website",
@@ -562,8 +644,9 @@
     "robots": "index, follow",
     "title": "روايات فانتازيا عربية - اقرأ أونلاين | سرد",
     "twitter": {
-      "twitter:card": "summary",
+      "twitter:card": "summary_large_image",
       "twitter:description": "روايات فانتازيا عربية أصلية على سرد: عوالم سحرية وممالك ومخلوقات أسطورية يصنعها كتّاب عرب، وتُنشر فصلاً بعد فصل. اقرأها أونلاين وتابع فصولها الجديدة.",
+      "twitter:image": "https://www.sardnovels.com/og-default.jpg",
       "twitter:title": "روايات فانتازيا عربية - اقرأ أونلاين | سرد"
     }
   },
@@ -571,9 +654,7 @@
     "canonical": "https://www.sardnovels.com/genre/fantasy?page=2",
     "description": "روايات فانتازيا عربية أصلية على سرد: عوالم سحرية وممالك ومخلوقات أسطورية يصنعها كتّاب عرب، وتُنشر فصلاً بعد فصل. اقرأها أونلاين وتابع فصولها الجديدة. صفحة 2 من 3.",
     "h1": {
-      "logo": [
-        "سَرْد"
-      ],
+      "logo": [],
       "page": [
         "فانتازيا"
       ]
@@ -582,9 +663,61 @@
       "dir": "rtl",
       "lang": "ar"
     },
-    "jsonLd": [],
+    "jsonLd": [
+      {
+        "@context": "https://schema.org",
+        "@type": "CollectionPage",
+        "description": "روايات فانتازيا عربية أصلية على سرد: عوالم سحرية وممالك ومخلوقات أسطورية يصنعها كتّاب عرب، وتُنشر فصلاً بعد فصل. اقرأها أونلاين وتابع فصولها الجديدة. صفحة 2 من 3.",
+        "inLanguage": "ar",
+        "isPartOf": {
+          "@type": "WebSite",
+          "name": "سرد",
+          "url": "https://www.sardnovels.com/"
+        },
+        "mainEntity": {
+          "@type": "ItemList",
+          "itemListElement": [
+            {
+              "@type": "ListItem",
+              "name": "ظل الأمير الأخير",
+              "position": 21,
+              "url": "https://www.sardnovels.com/novel/3f9a2-%D8%B8%D9%84-%D8%A7%D9%84%D8%A3%D9%85%D9%8A%D8%B1-%D8%A7%D9%84%D8%A3%D8%AE%D9%8A%D8%B1"
+            },
+            {
+              "@type": "ListItem",
+              "name": "أسطورة الوادي المنسي",
+              "position": 22,
+              "url": "https://www.sardnovels.com/novel/e1a7c-%D8%A3%D8%B3%D8%B7%D9%88%D8%B1%D8%A9-%D8%A7%D9%84%D9%88%D8%A7%D8%AF%D9%8A-%D8%A7%D9%84%D9%85%D9%86%D8%B3%D9%8A"
+            }
+          ],
+          "numberOfItems": 42
+        },
+        "name": "روايات فانتازيا",
+        "url": "https://www.sardnovels.com/genre/fantasy?page=2"
+      },
+      {
+        "@context": "https://schema.org",
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          {
+            "@type": "ListItem",
+            "item": "https://www.sardnovels.com/",
+            "name": "سرد",
+            "position": 1
+          },
+          {
+            "@type": "ListItem",
+            "item": "https://www.sardnovels.com/genre/fantasy",
+            "name": "روايات فانتازيا",
+            "position": 2
+          }
+        ]
+      }
+    ],
     "og": {
       "og:description": "روايات فانتازيا عربية أصلية على سرد: عوالم سحرية وممالك ومخلوقات أسطورية يصنعها كتّاب عرب، وتُنشر فصلاً بعد فصل. اقرأها أونلاين وتابع فصولها الجديدة. صفحة 2 من 3.",
+      "og:image": "https://www.sardnovels.com/og-default.jpg",
+      "og:locale": "ar_AR",
       "og:site_name": "سرد",
       "og:title": "روايات فانتازيا عربية - صفحة 2 | سرد",
       "og:type": "website",
@@ -595,8 +728,9 @@
     "robots": "index, follow",
     "title": "روايات فانتازيا عربية - صفحة 2 | سرد",
     "twitter": {
-      "twitter:card": "summary",
+      "twitter:card": "summary_large_image",
       "twitter:description": "روايات فانتازيا عربية أصلية على سرد: عوالم سحرية وممالك ومخلوقات أسطورية يصنعها كتّاب عرب، وتُنشر فصلاً بعد فصل. اقرأها أونلاين وتابع فصولها الجديدة. صفحة 2 من 3.",
+      "twitter:image": "https://www.sardnovels.com/og-default.jpg",
       "twitter:title": "روايات فانتازيا عربية - صفحة 2 | سرد"
     }
   },
@@ -604,9 +738,7 @@
     "canonical": "https://www.sardnovels.com/guidelines",
     "description": "إرشادات مجتمع سرد: ما لا نسمح به في الروايات والتعليقات والمراجعات، والمواضيع الناضجة لجمهور 13+، وكيف تبلّغ عن محتوى أو تحظر مستخدمًا، وسلّم العقوبات.",
     "h1": {
-      "logo": [
-        "سَرْد"
-      ],
+      "logo": [],
       "page": [
         "إرشادات مجتمع سرد"
       ]
@@ -615,7 +747,26 @@
       "dir": "rtl",
       "lang": "ar"
     },
-    "jsonLd": [],
+    "jsonLd": [
+      {
+        "@context": "https://schema.org",
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          {
+            "@type": "ListItem",
+            "item": "https://www.sardnovels.com/",
+            "name": "سرد",
+            "position": 1
+          },
+          {
+            "@type": "ListItem",
+            "item": "https://www.sardnovels.com/guidelines",
+            "name": "إرشادات المجتمع",
+            "position": 2
+          }
+        ]
+      }
+    ],
     "og": {
       "og:description": "إرشادات مجتمع سرد: ما لا نسمح به في الروايات والتعليقات والمراجعات، والمواضيع الناضجة لجمهور 13+، وكيف تبلّغ عن محتوى أو تحظر مستخدمًا، وسلّم العقوبات.",
       "og:image": "https://www.sardnovels.com/og-default.jpg",
@@ -708,10 +859,10 @@
     "canonical": "https://www.sardnovels.com/",
     "description": "تابع أحدث الروايات العربية وأكثرها رواجاً على سرد، وتصفح الفانتازيا والرومانسية والغموض والأكشن والخيال العلمي وغيرها، واقرأ الفصول الجديدة فور نشرها.",
     "h1": {
-      "logo": [
-        "سَرْد"
-      ],
-      "page": []
+      "logo": [],
+      "page": [
+        "اكتشف الروايات العربية على سرد"
+      ]
     },
     "html": {
       "dir": "rtl",
@@ -747,6 +898,28 @@
           "name": "سرد",
           "url": "https://www.sardnovels.com/"
         },
+        "url": "https://www.sardnovels.com/"
+      },
+      {
+        "@context": "https://schema.org",
+        "@id": "https://www.sardnovels.com/#organization",
+        "@type": "Organization",
+        "alternateName": [
+          "Sard",
+          "Sard Novels"
+        ],
+        "description": "سرد منصة عربية لقراءة الروايات وكتابتها: روايات أصلية يكتبها كتّاب عرب في الفانتازيا والرومانسية والغموض والأكشن والخيال العلمي، تُنشر فصلاً بعد فصل.",
+        "email": "support@sardnovels.com",
+        "logo": {
+          "@type": "ImageObject",
+          "height": 202,
+          "url": "https://www.sardnovels.com/logo.png",
+          "width": 362
+        },
+        "name": "سرد",
+        "sameAs": [
+          "https://play.google.com/store/apps/details?id=com.sardnovels.app"
+        ],
         "url": "https://www.sardnovels.com/"
       }
     ],
@@ -850,8 +1023,7 @@
     "h1": {
       "logo": [],
       "page": [
-        "مرحباً بك في ويكبيديا سرد",
-        "أنت جاهز الآن"
+        "مرحباً بك في ويكبيديا سرد"
       ]
     },
     "html": {
@@ -862,7 +1034,7 @@
     "og": {},
     "otherHelmetTags": {},
     "path": "/metwekpeida",
-    "robots": null,
+    "robots": "noindex, follow",
     "title": "دليل ويكبيديا - سرد",
     "twitter": {}
   },
@@ -916,19 +1088,60 @@
       {
         "@context": "https://schema.org",
         "@type": "Book",
+        "aggregateRating": {
+          "@type": "AggregateRating",
+          "bestRating": 5,
+          "ratingCount": 2,
+          "ratingValue": 4.5,
+          "worstRating": 1
+        },
         "author": {
           "@type": "Person",
           "name": "ليلى نور",
           "url": "https://www.sardnovels.com/profile/layla-noor"
         },
-        "datePublished": "2026-06-02T14:05:33.1180042",
+        "dateModified": "2026-11-28T19:42:10.551Z",
+        "datePublished": "2026-06-02T14:05:33.118Z",
         "description": "في مملكةٍ تحكمها الظلال، يستيقظ سيف ابن الحدّاد ليجد على كفّه ختم العائلة المالكة التي أُبيدت قبل عشرين عاماً. بين حرّاس الملك الجديد الذين يطاردونه، وساحرةٍ عجوز تعرف عن ماضيه أكثر مما يعرف هو، يبدأ رحلةً عبر الصحراء الحمراء ليكشف سرّ الليلة التي سقط فيها القصر.",
-        "genre": "فانتازيا, مغامرة",
+        "genre": [
+          "فانتازيا",
+          "مغامرة"
+        ],
         "image": "https://pub-2da766ccb48c485895ae36b58be35142.r2.dev/novel-covers/3f9a2c71-8b4e-4d1a-9c6f-2e7b5a1d0c84/4c1d8e2f9a7b4c3d8e1f2a3b4c5d6e7f/512.webp",
         "inLanguage": "ar",
+        "isAccessibleForFree": true,
         "name": "ظل الأمير الأخير",
-        "numberOfPages": 3,
+        "publisher": {
+          "@id": "https://www.sardnovels.com/#organization",
+          "@type": "Organization",
+          "name": "سرد",
+          "url": "https://www.sardnovels.com/"
+        },
         "url": "https://www.sardnovels.com/novel/3f9a2-%D8%B8%D9%84-%D8%A7%D9%84%D8%A3%D9%85%D9%8A%D8%B1-%D8%A7%D9%84%D8%A3%D8%AE%D9%8A%D8%B1"
+      },
+      {
+        "@context": "https://schema.org",
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          {
+            "@type": "ListItem",
+            "item": "https://www.sardnovels.com/",
+            "name": "سرد",
+            "position": 1
+          },
+          {
+            "@type": "ListItem",
+            "item": "https://www.sardnovels.com/genre/fantasy",
+            "name": "روايات فانتازيا",
+            "position": 2
+          },
+          {
+            "@type": "ListItem",
+            "item": "https://www.sardnovels.com/novel/3f9a2-%D8%B8%D9%84-%D8%A7%D9%84%D8%A3%D9%85%D9%8A%D8%B1-%D8%A7%D9%84%D8%A3%D8%AE%D9%8A%D8%B1",
+            "name": "ظل الأمير الأخير",
+            "position": 3
+          }
+        ]
       }
     ],
     "og": {
@@ -980,9 +1193,7 @@
     "canonical": "https://www.sardnovels.com/privacy",
     "description": "سياسة خصوصية سرد: ما نجمعه من بيانات حين تستخدم الموقع أو تطبيق أندرويد، ولماذا نجمعه، ومن يطّلع عليه، ومدة الاحتفاظ به، وكيف تتحكم فيه وتحذف حسابك.",
     "h1": {
-      "logo": [
-        "سَرْد"
-      ],
+      "logo": [],
       "page": [
         "سياسة الخصوصية"
       ]
@@ -991,7 +1202,26 @@
       "dir": "rtl",
       "lang": "ar"
     },
-    "jsonLd": [],
+    "jsonLd": [
+      {
+        "@context": "https://schema.org",
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          {
+            "@type": "ListItem",
+            "item": "https://www.sardnovels.com/",
+            "name": "سرد",
+            "position": 1
+          },
+          {
+            "@type": "ListItem",
+            "item": "https://www.sardnovels.com/privacy",
+            "name": "سياسة الخصوصية",
+            "position": 2
+          }
+        ]
+      }
+    ],
     "og": {
       "og:description": "سياسة خصوصية سرد: ما نجمعه من بيانات حين تستخدم الموقع أو تطبيق أندرويد، ولماذا نجمعه، ومن يطّلع عليه، ومدة الاحتفاظ به، وكيف تتحكم فيه وتحذف حسابك.",
       "og:image": "https://www.sardnovels.com/og-default.jpg",
@@ -1016,16 +1246,62 @@
     "canonical": "https://www.sardnovels.com/profile/layla-noor",
     "description": "أكتب الفانتازيا العربية منذ عشر سنوات. أحبّ الصحراء والأساطير القديمة والقهوة المرّة. فصلٌ جديد من «ظل الأمير الأخير» كل أسبوع.",
     "h1": {
-      "logo": [
-        "سَرْد"
-      ],
-      "page": []
+      "logo": [],
+      "page": [
+        "ليلى نور"
+      ]
     },
     "html": {
       "dir": "rtl",
       "lang": "ar"
     },
-    "jsonLd": [],
+    "jsonLd": [
+      {
+        "@context": "https://schema.org",
+        "@type": "ProfilePage",
+        "dateCreated": "2026-05-30T09:41:27.331Z",
+        "inLanguage": "ar",
+        "mainEntity": {
+          "@type": "Person",
+          "agentInteractionStatistic": {
+            "@type": "InteractionCounter",
+            "interactionType": "https://schema.org/WriteAction",
+            "userInteractionCount": 2
+          },
+          "alternateName": "@layla-noor",
+          "description": "أكتب الفانتازيا العربية منذ عشر سنوات. أحبّ الصحراء والأساطير القديمة والقهوة المرّة. فصلٌ جديد من «ظل الأمير الأخير» كل أسبوع.",
+          "identifier": "layla-noor",
+          "image": "https://pub-2da766ccb48c485895ae36b58be35142.r2.dev/profile-images/5b7e9c1a-3d2f-4e8a-9b6c-1a2b3c4d5e6f/9f8e7d6c5b4a49382716a5b4c3d2e1f0.jpg",
+          "interactionStatistic": {
+            "@type": "InteractionCounter",
+            "interactionType": "https://schema.org/FollowAction",
+            "userInteractionCount": 86
+          },
+          "name": "ليلى نور",
+          "url": "https://www.sardnovels.com/profile/layla-noor"
+        },
+        "name": "روايات ليلى نور | سرد",
+        "url": "https://www.sardnovels.com/profile/layla-noor"
+      },
+      {
+        "@context": "https://schema.org",
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          {
+            "@type": "ListItem",
+            "item": "https://www.sardnovels.com/",
+            "name": "سرد",
+            "position": 1
+          },
+          {
+            "@type": "ListItem",
+            "item": "https://www.sardnovels.com/profile/layla-noor",
+            "name": "ليلى نور",
+            "position": 2
+          }
+        ]
+      }
+    ],
     "og": {
       "og:description": "أكتب الفانتازيا العربية منذ عشر سنوات. أحبّ الصحراء والأساطير القديمة والقهوة المرّة. فصلٌ جديد من «ظل الأمير الأخير» كل أسبوع.",
       "og:image": "https://www.sardnovels.com/og-default.jpg",
@@ -1121,9 +1397,7 @@
     "canonical": "https://www.sardnovels.com/terms",
     "description": "شروط استخدام سرد: حسابك، والمحتوى الذي تنشره وحقوقك فيه، والنقاط والهدايا، والوصول المبكر، والإشراف والبلاغات، وحذف الحساب.",
     "h1": {
-      "logo": [
-        "سَرْد"
-      ],
+      "logo": [],
       "page": [
         "شروط الاستخدام"
       ]
@@ -1132,7 +1406,26 @@
       "dir": "rtl",
       "lang": "ar"
     },
-    "jsonLd": [],
+    "jsonLd": [
+      {
+        "@context": "https://schema.org",
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          {
+            "@type": "ListItem",
+            "item": "https://www.sardnovels.com/",
+            "name": "سرد",
+            "position": 1
+          },
+          {
+            "@type": "ListItem",
+            "item": "https://www.sardnovels.com/terms",
+            "name": "شروط الاستخدام",
+            "position": 2
+          }
+        ]
+      }
+    ],
     "og": {
       "og:description": "شروط استخدام سرد: حسابك، والمحتوى الذي تنشره وحقوقك فيه، والنقاط والهدايا، والوصول المبكر، والإشراف والبلاغات، وحذف الحساب.",
       "og:image": "https://www.sardnovels.com/og-default.jpg",

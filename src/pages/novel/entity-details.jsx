@@ -13,8 +13,17 @@ import Icon from "../../ui/Icon";
 import Pill from "../../ui/Pill";
 import SectionHeader from "../../ui/SectionHeader";
 import { cx } from "../../utils/cx";
-import { clip } from "../../utils/seo";
-import { hasRealWikiName, isIndexableWikiEntity } from "../../utils/wiki-pages";
+import {
+  SITE_URL,
+  clip,
+  httpUrl,
+  novelPagePath,
+  wikiEntryDescription,
+  wikiEntryJsonLd,
+  wikiEntryName,
+  wikiEntryTitle,
+} from "../../utils/seo";
+import { isIndexableWikiEntity } from "../../utils/wiki-pages";
 import ArticleBody, { ENTRY_PROSE } from "./wiki/ArticleBody";
 import EntryAttributes from "./wiki/EntryAttributes";
 import EntryGallery from "./wiki/EntryGallery";
@@ -214,17 +223,38 @@ const EntityDetailsPage = () => {
   // The novel the entry's answer names (not when the entry is another novel's), else one already in the app.
   const { novel, missing: novelMissing } = useWikiNovel(novelId, otherNovel ? undefined : entityData);
 
-  // Page meta, as the SEO worker renders this entry for crawlers: entries without real content are noindex.
-  const entityName = hasRealWikiName(entityData?.name) ? entityData.name.trim() : "مدخل بلا اسم";
+  // Page meta, as the SEO worker renders this entry for crawlers: entries without real content are noindex. Once the
+  // novel is known (useWikiNovel), the title, description and structured data are the worker's, which name the novel
+  // (src/utils/seo.js; docs/seo/spa-followups.md §2); without it, as before.
+  const entityName = wikiEntryName(entityData);
+  const entryUrl = `${SITE_URL}${entryPath(novelId, entityId)}`;
+  const picture = httpUrl(entityData?.imageUrl);
   const entityMeta =
     entityData && !otherNovel ? (
       <PageMeta
-        title={`${entityName} - موسوعة الرواية | سرد`}
-        description={clip(entityData.shortDescription || entityData.description || `${entityName} في موسوعة الرواية على سرد.`)}
+        title={novel?.title ? wikiEntryTitle(entityName, novel.title) : `${entityName} - موسوعة الرواية | سرد`}
+        description={
+          novel?.title
+            ? wikiEntryDescription(entityData, entityName, novel.title)
+            : clip(entityData.shortDescription || entityData.description || `${entityName} في موسوعة الرواية على سرد.`)
+        }
         path={entryPath(novelId, entityId)}
         robots={isIndexableWikiEntity(entityData) ? undefined : "noindex, follow"}
-        image={entityData.imageUrl || undefined}
+        image={picture || undefined}
         type="article"
+        jsonLd={
+          novel?.title
+            ? wikiEntryJsonLd({
+                entity: entityData,
+                name: entityName,
+                novelTitle: novel.title,
+                novelUrl: `${SITE_URL}${novelPagePath(novel.slug)}`,
+                wikiUrl: `${SITE_URL}${wikiPath(novelId)}`,
+                url: entryUrl,
+                image: picture,
+              })
+            : undefined
+        }
       />
     ) : (
       <PageMeta title="موسوعة الرواية | سرد" robots={error || otherNovel ? "noindex" : undefined} />
