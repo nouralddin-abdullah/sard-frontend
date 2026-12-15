@@ -11,9 +11,11 @@ a crawl of the live site with `scripts/seo-check/check.mjs` (result: `scripts/se
 
 ## How a request is answered
 
-The React app (Vite SPA) is served by Cloudflare for every path; unknown paths get `index.html` with status 200 (the
-app's own not-found page then sets `noindex`). The SEO worker `sard-seo-worker` sits in front of the app on the routes
-in `wrangler.toml` only. On those routes it does, in order:
+The React app (Vite SPA) is served by Cloudflare Pages: every app route is rewritten to the shell with status 200
+(`public/_redirects`) and, since SEO S4b, any other path answers 404 with the same shell, whose not-found page also
+says `noindex` (`spa-followups.md` §1b; before, every unknown path got `index.html` with status 200). The SEO worker
+`sard-seo-worker` sits in front of the app on the routes in `wrangler.toml` only; what it passes on reaches Pages at the
+same address. On those routes it does, in order:
 
 1. **Legacy redirects, for everyone** (before crawler detection and caching): `/home` and `/home/` -> 301
    `https://www.sardnovels.com/`, `/about/` -> 301 `https://www.sardnovels.com/about`, query string kept
@@ -259,8 +261,9 @@ The app's own tags (what people, and Google's JavaScript rendering, get)
 - [ ] `index.html` keeps its `data-rh` defaults and gets no hard-coded canonical or `og:url`.
 - [ ] `HelmetProvider` stays at the root; pages still render their tags when loaded directly (not only after
       client-side navigation).
-- [ ] Not-found pages keep `noindex` (the global one, and add it where missing); unknown paths are 200 from the shell,
-      so the `noindex` tag is all that keeps them out of the index.
+- [ ] Not-found pages keep `noindex` (the global one, and add it where missing); unknown paths are 404 from the shell
+      since SEO S4b, and a new route needs its `/app-shell 200` rewrite in `public/_redirects` (the worker test fails
+      without it). Before that they were 200, and the `noindex` tag was all that kept them out of the index.
 - [ ] `lang="ar" dir="rtl"` on `<html>`.
 
 How to check
