@@ -1,33 +1,10 @@
 @import "tailwindcss";
-/* A stray example page at the repo root; its classes are not part of the site. */
-@source not "../I'mspecial-ex.html";
 /* Sard web tokens, Tailwind mapping, base styles and utilities (docs/design/web-design-system.md §4). */
 @import "./styles/theme.css";
 
-/* Legacy pages, until each is rewritten on the tokens. theme.css gives body text a 1.6 line height and balanced or pretty
-   line breaks, and keeps a scrollbar gutter on pages that don't scroll; the legacy pages were laid out with Tailwind's
-   1.5, ordinary breaks and no gutter, so they keep those. Scoped to the page area of routes still marked `legacy` in
-   src/utils/routes.jsx (the layouts put data-legacy on their <main>, the bare layout on its wrapper, the legacy modals
-   on the root they portal into <body>), so the new shell and every migrated page get the real base; remove this block
-   when the last page drops the flag (Phase 7). (With the gutter, headless Chromium, which hides scrollbars, reports
-   scrollWidth 10px under clientWidth: the android-beta spec's `toBe(0)` sideways checks then need `<= 0`.) Same layer
-   as theme.css's base, so utilities such as `leading-*` or `text-balance` still win. */
-@layer base {
-  /* The page area only (#root): a legacy modal portalled into <body> (data-legacy too) leaves the gutter alone. */
-  :root:has(#root [data-legacy]) {
-    scrollbar-gutter: auto;
-  }
-  [data-legacy] {
-    line-height: 1.5;
-  }
-  [data-legacy] :where(h1, h2, h3, p, li, blockquote) {
-    text-wrap: wrap;
-  }
-}
-
 /* The shell (src/ui/layout, docs/design/web-design-system.md §11.1, §11.2). index.html asks for viewport-fit=cover, so
    the page may run under a notch or the home indicator: the body keeps the left and right safe areas (the insets are
-   physical, so these are too), which keeps every legacy page out from under a landscape notch, and the fixed bars add
+   physical, so these are too), which keeps every page out from under a landscape notch, and the fixed bars add
    the insets themselves (safe-inline; the bottom nav also adds the bottom one). Anchors and focused elements stop below
    the sticky header and above the bottom nav. */
 @layer base {
@@ -53,64 +30,6 @@
 @utility safe-inline {
   padding-left: env(safe-area-inset-left);
   padding-right: env(safe-area-inset-right);
-}
-
-/* Global Image Error Handling */
-img {
-  /* Prevent layout shift on error */
-  min-height: 1px;
-}
-
-img[src=""],
-img:not([src]) {
-  visibility: hidden;
-}
-
-/* Hide broken image icon and show placeholder background */
-img::before {
-  content: "";
-  display: block;
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  background-color: var(--surface-container-highest);
-}
-
-/* Material Symbols Outlined: the icon font from @fontsource, with Google Fonts' rules (the font was loaded from Google
-   Fonts before). font-display: block hides an icon's ligature name ("favorite") until the font is in, as Google's
-   stylesheet did; the font is only downloaded where an icon is shown. */
-@font-face {
-  font-family: 'Material Symbols Outlined';
-  font-style: normal;
-  font-weight: 400;
-  font-display: block;
-  src: url('../node_modules/@fontsource/material-symbols-outlined/files/material-symbols-outlined-latin-400-normal.woff2') format('woff2');
-}
-
-.material-symbols-outlined {
-  font-family: 'Material Symbols Outlined';
-  font-weight: normal;
-  font-style: normal;
-  font-size: 24px;
-  line-height: 1;
-  letter-spacing: normal;
-  text-transform: none;
-  display: inline-block;
-  white-space: nowrap;
-  word-wrap: normal;
-  direction: ltr;
-  -webkit-font-feature-settings: 'liga';
-  -webkit-font-smoothing: antialiased;
-}
-
-.material-symbols-outlined {
-  font-variation-settings:
-  'FILL' 0,
-  'wght' 400,
-  'GRAD' 0,
-  'opsz' 24
 }
 
 /* The site banner (components/common/AndroidBetaBanner) is this tall. While it shows, --site-banner-offset is its
@@ -142,9 +61,10 @@ html, body {
   overscroll-behavior-y: none;
 }
 
-/* Legacy font helpers (about 1,500 uses). They named Noto Sans Arabic, but only its 800 face was loaded, so every one of
-   them rendered ExtraBold. They now map to the UI font, Tajawal, at the weight each name says (DS §4); pages move to the
-   text-* scale as they are rewritten. -regular and -semibold were never defined before. */
+/* The font classes a wiki article keeps (src/utils/safe-html.js): the article editor writes its «font» as one of them on
+   a <span> (regular «عادي», extrabold «كبير» or «ثقيل»), and stored articles carry the other weights from the old
+   editor. They name Noto Sans Arabic, which the site never loaded but at 800; they map to the UI font, Tajawal, at the
+   weight each name says (DS §4). Not for the app's own markup: that uses the text-* scale. */
 .noto-sans-arabic-regular,
 .noto-sans-arabic-medium,
 .noto-sans-arabic-semibold,
@@ -165,129 +85,4 @@ html, body {
 }
 .noto-sans-arabic-extrabold {
   font-weight: 800;
-}
-
-/* Tajawal Font Classes */
-.tajawal-regular {
-  font-family: "Tajawal", sans-serif;
-  font-weight: 400;
-  font-style: normal;
-}
-
-.tajawal-medium {
-  font-family: "Tajawal", sans-serif;
-  font-weight: 500;
-  font-style: normal;
-}
-
-.tajawal-bold {
-  font-family: "Tajawal", sans-serif;
-  font-weight: 700;
-  font-style: normal;
-}
-
-/* Custom Animations */
-@keyframes shake {
-  0%, 100% {
-    transform: translateX(0);
-  }
-  10%, 30%, 50%, 70%, 90% {
-    transform: translateX(-4px);
-  }
-  20%, 40%, 60%, 80% {
-    transform: translateX(4px);
-  }
-}
-
-.animate-shake {
-  animation: shake 0.5s ease-in-out;
-}
-
-@keyframes float {
-  0%, 100% {
-    transform: translateY(0px);
-  }
-  50% {
-    transform: translateY(-15px);
-  }
-}
-
-.animate-float {
-  animation: float 3s ease-in-out infinite;
-}
-
-/* Custom Scrollbar Styles - Applied globally to all scrollable elements except body. Thumb on the theme's skeleton
-   tone (DS §4). */
-/* For Webkit browsers (Chrome, Safari, Edge) */
-*:not(body)::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-
-*:not(body)::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-*:not(body)::-webkit-scrollbar-thumb {
-  background: var(--outline);
-  border-radius: 10px;
-}
-
-/* For Firefox */
-*:not(body) {
-  scrollbar-width: thin;
-  scrollbar-color: var(--outline) transparent;
-}
-
-/* Legacy classes for backward compatibility */
-.custom-scrollbar::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-
-.custom-scrollbar::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.custom-scrollbar::-webkit-scrollbar-thumb {
-  background: var(--surface-container-highest);
-  border-radius: 10px;
-}
-
-.custom-scrollbar::-webkit-scrollbar-thumb:hover {
-  background: var(--outline);
-}
-
-.custom-scrollbar {
-  scrollbar-width: thin;
-  scrollbar-color: var(--surface-container-highest) transparent;
-}
-
-.custom-scrollbar-dark::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-
-.custom-scrollbar-dark::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.custom-scrollbar-dark::-webkit-scrollbar-thumb {
-  background: var(--surface-container-highest);
-  border-radius: 10px;
-}
-
-.custom-scrollbar-dark {
-  scrollbar-width: thin;
-  scrollbar-color: var(--surface-container-highest) transparent;
-}
-
-/* Hide scrollbar but keep scrolling functionality */
-.scrollbar-hide {
-  -ms-overflow-style: none; /* IE and Edge */
-  scrollbar-width: none; /* Firefox */
-}
-
-.scrollbar-hide::-webkit-scrollbar {
-  display: none; /* Chrome, Safari, Opera */
 }

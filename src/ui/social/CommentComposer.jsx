@@ -105,7 +105,7 @@ const CommentComposer = ({ ref, replyTo, onCancelReply, sending, onSend }) => {
           aria-describedby={text.length >= COUNT_FROM ? hintId : undefined}
           aria-invalid={tooLong || undefined}
           className={cx(
-            "field-sizing-content max-h-40 min-h-12 min-w-0 flex-1 resize-none rounded-input bg-surface-container-high px-4 py-3 text-body-md text-on-surface outline-hidden placeholder:text-on-surface-variant focus-visible:inset-ring focus-visible:inset-ring-outline-strong",
+            "field-sizing-content max-h-40 min-h-12 min-w-0 flex-1 resize-none rounded-input bg-field px-4 py-3 text-body-md text-on-surface outline-hidden placeholder:text-on-surface-variant focus-visible:inset-ring focus-visible:inset-ring-outline-strong",
             tooLong && "inset-ring inset-ring-error"
           )}
         />

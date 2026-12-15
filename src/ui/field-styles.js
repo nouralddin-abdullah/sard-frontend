@@ -9,11 +9,14 @@ export const FLOATING_LABEL =
   "peer-not-placeholder-shown:-translate-y-2 peer-not-placeholder-shown:scale-[0.78125] peer-not-placeholder-shown:font-bold " +
   "peer-autofill:-translate-y-2 peer-autofill:scale-[0.78125] peer-autofill:font-bold";
 
-/** The filled box shared by the text field, text area and select: a ring inside it marks focus and errors. */
+/**
+ * The filled box shared by the text field, text area and select (`field`: surface-container-high in dark, a step darker
+ * in light, so it stands out on a card: D19): a ring inside it marks focus and errors.
+ */
 export const fieldBox = ({ error, disabled }) =>
   cx(
     "relative flex rounded-input",
-    disabled ? "bg-on-surface/12" : "bg-surface-container-high",
+    disabled ? "bg-on-surface/12" : "bg-field",
     error
       ? "inset-ring inset-ring-error focus-within:inset-ring-[1.5px]"
       : "focus-within:inset-ring focus-within:inset-ring-outline-strong"

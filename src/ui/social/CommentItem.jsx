@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { EllipsisVertical, Flag, Heart, Reply, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { cx } from "../../utils/cx";
@@ -17,8 +18,8 @@ import { formatNumber } from "../format";
  * start, then the name (a link to the profile, title-sm), «الكاتب» on the novel's author's, the time, the words
  * (body-md, dir="auto", line breaks kept) and an attached picture, then the actions: the like (a heart with the
  * count; filled once liked, in on-surface, never red; her own comment shows the count only), «رد» and «⋮» (report
- * someone else's, delete her own: the owner confirms). The same piece for the reader's comments and, later, a
- * profile's posts.
+ * someone else's, delete her own: the owner confirms). An attached picture that can't load is left out. The same piece
+ * for the reader's comments and, later, a profile's posts.
  */
 const CommentItem = ({
   comment,
@@ -38,6 +39,8 @@ const CommentItem = ({
   const likes = Number(comment.likesCount) || 0;
   const liked = Boolean(comment.isLikedByCurrentUser);
   const profile = user.userName ? `/profile/${encodeURIComponent(user.userName)}` : null;
+  const [brokenImage, setBrokenImage] = useState(null);
+  const image = comment.attachedImageUrl && comment.attachedImageUrl !== brokenImage ? comment.attachedImageUrl : null;
   const avatar = <Avatar src={user.profilePhoto} name={name} size={reply ? 32 : 40} decorative />;
   const pending = String(comment.id).startsWith("temp-");
 
@@ -69,13 +72,14 @@ const CommentItem = ({
             {comment.content}
           </p>
         )}
-        {comment.attachedImageUrl && (
+        {image && (
           <span className="relative mt-2 inline-block max-w-full overflow-hidden rounded-input image-frame">
             <img
-              src={comment.attachedImageUrl}
+              src={image}
               alt={t("comments.image")}
               loading="lazy"
               decoding="async"
+              onError={() => setBrokenImage(image)}
               className={cx("block h-auto max-w-full object-cover", reply ? "max-h-24" : "max-h-60")}
             />
           </span>

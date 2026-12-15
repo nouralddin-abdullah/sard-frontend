@@ -47,9 +47,10 @@ const ActionButton = ({ icon, count, label, pressed, filled = false, onClick }) 
 /**
  * A profile post (docs/design/page-inventory.md Phase 3B; the app's PostCard): the author's avatar (40) and name (links
  * to the profile), when, and «⋮» (share; on her own post, delete, confirmed); the words (body-md, dir="auto", line
- * breaks kept), the picture and the attached novel (a link to it, with «أضف إلى قائمة» beside it); then the like
- * (a heart with the count, filled in on-surface once liked, never red) and the comments (they open in a sheet,
- * PostCommentPanel, unless `onComments` says otherwise: the post's own sheet starts a comment instead).
+ * breaks kept), the picture (left out when it can't load) and the attached novel (a link to it, with «أضف إلى قائمة»
+ * beside it); then the like (a heart with the count, filled in on-surface once liked, never red) and the comments
+ * (they open in a sheet, PostCommentPanel, unless `onComments` says otherwise: the post's own sheet starts a comment
+ * instead).
  *
  * The same requests as before: like and unlike (optimistic, back with the API's reason when refused; a guest is asked
  * to sign in), delete (DELETE /api/posts/{id}), and the share link /profile/{userName}?post={id}, which opens this post
@@ -103,6 +104,9 @@ const AboutMePost = ({
   };
   const [authAction, setAuthAction] = useState(null);
   const [authOpen, setAuthOpen] = useState(false);
+  // A picture whose address is dead is left out (the post still has its words or its novel).
+  const [brokenImage, setBrokenImage] = useState(null);
+  const picture = attachedImage && attachedImage !== brokenImage ? attachedImage : null;
   const askToSignIn = (action) => {
     setAuthAction(action);
     setAuthOpen(true);
@@ -217,13 +221,14 @@ const AboutMePost = ({
           </p>
         )}
 
-        {attachedImage && (
+        {picture && (
           <span className="relative mt-2 block overflow-hidden rounded-input bg-surface-container-highest image-frame">
             <img
-              src={attachedImage}
+              src={picture}
               alt={t("profile.posts.image")}
               loading="lazy"
               decoding="async"
+              onError={() => setBrokenImage(picture)}
               className="block max-h-80 w-full object-cover"
             />
           </span>

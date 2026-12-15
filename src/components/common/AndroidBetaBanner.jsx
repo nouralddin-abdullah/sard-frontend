@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useLocation } from "react-router-dom";
 import { Smartphone, X } from "lucide-react";
 import "./AndroidBetaBanner.css";
+import Icon from "../../ui/Icon";
 import {
   ANDROID_BETA_BANNER,
   ANDROID_PLAY_LINK_LABEL,
@@ -67,12 +68,7 @@ const AndroidBetaBanner = () => {
           aria-label={ANDROID_PLAY_LINK_LABEL}
           className="group flex h-full min-w-0 flex-1 items-center gap-3 rounded-badge sm:mx-auto sm:max-w-lg focus-visible:outline-offset-[-2px]"
         >
-          <Smartphone
-            size={20}
-            strokeWidth={1.55}
-            className="hidden shrink-0 text-on-surface-variant sm:block"
-            aria-hidden="true"
-          />
+          <Icon icon={Smartphone} size={20} className="hidden text-on-surface-variant sm:block" />
           <span className="min-w-0 flex-1 line-clamp-2 text-body-sm text-balance sm:line-clamp-1 sm:text-body-md">
             {ANDROID_BETA_BANNER.text}
           </span>
@@ -87,7 +83,7 @@ const AndroidBetaBanner = () => {
           aria-label={ANDROID_BETA_BANNER.close}
           className="relative ms-1 flex size-10 shrink-0 items-center justify-center rounded-full text-on-surface-variant state-layer hover:text-on-surface sm:absolute sm:end-2 sm:top-1/2 sm:-translate-y-1/2"
         >
-          <X size={20} strokeWidth={1.55} aria-hidden="true" />
+          <Icon icon={X} size={20} />
         </button>
       </div>
     </aside>

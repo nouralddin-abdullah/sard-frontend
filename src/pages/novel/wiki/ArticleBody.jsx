@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { hideBrokenImages } from "../../../ui/hide-broken-images";
 import { cx } from "../../../utils/cx";
 import { safeArticleHtml } from "../../../utils/safe-html";
 
@@ -41,8 +42,15 @@ const articleMarkup = (html, top) => {
 const ArticleBody = ({ html, titled = true, className }) => {
   const markup = useMemo(() => articleMarkup(html, titled ? 3 : 2), [html, titled]);
   // data-entry-prose: the visual spec leaves its inline links out of the touch-target check (WCAG 2.5.8 exempts links
-  // inside a sentence).
-  return <div data-entry-prose="" className={cx(ENTRY_PROSE, className)} dangerouslySetInnerHTML={{ __html: markup }} />;
+  // inside a sentence). A picture in the HTML whose address is dead is hidden (hideBrokenImages).
+  return (
+    <div
+      ref={hideBrokenImages}
+      data-entry-prose=""
+      className={cx(ENTRY_PROSE, className)}
+      dangerouslySetInnerHTML={{ __html: markup }}
+    />
+  );
 };
 
 export default ArticleBody;

@@ -28,6 +28,9 @@ for (const mode of ["dev"]) {
     const sheet = page.getByRole("dialog", { name: "ضبط الغلاف" });
     await expect(sheet.getByRole("button", { name: "اعتماد الغلاف" })).toBeEnabled({ timeout: 10000 });
     await sheet.getByRole("button", { name: "اعتماد الغلاف" }).click();
+    // The sheet is a modal <dialog>: until it has closed the page behind it is inert, and a fill there is lost (this
+    // raced on main too, 2 runs in 4 on a build).
+    await expect(sheet).toBeHidden();
     await page.getByLabel("العنوان").fill("مدينة النحاس");
     await page.getByLabel("النبذة").fill("نبذة قصيرة للرواية.");
     await page.getByRole("button", { name: "فانتازيا" }).click();

@@ -37,7 +37,10 @@ const ProfilePictures = ({ user, name, photo, banner, onPhoto, onBanner, errors 
   const photoPreview = usePreview(photo);
   const bannerPreview = usePreview(banner);
   const photoSrc = photoPreview ?? user.profilePhoto ?? null;
-  const bannerSrc = bannerPreview ?? user.profileBanner ?? null;
+  const [brokenBanner, setBrokenBanner] = useState(null);
+  const bannerChoice = bannerPreview ?? user.profileBanner ?? null;
+  // A banner that can't load shows as none (the empty banner's icon), as the profile page does.
+  const bannerSrc = bannerChoice && bannerChoice !== brokenBanner ? bannerChoice : null;
 
   const pick = (kind, onPick) => async (event) => {
     const file = event.target.files?.[0];
@@ -60,7 +63,7 @@ const ProfilePictures = ({ user, name, photo, banner, onPhoto, onBanner, errors 
     <div className="flex flex-col">
       <div className="relative aspect-[3/1] overflow-hidden rounded-card bg-surface-container-high image-frame sm:aspect-[4/1]">
         {bannerSrc ? (
-          <img src={bannerSrc} alt="" className="size-full object-cover" />
+          <img src={bannerSrc} alt="" onError={() => setBrokenBanner(bannerSrc)} className="size-full object-cover" />
         ) : (
           <span className="flex size-full items-center justify-center">
             <Icon icon={ImageIcon} size={28} className="text-on-surface-variant" />

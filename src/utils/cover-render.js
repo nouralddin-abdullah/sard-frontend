@@ -40,6 +40,7 @@ const newCanvas = (width, height) => {
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = "high";
   // Transparent PNGs become white, as on the server (a JPEG has no transparency and would turn it black).
+  // design-ok: pixels of the uploaded cover image, not the UI's colours.
   ctx.fillStyle = "#ffffff";
   ctx.fillRect(0, 0, width, height);
   return { canvas, ctx };
@@ -74,6 +75,7 @@ export const renderFit = (img, maxWidth = COVER_UPLOAD_MAX_WIDTH) => {
   const sh = height / fill;
   tctx.drawImage(img, (iw - sw) / 2, (ih - sh) / 2, sw, sh, 0, 0, tiny.width, tiny.height);
   ctx.drawImage(tiny, 0, 0, width, height);
+  // design-ok: the darkening of the cover's blurred copy, part of the image.
   ctx.fillStyle = "rgba(0, 0, 0, 0.36)";
   ctx.fillRect(0, 0, width, height);
 

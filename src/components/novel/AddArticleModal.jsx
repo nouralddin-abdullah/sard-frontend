@@ -91,7 +91,7 @@ const AddArticleModal = ({ open, onClose, onDone, article = null, onSave, saving
         dir: "rtl",
         class: cx(
           ENTRY_PROSE,
-          "max-w-none min-h-60 max-h-[50dvh] overflow-y-auto rounded-input bg-surface-container-high px-4 py-3 outline-hidden focus:inset-ring focus:inset-ring-outline-strong"
+          "max-w-none min-h-60 max-h-[50dvh] overflow-y-auto rounded-input bg-field px-4 py-3 outline-hidden focus:inset-ring focus:inset-ring-outline-strong"
         ),
       },
     },
