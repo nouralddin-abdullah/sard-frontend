@@ -291,13 +291,15 @@ for (const width of [320, 390, 1440]) {
       await page.evaluate(() => window.scrollTo(0, 600));
       await expect.poll(async () => (await authorsBar.boundingBox()).y).toBe(0);
 
-      // The wiki guide fills the screen below the banner.
+      // The wiki guide's bar: the site header since Phase 6B (the standard layout; it was a full-screen box of its own),
+      // below the banner, and at the top once the banner is closed, like the rest.
       await page.goto("/metwekpeida");
-      const guide = page.locator(".scroll-snap-container");
-      await expect(guide).toBeVisible();
-      expect((await guide.boundingBox()).y).toBe(bannerHeight);
+      const guideBar = page.locator("[data-site-header]");
+      await expect(guideBar).toBeVisible();
+      await expect(page.getByRole("heading", { level: 1, name: "مرحباً بك في ويكبيديا سرد" })).toBeVisible();
+      expect((await guideBar.boundingBox()).y).toBe(bannerHeight);
       await banner(page).getByRole("button", { name: "إخفاء الإعلان" }).click();
-      await expect.poll(async () => (await guide.boundingBox()).y).toBe(0);
+      await expect.poll(async () => (await guideBar.boundingBox()).y).toBe(0);
     });
 
     test("/android: every section, with the owner's texts, sized pictures and exact links", async ({ page }) => {

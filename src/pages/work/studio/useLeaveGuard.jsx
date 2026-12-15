@@ -26,7 +26,9 @@ const pushMark = () => window.history.pushState({ ...(window.history.state ?? {}
  *
  * `release()` lets the page leave by itself without asking. `replaceWith(to, options)` leaves for `to` in place of this
  * page in the history (its marked entry and its own): a new novel's page replaces the form that created it, so Back
- * from the new novel doesn't open an empty form. Render `dialog`.
+ * from the new novel doesn't open an empty form. `renameTo(to)` changes the page's own address without leaving it and
+ * keeps the guard: a new chapter, once created, is at its own address (its entries now hold `to`; the marked one comes
+ * back if she still has changes). Render `dialog`.
  */
 const useLeaveGuard = (dirty) => {
   const { t } = useTranslation();
@@ -36,6 +38,10 @@ const useLeaveGuard = (dirty) => {
   const released = useRef(false);
   // Pops this hook caused (history.back() to take its entry away) that haven't arrived yet.
   const ownPops = useRef(0);
+  // renameTo's address, put in place of the page's own entry once the pops have arrived.
+  const pendingRename = useRef(null);
+  const navigateRef = useRef(navigate);
+  navigateRef.current = navigate;
 
   // The marked entry follows `dirty`: added when she starts changing something, taken away when it is clean again.
   useEffect(() => {
@@ -75,6 +81,12 @@ const useLeaveGuard = (dirty) => {
       if (ownPops.current > 0) {
         // The pop that took the marked entry away. If she changed something again meanwhile, it comes back.
         ownPops.current -= 1;
+        if (ownPops.current === 0 && pendingRename.current !== null) {
+          // On the page's own entry now: it takes the new address (renameTo).
+          const to = pendingRename.current;
+          pendingRename.current = null;
+          navigateRef.current(to, { replace: true });
+        }
         if (!released.current && dirtyRef.current && !marked()) pushMark();
         return;
       }
@@ -98,6 +110,23 @@ const useLeaveGuard = (dirty) => {
   const release = useCallback(() => {
     released.current = true;
   }, []);
+
+  const renameTo = useCallback(
+    (to) => {
+      if (released.current || (ownPops.current === 0 && !marked())) {
+        navigate(to, { replace: true });
+        return;
+      }
+      // A pop is on its way, or the marked entry is on top: the page's own entry is renamed once it is current again
+      // (the hook's popstate handler), and the mark put back if she still has changes.
+      pendingRename.current = to;
+      if (ownPops.current === 0) {
+        ownPops.current += 1;
+        window.history.back();
+      }
+    },
+    [navigate]
+  );
 
   const replaceWith = useCallback(
     (to, options = {}) => {
@@ -140,7 +169,7 @@ const useLeaveGuard = (dirty) => {
     />
   );
 
-  return { dialog, release, replaceWith };
+  return { dialog, release, replaceWith, renameTo };
 };
 
 export default useLeaveGuard;

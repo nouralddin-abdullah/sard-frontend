@@ -53,6 +53,14 @@ const MIGRATED = [
   "src/pages/authorsbenefits/**",
   "src/pages/earnings/**",
   "src/pages/writers/**",
+  // Phase 6B (about, wiki guide, contests): «عن سرد», the wiki guide, the competition page and its parts, the join
+  // sheet, the rules pages, the competition hooks, and the novel's old leaderboard address (a redirect).
+  "src/pages/landing/**",
+  "src/pages/wekipeida/**",
+  "src/pages/contests/**",
+  "src/components/common/JoinCompetitionModal.jsx",
+  "src/hooks/competition/**",
+  "src/pages/novel/leaderboard.jsx",
   // Phase 6A (information pages): the legal pages, the help centre and its articles, the not-found page, /android, and
   // the text-page pieces they share.
   "src/pages/legal/**",
@@ -105,6 +113,10 @@ const MIGRATED = [
   "src/pages/novel/create.jsx",
   "src/components/work/**",
   "src/components/auth/protected-route.jsx",
+  // Phase 5B: the chapter editor (its parts, the toolbar, the dialogs) and its Tiptap extensions.
+  "src/pages/work/chapter-editor.jsx",
+  "src/pages/work/chapter-editor/**",
+  "src/components/editor/**",
   // Phase 3B and 3C: the profile, its header and tabs (posts, works, reading lists, the wallet), the sheets they open
   // (a post's comments, the composer, the follow lists, top-up and withdrawal), and the post card and its block menu.
   "src/pages/profile/page.jsx",
@@ -138,8 +150,9 @@ const MIGRATED = [
   "src/components/novel/EditRelationshipModal.jsx",
 ];
 
-/** Where italic is part of the content (the chapter reader and editor, §6): the wiki article editor's italic button. */
-const ITALIC_ALLOWED = ["src/components/novel/AddArticleModal.jsx"];
+/** Where italic is part of the content (the chapter reader and editor, §6): the chapter editor's toolbar names the mark,
+ * and the wiki article editor has an italic button. */
+const ITALIC_ALLOWED = ["src/pages/work/chapter-editor/EditorToolbar.jsx", "src/components/novel/AddArticleModal.jsx"];
 
 const EXTENSIONS = new Set([".js", ".jsx", ".mjs"]);
 

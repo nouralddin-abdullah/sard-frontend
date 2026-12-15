@@ -23,10 +23,11 @@ test("the early requests are the home's own (useGetRankings builds the same URLs
 });
 
 test("the shell's code is preloaded on every page with the shell, not in the reader or on a bare page", () => {
-  for (const path of ["/", "/novel/abcde-رواية", "/genre/fantasy", "/leaderboard", "/login", "/dashboard/works", "/novel/x/supporters", "/nothing-here"]) {
+  // The wiki guide is on the standard layout since Phase 6B.
+  for (const path of ["/", "/novel/abcde-رواية", "/genre/fantasy", "/leaderboard", "/login", "/dashboard/works", "/novel/x/supporters", "/metwekpeida", "/nothing-here"]) {
     assert.equal(hasShell(path), true, path);
   }
-  for (const path of ["/novel/abcde-رواية/chapter/8d2e4f6a-1b3c", "/novel/a/chapter/b/", "/metwekpeida"]) {
+  for (const path of ["/novel/abcde-رواية/chapter/8d2e4f6a-1b3c", "/novel/a/chapter/b/", "/__ui"]) {
     assert.equal(hasShell(path), false, path);
   }
 });
