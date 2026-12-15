@@ -270,7 +270,7 @@ test.describe("help centre", () => {
     await expect(results.locator("a").first()).toBeVisible();
 
     // Nothing found: said so, the topics stay to browse, and «مسح البحث» empties the field and puts the cursor back.
-    await field.fill("تويتر");
+    await field.fill("تيك توك");
     await expect(results.getByText("لم نعثر على أي نتائج")).toBeVisible();
     await expect(page.locator("main section#wallet")).toBeVisible();
     await screenshot(page, "info-help-search-empty-1440-dark", { fullPage: false });
