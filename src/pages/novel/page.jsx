@@ -194,7 +194,13 @@ const NovelDetails = ({ novel }) => {
 
   return (
     <>
-      <NovelMeta novel={novel} chapters={chaptersLoaded ? chapters : undefined} free={free} indexable={indexable} />
+      <NovelMeta
+        novel={novel}
+        chapters={chaptersLoaded ? chapters : undefined}
+        chaptersPending={chaptersQuery.isPending}
+        free={free}
+        indexable={indexable}
+      />
       <div className="relative isolate">
         <CoverBackdrop coverBox={coverBox} src={novel.coverImageUrl} />
         <Container className="pt-4 lg:pt-6">

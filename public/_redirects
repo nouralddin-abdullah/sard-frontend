@@ -6,3 +6,70 @@
 /about/ /about 301
 /explore /search 301
 /explore/ /search 301
+
+# Every route of the app (src/utils/routes.jsx) is a rewrite to the app's shell with status 200, after the 301s
+# (docs/seo/spa-followups.md §1b). dist/app-shell.html and dist/404.html are copies of dist/index.html, made by
+# scripts/app-shell.mjs in npm run build: any other path answers 404 with the same shell, so people still see the
+# app's own not-found page and crawlers get the status. "/" is index.html itself. A route missing here becomes a 404
+# for everyone: cloudflare-worker/tests/pages-headers-and-redirects.mjs requires a rewrite for each.
+# Pages matches a rule's path exactly (case included; a query string is ignored and kept): "/login" doesn't take
+# "/login/", which answered 200 before, so each fixed route has both (/about/ is the 301 above). "*" takes the rest
+# of the path, "/novel/x/" included. The SEO worker answers some of these first (crawlers, trailing slashes on its
+# pages) and passes the rest to Pages unchanged. Pages allows 100 dynamic rules (with * or :name), 2,000 static ones.
+/about /app-shell 200
+/login /app-shell 200
+/login/ /app-shell 200
+/register /app-shell 200
+/register/ /app-shell 200
+/forgot-password /app-shell 200
+/forgot-password/ /app-shell 200
+/change-password /app-shell 200
+/change-password/ /app-shell 200
+/auth/success /app-shell 200
+/auth/success/ /app-shell 200
+/auth/error /app-shell 200
+/auth/error/ /app-shell 200
+/authorsbenefits /app-shell 200
+/authorsbenefits/ /app-shell 200
+/library /app-shell 200
+/library/ /app-shell 200
+/leaderboard /app-shell 200
+/leaderboard/ /app-shell 200
+/notifications /app-shell 200
+/notifications/ /app-shell 200
+/search /app-shell 200
+/search/ /app-shell 200
+/settings /app-shell 200
+/settings/ /app-shell 200
+/delete-account /app-shell 200
+/delete-account/ /app-shell 200
+/privacy /app-shell 200
+/privacy/ /app-shell 200
+/terms /app-shell 200
+/terms/ /app-shell 200
+/guidelines /app-shell 200
+/guidelines/ /app-shell 200
+/android /app-shell 200
+/android/ /app-shell 200
+/earnings /app-shell 200
+/earnings/ /app-shell 200
+/metwekpeida /app-shell 200
+/metwekpeida/ /app-shell 200
+/help /app-shell 200
+/help/ /app-shell 200
+/contests/im-special /app-shell 200
+/contests/im-special/ /app-shell 200
+/contests/judging-criteria /app-shell 200
+/contests/judging-criteria/ /app-shell 200
+/contests/winning-rules /app-shell 200
+/contests/winning-rules/ /app-shell 200
+/contests/important-notes /app-shell 200
+/contests/important-notes/ /app-shell 200
+/dashboard/works /app-shell 200
+/dashboard/works/ /app-shell 200
+/help/article/* /app-shell 200
+/dashboard/works/* /app-shell 200
+/profile/* /app-shell 200
+/reading-list/* /app-shell 200
+/novel/* /app-shell 200
+/genre/* /app-shell 200

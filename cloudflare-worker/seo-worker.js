@@ -24,7 +24,7 @@
 
 import { translateGenre } from '../src/utils/translate-genre.js';
 import { GENRES } from '../src/utils/genreSections.js';
-import { countLetters, hasRealWikiName, isIndexableWikiEntity, isIndexableWikiListEntry } from '../src/utils/wiki-pages.js';
+import { hasRealWikiName, isIndexableWikiEntity, isIndexableWikiListEntry } from '../src/utils/wiki-pages.js';
 import { LEGAL_PAGES, legalPageAt } from '../src/utils/legal-pages.js';
 import { ANDROID_BETA_NAME, ANDROID_BETA_PATH, ANDROID_PLAY_URL, isAndroidBetaPath } from '../src/utils/android-beta.js';
 import { ANDROID_BETA_PAGE } from '../src/content/android-beta-page.js';
@@ -40,6 +40,8 @@ import {
   SITE_TITLE,
   DEFAULT_SHARE_IMAGE,
   LANDING_DESCRIPTION,
+  ABOUT_HEADING,
+  DELETE_ACCOUNT_NAME,
   HOME_TITLE,
   HOME_DESCRIPTION,
   genrePageTitle,
@@ -49,7 +51,6 @@ import {
   profileTitle,
   websiteJsonLd,
   organizationJsonLd,
-  publisherJsonLd,
   displayNovelTitle,
   isCompleteNovel,
   novelTitle,
@@ -61,6 +62,25 @@ import {
   chapterPageTitle,
   chapterJsonLd,
   breadcrumbListJsonLd,
+  htmlToText,
+  truncate,
+  toIso,
+  httpUrl,
+  genreCollectionJsonLd,
+  genreBreadcrumbJsonLd,
+  profileDescription,
+  profilePageJsonLd,
+  novelRating,
+  novelBookJsonLd,
+  novelBreadcrumbJsonLd,
+  namedWikiEntries,
+  wikiPageTitle,
+  wikiPageDescription,
+  wikiJsonLd,
+  wikiEntryName,
+  wikiEntryTitle,
+  wikiEntryDescription,
+  wikiEntryJsonLd,
 } from '../src/utils/seo.js';
 
 // Search engines, Search Console's live test, link-preview bots, and the AI search and answer engines that cite and
@@ -112,7 +132,6 @@ const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const SITE_HOST = new URL(SITE).host;
 const DELETE_ACCOUNT_PATH = '/delete-account'; // as in src/utils/routes.jsx; Google Play lists this URL
-const DELETE_ACCOUNT_NAME = 'حذف الحساب';
 
 export default {
   async fetch(request, env, ctx) {
@@ -559,7 +578,7 @@ async function renderLanding(env) {
     body: `
   ${siteHeader()}
   <main>
-    <h1>${escapeHtml(SITE_TITLE)}</h1>
+    <h1>${escapeHtml(ABOUT_HEADING)}</h1>
     <p>سرد منصة عربية لقراءة الروايات وكتابتها. يكتب فيها كتّاب عرب رواياتهم الأصلية في الفانتازيا والرومانسية والغموض والأكشن والخيال العلمي والرعب والمغامرة، وينشرونها فصلاً بعد فصل، ويتابعها القرّاء ويقيّمونها ويناقشونها في التعليقات.</p>
     <p>ولكل رواية موسوعة يبني فيها كاتبها عالمها: شخصياتها وأماكنها وفصائلها وأسرارها. ابدأ من <a href="/">الصفحة الرئيسية</a> أو اختر نوعك المفضل.</p>
     ${novelSection('الروايات الأكثر رواجاً', trending.data?.items)}
@@ -807,25 +826,8 @@ async function renderGenre(rawSlug, params, env, ctx) {
   const offset = (page - 1) * GENRE_PAGE_SIZE;
   const newest = newestInGenre(catalog, slug, items);
 
-  const collection = {
-    '@context': 'https://schema.org',
-    '@type': 'CollectionPage',
-    name: `روايات ${label}`,
-    url,
-    description,
-    inLanguage: 'ar',
-    isPartOf: { '@type': 'WebSite', name: SITE_NAME, url: `${SITE}/` },
-    mainEntity: {
-      '@type': 'ItemList',
-      numberOfItems: totalItemsCount,
-      itemListElement: items.map((n, i) => ({
-        '@type': 'ListItem',
-        position: offset + i + 1,
-        url: `${SITE}${novelPath(n.slug)}`,
-        name: n.title,
-      })),
-    },
-  };
+  // The same CollectionPage and trail the app's genre page writes (src/utils/seo.js).
+  const collection = genreCollectionJsonLd({ label, url, description, totalItems: totalItemsCount, offset, novels: items });
 
   const pager = totalPages > 1
     ? `<nav aria-label="الصفحات">
@@ -843,7 +845,7 @@ async function renderGenre(rawSlug, params, env, ctx) {
     url,
     // A genre without novels yet has nothing to show; its page returns once one is published.
     robots: totalItemsCount > 0 ? undefined : 'noindex, follow',
-    jsonLd: [collection, breadcrumbs([{ name: `روايات ${label}`, url: pageUrl(1) }])],
+    jsonLd: [collection, genreBreadcrumbJsonLd(label, slug)],
     head: [
       page > 1 && isDefaultView ? `<link rel="prev" href="${pageUrl(page - 1)}">` : '',
       page < totalPages && isDefaultView ? `<link rel="next" href="${pageUrl(page + 1)}">` : '',
@@ -922,40 +924,9 @@ async function renderProfile(rawUserName, env) {
   const sameAs = [user.facebookUrl, user.twitterUrl].map(httpUrl).filter(Boolean);
   const isAuthor = novels.length > 0;
   const title = profileTitle(name, isAuthor);
-  const description = truncate(bio, 160)
-    || (isAuthor
-      ? truncate(`${name} على سرد: ${novels.map((n) => n.title).join('، ')}`, 160)
-      : `${name} (@${user.userName}) على سرد، منصة القراءة والكتابة العربية.`);
-
-  const person = {
-    '@type': 'Person',
-    name,
-    alternateName: `@${user.userName}`,
-    identifier: user.userName,
-    url,
-    image: photo || undefined,
-    description: bio || undefined,
-    sameAs: sameAs.length ? sameAs : undefined,
-    interactionStatistic: {
-      '@type': 'InteractionCounter',
-      interactionType: 'https://schema.org/FollowAction',
-      userInteractionCount: user.totalFollowers || 0,
-    },
-    agentInteractionStatistic: {
-      '@type': 'InteractionCounter',
-      interactionType: 'https://schema.org/WriteAction',
-      userInteractionCount: novelCount,
-    },
-  };
-  const profilePage = {
-    '@context': 'https://schema.org',
-    '@type': 'ProfilePage',
-    url,
-    name: title,
-    inLanguage: 'ar',
-    dateCreated: toIso(user.createdAt),
-    mainEntity: person,
-  };
+  // The same description and ProfilePage the app's profile writes (src/utils/seo.js).
+  const description = profileDescription({ name, userName: user.userName, bio, novelTitles: novels.map((n) => n.title) });
+  const profilePage = profilePageJsonLd({ user, name, title, url, novelCount });
 
   const novelItems = novels
     .map((n) => {
@@ -1020,7 +991,7 @@ async function renderNovel(slug, url, env, ctx) {
   const author = (novel.author?.displayName || '').trim();
   const authorPath = novel.author?.userName ? profilePath(novel.author.userName) : null;
   const genres = (novel.genresList || []).filter((g) => g?.slug);
-  const rating = novel.reviewCount > 0 && novel.totalAverageScore >= 1 ? Math.round(novel.totalAverageScore * 100) / 100 : null;
+  const rating = novelRating(novel);
   // No published chapter (the list, or the novel's own count when the list failed): nothing to read yet.
   const chapterCount = chaptersRes.data ? chapters.length : novel.chapterCount;
   const free = chapters.length > 0 && chapters.every((c) => !c.isLocked);
@@ -1030,25 +1001,8 @@ async function renderNovel(slug, url, env, ctx) {
   // A near-duplicate copy (near-duplicates.js): a canonical to the kept novel when it has its chapters, else noindex.
   const duplicate = duplicateOf(catalog, novel.id);
 
-  const jsonLd = {
-    '@context': 'https://schema.org',
-    '@type': 'Book',
-    name: novel.title,
-    url: pageUrl,
-    image: cover || image,
-    author: { '@type': 'Person', name: author, url: authorPath ? `${SITE}${authorPath}` : undefined },
-    description: novel.summary || '',
-    genre: genres.map((g) => translateGenre(g.name)),
-    inLanguage: 'ar',
-    datePublished: toIso(novel.createdAt),
-    dateModified: toIso(novel.lastUpdatedAt || novel.createdAt),
-    aggregateRating: rating
-      ? { '@type': 'AggregateRating', ratingValue: rating, bestRating: 5, worstRating: 1, ratingCount: novel.reviewCount }
-      : undefined,
-    publisher: publisherJsonLd(),
-    // Free when no published chapter is locked (early access); unsaid while the chapter list is empty or unknown.
-    isAccessibleForFree: chaptersRes.data && chapters.length ? free : undefined,
-  };
+  // The same Book the app's novel page writes (src/utils/seo.js); isAccessibleForFree unsaid without the chapter list.
+  const jsonLd = novelBookJsonLd({ novel, url: pageUrl, image: cover || image, chapters: chaptersRes.data ? chapters : null });
 
   const chapterLinks = chapters
     .map((c) => `      <li><a href="${novelPathname}/chapter/${c.id}">${escapeHtml(c.title)}</a></li>`)
@@ -1081,13 +1035,7 @@ ${list.map((n) => `        <li><a href="${novelPath(n.slug)}">${escapeHtml(displ
     // A true copy points at the kept novel with a canonical only (Google: don't combine it with noindex); a near-empty
     // namesake is noindex.
     robots: chapterCount === 0 || (duplicate && !duplicate.same) ? 'noindex, follow' : undefined,
-    jsonLd: [
-      jsonLd,
-      breadcrumbs([
-        ...(firstGenre ? [{ name: `روايات ${translateGenre(firstGenre.name)}`, url: `${SITE}${genrePath(firstGenre.slug)}` }] : []),
-        { name: novel.title, url: pageUrl },
-      ]),
-    ],
+    jsonLd: [jsonLd, novelBreadcrumbJsonLd(novel, pageUrl)],
     partial: !chaptersRes.data || !wikiRes.data || catalogPartial(catalog),
     body: `
   ${siteHeader([...(firstGenre ? [{ name: `روايات ${translateGenre(firstGenre.name)}`, path: genrePath(firstGenre.slug) }] : []), { name: novel.title }])}
@@ -1253,39 +1201,13 @@ async function renderWiki(rawNovelId, env) {
     return null;
   }
 
-  const entries = (wikiRes.data.items || []).filter((e) => hasRealWikiName(e.name));
+  // The same title, description and structured data the app's wiki page writes once it knows the novel (src/utils/seo.js).
+  const entries = namedWikiEntries(wikiRes.data.items);
   const novelUrl = `${SITE}${novelPath(novel.slug)}`;
   const url = `${SITE}/novel/${novelId}/wikipedia`;
-  const title = `موسوعة رواية ${novel.title} | سرد`;
+  const title = wikiPageTitle(novel.title);
   const sections = groupBySection(entries);
-  const names = entries.map((e) => e.name.trim());
-  const firstLine = entries.map((e) => (e.shortDescription || '').trim()).find((line) => countLetters(line) >= 20);
-  const description = truncate(
-    entries.length
-      ? `موسوعة رواية ${novel.title} على سرد: ${names.join('، ')}.${firstLine ? ` ${firstLine}` : ''}`
-      : `موسوعة رواية ${novel.title} على سرد.`,
-    160,
-  );
-
-  const collection = {
-    '@context': 'https://schema.org',
-    '@type': 'CollectionPage',
-    name: `موسوعة رواية ${novel.title}`,
-    url,
-    description,
-    inLanguage: 'ar',
-    about: { '@type': 'Book', name: novel.title, url: novelUrl },
-    mainEntity: {
-      '@type': 'ItemList',
-      numberOfItems: entries.length,
-      itemListElement: entries.map((e, i) => ({
-        '@type': 'ListItem',
-        position: i + 1,
-        url: `${url}/${e.id}`,
-        name: e.name.trim(),
-      })),
-    },
-  };
+  const description = wikiPageDescription(novel.title, entries);
 
   const sectionHtml = sections
     .map(([section, list]) => `<section>
@@ -1302,7 +1224,7 @@ ${list.map((e) => `        <li><a href="/novel/${novelId}/wikipedia/${e.id}">${e
     url,
     // Worth indexing once at least one entry is (see src/utils/wiki-pages.js); otherwise the list is only a way in.
     robots: entries.some(isIndexableWikiListEntry) ? undefined : 'noindex, follow',
-    jsonLd: [collection, breadcrumbs([{ name: novel.title, url: novelUrl }, { name: 'موسوعة الرواية', url }])],
+    jsonLd: wikiJsonLd({ novelTitle: novel.title, novelUrl, url, description, entries }),
     body: `
   ${siteHeader([{ name: novel.title, path: novelPath(novel.slug) }, { name: 'موسوعة الرواية' }])}
   <main>
@@ -1338,7 +1260,7 @@ async function renderWikiEntry(rawNovelId, rawEntityId, env) {
   const entity = entityRes.data;
 
   // Placeholder names (a lone ".") still get a readable title; such entries are noindex anyway.
-  const name = hasRealWikiName(entity.name) ? entity.name.trim() : 'مدخل بلا اسم';
+  const name = wikiEntryName(entity);
   const section = (entity.section || '').trim();
   const novelPathname = novelPath(novel.slug);
   const novelUrl = `${SITE}${novelPathname}`;
@@ -1354,35 +1276,15 @@ async function renderWikiEntry(rawNovelId, rawEntityId, env) {
   const relationships = (entity.relationships || []).filter((r) => r?.targetEntityId && hasRealWikiName(r.targetEntityName));
   const gallery = (entity.galleryImages || []).filter((g) => httpUrl(g?.imageUrl));
 
-  const article = {
-    '@context': 'https://schema.org',
-    '@type': 'Article',
-    headline: truncate(`${name} - موسوعة رواية ${novel.title}`, 110),
-    url,
-    description: truncate(shortDescription || entity.description, 160) || undefined,
-    image: image || undefined,
-    inLanguage: 'ar',
-    datePublished: toIso(entity.createdAt),
-    dateModified: toIso(entity.updatedAt || entity.createdAt),
-    about: { '@type': 'Thing', name, description: shortDescription || undefined },
-    isPartOf: { '@type': 'Book', name: novel.title, url: novelUrl },
-  };
-
   return html({
-    title: `${name} - موسوعة رواية ${novel.title} | سرد`,
-    description: truncate(shortDescription || entity.description || `${name} في موسوعة رواية ${novel.title} على سرد.`, 160),
+    title: wikiEntryTitle(name, novel.title),
+    description: wikiEntryDescription(entity, name, novel.title),
     url,
     image: image ? { url: image, alt: name } : DEFAULT_IMAGE,
     ogType: 'article',
     robots: isIndexableWikiEntity(entity) ? undefined : 'noindex, follow',
-    jsonLd: [
-      article,
-      breadcrumbs([
-        { name: novel.title, url: novelUrl },
-        { name: 'موسوعة الرواية', url: `${SITE}${wikiPath}` },
-        { name, url },
-      ]),
-    ],
+    // The same Article and trail the app's entry page writes once it knows the novel (src/utils/seo.js).
+    jsonLd: wikiEntryJsonLd({ entity, name, novelTitle: novel.title, novelUrl, wikiUrl: `${SITE}${wikiPath}`, url, image }),
     body: `
   ${siteHeader([{ name: novel.title, path: novelPathname }, { name: 'موسوعة الرواية', path: wikiPath }, { name }])}
   <main>
@@ -1879,34 +1781,7 @@ function safeJson(data) {
   return JSON.stringify(data).replace(/</g, '\\u003c');
 }
 
-/** Editor HTML -> plain text lines (never re-emitted as HTML). */
-function htmlToText(html) {
-  return String(html || '')
-    .replace(/<br\s*\/?>/gi, '\n')
-    .replace(/<\/(p|div|h[1-6]|li|blockquote)>/gi, '\n')
-    .replace(/<[^>]*>/g, '')
-    .replace(/&nbsp;/g, ' ')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&#0?39;/g, "'")
-    .replace(/&amp;/g, '&')
-    .replace(/[ \t]+/g, ' ')
-    .trim();
-}
-
-function truncate(text, max) {
-  const clean = htmlToText(text).replace(/\s+/g, ' ');
-  return clean.length <= max ? clean : `${clean.slice(0, max - 1).trimEnd()}…`;
-}
-
-/** API timestamps have no zone designator but are UTC. */
-function toIso(value) {
-  if (!value) return undefined;
-  const s = String(value);
-  const date = new Date(/[zZ]|[+-]\d\d:\d\d$/.test(s) ? s : `${s}Z`);
-  return Number.isNaN(date.getTime()) ? undefined : date.toISOString();
-}
+// htmlToText, truncate, toIso and httpUrl come from src/utils/seo.js (the app writes the same descriptions with them).
 
 /** A path segment as text; '' when it isn't valid percent-encoding. */
 function safeDecode(segment) {
@@ -1915,12 +1790,6 @@ function safeDecode(segment) {
   } catch {
     return '';
   }
-}
-
-/** The URL when it is an absolute http(s) URL, otherwise null (user-supplied links and images). */
-function httpUrl(value) {
-  const text = String(value || '').trim();
-  return /^https?:\/\/[^\s"<>]+$/i.test(text) ? text : null;
 }
 
 // Invisible direction marks and zero-width characters that sometimes end up in pasted titles (and so in legacy keys).

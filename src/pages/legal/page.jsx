@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import PageMeta from "../../components/common/PageMeta";
 import Container from "../../ui/Container";
 import { LEGAL_PAGES, legalDisplayText } from "../../utils/legal-pages";
+import { pageBreadcrumbJsonLd } from "../../utils/seo";
 import ProseMarkdown, { PROSE_CLASS } from "../info/ProseMarkdown";
 import TableOfContents from "../info/TableOfContents";
 import { documentSections } from "../info/document";
@@ -29,7 +30,12 @@ const LegalPage = ({ pageKey }) => {
 
   return (
     <>
-      <PageMeta title={page.title} description={page.description} path={page.path} />
+      <PageMeta
+        title={page.title}
+        description={page.description}
+        path={page.path}
+        jsonLd={pageBreadcrumbJsonLd(page.name, page.path)}
+      />
       <Container className="pt-6 lg:grid lg:grid-cols-[minmax(0,15rem)_minmax(0,45rem)] lg:justify-center lg:gap-12 lg:pt-10 xl:gap-16">
         <aside className="hidden lg:block">
           <TableOfContents sections={sections} />

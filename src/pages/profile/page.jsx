@@ -80,7 +80,7 @@ const ProfilePage = () => {
   // Whether the member is an author (the head tags), from the works tab's own first page, asked once.
   const { data: publicWorks } = useGetUserWorks({ userId: user?.id, pageSize: WORKS_PAGE_SIZE, enabled: !own && Boolean(user?.id) });
   const publicNovelCount = publicWorks?.pages?.[0]?.totalItemsCount;
-  const meta = profileMeta({ user, username, pending, publicNovelCount });
+  const meta = profileMeta({ user, username, pending, publicNovelCount, publicNovels: publicWorks?.pages?.[0]?.items });
   const name = displayNameOf(user, username);
 
   // The follow lists (a sheet), opened from the counts.
@@ -194,7 +194,14 @@ const ProfilePage = () => {
     <>
       {/* Set once the profile is known (as the old page did): never a passing title or robots while it loads. */}
       {view !== "loading" && (
-        <PageMeta title={meta.title} description={meta.description} path={meta.path} robots={meta.robots} type="profile" />
+        <PageMeta
+          title={meta.title}
+          description={meta.description}
+          path={meta.path}
+          robots={meta.robots}
+          type="profile"
+          jsonLd={meta.jsonLd}
+        />
       )}
       <Container width="page" className="pt-0 md:pt-6 lg:pt-8">
         {content}

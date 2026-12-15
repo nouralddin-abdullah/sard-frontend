@@ -110,7 +110,8 @@ const GuideStep = ({ step, index }) => {
  * longer its own full-screen scroll-snap box, its Markazi type, copper and brown). The hero (the h1 «مرحباً بك في
  * ويكبيديا سرد», its line, «ابدأ الدليل» down to the first step), the four steps with their pictures and videos, and «أنت
  * جاهز الآن» (now an h2: one h1 per page) with «ابدأ استكشاف ويكبيديا»: a link to the writer studio, which asks a
- * guest to sign in first, as before, and brings her to the studio once she has. The head tags are as before.
+ * guest to sign in first, as before, and brings her to the studio once she has. The head tags are as before, plus
+ * `noindex, follow`.
  */
 const WekipeidaTutorial = () => {
   const [signInOpen, setSignInOpen] = useState(false);
@@ -123,9 +124,11 @@ const WekipeidaTutorial = () => {
 
   return (
     <>
+      {/* noindex, follow: as public/_headers says for /metwekpeida (docs/seo/indexing-decisions.md). */}
       <Helmet>
         <title>{META.title}</title>
         <meta name="description" content={META.description} />
+        <meta name="robots" content="noindex, follow" />
         <link rel="canonical" href={META.canonical} />
       </Helmet>
       <div className="flex flex-col gap-14 pt-6 lg:gap-20 lg:pt-12">

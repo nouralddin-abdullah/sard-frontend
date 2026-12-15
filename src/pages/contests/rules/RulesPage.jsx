@@ -11,7 +11,7 @@ import { BACK } from "./rules-content";
  * A rules page of the competitions (docs/design/page-inventory.md Phase 6B: the text template, DS §12): «العودة», then
  * in the reading column (max-w-text) the page's one h1 and the owner's introduction, the numbered rules as cards (each
  * its h2 and text), the warning where the page has one, and the line under them, word for word (rules-content.js).
- * Then the three rules pages, this one marked. The head tags are the page's own, as before.
+ * Then the three rules pages, this one marked. The head tags are the page's own, as before, plus `noindex, follow`.
  *
  * «العودة» goes back where she came from on the site, or to the home page when she arrived here directly.
  */
@@ -24,7 +24,8 @@ const RulesPage = ({ page }) => {
   };
   return (
     <>
-      <PageMeta title={page.meta.title} description={page.meta.description} path={page.path} />
+      {/* noindex, follow: as public/_headers says for /contests* (docs/seo/indexing-decisions.md). */}
+      <PageMeta title={page.meta.title} description={page.meta.description} path={page.path} robots="noindex, follow" />
       <Container width="text" className="flex flex-col gap-6 pt-4 lg:gap-8 lg:pt-6">
         <div>
           <Button variant="text" size="compact" icon={ArrowLeft} mirror onClick={back} className="-ms-3">

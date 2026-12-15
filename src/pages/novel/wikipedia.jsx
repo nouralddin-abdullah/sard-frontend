@@ -17,7 +17,7 @@ import EmptyState from "../../ui/EmptyState";
 import ErrorState from "../../ui/ErrorState";
 import LoadMore from "../../ui/LoadMore";
 import PageHeader from "../../ui/PageHeader";
-import { clip } from "../../utils/seo";
+import { SITE_URL, clip, namedWikiEntries, novelPagePath, wikiJsonLd, wikiPageDescription, wikiPageTitle } from "../../utils/seo";
 import { hasRealWikiName, isIndexableWikiListEntry } from "../../utils/wiki-pages";
 import EntryPicture from "./wiki/EntryPicture";
 import { useWikiNovel } from "./wiki/useWikiNovel";
@@ -40,17 +40,38 @@ const META_ENTRIES = 100;
 /**
  * The wiki's head tags, as before the redesign and as the SEO worker decides for crawlers: the first entries' names in
  * the title, indexable once one of the first 100 entries is worth it (src/utils/wiki-pages.js; the worker reads as
- * many), otherwise noindex, follow. The canonical's id is in lower case, as the worker writes it.
+ * many), otherwise noindex, follow. The canonical's id is in lower case, as the worker writes it. When the wiki or its
+ * entries can't be read (failed): noindex and no canonical, as the novel's and the reader's error states
+ * (docs/seo/spa-followups.md §1a). Once the novel is known (useWikiNovel: the API's answer, or a novel the app holds),
+ * the title, description and structured data are the worker's, which names the novel (src/utils/seo.js: wikiPageTitle,
+ * wikiPageDescription, wikiJsonLd; docs/seo/spa-followups.md §2); without it, the entries' names as before.
  */
-const WikiMeta = ({ novelId }) => {
-  const { data: allEntries } = useGetEntities(novelId, { section: null, pageSize: META_ENTRIES });
+const WikiMeta = ({ novelId, novel, failed }) => {
+  const { data: allEntries, isError } = useGetEntities(novelId, { section: null, pageSize: META_ENTRIES });
+  if (failed || (isError && !allEntries)) return <PageMeta title="موسوعة الرواية | سرد" robots="noindex" />;
+  const robots = allEntries && !(allEntries.items || []).some(isIndexableWikiListEntry) ? "noindex, follow" : undefined;
+  if (novel?.title) {
+    const entries = namedWikiEntries(allEntries?.items);
+    const description = wikiPageDescription(novel.title, entries);
+    const url = `${SITE_URL}${wikiPath(novelId)}`;
+    const novelUrl = `${SITE_URL}${novelPagePath(novel.slug)}`;
+    return (
+      <PageMeta
+        title={wikiPageTitle(novel.title)}
+        description={description}
+        path={wikiPath(novelId)}
+        robots={robots}
+        jsonLd={allEntries ? wikiJsonLd({ novelTitle: novel.title, novelUrl, url, description, entries }) : undefined}
+      />
+    );
+  }
   const wikiNames = (allEntries?.items || []).filter((e) => hasRealWikiName(e.name)).map((e) => e.name.trim());
   return (
     <PageMeta
       title={wikiNames.length ? `موسوعة الرواية: ${wikiNames.slice(0, 3).join("، ")} | سرد` : "موسوعة الرواية | سرد"}
       description={clip(wikiNames.length ? `موسوعة الرواية على سرد: ${wikiNames.join("، ")}.` : "موسوعة الرواية على سرد.")}
       path={wikiPath(novelId)}
-      robots={allEntries && !(allEntries.items || []).some(isIndexableWikiListEntry) ? "noindex, follow" : undefined}
+      robots={robots}
     />
   );
 };
@@ -143,7 +164,7 @@ const NovelWikipediaPage = () => {
   if (missing) return <WikiNovelNotFound />;
   return (
     <>
-      <WikiMeta novelId={novelId} />
+      <WikiMeta novelId={novelId} novel={novel} failed={sectionsQuery.isError} />
       {sectionsQuery.isPending ? (
         <WikiPageSkeleton />
       ) : (

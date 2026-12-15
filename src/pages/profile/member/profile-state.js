@@ -1,4 +1,10 @@
-import { clip, profileTitle } from "../../../utils/seo.js";
+import {
+  SITE_URL,
+  breadcrumbListJsonLd,
+  profileDescription,
+  profilePageJsonLd,
+  profileTitle,
+} from "../../../utils/seo.js";
 
 // The profile page's logic without React (docs/design/page-inventory.md Phase 3B): its route tabs, which state it is
 // in, and its head tags, which must stay exactly as before the redesign (tests/seo-meta/golden.json, check C6).
@@ -42,19 +48,33 @@ export const profileView = ({ user, pending, error }) => {
 };
 
 /**
- * The head tags, as the page set them before the redesign (and as the SEO worker renders the profile for crawlers):
- * «روايات {name} | سرد» for an author with a public novel, «{name} | سرد» otherwise; the bio (clipped) or a sentence;
- * the canonical under the current user name (so it follows a renamed member); and "noindex, follow" once known to be
- * a member without a public novel, or a profile that doesn't exist. `publicNovelCount` is undefined until known (and
- * on her own profile, which doesn't ask).
+ * The head tags, as the SEO worker renders the profile for crawlers (src/utils/seo.js): «روايات {name} | سرد» for an
+ * author with a public novel, «{name} | سرد» otherwise; the bio, else for an author their novels' titles, else a
+ * sentence with the user name (profileDescription); the canonical under the current user name (so it follows a renamed
+ * member); "noindex, follow" once known to be a member without a public novel, or a profile that doesn't exist; and
+ * once the novels are known, the ProfilePage and the trail. `publicNovelCount` is undefined until known (and on her own
+ * profile, which doesn't ask); `publicNovels` are the works' first page (the worker reads 50, the page 12: the
+ * description is cut at 160 characters long before 12 titles).
  */
-export const profileMeta = ({ user, username, pending, publicNovelCount }) => {
+export const profileMeta = ({ user, username, pending, publicNovelCount, publicNovels = [] }) => {
   const name = displayNameOf(user, username);
+  const isAuthor = publicNovelCount > 0;
+  const title = profileTitle(name, isAuthor);
+  const path = user?.userName ? profilePath(user.userName) : undefined;
+  const url = path ? `${SITE_URL}${path}` : undefined;
+  const novelTitles = isAuthor ? (publicNovels ?? []).filter((novel) => novel && !novel.isDraft).map((novel) => novel.title) : [];
   return {
-    title: profileTitle(name, publicNovelCount > 0),
-    description: clip(user?.userBio) || `${name} على سرد، منصة القراءة والكتابة العربية.`,
-    path: user?.userName ? profilePath(user.userName) : undefined,
+    title,
+    // A profile that doesn't exist (noindex; the worker answers it 404) keeps the plain sentence.
+    description: user
+      ? profileDescription({ name, userName: user.userName, bio: user.userBio, novelTitles })
+      : `${name} على سرد، منصة القراءة والكتابة العربية.`,
+    path,
     robots: !pending && (!user || publicNovelCount === 0) ? "noindex, follow" : undefined,
+    jsonLd:
+      url && publicNovelCount !== undefined
+        ? [profilePageJsonLd({ user, name, title, url, novelCount: publicNovelCount }), breadcrumbListJsonLd([{ name, url }])]
+        : undefined,
   };
 };
 

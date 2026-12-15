@@ -52,3 +52,12 @@
   X-Robots-Tag: noindex, follow
 /metwekpeida*
   X-Robots-Tag: noindex, follow
+
+# The app's shell under the names npm run build gives its copies of index.html (scripts/app-shell.mjs): /app-shell,
+# which public/_redirects rewrites every app route to (the rewritten routes get their own path's headers, not these),
+# and /404 (dist/404.html: Pages answers unknown paths with it, status 404, and serves it at /404 with 200). Never pages
+# of their own.
+/app-shell*
+  X-Robots-Tag: noindex
+/404*
+  X-Robots-Tag: noindex

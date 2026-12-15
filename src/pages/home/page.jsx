@@ -11,7 +11,7 @@ import { useGetLoggedInUser } from "../../hooks/user/useGetLoggedInUser";
 import ErrorRetryPanel from "../../ui/ErrorRetryPanel";
 import SectionHeader from "../../ui/SectionHeader";
 import PicksMosaic from "../../ui/novel/PicksMosaic";
-import { HOME_DESCRIPTION, HOME_TITLE, websiteJsonLd } from "../../utils/seo";
+import { HOME_DESCRIPTION, HOME_TITLE, organizationJsonLd, websiteJsonLd } from "../../utils/seo";
 import { HOME_PATH } from "../../utils/site-routes";
 import AboutSard from "./AboutSard";
 import AllTimeList from "./AllTimeList";
@@ -135,7 +135,13 @@ const HomePage = () => {
 
   return (
     <>
-      <PageMeta title={HOME_TITLE} description={HOME_DESCRIPTION} path={HOME_PATH} jsonLd={websiteJsonLd()} />
+      {/* WebSite and Organization, as the SEO worker's home page (docs/seo/spa-followups.md §5e). */}
+      <PageMeta
+        title={HOME_TITLE}
+        description={HOME_DESCRIPTION}
+        path={HOME_PATH}
+        jsonLd={[websiteJsonLd(), organizationJsonLd()]}
+      />
       <h1 className="sr-only">{t("home.h1")}</h1>
 
       <div className="flex flex-col gap-7 pt-6 lg:gap-10 lg:pt-8">
