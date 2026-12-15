@@ -230,7 +230,6 @@ const routes = [
   {
     url: "/novel/:novelId/wikipedia/:entityId/edit",
     layout: "studio",
-    legacy: true,
     component: <EntityEditPage />,
   },
   {

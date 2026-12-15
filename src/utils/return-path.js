@@ -16,9 +16,12 @@ const ALLOWED = new Set([
   "/novel/create",
   "/contests/im-special",
 ]);
-// And a novel's page in the studio (protected-route.jsx sends a guest from it to sign in): only that exact shape.
-const WORK_PAGE = /^\/dashboard\/works\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/edit$/i;
-const allowed = (path) => ALLOWED.has(path) || (typeof path === "string" && WORK_PAGE.test(path));
+// And a novel's page in the studio, and a wiki entry's editor (protected-route.jsx sends a guest from them to sign in,
+// and the editor a member whose session ended): only those exact shapes.
+const GUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
+const WORK_PAGE = new RegExp(`^/dashboard/works/${GUID}/edit$`, "i");
+const WIKI_EDITOR = new RegExp(`^/novel/${GUID}/wikipedia/${GUID}/edit$`, "i");
+const allowed = (path) => ALLOWED.has(path) || (typeof path === "string" && (WORK_PAGE.test(path) || WIKI_EDITOR.test(path)));
 
 export const rememberReturnPath = (path) => {
   if (!allowed(path)) return;

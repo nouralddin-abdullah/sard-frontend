@@ -32,7 +32,7 @@ const INLINE = {
 export const safeInlineHtml = (html) => DOMPurify.sanitize(html ?? "", INLINE);
 
 // A wiki article keeps the editor's formatting (AddArticleModal: Tiptap's StarterKit, underline, and a "font" that the
-// editor writes as a class on a <span>: noto-sans-arabic-regular «عادي» or -extrabold «كبير»; the other weights of
+// editor writes as a class on a <span>: noto-sans-arabic-regular «عادي» or -extrabold «ثقيل»; the other weights of
 // that family are the old classes, still mapped in index.css). Author `style` and `id` never stay: a style could lay a
 // fixed layer over the whole page (or a link over it), an id could clash with the page's own. Any other class goes
 // too, so an author can't borrow the site's utilities either (a pasted span keeps whatever class it had).

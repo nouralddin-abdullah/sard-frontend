@@ -141,10 +141,18 @@ const MIGRATED = [
   "src/components/novel/CreateCategoryModal.jsx",
   "src/components/novel/CreateEntityModal.jsx",
   "src/constants/category-icons.js",
+  // Phase 5C: the wiki entry editor, its sections, and the sheets it opens (article, attribute, relationship).
+  "src/pages/novel/entity-edit.jsx",
+  "src/pages/novel/wiki-edit/**",
+  "src/components/novel/AddArticleModal.jsx",
+  "src/components/novel/AddAttributeModal.jsx",
+  "src/components/novel/AddRelationshipModal.jsx",
+  "src/components/novel/EditRelationshipModal.jsx",
 ];
 
-/** Where italic is part of the content (the chapter reader and editor, §6): the editor's toolbar names the mark. */
-const ITALIC_ALLOWED = ["src/pages/work/chapter-editor/EditorToolbar.jsx"];
+/** Where italic is part of the content (the chapter reader and editor, §6): the chapter editor's toolbar names the mark,
+ * and the wiki article editor has an italic button. */
+const ITALIC_ALLOWED = ["src/pages/work/chapter-editor/EditorToolbar.jsx", "src/components/novel/AddArticleModal.jsx"];
 
 const EXTENSIONS = new Set([".js", ".jsx", ".mjs"]);
 
