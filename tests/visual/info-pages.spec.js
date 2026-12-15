@@ -39,7 +39,7 @@ const PAGES = [
   ...LEGAL_PAGES.map((legal) => ({ name: legal.key, path: legal.path, h1: legalText(legal).match(/^# (.+)$/m)[1] })),
   { name: "help", path: "/help", h1: "تحتاج مساعدة؟ نحن هنا من أجلك." },
   { name: "help-article", path: "/help/article/recharge-points", h1: "كيفية شحن النقاط" },
-  { name: "help-article-editor", path: "/help/article/rich-text-editor", h1: "استخدام محرر النصوص المتقدم" },
+  { name: "help-article-editor", path: "/help/article/rich-text-editor", h1: "استخدام محرر الفصول" },
   { name: "help-article-missing", path: "/help/article/two-factor-auth", h1: "المقال غير موجود" },
   { name: "not-found", path: "/this-page-does-not-exist", h1: "الصفحة غير موجودة" },
   { name: "android", path: "/android", h1: "سرد على هاتفك" },

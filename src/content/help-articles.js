@@ -45,7 +45,7 @@ export const HELP_TOPICS = [
     key: "writing",
     title: "الكتابة والنشر",
     description: "أدوات وإرشادات للكتّاب. أطلق العنان لإبداعك!",
-    articles: [{ id: "rich-text-editor", title: "استخدام محرر النصوص المتقدم", file: "writing/rich-text-editor.md" }],
+    articles: [{ id: "rich-text-editor", title: "استخدام محرر الفصول", file: "writing/rich-text-editor.md" }],
   },
   {
     key: "reading",
