@@ -147,7 +147,7 @@ const AttributesSection = ({ novelId, entityId, attributes, dataUpdatedAt, run, 
             return (
               <li key={row.id} className="flex min-w-0 items-start gap-1">
                 {row.kind === "other" ? (
-                  <div className="flex min-h-14 min-w-0 flex-1 flex-col justify-center gap-1 rounded-input bg-surface-container-high px-4 py-2">
+                  <div className="flex min-h-14 min-w-0 flex-1 flex-col justify-center gap-1 rounded-input bg-field px-4 py-2">
                     <span className="text-label-md text-on-surface-variant">
                       <bdi>{name}</bdi>
                     </span>

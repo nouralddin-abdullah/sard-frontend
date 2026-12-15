@@ -18,19 +18,19 @@ const BOTTOM_NAV_PLACEHOLDER = (
  * site footer, and below 1024 the bottom nav. The banner and the skip link come from App.jsx, above it. The whole shell
  * keeps room under the footer for the bottom nav and the home indicator (this replaces the old global 80px padding);
  * from 1024 there is no bottom nav and no room. At least a screen tall (less the banner), so the footer sits at the
- * bottom of a short page. `legacy` marks a page not yet rewritten on the tokens (index.css scopes the old base styles
- * to it). The header, footer and bottom nav come from the shell's own chunk; the page doesn't wait for it.
+ * bottom of a short page. The header, footer and bottom nav come from the shell's own chunk; the page doesn't wait for
+ * it.
  */
-const StandardLayout = ({ legacy = false }) => (
+const StandardLayout = () => (
   <div className="flex min-h-[calc(100dvh-var(--site-banner-offset,0px))] flex-col pb-[calc(64px+env(safe-area-inset-bottom))] lg:pb-0">
     <Suspense fallback={HEADER_PLACEHOLDER}>
       <SiteHeader />
     </Suspense>
-    <main id="main" tabIndex={-1} data-legacy={legacy ? "" : undefined} className="flex-1 outline-hidden">
+    <main id="main" tabIndex={-1} className="flex-1 outline-hidden">
       <PageOutlet />
     </main>
     <Suspense fallback={null}>
-      <SiteFooter flush={legacy} />
+      <SiteFooter />
     </Suspense>
     <Suspense fallback={BOTTOM_NAV_PLACEHOLDER}>
       <BottomNav />

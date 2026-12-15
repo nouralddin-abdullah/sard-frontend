@@ -197,7 +197,7 @@ const SendGiftModal = ({ isOpen, onClose, novelTitle, novelId, preselectedGiftId
                 const value = parseInt(event.target.value, 10);
                 if (!Number.isNaN(value)) setCount(value);
               }}
-              className="h-10 w-16 rounded-input bg-surface-container-high text-center text-title-sm text-on-surface tabular-nums"
+              className="h-10 w-16 rounded-input bg-field text-center text-title-sm text-on-surface tabular-nums"
             />
             <IconButton
               icon={Plus}

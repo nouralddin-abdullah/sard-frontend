@@ -33,6 +33,9 @@ const UpdateReadingListModal = ({ isOpen, onClose, readingList, coverUrl }) => {
   const [nameError, setNameError] = useState(null);
   const [coverError, setCoverError] = useState(null);
   const [submitError, setSubmitError] = useState(null);
+  // A stored cover that can't load shows the empty cover's icon, as the list page does (ListCover); it is still the
+  // list's cover, so «تغيير الصورة» and «إزالة الصورة» stay.
+  const [brokenCover, setBrokenCover] = useState(null);
   const fileInput = useRef(null);
   const nameInput = useRef(null);
   const coverLabelId = useId();
@@ -83,7 +86,8 @@ const UpdateReadingListModal = ({ isOpen, onClose, readingList, coverUrl }) => {
     removeCover: !cover && removeCover && original.hasCover ? true : undefined,
   };
   const changed = Object.values(changes).some((value) => value !== undefined);
-  const shownCover = preview ?? (removeCover ? null : coverUrl ?? readingList.coverImageUrl ?? null);
+  const chosenCover = preview ?? (removeCover ? null : coverUrl ?? readingList.coverImageUrl ?? null);
+  const shownCover = chosenCover && chosenCover !== brokenCover ? chosenCover : null;
 
   const pickCover = (event) => {
     const file = event.target.files?.[0];
@@ -142,7 +146,12 @@ const UpdateReadingListModal = ({ isOpen, onClose, readingList, coverUrl }) => {
         <div className="flex items-center gap-4">
           <span className="relative isolate flex aspect-square w-16 shrink-0 items-center justify-center overflow-hidden rounded-input bg-surface-container-highest image-frame">
             {shownCover ? (
-              <img src={shownCover} alt={t("readingLists.coverPreview")} className="absolute inset-0 size-full object-cover" />
+              <img
+                src={shownCover}
+                alt={t("readingLists.coverPreview")}
+                onError={() => setBrokenCover(shownCover)}
+                className="absolute inset-0 size-full object-cover"
+              />
             ) : (
               <Icon icon={ImagePlus} size={24} className="text-on-surface-variant" />
             )}
@@ -158,9 +167,9 @@ const UpdateReadingListModal = ({ isOpen, onClose, readingList, coverUrl }) => {
                 aria-describedby={coverLabelId}
                 onClick={() => fileInput.current?.click()}
               >
-                {shownCover ? t("readingLists.changeCover") : t("readingLists.chooseCover")}
+                {chosenCover ? t("readingLists.changeCover") : t("readingLists.chooseCover")}
               </Button>
-              {shownCover && (
+              {chosenCover && (
                 <Button
                   variant="text"
                   size="compact"
