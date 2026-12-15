@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import worker from "../seo-worker.js";
-import { HOME_TITLE, HOME_DESCRIPTION, SITE_TITLE, LANDING_DESCRIPTION } from "../../src/utils/seo.js";
+import { ABOUT_HEADING, HOME_TITLE, HOME_DESCRIPTION, SITE_TITLE, LANDING_DESCRIPTION } from "../../src/utils/seo.js";
 
 const SITE = "https://www.sardnovels.com";
 const GOOGLEBOT = "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)";
@@ -71,6 +71,21 @@ test("root crawler HTML is Home and About crawler HTML is Landing", async () => 
     assert.ok(about.includes(`<meta property="og:url" content="${SITE}/about">`));
     assert.equal(about.includes('application/ld+json'), false);
     assert.equal(about.includes('href="/home"'), false);
+  } finally { globalThis.fetch = original; }
+});
+
+test("/about's crawler HTML has the app's h1, one and the same text (F11)", async () => {
+  const original = mockApi();
+  try {
+    const about = await (await call("/about")).text();
+    assert.deepEqual([...about.matchAll(/<h1>(.*?)<\/h1>/g)].map((m) => m[1]), ["اكتشف عالماً من الإبداع"]);
+    assert.equal(ABOUT_HEADING, "اكتشف عالماً من الإبداع");
+    // The app's /about shows the same constant as its h1 (the hero's title; the SEO golden checks the app's h1 text).
+    const content = await readFile(new URL("../../src/pages/landing/content.js", import.meta.url), "utf8");
+    assert.match(content, /import \{ ABOUT_HEADING \} from "\.\.\/\.\.\/utils\/seo";/);
+    assert.match(content, /export const HERO = \{[^}]*\btitle: ABOUT_HEADING,/);
+    const page = await readFile(new URL("../../src/pages/landing/page.jsx", import.meta.url), "utf8");
+    assert.match(page, /title=\{HERO\.title\}/);
   } finally { globalThis.fetch = original; }
 });
 

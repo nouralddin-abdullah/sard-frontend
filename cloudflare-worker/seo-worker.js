@@ -40,6 +40,7 @@ import {
   SITE_TITLE,
   DEFAULT_SHARE_IMAGE,
   LANDING_DESCRIPTION,
+  ABOUT_HEADING,
   HOME_TITLE,
   HOME_DESCRIPTION,
   genrePageTitle,
@@ -559,7 +560,7 @@ async function renderLanding(env) {
     body: `
   ${siteHeader()}
   <main>
-    <h1>${escapeHtml(SITE_TITLE)}</h1>
+    <h1>${escapeHtml(ABOUT_HEADING)}</h1>
     <p>سرد منصة عربية لقراءة الروايات وكتابتها. يكتب فيها كتّاب عرب رواياتهم الأصلية في الفانتازيا والرومانسية والغموض والأكشن والخيال العلمي والرعب والمغامرة، وينشرونها فصلاً بعد فصل، ويتابعها القرّاء ويقيّمونها ويناقشونها في التعليقات.</p>
     <p>ولكل رواية موسوعة يبني فيها كاتبها عالمها: شخصياتها وأماكنها وفصائلها وأسرارها. ابدأ من <a href="/">الصفحة الرئيسية</a> أو اختر نوعك المفضل.</p>
     ${novelSection('الروايات الأكثر رواجاً', trending.data?.items)}

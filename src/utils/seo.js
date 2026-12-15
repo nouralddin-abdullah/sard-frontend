@@ -21,6 +21,12 @@ export const ANDROID_APP_LISTING = "https://play.google.com/store/apps/details?i
 const TITLE_MAX = 60;
 const DESCRIPTION_MAX = 160;
 
+/**
+ * The h1 of «عن سرد» (/about), as the page has always said it (src/pages/landing/content.js shows it; the SEO worker's
+ * crawler page of /about uses it too, so both say the same).
+ */
+export const ABOUT_HEADING = "اكتشف عالماً من الإبداع";
+
 export const LANDING_DESCRIPTION =
   "سرد منصة عربية لقراءة الروايات وكتابتها: روايات أصلية يكتبها كتّاب عرب في الفانتازيا والرومانسية والغموض والأكشن والخيال العلمي، تُنشر فصلاً بعد فصل.";
 
