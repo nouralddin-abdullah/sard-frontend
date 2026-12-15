@@ -58,19 +58,51 @@ test("the page's state: a profile, loading, not found (404, 400), or a failure t
 });
 
 test("head tags: an author with a public novel is «روايات …», indexable, canonical under the current name", () => {
-  assert.deepEqual(profileMeta({ user: LAYLA, username: "layla-noor", pending: false, publicNovelCount: 2 }), {
+  const meta = profileMeta({ user: LAYLA, username: "layla-noor", pending: false, publicNovelCount: 2 });
+  assert.deepEqual({ ...meta, jsonLd: undefined }, {
     title: "روايات ليلى نور | سرد",
     description: LAYLA.userBio,
     path: "/profile/layla-noor",
     robots: undefined,
+    jsonLd: undefined,
   });
+});
+
+test("head tags: as the SEO worker's profile, ProfilePage and the trail once the novels are known", () => {
+  const user = { ...LAYLA, totalFollowers: 86, createdAt: "2026-05-30T09:41:27.33", profilePhoto: "https://cdn.test/p.webp" };
+  const meta = profileMeta({ user, username: "layla-noor", pending: false, publicNovelCount: 2 });
+  const [page, trail] = meta.jsonLd;
+  assert.equal(page["@type"], "ProfilePage");
+  assert.equal(page.url, "https://www.sardnovels.com/profile/layla-noor");
+  assert.equal(page.name, "روايات ليلى نور | سرد");
+  assert.equal(page.dateCreated, "2026-05-30T09:41:27.330Z");
+  assert.equal(page.mainEntity.name, "ليلى نور");
+  assert.equal(page.mainEntity.alternateName, "@layla-noor");
+  assert.equal(page.mainEntity.image, "https://cdn.test/p.webp");
+  assert.equal(page.mainEntity.interactionStatistic.userInteractionCount, 86);
+  assert.equal(page.mainEntity.agentInteractionStatistic.userInteractionCount, 2);
+  assert.deepEqual(trail.itemListElement.map((item) => item.item), ["https://www.sardnovels.com/", page.url]);
+  // Not while the novels are unknown (her own profile doesn't ask).
+  assert.equal(profileMeta({ user, username: "layla-noor", pending: false, publicNovelCount: undefined }).jsonLd, undefined);
+});
+
+test("head tags: an author without a bio is described by their novels, as the worker does", () => {
+  const meta = profileMeta({
+    user: { ...LAYLA, userBio: "  " },
+    username: "layla-noor",
+    pending: false,
+    publicNovelCount: 2,
+    publicNovels: [{ title: "ظل الأمير الأخير" }, { title: "مسودة", isDraft: true }, { title: "أسطورة الوادي المنسي" }],
+  });
+  assert.equal(meta.description, "ليلى نور على سرد: ظل الأمير الأخير، أسطورة الوادي المنسي");
 });
 
 test("head tags: a member without a public novel is noindex, follow once known; not before", () => {
   const known = profileMeta({ user: { ...LAYLA, userBio: null }, username: "layla-noor", pending: false, publicNovelCount: 0 });
   assert.equal(known.title, "ليلى نور | سرد");
-  assert.equal(known.description, "ليلى نور على سرد، منصة القراءة والكتابة العربية.");
+  assert.equal(known.description, "ليلى نور (@layla-noor) على سرد، منصة القراءة والكتابة العربية.");
   assert.equal(known.robots, "noindex, follow");
+  assert.equal(known.jsonLd[0].mainEntity.agentInteractionStatistic.userInteractionCount, 0);
   const unknown = profileMeta({ user: LAYLA, username: "layla-noor", pending: false, publicNovelCount: undefined });
   assert.equal(unknown.robots, undefined);
   assert.equal(unknown.title, "ليلى نور | سرد");
@@ -87,6 +119,7 @@ test("head tags: a profile that doesn't exist is noindex, follow, without a cano
     description: "nobody على سرد، منصة القراءة والكتابة العربية.",
     path: undefined,
     robots: "noindex, follow",
+    jsonLd: undefined,
   });
   // While it loads: no robots yet.
   assert.equal(profileMeta({ user: undefined, username: "nobody", pending: true }).robots, undefined);

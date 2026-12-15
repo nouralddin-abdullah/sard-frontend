@@ -55,6 +55,15 @@ Phase 6A (the not-found page) changed only the view: the new design, `noindex` a
 popular links. The three steps above are build and Pages configuration and must ship together (a `404.html` without the
 rewrites would answer 404 for every app route), so they were left for their own change.
 
+**Done in SEO S4b** (all three steps): `npm run build` runs `scripts/app-shell.mjs` after `vite build` (Pages builds with
+`npm run build`); `public/_redirects` rewrites every route of `routes.jsx` to `/app-shell` with 200 after the 301s, each
+fixed route also with a trailing slash (Pages matches `/login` exactly, not `/login/`, which answered 200 before); and
+`public/_headers` marks `/app-shell` and `/404` noindex. Checked with `wrangler pages dev dist`: every route 200 with the
+shell, `/` 200, the 301s unchanged, the files of `public/` and `dist/assets` 200 with their own type, unknown paths
+(`/no-such-page`, `/novel`, `/contests/nope`, `/LOGIN`, a missing asset) 404 with the shell.
+`cloudflare-worker/tests/pages-headers-and-redirects.mjs` fails when a route has no rewrite. Pages matches case
+(`/Android` is now a 404 for people; crawlers get the worker's page).
+
 ## 2. Titles, descriptions and structured data that differ between the app and the crawler HTML
 
 Google gets the worker's HTML on the worker's routes but may also render the app (and people share what the app
@@ -79,6 +88,14 @@ shows). Align the app to the worker unless noted; move each value into `src/util
 | Profile | `PageMeta`, no JSON-LD; description = bio or «{name} على سرد، …» | `ProfilePage` (`Person`) + `BreadcrumbList`; description for authors without a bio lists their novels | the worker's |
 | Legal pages, `/android`, `/delete-account` | `PageMeta`, no JSON-LD | `BreadcrumbList` | add (titles and descriptions already shared) |
 | Home `/`, Landing `/about` | same title, description and canonical; home `WebSite` in both | same | nothing to do |
+
+**SEO S4b** aligned the rest of this table, with the worker's builders moved into `seo.js` unchanged (its crawler HTML
+stayed byte for byte the same): novel `Book` + trail, genre tags and JSON-LD, profile `ProfilePage` + trail and the
+worker's description (the app reads the works' first 12, the worker 50), `BreadcrumbList` on the legal pages, `/android`
+and `/delete-account`, home `Organization` (§5e), and the worker's `/about` h1 is the app's (`ABOUT_HEADING`). Wiki and
+entry pages take the worker's title, description and JSON-LD only once the app knows the novel: the API's answer
+carries it from backend #98 (not on production on 2026-12-15), or the novel page or list put it in the cache; a direct
+load names the entries as before.
 
 ## 3. Pages to render for crawlers once their content can be shared
 
@@ -146,7 +163,8 @@ No `FAQPage` JSON-LD: Google no longer shows FAQ rich results, and the visible t
 `noindex, follow` without a published chapter, the canonical and og:url as the encoded API slug, no keywords; the
 status in the header stats, the download question and answer, «روايات أخرى نشرها …» (the account's works) and «روايات
 مشابهة» (the recommendations, without the author's own; near-duplicates are not filtered as the worker does). The not-found
-view of a novel is `noindex`. Still open: the Book JSON-LD is the app's old one (url aligned only), not the worker's.
+view of a novel is `noindex`. The Book JSON-LD and the trail are the worker's since SEO S4b (`novelBookJsonLd`,
+`novelBreadcrumbJsonLd` in `seo.js`).
 
 ### 5c. Chapter reader
 
@@ -176,7 +194,8 @@ indexable chapter (in the meta tag and in `X-Robots-Tag`), and since the Phase 1
   with a published chapter, newest by when their first chapter came out, minus those the page already lists. The app
   can show the same from `GET /api/genre/{slug}/novels?Sorting=newest` (by creation date; it also lists novels without
   chapters, which the worker leaves out).
-- Still open from §2: `twitter:card summary_large_image`, an `og:image`, `CollectionPage` JSON-LD.
+- Done in SEO S4b: `twitter:card summary_large_image`, the default `og:image`, the `CollectionPage` and `BreadcrumbList`
+  JSON-LD (`genreCollectionJsonLd`, `genreBreadcrumbJsonLd`). Still open: «أحدث روايات …» in the app.
 
 ### 5e. Structured data
 

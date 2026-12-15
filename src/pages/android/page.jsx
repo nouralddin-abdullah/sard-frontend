@@ -25,6 +25,7 @@ import { scrollBehavior } from "../../ui/useMediaQuery";
 import { edgeFade, useScrollEdges } from "../../ui/useScrollEdges";
 import { ANDROID_PLAY_LINK_LABEL, ANDROID_PLAY_URL } from "../../utils/android-beta";
 import { cx } from "../../utils/cx";
+import { pageBreadcrumbJsonLd } from "../../utils/seo";
 
 // The Android app's production download page. Its texts and pictures come from content/android-beta-page, which the
 // SEO worker renders for crawlers too (all but the iPhone section, for now).
@@ -203,7 +204,13 @@ const AndroidBetaPage = () => {
 
   return (
     <>
-      <PageMeta title={PAGE.title} description={PAGE.description} path={PAGE.path} image={PAGE.shareImage.url} />
+      <PageMeta
+        title={PAGE.title}
+        description={PAGE.description}
+        path={PAGE.path}
+        image={PAGE.shareImage.url}
+        jsonLd={pageBreadcrumbJsonLd(PAGE.name, PAGE.path)}
+      />
       <div className="flex flex-col gap-14 lg:gap-20">
         <section aria-labelledby="android-title" className="pt-8 lg:pt-14">
           <Container width="content" className="flex flex-col items-center text-center">

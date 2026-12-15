@@ -43,10 +43,12 @@ test("root serves Home directly to guests and signed-in readers", async ({ page,
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByRole("heading", { name: "مميزة اليوم" })).toBeVisible();
   await expectMeta(page, { title: HOME_TITLE, description: HOME_DESCRIPTION, path: "/" });
-  const website = await page.locator('script[type="application/ld+json"]').evaluateAll((nodes) => nodes.map((node) => JSON.parse(node.textContent)));
-  expect(website).toHaveLength(1);
-  expect(website[0].url).toBe(`${SITE}/`);
-  expect(website[0]["@id"]).toBe(`${SITE}/#website`);
+  const blocks = await page.locator('script[type="application/ld+json"]').evaluateAll((nodes) => nodes.map((node) => JSON.parse(node.textContent)));
+  // WebSite, then the Organization (the same two blocks the worker sends crawlers, SEO S4b).
+  expect(blocks.map((block) => block["@type"])).toEqual(["WebSite", "Organization"]);
+  expect(blocks[0].url).toBe(`${SITE}/`);
+  expect(blocks[0]["@id"]).toBe(`${SITE}/#website`);
+  expect(blocks[1]["@id"]).toBe(`${SITE}/#organization`);
 
   await signIn(context, baseURL);
   await page.reload();

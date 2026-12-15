@@ -1,11 +1,13 @@
 import { BookOpen, Sparkles, Users } from "lucide-react";
+import { ABOUT_HEADING } from "../../utils/seo";
 
 // The copy of «عن سرد» (/about, the old landing page), word for word as the page has always said it; the redesign
-// changed its look, not its words. The h1 «اكتشف عالماً من الإبداع» is asserted by the specs and the SEO golden.
+// changed its look, not its words. The h1 «اكتشف عالماً من الإبداع» (ABOUT_HEADING, shared with the SEO worker's /about) is
+// asserted by the specs and the SEO golden.
 
 export const HERO = {
   label: "عن سرد",
-  title: "اكتشف عالماً من الإبداع",
+  title: ABOUT_HEADING,
   lead: "اقرأ واكتب وشارك قصصك المفضلة مع ملايين القراء حول العالم",
   read: "ابدأ القراءة الآن",
   register: "إنشاء حساب مجاني",

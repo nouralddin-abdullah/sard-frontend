@@ -25,7 +25,8 @@ for (const competition of ["upcoming", "open", "judging", "endedWinners"]) {
     await expect.poll(() => head(page).then((tags) => tags.title)).toBe("مسابقة انا مميز | سرد");
     expect(await head(page)).toEqual({
       title: "مسابقة انا مميز | سرد",
-      robots: [],
+      // noindex, follow, as public/_headers says for /contests/* (SEO S4b: the rendered page and the header agree).
+      robots: ["noindex, follow"],
       canonical: ["https://www.sardnovels.com/contests/im-special"],
       description: "مسابقة الكتابة «أنا مميز» على سرد: الشروط والجوائز والروايات المشاركة.",
     });
