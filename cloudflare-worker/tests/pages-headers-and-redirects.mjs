@@ -256,7 +256,8 @@ test("no rewrite takes a file in public/ or the build's assets (they keep their 
 
 test("npm run build makes the shell's two copies, and /app-shell and /404 are noindex", async () => {
   const pkg = JSON.parse(await read("../../package.json"));
-  assert.match(pkg.scripts.build, /^vite build && node scripts\/app-shell\.mjs$/);
+  // The strings check may run first (it stops the build when a page uses text it doesn't load); the shell copies follow vite.
+  assert.match(pkg.scripts.build, /^(?:node scripts\/check-strings\.mjs && )?vite build && node scripts\/app-shell\.mjs$/);
   const script = await read("../../scripts/app-shell.mjs");
   assert.ok(script.includes('"404.html"') && script.includes('"app-shell.html"'));
   assert.equal(headersFor("/app-shell")["x-robots-tag"], "noindex");

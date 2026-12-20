@@ -7,7 +7,7 @@ import { useGetLoggedInUser } from "../../hooks/user/useGetLoggedInUser";
 import Button from "../../ui/Button";
 import Container from "../../ui/Container";
 import SectionHeader from "../../ui/SectionHeader";
-import { LANDING_DESCRIPTION, SITE_TITLE } from "../../utils/seo";
+import { LANDING_DESCRIPTION, SITE_TITLE, aboutPageJsonLd } from "../../utils/seo";
 import { ABOUT_PATH, HOME_PATH } from "../../utils/site-routes";
 import HomeShelf from "../home/HomeShelf";
 import { novelTile } from "../home/tiles";
@@ -43,15 +43,15 @@ const HeroCta = () => {
  * on the marketing template of the writer pages. In order: the hero (the h1 «اكتشف عالماً من الإبداع» as before, the
  * line under it, «ابدأ القراءة الآن», and the readers' comments on a paragraph as its illustration), the trending
  * novels (a shelf of real links, «عرض المزيد» to the home page), the genres (links to their pages) and search, why
- * Sard, and the call to write. The head tags are the page's own (SITE_TITLE, LANDING_DESCRIPTION, /about) as before;
- * routes.jsx keeps its CanonicalRedirect.
+ * Sard, and the call to write. The head tags are the page's own (SITE_TITLE, LANDING_DESCRIPTION, /about) as before,
+ * with the worker's AboutPage JSON-LD (aboutPageJsonLd); routes.jsx keeps its CanonicalRedirect.
  */
 const LandingPage = () => {
   const trending = useGetRankings("Trending", TRENDING_COUNT);
   const novels = trending.data?.items?.slice(0, TRENDING_COUNT) ?? [];
   return (
     <>
-      <PageMeta title={SITE_TITLE} description={LANDING_DESCRIPTION} path={ABOUT_PATH} />
+      <PageMeta title={SITE_TITLE} description={LANDING_DESCRIPTION} path={ABOUT_PATH} jsonLd={aboutPageJsonLd()} />
       <div className="flex flex-col gap-12 lg:gap-16">
         <WriterHero
           id="about-title"

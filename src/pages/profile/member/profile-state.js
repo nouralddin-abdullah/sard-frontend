@@ -1,6 +1,7 @@
 import {
   SITE_URL,
   breadcrumbListJsonLd,
+  isIndexableProfile,
   profileDescription,
   profilePageJsonLd,
   profileTitle,
@@ -49,9 +50,10 @@ export const profileView = ({ user, pending, error }) => {
 
 /**
  * The head tags, as the SEO worker renders the profile for crawlers (src/utils/seo.js): «روايات {name} | سرد» for an
- * author with a public novel, «{name} | سرد» otherwise; the bio, else for an author their novels' titles, else a
- * sentence with the user name (profileDescription); the canonical under the current user name (so it follows a renamed
- * member); "noindex, follow" once known to be a member without a public novel, or a profile that doesn't exist; and
+ * author with a public novel, «{name} | سرد» otherwise; a bio that says something, else for an author their novels'
+ * titles, else a sentence with the user name (profileDescription); the canonical under the current user name (so it
+ * follows a renamed member); "noindex, follow" once known to be a member without a public novel or whose novels have no
+ * chapter yet and no bio to speak of (isIndexableProfile), or a profile that doesn't exist; and
  * once the novels are known, the ProfilePage and the trail. `publicNovelCount` is undefined until known (and on her own
  * profile, which doesn't ask); `publicNovels` are the works' first page (the worker reads 50, the page 12: the
  * description is cut at 160 characters long before 12 titles).
@@ -70,7 +72,13 @@ export const profileMeta = ({ user, username, pending, publicNovelCount, publicN
       ? profileDescription({ name, userName: user.userName, bio: user.userBio, novelTitles })
       : `${name} على سرد، منصة القراءة والكتابة العربية.`,
     path,
-    robots: !pending && (!user || publicNovelCount === 0) ? "noindex, follow" : undefined,
+    robots:
+      !pending &&
+      (!user ||
+        (publicNovelCount !== undefined &&
+          !isIndexableProfile({ novels: publicNovels, novelCount: publicNovelCount, bio: user.userBio })))
+        ? "noindex, follow"
+        : undefined,
     jsonLd:
       url && publicNovelCount !== undefined
         ? [profilePageJsonLd({ user, name, title, url, novelCount: publicNovelCount }), breadcrumbListJsonLd([{ name, url }])]

@@ -108,6 +108,36 @@ test("head tags: a member without a public novel is noindex, follow once known; 
   assert.equal(unknown.title, "ليلى نور | سرد");
 });
 
+test("head tags (SEO S5): an author whose novels have no chapter yet and who says nothing is noindex, as the worker", () => {
+  const unread = [{ title: "ظل الأمير الأخير", chapterCount: 0 }];
+  const quiet = profileMeta({ user: { ...LAYLA, userBio: "١٢ يوم" }, username: "layla-noor", pending: false, publicNovelCount: 1, publicNovels: unread });
+  assert.equal(quiet.title, "روايات ليلى نور | سرد");
+  assert.equal(quiet.robots, "noindex, follow");
+  // A throwaway bio gives way to the novels.
+  assert.equal(quiet.description, "ليلى نور على سرد: ظل الأمير الأخير");
+  // A bio that says something (20 letters or more) keeps the page indexable, and is its description.
+  const userBio = `${LAYLA.userBio} أحبّ الصحراء والأساطير القديمة.`;
+  const told = profileMeta({ user: { ...LAYLA, userBio }, username: "layla-noor", pending: false, publicNovelCount: 1, publicNovels: unread });
+  assert.equal(told.robots, undefined);
+  assert.equal(told.description, userBio);
+  // One novel with a chapter is enough.
+  const read = profileMeta({
+    user: { ...LAYLA, userBio: "" },
+    username: "layla-noor",
+    pending: false,
+    publicNovelCount: 2,
+    publicNovels: [...unread, { title: "أسطورة الوادي المنسي ( مكتملة )", chapterCount: 4 }],
+  });
+  assert.equal(read.robots, undefined);
+  assert.equal(read.description, "ليلى نور على سرد: ظل الأمير الأخير، أسطورة الوادي المنسي");
+});
+
+test("head tags (SEO S5): Sard's own account is the home page's Organization", () => {
+  const meta = profileMeta({ user: { ...LAYLA, userName: "sardnovels-official" }, username: "sardnovels-official", pending: false, publicNovelCount: 1 });
+  assert.equal(meta.jsonLd[0].mainEntity["@type"], "Organization");
+  assert.equal(meta.jsonLd[0].mainEntity["@id"], "https://www.sardnovels.com/#organization");
+});
+
 test("head tags: a renamed member's canonical follows the current user name, not the old one in the address", () => {
   const meta = profileMeta({ user: { ...LAYLA, userName: "layla" }, username: "layla-noor", pending: false, publicNovelCount: 1 });
   assert.equal(meta.path, "/profile/layla");

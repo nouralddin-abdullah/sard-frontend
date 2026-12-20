@@ -62,7 +62,11 @@ test("About is the unchanged Landing and never redirects signed-in readers", asy
   await expect(page).toHaveURL(/\/about$/);
   await expect(page.getByRole("heading", { name: /اكتشف عالماً من/ })).toBeVisible();
   await expectMeta(page, { title: ABOUT_TITLE, description: ABOUT_DESCRIPTION, path: "/about" });
-  await expect(page.locator('script[type="application/ld+json"]')).toHaveCount(0);
+  // One block, the worker's AboutPage about the site's Organization (SEO S5).
+  await expect(page.locator('script[type="application/ld+json"]')).toHaveCount(1);
+  const about = JSON.parse(await page.locator('script[type="application/ld+json"]').textContent());
+  expect(about["@type"]).toBe("AboutPage");
+  expect(about.mainEntity["@id"]).toBe(`${SITE}/#organization`);
   await expect(page.getByRole("link", { name: "ابدأ القراءة الآن" })).toHaveAttribute("href", "/");
   await page.waitForLoadState("networkidle");
   await expect(page).toHaveURL(/\/about$/);

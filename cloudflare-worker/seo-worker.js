@@ -31,9 +31,11 @@ import { ANDROID_BETA_PAGE } from '../src/content/android-beta-page.js';
 import { ABOUT_PATH, HOME_PATH, canonicalRedirectTarget } from '../src/utils/site-routes.js';
 import { chapterDate } from '../src/utils/chapter-date.js';
 import { toUtcIso } from '../src/utils/date.js';
+import { proxiedCoverUrl } from '../src/utils/cover-image.js';
 import ACCOUNT_TEXTS from '../src/locale/ar/account.json' with { type: 'json' };
 import LEGAL_HTML from './dist/legal-pages.js';
 import { chapterListsNeeded, duplicateDecisions, titleGroups } from './near-duplicates.js';
+import { linkPlan, pageLinks } from './novel-links.js';
 import {
   SITE_URL as SITE,
   SITE_NAME,
@@ -51,6 +53,8 @@ import {
   profileTitle,
   websiteJsonLd,
   organizationJsonLd,
+  aboutPageJsonLd,
+  ABOUT_PAGE_NAME,
   displayNovelTitle,
   isCompleteNovel,
   novelTitle,
@@ -63,13 +67,14 @@ import {
   chapterJsonLd,
   breadcrumbListJsonLd,
   htmlToText,
-  truncate,
+  listSummary,
   toIso,
   httpUrl,
   genreCollectionJsonLd,
   genreBreadcrumbJsonLd,
   profileDescription,
   profilePageJsonLd,
+  isIndexableProfile,
   novelRating,
   novelBookJsonLd,
   novelBreadcrumbJsonLd,
@@ -107,8 +112,6 @@ const HOME_LIST_SIZE = 12;
 const NOVEL_LIST_PAGE_SIZE = 1000; // the API's maximum for GET /api/novel
 const WIKI_LIST_SIZE = 100;
 const PROFILE_NOVELS = 50;
-const AUTHOR_NOVEL_LINKS = 12; // «روايات أخرى نشرها …» on a novel page
-const SIMILAR_NOVEL_LINKS = 6; // «روايات مشابهة»
 const NEWEST_GENRE_LINKS = 6; // «أحدث روايات …» on a genre page
 const COVER_LIST_PAGE_SIZE = 100; // the API's maximum for GET /api/genre/{slug}/novels
 const COVER_LIST_PAGES = 3; // per genre: 300 novels before a genre's oldest novels go without a cover in the list
@@ -118,7 +121,7 @@ const COVER_THUMBNAIL = { width: 160, height: 240, file: 320 };
 
 // Every public novel (novelCatalog) is kept at the edge under this address of the site's own host, which no route
 // or page uses. Version it when the stored shape changes.
-const CATALOG_CACHE_KEY = `${SITE}/__seo-worker/novel-catalog-v3.json`;
+const CATALOG_CACHE_KEY = `${SITE}/__seo-worker/novel-catalog-v4.json`;
 const CATALOG_CACHE_SECONDS = 3600;
 // The novels' covers (novelCovers), kept apart: only the genre pages and the sitemap need them, and reading them costs
 // one call per genre, which the novel and chapter pages shouldn't pay for.
@@ -324,6 +327,8 @@ async function publicNovels(env) {
  * the first, when the novel came out), and duplicates from duplicateDecisions (near-duplicates.js). Kept small (no
  * chapter ids) and at the edge for an hour, so a page costs no extra API call; five minutes when part of it couldn't be
  * read. complete: the sitemap data was read (chapters, authors, genres). null when /api/novel can't be read.
+ * Each novel a page may link also carries `links`: its links to other novels, [byAuthor, similar] as indices into
+ * `novels` (linkPlan, novel-links.js; v4 since SEO S5), so pages don't plan them on every render.
  */
 async function novelCatalog(env, ctx) {
   const cache = caches.default;
@@ -368,6 +373,10 @@ async function novelCatalog(env, ctx) {
   }
 
   const duplicates = await nearDuplicates(env, novels);
+  // Each linkable novel's links to other novels (novel-links.js), planned here once rather than on every page.
+  linkPlan(novels, duplicates.decisions).forEach((links, i) => {
+    if (links) novels[i].links = links;
+  });
   const catalog = {
     novels,
     duplicates: duplicates.decisions,
@@ -523,37 +532,36 @@ async function renamedNovel(rawSlug, chapterId, url, env, ctx) {
   return permanentRedirect(`${target}${url.search}`);
 }
 
-/** 32-bit FNV-1a: a stable pseudo-random order, so each novel page links a different handful of similar novels. */
-function fnv1a(text) {
-  let hash = 0x811c9dc5;
-  for (const ch of String(text)) {
-    hash ^= ch.codePointAt(0);
-    hash = Math.imul(hash, 0x01000193) >>> 0;
-  }
-  return hash;
-}
-
 /**
- * Links from a novel page to other novels with published chapters: the other novels the same account published (newest
- * first; the account is often an uploader, so the page says «نشرها», not «الكاتب»), and a handful that share its
- * genres, the main genre first. The similar ones are picked in an order seeded by the novel's id, so the links spread
- * over the whole genre instead of all pointing at the same few novels, and stay put between renders.
+ * Links from a novel page to other novels with published chapters (novel-links.js): every other novel the same account
+ * published (up to 24; the account is often an uploader, so the page says «نشرها», not «الكاتب») and the similar ones,
+ * with the fill that leaves no novel with fewer than three links from other novels' pages. Planned once with the novel
+ * list (novelCatalog: the novel's `links`), so a render only looks them up; a novel outside the plan (no chapters yet, a
+ * near-duplicate copy, newer than the cached list) gets its usual links computed for its page alone. novel: the API's.
  */
 function relatedNovels(catalog, novel) {
+  const novels = catalog?.novels || [];
   const id = String(novel.id).toLowerCase();
-  // Never a copy that is noindex as a near-duplicate (its kept novel can be linked instead).
-  const others = (catalog?.novels || []).filter((n) => n.id !== id && n.chapters > 0 && n.title.trim() && !catalog.duplicates?.[n.id]);
-  const author = String(novel.author?.userName || '').toLowerCase();
-  const byAuthor = author ? others.filter((n) => n.author.toLowerCase() === author) : [];
+  const pick = (indices) => indices.map((i) => novels[i]).filter(Boolean);
+  const links = novels.find((n) => n.id === id)?.links;
+  if (links) {
+    return { byAuthor: pick(links[0]), similar: pick(links[1]) };
+  }
   const genres = (novel.genresList || []).map((g) => g?.slug).filter(Boolean);
-  const order = (a, b) => fnv1a(`${id}:${a.id}`) - fnv1a(`${id}:${b.id}`);
-  const candidates = others.filter((n) => !byAuthor.includes(n));
-  const sameMain = candidates.filter((n) => genres[0] && n.genres.includes(genres[0])).sort(order);
-  const sameOther = candidates.filter((n) => !sameMain.includes(n) && n.genres.some((g) => genres.includes(g))).sort(order);
-  return {
-    byAuthor: byAuthor.slice(0, AUTHOR_NOVEL_LINKS),
-    similar: [...sameMain, ...sameOther].slice(0, SIMILAR_NOVEL_LINKS),
-  };
+  const own = pageLinks(novels, catalog?.duplicates, { id, author: novel.author?.userName, genres });
+  return { byAuthor: pick(own.byAuthor), similar: pick(own.similar) };
+}
+
+/** A list of links to novels under its heading (their displayed titles); '' for an empty list. */
+function novelLinksSection(heading, novels) {
+  return novels.length
+    ? `<section>
+      <h2>${escapeHtml(heading)}</h2>
+      <ul>
+${novels.map((n) => `        <li><a href="${novelPath(n.slug)}">${escapeHtml(displayNovelTitle(n.title))}</a></li>`).join('\n')}
+      </ul>
+    </section>`
+    : '';
 }
 
 // ─── Landing and home pages ───
@@ -573,7 +581,7 @@ async function renderLanding(env) {
     title: SITE_TITLE,
     description: LANDING_DESCRIPTION,
     url: `${SITE}${ABOUT_PATH}`,
-    jsonLd: [],
+    jsonLd: [aboutPageJsonLd()],
     partial: !trending.data || !newest.data || !genres.data,
     body: `
   ${siteHeader()}
@@ -636,7 +644,8 @@ function novelListItem(novel) {
     .filter((g) => g?.slug)
     .map((g) => `<a href="${genrePath(g.slug)}">${escapeHtml(translateGenre(g.name))}</a>`)
     .join('، ');
-  const summary = truncate(novel.summary, 200);
+  // The summary without the Markdown, hashtags and credits authors type into it (summaryText, as in descriptions).
+  const summary = listSummary(novel.summary, 200);
   return `        <li><a href="${novelPath(novel.slug)}">${coverThumbnail(novel.coverImageUrl, novel.title)}${escapeHtml(novel.title)}</a>${genres ? ` - ${genres}` : ''}${summary ? `<p>${escapeHtml(summary)}</p>` : ''}</li>`;
 }
 
@@ -646,7 +655,7 @@ function novelListItem(novel) {
  * a legacy cover its only file.
  */
 function coverThumbnail(url, title) {
-  const src = coverThumbnailUrl(url);
+  const src = siteCoverUrl(coverThumbnailUrl(url));
   if (!src) return '';
   const alt = `غلاف رواية ${displayNovelTitle(title)}`;
   return `<img src="${escapeHtml(src)}" alt="${escapeHtml(alt)}" width="${COVER_THUMBNAIL.width}" height="${COVER_THUMBNAIL.height}" loading="lazy">`;
@@ -934,7 +943,7 @@ async function renderProfile(rawUserName, env) {
         .filter((g) => g?.slug)
         .map((g) => `<a href="${genrePath(g.slug)}">${escapeHtml(translateGenre(g.name))}</a>`)
         .join('، ');
-      const summary = truncate(n.summary, 200);
+      const summary = listSummary(n.summary, 200);
       return `        <li><a href="${novelPath(n.slug)}">${escapeHtml(n.title)}</a>${genres ? ` - ${genres}` : ''}${summary ? `<p>${escapeHtml(summary)}</p>` : ''}</li>`;
     })
     .join('\n');
@@ -945,8 +954,9 @@ async function renderProfile(rawUserName, env) {
     url,
     image: DEFAULT_IMAGE,
     ogType: 'profile',
-    // Members without a published novel have nothing for search to show.
-    robots: isAuthor ? undefined : 'noindex, follow',
+    // Members without a published novel, or whose novels have no chapter yet and who say nothing about themselves,
+    // have nothing for search to show (isIndexableProfile, shared with the app's profile page).
+    robots: isIndexableProfile({ novels, novelCount, bio }) ? undefined : 'noindex, follow',
     jsonLd: [profilePage, breadcrumbs([{ name, url }])],
     body: `
   ${siteHeader([{ name }])}
@@ -987,7 +997,7 @@ async function renderNovel(slug, url, env, ctx) {
   const novelPathname = novelPath(novel.slug);
   const pageUrl = `${SITE}${novelPathname}`;
   const image = shareImageUrl(novel.slug, novel.coverImageUrl);
-  const cover = coverImageUrl(novel.coverImageUrl);
+  const cover = siteCoverUrl(coverImageUrl(novel.coverImageUrl));
   const author = (novel.author?.displayName || '').trim();
   const authorPath = novel.author?.userName ? profilePath(novel.author.userName) : null;
   const genres = (novel.genresList || []).filter((g) => g?.slug);
@@ -1009,14 +1019,6 @@ async function renderNovel(slug, url, env, ctx) {
     .join('\n');
   const genreLinks = genres.map((g) => `<a href="${genrePath(g.slug)}">${escapeHtml(translateGenre(g.name))}</a>`).join('، ');
   const firstGenre = genres[0];
-  const novelLinks = (heading, list) => (list.length
-    ? `<section>
-      <h2>${escapeHtml(heading)}</h2>
-      <ul>
-${list.map((n) => `        <li><a href="${novelPath(n.slug)}">${escapeHtml(displayNovelTitle(n.title))}</a></li>`).join('\n')}
-      </ul>
-    </section>`
-    : '');
   const faqAnswer = escapeHtml(faq.answer).replace(
     escapeHtml(faq.appLinkText),
     `<a href="${ANDROID_BETA_PATH}">${escapeHtml(faq.appLinkText)}</a>`,
@@ -1053,8 +1055,8 @@ ${list.map((n) => `        <li><a href="${novelPath(n.slug)}">${escapeHtml(displ
       <h2>${escapeHtml(faq.question)}</h2>
       <p>${faqAnswer}</p>
     </section>
-    ${novelLinks(`روايات أخرى نشرها ${author || novel.author?.userName || ''}`.trim(), related.byAuthor)}
-    ${novelLinks('روايات مشابهة', related.similar)}
+    ${novelLinksSection(`روايات أخرى نشرها ${author || novel.author?.userName || ''}`.trim(), related.byAuthor)}
+    ${novelLinksSection('روايات مشابهة', related.similar)}
   </main>`,
   });
 }
@@ -1396,7 +1398,7 @@ function siteHeader(trail = []) {
 function siteFooter() {
   return `<footer>
     <nav aria-label="الأنواع">تصفح الروايات حسب النوع: ${GENRES.map((g) => `<a href="${genrePath(g.slug)}">${escapeHtml(translateGenre(g.name))}</a>`).join(' | ')}</nav>
-    <p><a href="${ANDROID_BETA_PATH}">${escapeHtml(ANDROID_BETA_NAME)}</a></p>
+    <p><a href="${ANDROID_BETA_PATH}">${escapeHtml(ANDROID_BETA_NAME)}</a> | <a href="${ABOUT_PATH}">${escapeHtml(ABOUT_PAGE_NAME)}</a></p>
     <nav aria-label="الشروط والسياسات">${LEGAL_PAGES.map((p) => `<a href="${p.path}">${escapeHtml(p.name)}</a>`).join(' | ')}</nav>
     <p><a href="/">سرد - منصة القراءة والكتابة العربية</a></p>
   </footer>`;
@@ -1516,7 +1518,7 @@ async function sitemapUrls(env, ctx) {
     // A near-duplicate copy is noindex; the chapters it shares with the kept novel point at the kept ones.
     const duplicate = id ? catalog?.duplicates?.[id] : null;
     if (!duplicate) {
-      const cover = coverImageUrl(covers[id]);
+      const cover = siteCoverUrl(coverImageUrl(covers[id]));
       urls.push({ loc: novelLoc, lastmod: novel.lastModified, priority: '0.8', images: cover ? [cover] : [] });
     }
     for (const chapter of novel.chapters || []) {
@@ -1766,9 +1768,15 @@ function coverError(status, maxAge = 0) {
 
 // ─── Utilities ───
 
+// Control characters that authors' text sometimes carries (a NUL in one summary reached the home page) aren't valid in
+// HTML text: they are dropped (tab, line feed and carriage return stay).
+// eslint-disable-next-line no-control-regex -- matching control characters is the point
+const CONTROL_CHARACTERS = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g;
+
 function escapeHtml(text) {
   if (!text) return '';
   return String(text)
+    .replace(CONTROL_CHARACTERS, '')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
@@ -1806,6 +1814,15 @@ function coverThumbnailUrl(url) {
     return clean.replace(/\/[1-9][0-9]{1,3}\.webp$/, `/${COVER_THUMBNAIL.file}.webp`);
   }
   return coverImageUrl(url);
+}
+
+/**
+ * A cover as crawlers are given it: a standard cover from the site's own domain (/cdn/covers/, serveCover; the same file,
+ * cached at the edge for a year, credited to www.sardnovels.com in image search), anything else as it is. url: a cover
+ * URL as coverImageUrl or coverThumbnailUrl give it; null without one.
+ */
+function siteCoverUrl(url) {
+  return url ? proxiedCoverUrl(url) : null;
 }
 
 /**
