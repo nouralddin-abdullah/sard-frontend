@@ -115,7 +115,7 @@ test("head tags (SEO S5): an author whose novels have no chapter yet and who say
   assert.equal(quiet.robots, "noindex, follow");
   // A throwaway bio gives way to the novels.
   assert.equal(quiet.description, "ليلى نور على سرد: ظل الأمير الأخير");
-  // A bio that says something (40 letters or more) keeps the page indexable, and is its description.
+  // A bio that says something (20 letters or more) keeps the page indexable, and is its description.
   const userBio = `${LAYLA.userBio} أحبّ الصحراء والأساطير القديمة.`;
   const told = profileMeta({ user: { ...LAYLA, userBio }, username: "layla-noor", pending: false, publicNovelCount: 1, publicNovels: unread });
   assert.equal(told.robots, undefined);

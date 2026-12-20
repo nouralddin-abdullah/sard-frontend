@@ -81,10 +81,12 @@ test("the notes the audit found: prayers, Quran quotes, accounts, sponsored post
     "اذكروا الله",
     "تواصل انستگرام writer_account",
     "حسابي على انستجرام",
+    "@writer.name",
     "فصل اعلان ممول نزل امبارح",
     "#مقتبسة",
     "الفصل الثالث من #ظل_الأمير_الأخير",
     "متنسوش الفوت والكومنت",
+    "لا تنسوا التفاعل",
     "الفصل الأول",
   ];
   for (const note of notes) {
@@ -94,31 +96,65 @@ test("the notes the audit found: prayers, Quran quotes, accounts, sponsored post
   assert.equal(story(describe(["السابع عشر | وأُحكمت المصيدة |", tale], "السابع عشر |وأُحكمت المصيدة |")), tale);
 });
 
-test("an epigraph or a verse between notes gives way to the story that follows the last note", () => {
+test("the preface ends at the last prayer, voting or reading request near the start: an epigraph in it goes too", () => {
   const tale = "مشى الحارس في الممر الطويل وهو يعد الأبواب واحداً بعد آخر، حتى توقف عند الباب الأخير.";
   // A quote, then a prayer, then a separator: the story is after them.
   assert.equal(story(describe(["قراءة ممتعة", '"من وسائل الطمأنينة أن الله معك"', "صلوا على نبي الرحمة", "_____", tale])), tale);
+  // A note explaining two words, a verse, then the request: all preface.
+  assert.equal(story(describe(["الفرق بين ويحٌ وويلٌ:", "- ويحٌ: كلمة تُقال لمن وقع في هلكة لا يستحقها، كقوله صلى الله عليه وسلم.", "صلوا على نبي الرحمة ....", "_____", tale])), tale);
   // Quotes each tagged #مقتبسة, as some chapters open.
   assert.equal(story(describe(["أرى بك شيئاً مختلفاً عن البقية\n#مقتبسة", "ضائع بيني وبيني\n#مقتبسة", "____", tale])), tale);
+});
+
+test("once the story has started, the chapter's text is taken as it is", () => {
+  const first = "قال الشيخ وهو يغلق المصحف ببطء وينظر إلى تلاميذه واحداً واحداً:";
+  const lines = [
+    "قال رسول الله صلى الله عليه وسلم: إنما الأعمال بالنيات.",
+    "﴿ إِنَّ مَعَ الْعُسْرِ يُسْرًا ﴾",
+    "كانت تتصفح انستجرام حين وصلتها الرسالة الغريبة.",
+    "لم تتفاعل مع كلماته، واكتفت بالنظر إلى النافذة.",
+    "الغرفة #12 كانت مغلقة منذ سنوات.",
+    "Okay.",
+  ];
+  for (const line of lines) {
+    const text = story(describe([first, line, "ثم مضى."]));
+    assert.ok(`${first} ${line} ثم مضى.`.startsWith(text.replace(/…$/, "")) && text.startsWith(first), `${line}: ${text}`);
+  }
 });
 
 test("story text stays story: words a story says, short lines and separators inside the story", () => {
   const first = "وصلوا على الموعد تماماً، وجلسوا ينتظرون.";
   const second = "حصل عليه أخيراً بعد سنوات من البحث في المدن البعيدة والقرى المنسية.";
-  // «وصلوا على» and «حصل عليه» are not «صلوا على» and «صل عليه»; «يفوت» is not «فوت»; «ملايكة» is not «لايك».
+  // «وصلوا على» and «حصل عليه» are not «صلوا على» and «صل عليه»; «يفوت» is not «فوت»; «ملايكة» is not «لايك»;
+  // «تتفاعل» is not «تفاعل»; «فأنشرها» is not «انشره».
   assert.equal(story(describe([first, second])), `${first} ${second}`);
   assert.equal(story(describe(["الوقت يفوت بسرعة يا ملايكة البيت", second])), `الوقت يفوت بسرعة يا ملايكة البيت ${second}`);
+  assert.equal(story(describe(["لم تتفاعل مع كلماته أبداً", second])), `لم تتفاعل مع كلماته أبداً ${second}`);
+  const end = "فرغت الآن من تدوين قصتي، أتراني أستطيع أن أغامر فأنشرها على الناس؟";
+  assert.equal(story(describe([end, "وانتهت الحكاية."], "خاتمة")), `${end} وانتهت الحكاية.`);
   // English words that hold «vote» or «insta» are story too (a few novels on Sard are in English).
   const english = "In an instant the devoted crew turned the ship toward the storm, and nobody said a word for a long time.";
   assert.equal(chapterDescription({ novel: { title: "Ship" }, title: "One", position: 1, texts: [english, english] }).startsWith(`One من رواية Ship: ${english}`), true);
-  // A greeting in the story's dialogue, after it started, stays (it is a weak note: skipped only before the story).
-  assert.equal(story(describe(["دخل أحمد الغرفة.", "- السلام عليكم", second])), `دخل أحمد الغرفة. - السلام عليكم ${second}`);
+  // A greeting in the story's dialogue stays.
+  assert.equal(story(describe(["دخل أحمد الغرفة مسرعاً وأغلق الباب خلفه.", "- السلام عليكم", "رد الجميع التحية."])), "دخل أحمد الغرفة مسرعاً وأغلق الباب خلفه. - السلام عليكم رد الجميع التحية.");
   // A separator inside the story is skipped, the story around it kept.
   assert.equal(story(describe(["عدلت الابكوت وأنا أمشي بابتسامة.", "..", "قاطع أفكاري صوت بنية مريضة."])), "عدلت الابكوت وأنا أمشي بابتسامة. قاطع أفكاري صوت بنية مريضة.");
-  // Once the story has run 200 letters, a note after it belongs to the chapter.
-  const long = "كانت المدينة نائمة تحت المطر الخفيف، والشوارع خالية إلا من قطة تبحث عن مأوى. ".repeat(4);
-  assert.ok(story(describe([long, "صلوا على النبي", second])).startsWith("كانت المدينة نائمة تحت المطر الخفيف"));
   // A long paragraph is story even when it has a prayer in it.
   const prayer = `صلوا على النبي، قالها الشيخ وهو يفتح الباب للمصلين ${"ثم جلس صامتاً ينظر إلى المحراب طويلاً ".repeat(6)}`;
   assert.ok(story(describe([prayer])).startsWith("صلوا على النبي، قالها الشيخ"));
+});
+
+test("a chapter of notes, or a few words left after them, is described by the novel's summary; never the writer", () => {
+  const novel = { title: "كريزي لاند", summary: "حكاية عائلة تعيش في مدينة لا تشبه غيرها.", author: { displayName: "رحمة نبيل" } };
+  const describeNovel = (texts, title = "الرواية نزلت") => chapterDescription({ novel, title, position: 1, texts });
+  const summary = "الرواية نزلت من رواية كريزي لاند على سرد. حكاية عائلة تعيش في مدينة لا تشبه غيرها.";
+  assert.equal(describeNovel(["طب يا شباب مقدمة الرواية الجديدة نزلت", "لا تنسوا التصويت", "دمتم سالمين", "رحمة نبيل"]), summary);
+  assert.equal(describeNovel(["مستنياكم في حكايات وقصص جديدة مختلفة جداً 💜"]), summary);
+  assert.equal(describeNovel(["شكراً لكم.", "لا تنسوا التصويت", "صلوا على النبي ﷺ"]), summary);
+  // A story that ends with the account's sign-off: the story, without the sign-off.
+  const tale = "كان الليل طويلاً في المدينة، والمطر لا يتوقف عن الطرق على النوافذ القديمة.";
+  assert.equal(describeNovel([tale, "رحمة نبيل ❤️"], "الفصل الأول"), `الفصل الأول من رواية كريزي لاند: ${tale}`);
+  for (const text of [describeNovel(["رحمة نبيل"]), describeNovel([tale, "بقلم رحمة نبيل"], "الفصل الأول")]) {
+    assert.equal(text.includes("رحمة نبيل"), false, text);
+  }
 });

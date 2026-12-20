@@ -60,21 +60,6 @@ export const genrePageIntro = (genre) => genreTexts(genre)?.intro ?? "";
 /** The heading of a genre page's newest novels: «أحدث روايات رومانسية», «أحدث روايات كوميدية». */
 export const genreNewestHeading = (genre) => `أحدث ${genrePhrase(genre)}`;
 
-/** The heading of a genre page's complete novels: «روايات رومانسية مكتملة على سرد». */
-export const genreCompleteHeading = (genre) => `${genrePhrase(genre)} مكتملة على سرد`;
-
-/**
- * The sentence that names a genre's most-read novels on its page, built at render time so it stays true (the genre's
- * own texts name no novel): «أكثر روايات رومانسية قراءةً على سرد: «أ» و«ب» و«ج».». names: the novels' displayed titles,
- * most-read first. Returns the sentence as text, and its parts so a page can link each name: { text, lead, open, close,
- * joiner, end }.
- */
-export const genreMostReadSentence = (genre, names) => {
-  const parts = { lead: `أكثر ${genrePhrase(genre)} قراءةً على سرد: `, open: "«", close: "»", joiner: " و", end: "." };
-  const text = `${parts.lead}${names.map((name) => `${parts.open}${name}${parts.close}`).join(parts.joiner)}${parts.end}`;
-  return { text, ...parts };
-};
-
 /** The account deletion page's name in its breadcrumb trail (the app's /delete-account and the worker's). */
 export const DELETE_ACCOUNT_NAME = "حذف الحساب";
 
@@ -193,28 +178,68 @@ const HASHTAG_LINE = /^(?:#[^\s#]+\s*)+$/u;
 const HASHTAG_RUN = /(?:^|\s)#[^\s#]+(?:\s+#[^\s#]+)+(?=\s|$)/gu;
 const HASHTAG = /(^|\s)#([^\s#]+)/gu;
 
+// The writer's credit in a summary («تأليف: …», «رواية عربية بقلم …», «بقلم :سيد عرب فى زمن…»): no writer in titles or
+// descriptions (the owner's rule; the account is often an uploader). A short line that credits someone goes; inside a
+// longer line, «بقلم» or «تأليف:» and the two words after it.
+const CREDIT_HINT = /بقلم|تأليف|تاليف|الكاتب|إعداد|اعداد/;
+const CREDIT_WORDS = /(?:^|[^\p{L}])(?:بقلم|بقلمي|تاليف|الكاتبه|الكاتب|اعداد)(?=$|[^\p{L}])/u;
+const isCreditLine = (line) => {
+  if (!CREDIT_HINT.test(line)) return false;
+  const plain = normalizeArabic(line);
+  return countLetters(plain) <= 60 && CREDIT_WORDS.test(plain);
+};
+const INLINE_CREDIT = /(?:بقلمي?|تأليف\s*:|تاليف\s*:)\s*[:/]?\s*[^\s.،,:]+(?:\s+[^\s.،,:]+)?/gu;
+const MARKDOWN_HINT = /[#*_]|^\s*(?:[-+]|\d+[.)])\s/;
+const HAS_LETTER = /[\p{L}\p{N}]/u;
+
+/** One line of a summary without its Markdown, hashtags and inline credit (summaryText). */
+const summaryLine = (line) => {
+  let text = line;
+  if (MARKDOWN_HINT.test(text)) {
+    text = text
+      .replace(MARKDOWN_HEADING, "")
+      .replace(/(\*\*|__)(?=\S)(.+?)(?<=\S)\1/g, "$2")
+      .replace(/(^|[\s(«"])\*(?=\S)([^*]+?)(?<=\S)\*(?=$|[\s.,،:؛!؟?)»"])/g, "$1$2")
+      .replace(/^\s*(?:[-*+]|\d+[.)])\s+/, "")
+      .replace(HASHTAG_LINE, "")
+      .replace(HASHTAG_RUN, " ")
+      .replace(HASHTAG, (_, before, tag) => `${before}${tag.replace(/_+/g, " ")}`)
+      .replace(/\*{2,}|(?<![\p{L}\p{N}])_{2,}|_{2,}(?![\p{L}\p{N}])/gu, " ");
+  }
+  if (CREDIT_HINT.test(text)) text = text.replace(INLINE_CREDIT, " ");
+  return text.replace(/\s+/g, " ").trim();
+};
+
+// A summary that has anything summaryText takes out: HTML, Markdown or hashtag marks, a credit, a list marker, or a line of
+// only dots or dashes. Most summaries have none, and then the cheap path gives the same text.
+const SUMMARY_CLEANUP = /[#*_<]|بقلم|تأليف|تاليف|الكاتب|إعداد|اعداد|^\s*(?:[-+]|\d+[.)])\s|^[^\S\n]*[^\p{L}\p{N}\s][^\p{L}\p{N}\n]*$/mu;
+
 /**
- * A novel's summary as plain text for its descriptions: no HTML, no Markdown heading markers or emphasis, no tag lists
- * of hashtags (a lone hashtag keeps its words), one line.
+ * A novel's summary as plain text for its descriptions and lists: no HTML, no Markdown heading markers or emphasis, no
+ * tag lists of hashtags (a lone hashtag keeps its words), no writer's credit, one line.
  */
-export const summaryText = (summary) =>
-  plainLines(summary)
+export const summaryText = (summary) => {
+  const text = String(summary ?? "");
+  if (!SUMMARY_CLEANUP.test(text)) {
+    return decodeEntities(text.replace(/<[^>]*>/g, " ")).replace(/\s+/g, " ").trim();
+  }
+  return plainLines(text)
     .split("\n")
-    .map((line) =>
-      line
-        .replace(MARKDOWN_HEADING, "")
-        .replace(/(\*\*|__)(?=\S)(.+?)(?<=\S)\1/g, "$2")
-        .replace(/(^|[\s(«"])\*(?=\S)([^*]+?)(?<=\S)\*(?=$|[\s.,،:؛!؟?)»"])/g, "$1$2")
-        .replace(/^\s*(?:[-*+]|\d+[.)])\s+/, "")
-        .replace(HASHTAG_LINE, "")
-        .replace(HASHTAG_RUN, " ")
-        .replace(HASHTAG, (_, before, tag) => `${before}${tag.replace(/_+/g, " ")}`)
-        .replace(/\*{2,}|(?<![\p{L}\p{N}])_{2,}|_{2,}(?![\p{L}\p{N}])/gu, " ")
-        .replace(/\s+/g, " ")
-        .trim()
-    )
-    .filter((line) => countLetters(line) > 0)
+    .filter((line) => !isCreditLine(line))
+    .map(summaryLine)
+    .filter((line) => HAS_LETTER.test(line))
     .join(" ");
+};
+
+/**
+ * The start of a novel's summary in a list (the worker's home, genre and profile lists): at most max characters, cut
+ * with an ellipsis, as truncate gives it, and cleaned by summaryText when the summary has anything to take out.
+ */
+export const listSummary = (summary, max = 200) => {
+  if (!SUMMARY_CLEANUP.test(String(summary ?? ""))) return truncate(summary, max);
+  const clean = summaryText(summary);
+  return clean.length <= max ? clean : `${clean.slice(0, max - 1).trimEnd()}…`;
+};
 
 // ─── Novels ───
 
@@ -398,30 +423,40 @@ export const chapterTexts = (paragraphs) =>
 export const isThinChapter = (texts) => countLetters((texts || []).join(" ")) < CHAPTER_MIN_LETTERS;
 
 // The notes authors put before a chapter's story, matched line by line on normalized text (normalizeArabic: no
-// tashkeel or tatweel, ة -> ه, ى -> ي, ﷺ spelled out), in lines of at most NOTE_MAX_LETTERS letters.
-// Strong notes are never story: voting and comment requests, the prayer on the Prophet and Quran quotes that open a
-// chapter, accounts and sponsored-post notices, hashtags. Weak ones are words a story can say too (greetings, apologies,
-// «الحمد لله»): they are skipped only before the story starts. Short words are matched as whole words («فوت», not
-// «يفوت»; «لايك», not «ملايكه»; «صل عليه», not «حصل عليه»; «vote», not «devoted»).
-const WORD = (words) => new RegExp(`(?:^|[\\s,.،:؛!؟?"'«»()\\-_*~])(?:${words})(?=$|[\\s,.،:؛!؟?"'«»()\\-_*~])`, "u");
-const STRONG_NOTE_WORDS =
-  /تصويت|صوتو|كومنت|متنسوش|متنساش|ماتنسو|ما تنسو|لا تنسو|لاتنسو|قبل القراءه|قبل ما تقر|قراءه ممتعه|تفاعل|الصلاه علي النبي|الصلاه والسلام علي|اللهم صل|صلي الله عليه|اذكروا الله|اذكرو الله|قال تعالي|قوله تعالي|قال رسول الله|لا اله الا انت سبحانك|انستا|انستگرام|انستجرام|انستقرام|انستغرام|instagram|تيك توك|تيكتوك|tiktok|تلجرام|تليجرام|تيليجرام|telegram|واتباد|wattpad|الاكونت/;
-const STRONG_NOTE_TOKENS = WORD("صلوا علي|صلو علي|صل علي النبي|صل عليه|الفوت|فوت|ڤوت|لايك|لايكات|vote|votes|voting|insta");
-// An account on its own line: «writer_123», «@writer.name».
-const ACCOUNT_LINE = /^@?[a-z0-9._-]+$/;
-// Quran brackets and the ornament that marks a verse or a prayer (normalizeArabic drops ۞, so the line as written).
-const NOTE_MARKS = /[۞﴾﴿]/;
-const HASHTAG_WORD = /(?:^|\s)#[^\s#]/;
-const WEAK_NOTE_WORDS =
-  /مساء الخير|صباح الخير|السلام عليكم|مرحبا|اهلا|صلي علي|استغفر|سبحان الله|بقلم|الكاتبه|الكاتب|تاليف|اتمني|رايكم|انتظروني|البارت القادم|الفصل القادم|البارت الجاي|نزل البارت|نزل الفصل|انزل الفصل|انزل فصل|بعتذر|اعتذر|اسفه|اسف علي|متاسف|التاخير|sorry|الحمد لله|دعواتكم|ادعولي|ادعو لي|حسابي|اعلان ممول|رمضانكم|رمضان كريم|رمضان مبارك|كل عام وانتم|كل سنه وانتم|عيدكم|عيد مبارك|انشره|انشر الفصل|انشر البارت|قبل البدا|قبل البدء|قبل ما نبدا|قبل منبدا|ملحوظه|ملاحظه مهمه|تنويه|تدعوا ل|ادعوا ل/;
-const WEAK_NOTE_TOKENS = WORD("النت|الانترنت");
-const ARABIC_LETTER = /[\u0621-\u064A\u066E-\u06D3\u06FA-\u06FF]/;
+// tashkeel or tatweel, ة -> ه, ى -> ي, ﷺ spelled out), in lines of at most NOTE_MAX_LETTERS letters: voting and comment
+// requests, greetings, prayers and Quran quotes, bylines, apologies, schedules, accounts, hashtags. Words a story uses
+// in other forms are matched as whole words only («تفاعل», not «تتفاعل»; «انشره», not «فأنشرها»; «صل عليه», not
+// «حصل عليه»; «vote», not «devoted»). A note only counts before the story starts: once it has, the chapter's text is
+// taken as it is (a verse, a prayer or an account a character mentions is the story's).
+const NOTE_WORDS =
+  /تصويت|صوتو|كومنت|متنسوش|متنساش|ماتنسو|ما تنسو|لا تنسو|لاتنسو|قبل القراءه|قبل ما تقر|قراءه ممتعه|الصلاه علي النبي|الصلاه والسلام علي|اللهم صل|صلي الله عليه|اذكروا الله|اذكرو الله|قال تعالي|قوله تعالي|قال رسول الله|لا اله الا انت سبحانك|انستگرام|انستجرام|انستقرام|انستغرام|instagram|تيك توك|تيكتوك|tiktok|تلجرام|تليجرام|تيليجرام|telegram|واتباد|wattpad|الاكونت|مساء الخير|صباح الخير|السلام عليكم|استغفر|سبحان الله|بقلم|الكاتبه|تاليف|اتمني|رايكم|انتظروني|البارت القادم|الفصل القادم|البارت الجاي|نزل البارت|نزل الفصل|انزل الفصل|انزل فصل|بعتذر|اسف علي|متاسف|التاخير|sorry|الحمد لله|دعواتكم|ادعولي|ادعو لي|اعلان ممول|رمضانكم|رمضان كريم|رمضان مبارك|كل عام وانتم|كل سنه وانتم|عيدكم|عيد مبارك|انشر الفصل|انشر البارت|قبل البدا|قبل البدء|قبل ما نبدا|قبل منبدا|ملحوظه|ملاحظه مهمه|تنويه|مستنياكم|مستنيينكم|دمتم/;
+const WHOLE = (words) => new RegExp(`(?:^|[^\\p{L}\\p{N}])(?:${words})(?=$|[^\\p{L}\\p{N}])`, "u");
+const NOTE_TOKENS = WHOLE(
+  "صلوا علي|صلو علي|صل علي النبي|صل عليه|الفوت|فوت|ڤوت|لايك|لايكات|التفاعل|تفاعل|تفاعلكم|تفاعلوا|بتفاعل|انشره|اهلا|مرحبا|اعتذر|اسفه|حسابي|الكاتب|الانستا|انستا|النت|الانترنت|insta|vote|votes|voting"
+);
+// What authors write last, right before the story: the request to pray on the Prophet, to vote or comment, «قراءة
+// ممتعة». Everything before the last such line near the start is the preface (afterPreface).
+const PREFACE_END = WHOLE(
+  "صلوا علي|صلو علي|الصلاه علي النبي|اذكروا الله|اذكرو الله|تصويت|بتصويت|التصويت|تصويتكم|متنسوش|متنساش|لا تنسو|لا تنسوا|لاتنسو|لاتنسوا|ماتنسو|ماتنسوا|قراءه ممتعه|قبل القراءه"
+);
+// A line that opens with a Quran bracket or the ornament that marks a verse or a prayer (normalizeArabic drops ۞, so
+// the line as written). Old books also use ﴿ ﴾ as quotation marks inside their text: only a line that starts with one.
+const NOTE_MARKS = /^[\s"'«“‏(]*[۞﴿]/;
+// A hashtag (not «#12»), and an account written alone on its line («@writer.name»).
+const HASHTAG_WORD = /(?:^|\s)#[^\s#\d]/;
+const ACCOUNT_LINE = /^@[\p{L}\p{N}._]+$/u;
+const ARABIC_LETTER = /[ء-يٮ-ۓۺ-ۿ]/;
 const HEADING = /^(?:الفصل|البارت|بارت|الجزء|المقدمه|مقدمه|part|chapter|ch)(?:[\s\d٠-٩:.-]|$)/;
 // A byline line: «بقلم إيمان نصر», «بقلم: …».
 const BYLINE = /^بقلم(?:\s|:|$)/;
 const NOTE_MAX_LETTERS = 200;
-// A story that has run this many letters has started: a note after it is part of the chapter, not its preface.
-const STORY_SETTLED_LETTERS = 200;
+// A preface ends near the start: its last line comes before this many letters of the chapter.
+const PREFACE_MAX_LETTERS = 400;
+const PREFACE_END_MAX_LETTERS = 100;
+// A story shorter than this is no story to describe the chapter with (a sign-off, a line left after the notes).
+const STORY_MIN_LETTERS = 40;
+
+const lettersOf = (text) => countLetters(normalizeArabic(text));
 
 /** Words of a line for comparing it with a title: normalized, punctuation and hashtag marks as spaces. */
 const titleWords = (text) =>
@@ -431,28 +466,25 @@ const titleWords = (text) =>
     .trim();
 
 /**
- * Whether a line is an author's note rather than the story: "strong" (never story), "weak" (a heading, the novel's or
- * the chapter's name, a separator, or words a story can say too) or null (story). titles: the normalized words of the
- * novel's displayed name and of the chapter's title.
+ * True when a line is an author's note, a heading or decoration rather than the story. context: the normalized words of
+ * the novel's displayed name and the chapter's title (lines that repeat them), the account's name as a whole-word
+ * pattern (`writer`: a short line with it is a byline or a sign-off), and whether the chapter is in Arabic.
  */
-const noteKind = (line, titles) => {
+const isNoteLine = (line, context) => {
   const plain = normalizeArabic(line);
   const letters = countLetters(plain);
-  if (letters < 3) return "weak";
-  if (plain.startsWith("#") || (ACCOUNT_LINE.test(plain) && /[\d._@]/.test(plain))) return "strong";
-  const short = letters <= NOTE_MAX_LETTERS;
-  const strong = [STRONG_NOTE_WORDS, STRONG_NOTE_TOKENS, HASHTAG_WORD, BYLINE].some((words) => words.test(plain));
-  if (short && (strong || NOTE_MARKS.test(line))) {
-    return "strong";
+  if (letters < 3) return true;
+  if (/^#(?!\d)/.test(plain) || ACCOUNT_LINE.test(plain)) return true;
+  if (letters <= NOTE_MAX_LETTERS) {
+    if (NOTE_MARKS.test(line) || HASHTAG_WORD.test(plain) || BYLINE.test(plain)) return true;
+    if (NOTE_WORDS.test(plain) || NOTE_TOKENS.test(plain)) return true;
   }
+  if (letters <= 40 && context.writer?.test(plain)) return true;
   const words = titleWords(plain);
-  if (titles.includes(words)) return "weak";
+  if (context.titles.includes(words)) return true;
   // A heading, or in an Arabic chapter a short line in another script («Part 1», «开始吧»).
-  if (letters <= 40 && (HEADING.test(words) || (titles.arabic && !ARABIC_LETTER.test(plain)))) return "weak";
-  return short && (WEAK_NOTE_WORDS.test(plain) || WEAK_NOTE_TOKENS.test(plain)) ? "weak" : null;
+  return letters <= 40 && (HEADING.test(words) || (context.arabic && !ARABIC_LETTER.test(plain)));
 };
-
-const NOTE_RANK = { strong: 2, weak: 1 };
 
 /** True when most letters of the chapter's first 2,000 characters are Arabic (a few novels on Sard are in English). */
 const isArabicText = (texts) => {
@@ -462,60 +494,64 @@ const isArabicText = (texts) => {
 };
 
 /**
- * The chapter's lines with what each is (noteKind). A short paragraph (at most NOTE_MAX_LETTERS letters) that is a note
- * as a whole makes each of its lines one too: a greeting, a verse or a quote written over several lines is one note,
- * though only one of its lines has the words. A longer paragraph is judged line by line.
+ * The chapter's lines, each with whether it is a note (isNoteLine). A short paragraph (at most NOTE_MAX_LETTERS letters)
+ * that is a note as a whole makes each of its lines one too: a greeting, a verse or a quote written over several lines
+ * is one note, though only one of its lines has the words. A longer paragraph is judged line by line.
  */
-const chapterLines = (texts, titles) =>
+const chapterLines = (texts, context) =>
   texts.flatMap((text) => {
     const own = String(text).split("\n").map((line) => line.trim()).filter(Boolean);
-    const whole = own.length > 1 && countLetters(normalizeArabic(own.join(" "))) <= NOTE_MAX_LETTERS ? noteKind(own.join(" "), titles) : null;
-    return own.map((line) => {
-      const kind = noteKind(line, titles);
-      return { line, kind: (NOTE_RANK[whole] ?? 0) > (NOTE_RANK[kind] ?? 0) ? whole : kind };
-    });
+    const whole = own.length > 1 && lettersOf(own.join(" ")) <= NOTE_MAX_LETTERS && isNoteLine(own.join(" "), context);
+    return own.map((line) => ({ line, note: whole || isNoteLine(line, context) }));
   });
 
 /**
- * The chapter's story, from its first line that isn't an author's note; "" when there is none. Notes are judged line
- * by line. A line that only looks like story (an epigraph, a verse, a quote between two notes) gives way when a strong
- * note follows it before the story has run STORY_SETTLED_LETTERS letters.
+ * Where the story can start: after the last line that ends an author's preface (PREFACE_END: the prayer, voting or
+ * reading request authors write right before the story) within the chapter's first PREFACE_MAX_LETTERS
+ * letters, so an epigraph or a quote inside the preface goes with it; 0 when there is none.
  */
-const storyText = (texts, { novelName, chapterTitle }) => {
-  // The novel's name, also as «رواية {name}», and the chapter's title, as lines that repeat them.
-  const names = [novelName, novelName && `رواية ${novelName}`, chapterTitle];
-  const titles = Object.assign(names.map(titleWords).filter(Boolean), { arabic: isArabicText(texts) });
-  const lines = chapterLines(texts, titles);
-  let start = -1;
-  let letters = 0;
-  for (let i = 0; i < lines.length && letters < STORY_SETTLED_LETTERS; i++) {
-    const { line, kind } = lines[i];
-    if (start < 0) {
-      if (!kind) {
-        start = i;
-        letters = countLetters(normalizeArabic(line));
-      }
-    } else if (kind === "strong") {
-      start = -1;
-      letters = 0;
-    } else {
-      letters += countLetters(normalizeArabic(line));
-    }
+const afterPreface = (lines) => {
+  let seen = 0;
+  let after = 0;
+  for (let i = 0; i < lines.length && seen <= PREFACE_MAX_LETTERS; i++) {
+    const plain = normalizeArabic(lines[i].line);
+    const letters = countLetters(plain);
+    if (letters <= PREFACE_END_MAX_LETTERS && PREFACE_END.test(plain)) after = i + 1;
+    seen += letters;
   }
-  return start < 0
-    ? ""
-    : lines
-        .slice(start)
-        .map(({ line }) => line)
-        .filter((line) => countLetters(normalizeArabic(line)) >= 3)
-        .join(" ");
+  return after;
+};
+
+/**
+ * The chapter's story: from its first line after the preface (afterPreface) that isn't a note, to its end, without a
+ * short line that names the account (a byline or a sign-off: no writer in descriptions); "" when there is none, or when
+ * it is under STORY_MIN_LETTERS letters.
+ */
+const storyText = (texts, { novelName, chapterTitle, writer }) => {
+  const names = [novelName, novelName && `رواية ${novelName}`, chapterTitle];
+  const writerWords = titleWords(writer ?? "");
+  const context = {
+    titles: names.map(titleWords).filter(Boolean),
+    writer: countLetters(writerWords) >= 3 ? WHOLE(writerWords.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")) : null,
+    arabic: isArabicText(texts),
+  };
+  const lines = chapterLines(texts, context);
+  const from = afterPreface(lines);
+  const start = lines.findIndex(({ note }, i) => i >= from && !note);
+  if (start < 0) return "";
+  const story = lines
+    .slice(start)
+    .map(({ line }) => line)
+    .filter((line) => lettersOf(line) >= 3 && !(lettersOf(line) <= 40 && context.writer?.test(normalizeArabic(line))))
+    .join(" ");
+  return lettersOf(story) >= STORY_MIN_LETTERS ? story : "";
 };
 
 /**
  * A chapter page's meta description: «{chapter} من رواية {novel}: {the story's first words}…», skipping the author's
- * notes before the story (line by line: storyText); no writer (see novelTitle), so more of the chapter's own text fits.
- * A chapter titled with no letters («.») is «الفصل {position}». Locked, or with no story text: «… على سرد.» and the
- * novel's summary (or what the chapter says). novel: the API's novel; title, position (1-based): the chapter's; texts:
+ * notes before the story (storyText); no writer (see novelTitle): a line naming the account is left out too. A chapter
+ * titled with no letters («.») is «الفصل {position}». Locked, or without a story to quote (only notes, or a few words):
+ * «… على سرد.» and the novel's summary. novel: the API's novel; title, position (1-based): the chapter's; texts:
  * chapterTexts(chapter.paragraphs).
  */
 export const chapterDescription = ({ novel, title, position, texts = [], locked = false }) => {
@@ -523,10 +559,10 @@ export const chapterDescription = ({ novel, title, position, texts = [], locked 
   const chapterName = stripDecoration(title);
   const label = countLetters(chapterName) ? chapterName : position ? `الفصل ${position}` : "فصل";
   const lead = `${label} من ${phrase}`;
-  const story = locked ? "" : storyText(texts, { novelName: name, chapterTitle: chapterName });
+  const writer = stripDecoration(novel?.author?.displayName);
+  const story = locked ? "" : storyText(texts, { novelName: name, chapterTitle: chapterName, writer });
   if (story) return clip(`${lead}: ${story}`, DESCRIPTION_MAX);
-  const said = locked ? "" : texts.filter((text) => countLetters(text) >= 3).join(" ");
-  return clip(`${lead} على سرد. ${said || summaryText(novel?.summary)}`, DESCRIPTION_MAX);
+  return clip(`${lead} على سرد. ${summaryText(novel?.summary)}`, DESCRIPTION_MAX);
 };
 
 /**
@@ -654,10 +690,10 @@ export const genreBreadcrumbJsonLd = (label, slug) =>
   breadcrumbListJsonLd([{ name: `روايات ${label}`, url: `${SITE_URL}${genrePagePath(slug)}` }]);
 
 /**
- * A bio says something about its member when it has at least this many letters (about seven words): «كاتبة تكتب عن…»
- * passes, «١٢ يوم وهختفي» or «كاتب .» doesn't. Emoji and decoration don't count.
+ * A bio says something about its member when it has at least this many letters (about four words): «أكتب ما أشعر به
+ * لأصل إلى قلبك» passes, «١٢ يوم وهختفي» or «كاتب .» doesn't. Emoji and decoration don't count.
  */
-export const PROFILE_BIO_MIN_LETTERS = 40;
+export const PROFILE_BIO_MIN_LETTERS = 20;
 
 /** True for a bio worth showing as a profile's description (PROFILE_BIO_MIN_LETTERS). */
 export const isDescriptiveBio = (bio) => countLetters(stripDecoration(htmlToText(bio))) >= PROFILE_BIO_MIN_LETTERS;

@@ -1,10 +1,10 @@
-// SEO S5: P2-5 genre pages (the genre's complete novels and a sentence naming its most-read ones, first page only),
-// P2-6 links between novels (every novel of the account up to 24, a deterministic fill so no novel with chapters is
-// left with fewer than three links from other novels' pages, and links from chapter pages), and P3-11 covers on the
-// site's own domain (/cdn/covers/) in crawler <img>s, Book.image and the sitemap's image entries.
+// SEO S5: P2-6 links between novel pages (every other novel of the account up to 24, a deterministic fill so no novel
+// with chapters is left with fewer than three links from other novels' pages, planned once with the cached novel list:
+// novel-links.js) and P3-11 covers on the site's own domain (/cdn/covers/) in crawler <img>s, Book.image and the
+// sitemap's image entries. Genre pages and chapter pages show no link block the app doesn't show (no crawler-only
+// content): those come back together with the app's own blocks.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { genreCompleteHeading, genreMostReadSentence } from "../../src/utils/seo.js";
 import { COVER_BUCKET_ORIGIN } from "../../src/utils/cover-image.js";
 import { NOVELS, SITE, call, fakeApi, jsonLd, novelUrl } from "./helpers/fake-api.mjs";
 
@@ -31,81 +31,35 @@ const SIX_PLUS_TWO = 8; // «روايات مشابهة»: six, and at most two a
 const section = (html, heading) => html.match(new RegExp(`<h2>${heading}</h2>\\s*<ul>([\\s\\S]*?)</ul>`))?.[1] ?? null;
 const hrefs = (part) => [...(part ?? "").matchAll(/href="([^"]+)"/g)].map((m) => decodeURIComponent(m[1]));
 
-test("a genre's first page lists its complete novels, most-read first: by status, and by «مكتملة» in the title", async () => {
-  // Novels 1, 3, 5 are complete by status; novel 2 says «( مكتملة )» only in its title; novel 0 is the most read.
-  const novels = genreNovels(10, { complete: (i) => [1, 3, 5].includes(i), title: (i) => (i === 2 ? `حكاية رقم ${i} ( مكتملة )` : `حكاية رقم ${i}`) });
-  const api = fakeApi(novels);
-  try {
-    const html = await (await call("/genre/fantasy")).text();
-    assert.equal(genreCompleteHeading("فانتازيا"), "روايات فانتازيا مكتملة على سرد");
-    const block = section(html, "روايات فانتازيا مكتملة على سرد");
-    assert.ok(block, html);
-    assert.deepEqual(hrefs(block), [1, 2, 3, 5].map((i) => `/novel/${novels[i].slug}`));
-    // Covers from the site's own domain, the list's 320 px file.
-    assert.ok(block.includes(`<img src="${siteCover(novels[1].id, 320)}"`), block);
-    // One extra API call, on the first page only.
-    assert.ok(api.apiRequests().some((r) => r.startsWith("/api/genre/fantasy/novels?") && r.includes("IsCompleted=true")));
-    api.clear();
-    // The page's structure stays: the intro, then the new blocks, then the list and the genres.
-    const order = ["<h1>", "روايات فانتازيا مكتملة على سرد", "رواية في هذا النوع.", "تصفح حسب النوع"].map((s) => html.indexOf(s));
-    assert.deepEqual([...order].sort((a, b) => a - b), order);
-    assert.ok(order.every((i) => i >= 0));
-  } finally { api.restore(); }
-});
-
-test("a genre's first page names its three most-read novels in a sentence that links them; page 2 has neither block", async () => {
-  const novels = genreNovels(25, { complete: (i) => i === 4 });
-  // The most read novel has no chapter (noindex): never named.
-  novels[0] = { ...novels[0], chapters: [] };
-  const api = fakeApi(novels);
-  try {
-    const html = await (await call("/genre/fantasy")).text();
-    const names = [1, 2, 3].map((i) => novels[i].title);
-    const sentence = genreMostReadSentence("فانتازيا", names);
-    assert.equal(sentence.text, "أكثر روايات فانتازيا قراءةً على سرد: «حكاية رقم 1» و«حكاية رقم 2» و«حكاية رقم 3».");
-    const paragraph = html.match(/<p>أكثر روايات فانتازيا قراءةً على سرد: ([\s\S]*?)<\/p>/)?.[0];
-    assert.ok(paragraph, html);
-    assert.deepEqual(hrefs(paragraph), [1, 2, 3].map((i) => `/novel/${novels[i].slug}`));
-    assert.equal(paragraph.replace(/<[^>]*>/g, ""), sentence.text);
-
-    api.clear();
-    const second = await (await call("/genre/fantasy?page=2")).text();
-    assert.equal(second.includes("مكتملة على سرد</h2>"), false);
-    assert.equal(second.includes("قراءةً على سرد"), false);
-    assert.equal(api.apiRequests().some((r) => r.includes("IsCompleted")), false);
-  } finally { api.restore(); }
-});
-
-test("no sentence for a genre with fewer than two read novels; no block without complete ones; a failed call is partial", async () => {
-  const novels = genreNovels(3).map((n, i) => (i ? { ...n, totalViews: 0 } : n));
-  const api = fakeApi(novels);
-  try {
-    const html = await (await call("/genre/fantasy")).text();
-    assert.equal(html.includes("قراءةً على سرد"), false);
-    assert.equal(html.includes("مكتملة على سرد</h2>"), false);
-  } finally { api.restore(); }
-
-  const failing = fakeApi(genreNovels(3, { complete: () => true }), { fail: (path, search) => (search.includes("IsCompleted") ? 503 : undefined) });
-  try {
-    const response = await call("/genre/fantasy");
-    const html = await response.text();
-    assert.equal(response.status, 200);
-    assert.equal(response.headers.get("X-Sard-Partial"), "1");
-    assert.equal(html.includes("مكتملة على سرد</h2>"), false);
-  } finally { failing.restore(); }
-});
-
-test("same-account links: every other novel of the account, up to 24", async () => {
+test("same-account links: every other novel of the account, up to 24; past that a different 24 on each page", async () => {
   const account = { userName: "uploader", displayName: "رافع" };
-  const novels = genreNovels(27).map((n) => ({ ...n, author: account }));
-  const api = fakeApi(novels);
+  const small = genreNovels(21, { prefix: "f6" }).map((n) => ({ ...n, author: account }));
+  const api = fakeApi(small);
   try {
-    const html = await (await call(novelUrl(novels[0]))).text();
-    const links = hrefs(section(html, "روايات أخرى نشرها رافع"));
-    assert.equal(links.length, 24);
-    assert.equal(new Set(links).size, 24);
-    assert.equal(links.includes(`/novel/${novels[0].slug}`), false);
+    const html = await (await call(novelUrl(small[0]))).text();
+    // All 20 others, in the list's order.
+    assert.deepEqual(hrefs(section(html, "روايات أخرى نشرها رافع")), small.slice(1).map((n) => `/novel/${n.slug}`));
   } finally { api.restore(); }
+
+  const big = genreNovels(31).map((n) => ({ ...n, author: account }));
+  const many = fakeApi(big);
+  try {
+    const shown = new Set();
+    const lists = [];
+    for (const novel of big.slice(0, 6)) {
+      const links = hrefs(section(await (await call(novelUrl(novel))).text(), "روايات أخرى نشرها رافع"));
+      assert.equal(links.length, 24);
+      assert.equal(new Set(links).size, 24);
+      assert.equal(links.includes(`/novel/${novel.slug}`), false);
+      // In the list's order.
+      const order = links.map((h) => big.findIndex((n) => `/novel/${n.slug}` === h));
+      assert.deepEqual([...order].sort((a, b) => a - b), order);
+      links.forEach((h) => shown.add(h));
+      lists.push(links.join());
+    }
+    assert.ok(new Set(lists).size > 1, "different pages leave out different novels");
+    assert.ok(shown.size > 25);
+  } finally { many.restore(); }
 });
 
 test("every novel with chapters gets at least three links from other novels' pages where novels of its genres exist", async () => {
@@ -153,21 +107,38 @@ test("a novel the usual picks leave without links is added to pages of its genre
   } finally { api.restore(); }
 });
 
-test("chapter pages link the account's other novels and similar ones, three each, from the catalog (no extra API call)", async () => {
-  const api = fakeApi(Object.values(NOVELS));
-  const { revolution, sameAuthor, fantasy, mystery } = NOVELS;
+test("no crawler-only link blocks: genre pages and chapter pages are as the app shows them", async () => {
+  const novels = genreNovels(25, { complete: (i) => i % 3 === 0 });
+  const api = fakeApi([...novels, ...Object.values(NOVELS)]);
+  const { revolution } = NOVELS;
   try {
-    await call(novelUrl(revolution)); // the catalog is in the edge cache, as it usually is
-    api.clear();
-    const html = await (await call(novelUrl(revolution, revolution.chapters[0].id))).text();
-    assert.deepEqual(hrefs(section(html, "روايات أخرى نشرها أوريل")), [`/novel/${sameAuthor.slug}`]);
-    assert.deepEqual(hrefs(section(html, "روايات مشابهة")), [`/novel/${fantasy.slug}`, `/novel/${mystery.slug}`]);
-    // The novel's own address and its chapters stay; the links come after the chapter's pager.
-    assert.ok(html.indexOf("فهرس الفصول") < html.indexOf("روايات مشابهة"));
-    assert.deepEqual(api.apiRequests().filter((r) => r === "/api/novel" || r.startsWith("/api/seo/") || r.startsWith("/api/genre")), []);
-    // A title's status never shows in the links: the displayed title.
-    const other = await (await call(novelUrl(sameAuthor, sameAuthor.chapters[0].id))).text();
-    assert.ok(other.includes(`<a href="${novelUrl(revolution)}">ثورة في العالم المظلم</a>`));
+    const genre = await (await call("/genre/fantasy")).text();
+    assert.equal(genre.includes("مكتملة على سرد"), false);
+    assert.equal(genre.includes("قراءةً على سرد"), false);
+    assert.equal(api.apiRequests().some((r) => r.includes("IsCompleted")), false);
+    const chapter = await (await call(novelUrl(revolution, revolution.chapters[0].id))).text();
+    assert.equal(chapter.includes("روايات مشابهة"), false);
+    assert.equal(chapter.includes("روايات أخرى نشرها"), false);
+    // The chapter page links its own novel and chapters only (and the shared header and footer).
+    const main = chapter.match(/<main>([\s\S]*?)<\/main>/)[1];
+    const otherNovels = hrefs(main).filter((h) => h.startsWith("/novel/") && !h.startsWith(`/novel/${revolution.slug}`));
+    assert.deepEqual(otherNovels, []);
+  } finally { api.restore(); }
+});
+
+test("the links are planned once with the cached novel list; a novel outside the plan gets its usual links", async () => {
+  const novels = genreNovels(12);
+  const api = fakeApi([...novels, { ...NOVELS.empty, genresList: [FANTASY] }]);
+  try {
+    const first = await (await call(novelUrl(novels[0]))).text();
+    const catalog = await (await caches.default.match(new Request(`${SITE}/__seo-worker/novel-catalog-v4.json`))).json();
+    const entry = catalog.novels.find((n) => n.id === novels[0].id);
+    assert.equal(entry.links.length, 2);
+    assert.deepEqual(hrefs(section(first, "روايات مشابهة")), entry.links[1].map((i) => `/novel/${catalog.novels[i].slug}`));
+    // A novel without chapters is in no plan (nobody links it) but still links similar novels from its own page.
+    assert.equal(catalog.novels.find((n) => n.id === NOVELS.empty.id).links, undefined);
+    const empty = await (await call(novelUrl(NOVELS.empty))).text();
+    assert.equal(hrefs(section(empty, "روايات مشابهة")).length, 6);
   } finally { api.restore(); }
 });
 

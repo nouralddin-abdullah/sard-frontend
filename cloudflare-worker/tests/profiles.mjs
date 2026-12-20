@@ -9,11 +9,14 @@ import { schemaProblems } from "./helpers/schema-org.mjs";
 
 const LONG_BIO = "كاتبة تكتب الفانتازيا العربية منذ سنوات، وتحب الأساطير القديمة والصحراء.";
 
-test("a bio says something from 40 letters on; emoji and decoration don't count", () => {
-  assert.equal(PROFILE_BIO_MIN_LETTERS, 40);
-  for (const bio of ["١٢ يوم وهختفي", "كاتب .", "🦋🪐", " 🫰💜 أهلأ بكم في مساحتي هذه 🌷", "", null]) assert.equal(isDescriptiveBio(bio), false, bio);
-  for (const bio of [LONG_BIO, "ب".repeat(40)]) assert.equal(isDescriptiveBio(bio), true, bio);
-  assert.equal(isDescriptiveBio(`${"ب".repeat(39)} 🌷🌷🌷🌷🌷`), false);
+test("a bio says something from 20 letters on; emoji and decoration don't count", () => {
+  assert.equal(PROFILE_BIO_MIN_LETTERS, 20);
+  for (const bio of ["١٢ يوم وهختفي", "كاتب .", "🦋🪐", " 🫰💜 أهلأ بكم 🌷", "", null]) assert.equal(isDescriptiveBio(bio), false, bio);
+  // Short real bios (23 to 39 letters on the live site) say something.
+  for (const bio of [LONG_BIO, "أكتب ما أشعر به لأصل إلى قلبك", "كاتبة تكتب بحب شديد عن معانات الانثي", "ب".repeat(20)]) {
+    assert.equal(isDescriptiveBio(bio), true, bio);
+  }
+  assert.equal(isDescriptiveBio(`${"ب".repeat(19)} 🌷🌷🌷🌷🌷`), false);
 });
 
 test("the profile description: a bio that says something, else the author's novels, else the bio, else a sentence", () => {

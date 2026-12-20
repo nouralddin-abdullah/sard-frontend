@@ -103,15 +103,13 @@ export function fakeApi(novels, { fail = () => undefined } = {}) {
     }
     if (path === "/api/genre") return Response.json([]);
     if ((m = path.match(/^\/api\/genre\/([^/]+)\/novels$/))) {
-      // In the order given ("popular"), or newest first by createdAt; paged like the API; IsCompleted=true: complete only.
+      // In the order given ("popular"), or newest first by createdAt; paged like the API.
       // The API's 404 for a genre it doesn't have.
       if (!GENRES.some((g) => g.slug === m[1])) return new Response("Not found", { status: 404 });
       const query = new URLSearchParams(url.search);
       const size = Number(query.get("PageSize") || 10);
       const page = Number(query.get("PageNumber") || 1);
       let all = pub.filter((n) => n.genresList?.some((g) => g.slug === m[1]));
-      // The completed filter goes by status, as the API's does.
-      if (query.get("IsCompleted") === "true") all = all.filter((n) => n.status === "Completed");
       if (query.get("Sorting") === "newest") all = all.slice().sort((a, b) => String(b.createdAt ?? "").localeCompare(String(a.createdAt ?? "")));
       const items = all.slice((page - 1) * size, page * size).map(dto);
       return Response.json({ items, totalItemsCount: all.length, totalPages: Math.ceil(all.length / size) });

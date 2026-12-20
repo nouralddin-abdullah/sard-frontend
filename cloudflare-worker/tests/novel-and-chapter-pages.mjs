@@ -124,8 +124,8 @@ test("chapter descriptions skip the author's notes and start with the story", ()
   assert.ok(chapterDescription({ novel, title: "الفصل الأول", position: 1, texts: [greeting] }).startsWith("الفصل الأول من رواية جنون العقلاء: مرحبا يا سارة"));
   // A title without letters: the chapter's position.
   assert.ok(chapterDescription({ novel, title: ".", position: 43, texts: [".."] }).startsWith("الفصل 43 من رواية جنون العقلاء على سرد. ملخص الرواية."));
-  // Only notes: what the chapter says. Locked: the novel's summary, nothing of the chapter.
-  assert.equal(chapterDescription({ novel, title: "إعلان", position: 1, texts: ["لا تنسوا التصويت"] }), "إعلان من رواية جنون العقلاء على سرد. لا تنسوا التصويت");
+  // Only notes, or locked: the novel's summary, nothing of the chapter (SEO S5: notes and sign-offs can name the writer).
+  assert.equal(chapterDescription({ novel, title: "إعلان", position: 1, texts: ["لا تنسوا التصويت"] }), "إعلان من رواية جنون العقلاء على سرد. ملخص الرواية.");
   assert.equal(chapterDescription({ novel, title: "الفصل 9", position: 9, texts: ["سر"], locked: true }), "الفصل 9 من رواية جنون العقلاء على سرد. ملخص الرواية.");
   assert.ok(chapterDescription({ novel, title: "طويل", position: 1, texts: ["كلمة ".repeat(100)] }).length <= 160);
 });
