@@ -43,6 +43,7 @@ const UnlockPrivilegeModal = lazy(() => import("../../../components/novel/Unlock
 const SendGiftModal = lazy(() => import("../../../components/novel/SendGiftModal"));
 const AddNovelToReadingListModal = lazy(() => import("../../../components/novel/AddNovelToReadingListModal"));
 const ShareModal = lazy(() => import("../../../components/common/ShareModal"));
+const ReaderSimilarNovels = lazy(() => import("./ReaderSimilarNovels"));
 
 /** `open` once true stays true: a panel is rendered from its first opening on, so it can animate closed. */
 const useOpened = (open) => {
@@ -54,6 +55,40 @@ const useOpened = (open) => {
 const LazyPanel = ({ open, children }) => {
   const opened = useOpened(open);
   return opened ? <Suspense fallback={null}>{children}</Suspense> : null;
+};
+
+// How far before the end of the chapter «روايات مشابهة» starts loading: about a screen, so it is there when she gets there.
+const SIMILAR_MARGIN = "800px 0px";
+
+/**
+ * «روايات مشابهة» after the end card (ReaderSimilarNovels), loaded once the end of the chapter comes within a screen of
+ * view: its code and its requests wait until then, so they never compete with the chapter's text. Without
+ * IntersectionObserver it loads at once.
+ */
+const SimilarNearEnd = ({ novel, chapterId }) => {
+  const marker = useRef(null);
+  const [near, setNear] = useState(() => typeof IntersectionObserver !== "function");
+  useEffect(() => {
+    const element = marker.current;
+    if (near || !element) return undefined;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) setNear(true);
+      },
+      { rootMargin: SIMILAR_MARGIN }
+    );
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [near]);
+  return (
+    <div ref={marker}>
+      {near && (
+        <Suspense fallback={null}>
+          <ReaderSimilarNovels novel={novel} chapterId={chapterId} />
+        </Suspense>
+      )}
+    </div>
+  );
 };
 
 // The time she must stay on a chapter before it counts as where she stopped (as before: a quick look isn't reading).
@@ -79,7 +114,7 @@ const useTrackProgress = (chapter, readable) => {
 /**
  * One chapter on screen (docs/design/page-inventory.md Phase 1C; design system §6 and §12 «Reader»): its head tags,
  * the top bar, the chapter title (the page's one h1) with the novel and the author under it, the text or the locked
- * page, the end-of-chapter card and the bottom bar. The chapter list (a sheet on phones, the start drawer from 1024),
+ * page, the end-of-chapter card, three similar novels (loaded near the end) and the bottom bar. The chapter list (a sheet on phones, the start drawer from 1024),
  * the reading settings (a sheet on phones, a popover from 768), the comments (a sheet, the end drawer from 1024) and
  * the sign-in, subscribe, gift, add-to-list and share sheets open over it. Keyboard: the arrows turn to the previous or
  * next chapter where they aren't someone else's; Escape closes what is open and, in focus mode, brings the bars back.
@@ -342,6 +377,7 @@ const ReaderView = ({ novel, chapter, chapterKey, settings, onSettingsChange, th
           onGift={openGift}
           onAddToList={openAddToList}
         />
+        <SimilarNearEnd key={chapter.id} novel={novel} chapterId={chapter.id} />
       </article>
 
       <ReaderBottomBar

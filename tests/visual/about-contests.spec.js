@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { SOCIAL_ACCOUNTS } from "../../src/constants/social.js";
 import { setSession } from "./fixtures/api.js";
 import { COMPETITION_ID, ELIGIBLE, ENTRIES, REFUSALS, contestApi, contestState } from "./fixtures/contests.js";
 import {
@@ -180,6 +181,15 @@ for (const variant of VARIANTS) {
       // The call to write: sign-up for a guest, the writer pages.
       await expect(main.getByRole("link", { name: "ابدأ الكتابة الآن" })).toHaveAttribute("href", "/register");
       await expect(main.getByRole("link", { name: "مميزات الكتّاب" })).toHaveAttribute("href", "/authorsbenefits");
+      // The line linking Sard's official accounts, word for word as the worker's /about (SEO S6).
+      const follow = main.locator("p").filter({ hasText: "تابع سرد على" });
+      await expect(follow).toHaveText("تابع سرد على فيسبوك وإنستغرام وتيك توك.");
+      for (const account of SOCIAL_ACCOUNTS) {
+        const link = follow.getByRole("link", { name: account.name, exact: true });
+        await expect(link).toHaveAttribute("href", account.url);
+        await expect(link).toHaveAttribute("target", "_blank");
+        await expect(link).toHaveAttribute("rel", "me noopener");
+      }
       // The illustration is decoration with a caption.
       const figure = main.locator("figure");
       await expect(figure.locator(':scope > [aria-hidden="true"]')).toHaveCount(1);

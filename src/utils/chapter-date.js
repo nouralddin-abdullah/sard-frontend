@@ -19,3 +19,17 @@ export const chapterDateLabel = (chapter) => {
   if (chapter.publishedAt) return "نُشر";
   return (chapter.status ?? "").toLowerCase() === "published" ? null : "أُنشئ";
 };
+
+/**
+ * When a novel was last updated: when its newest published chapter came out (chapterDate), as a UTC ISO string, or
+ * null without one. chapters: the novel's published chapters (GET /api/novel/{id}/chapter), in any order. The novel
+ * page shows it as «آخر تحديث: …» (formatUtcDate), in the app and the worker alike.
+ */
+export const latestChapterDate = (chapters) => {
+  let latest = null;
+  for (const chapter of Array.isArray(chapters) ? chapters : []) {
+    const date = chapterDate(chapter);
+    if (date && (!latest || date > latest)) latest = date;
+  }
+  return latest;
+};

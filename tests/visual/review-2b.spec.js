@@ -258,7 +258,9 @@ for (const variant of [VARIANTS[0], VARIANTS[1], VARIANTS[3]]) {
       await page.goto(WIKI);
       await expect(chips(page)).toBeVisible({ timeout: 20000 });
       await chips(page).getByRole("radio", { name: LONG_SECTION }).click();
-      await expect(h1(page)).toHaveText(LONG_SECTION);
+      // The section's chip is pressed; the h1 names the novel whichever section is shown (SEO S6).
+      await expect(chips(page).getByRole("radio", { name: LONG_SECTION })).toHaveAttribute("aria-checked", "true");
+      await expect(h1(page)).toHaveText(`موسوعة رواية ${NOVEL.title}`);
       await settle(page);
       await expectNoHorizontalScroll(page);
       await screenshot(page, `r-wiki-edge-${variant.name}`, { fullPage: false });

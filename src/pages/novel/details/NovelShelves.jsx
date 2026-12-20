@@ -4,30 +4,13 @@ import { useAuthorNovels } from "../../../hooks/novel/useAuthorNovels";
 import { useGetNovelRecommendations } from "../../../hooks/novel/useGetNovelRecommendations";
 import ErrorRetryPanel from "../../../ui/ErrorRetryPanel";
 import SectionHeader from "../../../ui/SectionHeader";
-import Skeleton from "../../../ui/Skeleton";
-import SkeletonRegion from "../../../ui/SkeletonRegion";
 import { formatNumber } from "../../../ui/format";
 import NovelTile from "../../../ui/novel/NovelTile";
 import Shelf from "../../../ui/novel/Shelf";
+import ShelfSkeleton from "../../../ui/novel/ShelfSkeleton";
 import { COVER_SIZES } from "../../../ui/novel/cover-sizes";
 import { displayNovelTitle } from "../../../utils/seo";
-import { SIMILAR_SHELF_SIZE, authorShelf, novelPath, similarShelf } from "./novel-page";
-
-// Recommendations asked for: room for the six once the author's own and those without chapters are left out.
-const RECOMMENDATIONS = 12;
-
-/** A shelf while it loads: tiles as wide as the shelf's, so nothing under it moves when it arrives. */
-const ShelfSkeleton = () => (
-  <SkeletonRegion className="-mx-4 flex gap-3 overflow-hidden px-4 py-1 md:-mx-6 md:gap-4 md:px-6 lg:-mx-8 lg:px-8">
-    {Array.from({ length: 6 }, (_, index) => (
-      <span key={index} className="flex w-28 shrink-0 flex-col md:w-32 lg:w-37">
-        <Skeleton variant="cover" />
-        <Skeleton variant="text" lines={2} className="mt-2 text-title-sm" />
-        <Skeleton variant="text" className="w-2/3 text-body-sm" />
-      </span>
-    ))}
-  </SkeletonRegion>
-);
+import { RECOMMENDATIONS, SIMILAR_SHELF_SIZE, authorShelf, novelPath, similarShelf } from "./novel-page";
 
 /** One shelf: its novels as tiles, a skeleton while loading, the error with a retry, nothing when it loaded empty. */
 const NovelShelf = ({ title, items, loading, error, onRetry }) => {

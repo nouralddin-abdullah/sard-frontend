@@ -28,6 +28,15 @@ const dates = new Intl.DateTimeFormat(LOCALE, {
   month: "long",
   year: "numeric",
 });
+// The same day on the UTC calendar, wherever it is read: the novel page's «آخر تحديث», which the SEO worker writes too
+// (it runs in UTC), so a crawler and a reader see the same day.
+const utcDates = new Intl.DateTimeFormat(LOCALE, {
+  numberingSystem: DIGITS,
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+  timeZone: "UTC",
+});
 const dayTimeParts = { numberingSystem: DIGITS, day: "numeric", month: "long", hour: "numeric", minute: "2-digit" };
 const dayTimes = new Intl.DateTimeFormat(LOCALE, dayTimeParts);
 const dayTimesWithYear = new Intl.DateTimeFormat(LOCALE, { ...dayTimeParts, year: "numeric" });
@@ -96,6 +105,12 @@ const format = (formatter, value) => {
  * are UTC with or without the "Z" (utils/date.js). Anything that is not a date gives "".
  */
 export const formatDate = (value) => format(dates, value);
+
+/**
+ * A day on the UTC calendar: «17 ديسمبر 2026», as formatDate writes it but the same for every reader and for the SEO
+ * worker (a chapter out at 23:30 UTC is that day everywhere). Read like formatDate; "" for no date.
+ */
+export const formatUtcDate = (value) => format(utcDates, value);
 
 /** A month: «مايو 2026» (the app's yMMMM), as the profile's «في سرد منذ …». Read like formatDate; "" for no date. */
 export const formatMonth = (value) => format(months, value);

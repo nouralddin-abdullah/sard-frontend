@@ -115,8 +115,22 @@ for (const variant of WIDTHS) {
       await expectNoHorizontalScroll(page);
       await screenshot(page, `reader-chapter-${variant.name}`, { fullPage: false });
 
+      // «روايات مشابهة» after the end card: three of the novel page's similar novels, real links (SEO S6).
+      const similar = page.getByRole("region", { name: "روايات مشابهة" });
+      await similar.scrollIntoViewIfNeeded();
+      await expect(similar.getByRole("link")).toHaveCount(3);
+      for (const href of await similar.getByRole("link").evaluateAll((links) => links.map((a) => a.getAttribute("href")))) {
+        expect(href).toMatch(/^\/novel\/[0-9a-f]{5}-/);
+      }
+
+      // A long chapter asks for them only near its end, so they never compete with the text.
+      const asked = [];
+      page.on("request", (request) => {
+        if (/\/recommendations\?/.test(request.url())) asked.push(request.url());
+      });
       await openReader(page, baseURL, BOOK, LONG);
       await settle(page);
+      expect(asked, "similar novels asked for at the top of a long chapter").toEqual([]);
       await expectNoHorizontalScroll(page);
       await screenshot(page, `reader-long-${variant.name}`, { fullPage: false });
       if (phone) {
@@ -127,6 +141,11 @@ for (const variant of WIDTHS) {
       await page.waitForTimeout(400);
       await expect(topBar(page)).toHaveAttribute("data-visible", "");
       await screenshot(page, `reader-long-end-${variant.name}`, { fullPage: false });
+      await expect(similar.getByRole("link")).toHaveCount(3);
+      expect(asked).toHaveLength(1);
+      await similar.scrollIntoViewIfNeeded();
+      await settle(page);
+      await screenshot(page, `reader-similar-${variant.name}`, { fullPage: false });
       expectClean(guard);
     });
 
@@ -212,6 +231,13 @@ for (const width of [390, 1440]) {
           expect(await textContrast(page)).toBe(ratio);
           await settle(page);
           await screenshot(page, `reader-theme-${theme}-${width}-site-${site}`, { fullPage: false });
+          // The chapter's end on this page: the end card and «روايات مشابهة» (SEO S6) in the page's colours.
+          await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+          const similar = page.getByRole("region", { name: "روايات مشابهة" });
+          await expect(similar.getByRole("link")).toHaveCount(3);
+          await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+          await settle(page);
+          await screenshot(page, `reader-theme-${theme}-${width}-site-${site}-end`, { fullPage: false });
         }
         await openReader(page, baseURL, BOOK, LONG, { storage: { "sard-reader": JSON.stringify({ theme: "custom", custom: { page: "#1e2a38", ink: "#f2e8d5" } }) } });
         await expect(readerRoot(page)).toHaveCSS("background-color", "rgb(30, 42, 56)");

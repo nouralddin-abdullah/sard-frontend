@@ -17,6 +17,7 @@ import Tabs from "../../ui/Tabs";
 import NovelCover from "../../ui/novel/NovelCover";
 import { COVER_SIZES } from "../../ui/novel/cover-sizes";
 import { displayNovelTitle, SITE_URL } from "../../utils/seo";
+import { latestChapterDate } from "../../utils/chapter-date";
 import { coverThumbnailUrl } from "../../utils/cover-image";
 import { hasRealWikiName } from "../../utils/wiki-pages";
 import ChaptersPanel from "./details/ChaptersPanel";
@@ -214,7 +215,12 @@ const NovelDetails = ({ novel }) => {
             </div>
 
             <div className="flex min-w-0 flex-col gap-7 lg:gap-8">
-              <NovelHeading novel={novel} chapterCount={chapterCount} />
+              <NovelHeading
+                novel={novel}
+                chapterCount={chapterCount}
+                lastUpdate={chaptersLoaded ? latestChapterDate(chapters) : null}
+                updatePending={chaptersQuery.isPending}
+              />
               <NovelActions {...actions} className="flex md:mx-auto md:max-w-md lg:hidden" />
               <NovelSummary summary={novel.summary} />
               <Tabs label={t("novel.tabs.label")} items={tabs} value={selectedTab} onChange={setTab}>

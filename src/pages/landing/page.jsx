@@ -1,9 +1,12 @@
+import { Fragment } from "react";
 import { BookOpen, UserPlus } from "lucide-react";
 import Cookies from "js-cookie";
 import PageMeta from "../../components/common/PageMeta";
+import { SOCIAL_LINK_REL, SOCIAL_LINK_TARGET, socialFollowLine } from "../../constants/social";
 import { TOKEN_KEY } from "../../constants/token-key";
 import { useGetRankings } from "../../hooks/novel/useGetRankings";
 import { useGetLoggedInUser } from "../../hooks/user/useGetLoggedInUser";
+import Anchor from "../../ui/Anchor";
 import Button from "../../ui/Button";
 import Container from "../../ui/Container";
 import SectionHeader from "../../ui/SectionHeader";
@@ -39,12 +42,37 @@ const HeroCta = () => {
 };
 
 /**
+ * «تابع سرد على فيسبوك وإنستغرام وتيك توك.»: Sard's accounts (src/constants/social.js), each network a body-text link
+ * that opens in a new tab, as the SEO worker's /about has it.
+ */
+const FollowLine = () => (
+  <p className="mt-4 text-body-md text-on-surface-variant lg:mt-6">
+    {socialFollowLine().map((part, index) =>
+      typeof part === "string" ? (
+        <Fragment key={index}>{part}</Fragment>
+      ) : (
+        <Anchor
+          key={part.key}
+          href={part.url}
+          target={SOCIAL_LINK_TARGET}
+          rel={SOCIAL_LINK_REL}
+          className="relative text-accent-text hit-target hover:underline"
+        >
+          {part.name}
+        </Anchor>
+      )
+    )}
+  </p>
+);
+
+/**
  * «عن سرد» (/about and /about/, and the old landing page; docs/design/page-inventory.md Phase 6B): an identity rebuild
  * on the marketing template of the writer pages. In order: the hero (the h1 «اكتشف عالماً من الإبداع» as before, the
  * line under it, «ابدأ القراءة الآن», and the readers' comments on a paragraph as its illustration), the trending
  * novels (a shelf of real links, «عرض المزيد» to the home page), the genres (links to their pages) and search, why
- * Sard, and the call to write. The head tags are the page's own (SITE_TITLE, LANDING_DESCRIPTION, /about) as before,
- * with the worker's AboutPage JSON-LD (aboutPageJsonLd); routes.jsx keeps its CanonicalRedirect.
+ * Sard with the line that links its accounts, and the call to write. The head tags are the page's own (SITE_TITLE,
+ * LANDING_DESCRIPTION, /about) as before, with the worker's AboutPage JSON-LD (aboutPageJsonLd); routes.jsx keeps its
+ * CanonicalRedirect.
  */
 const LandingPage = () => {
   const trending = useGetRankings("Trending", TRENDING_COUNT);
@@ -81,6 +109,7 @@ const LandingPage = () => {
                 <FeatureCard key={feature.title} icon={feature.icon} title={feature.title} text={feature.text} />
               ))}
             </ul>
+            <FollowLine />
           </section>
         </Container>
         <ClosingCta id="about-closing" title={CLOSING.title} text={CLOSING.text} secondary={CLOSING.secondary} />

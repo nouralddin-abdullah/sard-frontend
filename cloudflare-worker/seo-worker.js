@@ -29,8 +29,17 @@ import { LEGAL_PAGES, legalPageAt } from '../src/utils/legal-pages.js';
 import { ANDROID_BETA_NAME, ANDROID_BETA_PATH, ANDROID_PLAY_URL, isAndroidBetaPath } from '../src/utils/android-beta.js';
 import { ANDROID_BETA_PAGE } from '../src/content/android-beta-page.js';
 import { ABOUT_PATH, HOME_PATH, canonicalRedirectTarget } from '../src/utils/site-routes.js';
-import { chapterDate } from '../src/utils/chapter-date.js';
+import { chapterDate, latestChapterDate } from '../src/utils/chapter-date.js';
 import { toUtcIso } from '../src/utils/date.js';
+import { formatUtcDate } from '../src/ui/format.js';
+import {
+  SOCIAL_ACCOUNTS,
+  SOCIAL_HEADING,
+  SOCIAL_LINK_REL,
+  SOCIAL_LINK_TARGET,
+  socialFollowLine,
+  socialLinkLabel,
+} from '../src/constants/social.js';
 import { proxiedCoverUrl } from '../src/utils/cover-image.js';
 import ACCOUNT_TEXTS from '../src/locale/ar/account.json' with { type: 'json' };
 import LEGAL_HTML from './dist/legal-pages.js';
@@ -50,6 +59,10 @@ import {
   genrePageDescription,
   genrePageIntro,
   genreNewestHeading,
+  newestNotListed,
+  genreCompleteHeading,
+  genreCompleteQuery,
+  genreMostRead,
   profileTitle,
   websiteJsonLd,
   organizationJsonLd,
@@ -64,6 +77,7 @@ import {
   chapterDescription,
   isThinChapter,
   chapterPageTitle,
+  chapterSimilarNovels,
   chapterJsonLd,
   breadcrumbListJsonLd,
   htmlToText,
@@ -79,6 +93,7 @@ import {
   novelBookJsonLd,
   novelBreadcrumbJsonLd,
   namedWikiEntries,
+  wikiHeading,
   wikiPageTitle,
   wikiPageDescription,
   wikiJsonLd,
@@ -112,7 +127,6 @@ const HOME_LIST_SIZE = 12;
 const NOVEL_LIST_PAGE_SIZE = 1000; // the API's maximum for GET /api/novel
 const WIKI_LIST_SIZE = 100;
 const PROFILE_NOVELS = 50;
-const NEWEST_GENRE_LINKS = 6; // «أحدث روايات …» on a genre page
 const COVER_LIST_PAGE_SIZE = 100; // the API's maximum for GET /api/genre/{slug}/novels
 const COVER_LIST_PAGES = 3; // per genre: 300 novels before a genre's oldest novels go without a cover in the list
 const DUPLICATE_CHAPTER_LISTS = 8; // chapter lists read to compare near-duplicate novels, at most, per novel list
@@ -589,6 +603,7 @@ async function renderLanding(env) {
     <h1>${escapeHtml(ABOUT_HEADING)}</h1>
     <p>سرد منصة عربية لقراءة الروايات وكتابتها. يكتب فيها كتّاب عرب رواياتهم الأصلية في الفانتازيا والرومانسية والغموض والأكشن والخيال العلمي والرعب والمغامرة، وينشرونها فصلاً بعد فصل، ويتابعها القرّاء ويقيّمونها ويناقشونها في التعليقات.</p>
     <p>ولكل رواية موسوعة يبني فيها كاتبها عالمها: شخصياتها وأماكنها وفصائلها وأسرارها. ابدأ من <a href="/">الصفحة الرئيسية</a> أو اختر نوعك المفضل.</p>
+    ${socialFollowParagraph()}
     ${novelSection('الروايات الأكثر رواجاً', trending.data?.items)}
     ${novelSection('أحدث الروايات', newest.data?.items)}
     ${genreSection(genreList)}
@@ -807,11 +822,13 @@ async function renderGenre(rawSlug, params, env, ctx) {
   const sorting = params.get('sorting');
   const isDefaultView = (!sorting || sorting === 'popular') && !params.has('completed');
 
-  const [novelsRes, genresRes, catalog, covers] = await Promise.all([
+  // The first page also shows the genre's complete novels (genreCompleteHeading): one more request, the same the app makes.
+  const [novelsRes, genresRes, catalog, covers, completeRes] = await Promise.all([
     getJson(env, `/api/genre/${encodeURIComponent(slug)}/novels?PageNumber=${page}&PageSize=${GENRE_PAGE_SIZE}&Sorting=popular`),
     getJson(env, '/api/genre'),
     novelCatalog(env, ctx),
     novelCovers(env, ctx),
+    page === 1 ? getJson(env, `/api/genre/${encodeURIComponent(slug)}/novels?${genreCompleteQuery()}`) : null,
   ]);
   if (novelsRes.status === 404) {
     return notFound();
@@ -834,6 +851,9 @@ async function renderGenre(rawSlug, params, env, ctx) {
   const description = genrePageDescription(label, page, totalPages);
   const offset = (page - 1) * GENRE_PAGE_SIZE;
   const newest = newestInGenre(catalog, slug, items);
+  // Page 1 only, as in the app: the sentence naming the most read novels (from this page's list), the complete novels.
+  const mostRead = page === 1 ? genreMostRead(label, items) : null;
+  const complete = (completeRes?.data?.items || []).filter((n) => n?.slug);
 
   // The same CollectionPage and trail the app's genre page writes (src/utils/seo.js).
   const collection = genreCollectionJsonLd({ label, url, description, totalItems: totalItemsCount, offset, novels: items });
@@ -859,41 +879,51 @@ async function renderGenre(rawSlug, params, env, ctx) {
       page > 1 && isDefaultView ? `<link rel="prev" href="${pageUrl(page - 1)}">` : '',
       page < totalPages && isDefaultView ? `<link rel="next" href="${pageUrl(page + 1)}">` : '',
     ].join(''),
-    partial: !genresRes.data || catalogPartial(catalog) || !covers.complete,
+    partial: !genresRes.data || catalogPartial(catalog) || !covers.complete || (page === 1 && !completeRes?.data),
     body: `
   ${siteHeader([{ name: `روايات ${label}` }])}
   <main>
     <h1>روايات ${escapeHtml(label)}${page > 1 ? ` - صفحة ${page}` : ''}</h1>
     ${genre.description ? `<p>${escapeHtml(genre.description)}</p>` : ''}
     ${genrePageIntro(label) ? `<p>${escapeHtml(genrePageIntro(label))}</p>` : ''}
-    ${newest.length ? `<section>
-      <h2>${escapeHtml(genreNewestHeading(label))}</h2>
-      <ul>
-${newest.map((n) => `        <li><a href="${novelPath(n.slug)}">${coverThumbnail(covers.covers[n.id], n.title)}${escapeHtml(n.title)}</a></li>`).join('\n')}
-      </ul>
-    </section>` : ''}
+    ${mostRead ? `<p>${escapeHtml(mostRead.lead)}${mostRead.novels.map((n, i) => `${i ? ' و' : ''}«<a href="${novelPath(n.slug)}">${escapeHtml(n.title)}</a>»`).join('')}.</p>` : ''}
     <p>${totalItemsCount} رواية في هذا النوع.</p>
     ${items.length ? `<ol start="${offset + 1}">\n${items.map(novelListItem).join('\n')}\n    </ol>` : '<p>لا توجد روايات منشورة في هذا النوع بعد.</p>'}
     ${pager}
+    ${novelCoverSection(genreNewestHeading(label), newest.map((n) => ({ ...n, coverImageUrl: covers.covers[n.id] })))}
+    ${novelCoverSection(genreCompleteHeading(label), complete)}
     ${genreSection(genres, slug)}
   </main>`,
   });
 }
 
 /**
- * The genre's newest novels (NEWEST_GENRE_LINKS) that this page doesn't list already, from the catalog: novels with a
- * published chapter (the others are noindex), newest first by when their first chapter came out (then when they were
- * created), never a near-duplicate copy. Most genre pages list the most-read novels first, so a new novel would
- * otherwise sit on a late page.
+ * The genre's newest novels that this page doesn't list already (newestNotListed, src/utils/seo.js), from the catalog:
+ * novels with a published chapter (the others are noindex), newest first by when they were created (as the app's
+ * GET /api/search/novels?sortBy=Newest orders them), never a near-duplicate copy. Most genre pages list the most-read
+ * novels first, so a new novel would otherwise sit on a late page.
  */
 function newestInGenre(catalog, slug, listed) {
-  const shown = new Set(listed.map((n) => String(n.id).toLowerCase()));
-  const when = (n) => Date.parse(n.since || toIso(n.created) || '') || 0;
-  return (catalog?.novels || [])
+  const created = (n) => Date.parse(toIso(n.created) || '') || 0;
+  const newest = (catalog?.novels || [])
     .filter((n) => n.chapters > 0 && n.genres.includes(slug) && n.title.trim() && !catalog.duplicates?.[n.id])
-    .sort((a, b) => when(b) - when(a) || (Date.parse(toIso(b.created) || '') || 0) - (Date.parse(toIso(a.created) || '') || 0))
-    .slice(0, NEWEST_GENRE_LINKS)
-    .filter((n) => !shown.has(n.id));
+    .sort((a, b) => created(b) - created(a));
+  return newestNotListed(newest, listed);
+}
+
+/**
+ * A list of novels with their covers under its heading, each one link (the cover and the displayed title); '' for an
+ * empty list. novels: [{ slug, title, coverImageUrl? }].
+ */
+function novelCoverSection(heading, novels) {
+  return novels.length
+    ? `<section>
+      <h2>${escapeHtml(heading)}</h2>
+      <ul>
+${novels.map((n) => `        <li><a href="${novelPath(n.slug)}">${coverThumbnail(n.coverImageUrl, n.title)}${escapeHtml(displayNovelTitle(n.title))}</a></li>`).join('\n')}
+      </ul>
+    </section>`
+    : '';
 }
 
 // ─── Profile page ───
@@ -993,6 +1023,8 @@ async function renderNovel(slug, url, env, ctx) {
   ]);
   const chapters = chaptersRes.data || [];
   const wikiEntries = (wikiRes.data?.items || []).filter((e) => hasRealWikiName(e.name));
+  // When its newest chapter came out, on the UTC calendar (the app's novel page writes the same day).
+  const updated = latestChapterDate(chapters);
 
   const novelPathname = novelPath(novel.slug);
   const pageUrl = `${SITE}${novelPathname}`;
@@ -1046,6 +1078,7 @@ async function renderNovel(slug, url, env, ctx) {
     <p>بقلم: ${authorPath ? `<a href="${authorPath}" rel="author">${escapeHtml(author)}</a>` : escapeHtml(author)}</p>
     ${genreLinks ? `<p>التصنيف: ${genreLinks}</p>` : ''}
     <p>الحالة: ${isCompleteNovel(novel) ? 'مكتملة' : 'مستمرة'}</p>
+    ${updated ? `<p>آخر تحديث: <time datetime="${updated}">${escapeHtml(formatUtcDate(updated))}</time></p>` : ''}
     ${rating ? `<p>التقييم: ${rating} من 5 (${novel.reviewCount} ${novel.reviewCount === 1 ? 'تقييم' : 'تقييمات'})</p>` : ''}
     ${cover ? `<img src="${escapeHtml(cover)}" alt="${escapeHtml(`غلاف رواية ${novel.title}`)}" width="320" height="480">` : ''}
     <p>${escapeHtml(novel.summary || '')}</p>
@@ -1108,6 +1141,9 @@ async function renderChapter(slug, chapterId, requestUrl, env, ctx) {
   // The same chapter in the kept copy of a near-duplicate novel (near-duplicates.js): a canonical to it.
   const duplicate = duplicateOf(catalog, novel.id);
   const keptChapter = duplicate?.same ? duplicate.chapters?.[chapterId.toLowerCase()] : null;
+  // Three of the novel page's «روايات مشابهة», picked by the chapter (chapterSimilarNovels), from the catalog's link
+  // plan: no request of its own.
+  const similar = chapterSimilarNovels(relatedNovels(catalog, novel).similar, chapterId);
 
   // Every paragraph a reader sees (chapter format v1, backend #74): text, centered and quoted paragraphs as their text,
   // a picture as its caption (its address is not text); a scene break and unknown kinds' markup show nothing.
@@ -1174,6 +1210,7 @@ async function renderChapter(slug, chapterId, requestUrl, env, ctx) {
     ${text}
     </article>
     <nav>${pager}</nav>
+    ${novelLinksSection('روايات مشابهة', similar)}
   </main>`,
   });
 }
@@ -1230,7 +1267,7 @@ ${list.map((e) => `        <li><a href="/novel/${novelId}/wikipedia/${e.id}">${e
     body: `
   ${siteHeader([{ name: novel.title, path: novelPath(novel.slug) }, { name: 'موسوعة الرواية' }])}
   <main>
-    <h1>موسوعة رواية ${escapeHtml(novel.title)}</h1>
+    <h1>${escapeHtml(wikiHeading(novel.title))}</h1>
     <p>شخصيات عالم رواية <a href="${novelPath(novel.slug)}">${escapeHtml(novel.title)}</a> وأماكنه وتفاصيله، كما كتبها مؤلفها.</p>
     ${sectionHtml || '<p>لا توجد مداخل في هذه الموسوعة بعد.</p>'}
   </main>`,
@@ -1395,10 +1432,26 @@ function siteHeader(trail = []) {
   </header>`;
 }
 
+/** A link to one of Sard's accounts (src/constants/social.js), named by its text. */
+function socialLink(account, text) {
+  return `<a href="${escapeHtml(account.url)}" target="${SOCIAL_LINK_TARGET}" rel="${SOCIAL_LINK_REL}">${escapeHtml(text)}</a>`;
+}
+
+/** The footer's «تابعنا» row: a link to each account, named «سرد على …», as the app's footer has it. */
+function socialRow() {
+  return `<p>${escapeHtml(SOCIAL_HEADING)}: ${SOCIAL_ACCOUNTS.map((a) => socialLink(a, socialLinkLabel(a))).join(' | ')}</p>`;
+}
+
+/** /about's line «تابع سرد على فيسبوك وإنستغرام وتيك توك.», each network a link, as the app's /about has it. */
+function socialFollowParagraph() {
+  return `<p>${socialFollowLine().map((part) => (typeof part === 'string' ? escapeHtml(part) : socialLink(part, part.name))).join('')}</p>`;
+}
+
 function siteFooter() {
   return `<footer>
     <nav aria-label="الأنواع">تصفح الروايات حسب النوع: ${GENRES.map((g) => `<a href="${genrePath(g.slug)}">${escapeHtml(translateGenre(g.name))}</a>`).join(' | ')}</nav>
     <p><a href="${ANDROID_BETA_PATH}">${escapeHtml(ANDROID_BETA_NAME)}</a> | <a href="${ABOUT_PATH}">${escapeHtml(ABOUT_PAGE_NAME)}</a></p>
+    ${socialRow()}
     <nav aria-label="الشروط والسياسات">${LEGAL_PAGES.map((p) => `<a href="${p.path}">${escapeHtml(p.name)}</a>`).join(' | ')}</nav>
     <p><a href="/">سرد - منصة القراءة والكتابة العربية</a></p>
   </footer>`;

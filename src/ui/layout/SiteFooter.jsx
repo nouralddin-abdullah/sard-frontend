@@ -7,14 +7,16 @@ import ThemeControl from "../theme/ThemeControl";
 import FooterLinks from "./FooterLinks";
 import LegalLinks from "./LegalLinks";
 import LogoLink from "./LogoLink";
+import SocialLinks from "./SocialLinks";
 import { STUDIO_PATH } from "./nav";
 import { useCompetitionLinks } from "./useCompetitionLinks";
 
 /**
  * The site footer of the standard layout, on phones too (docs/design/web-design-system.md §12, D13): crawlable links to
  * every genre, the about and Android pages, the leaderboard and help, the writers' pages, the competitions and their
- * rules, and the legal pages («الشروط والسياسات»); the theme control (hidden while switching is off, so guests can
- * choose too); the copyright line. On surface-container-low, 64 below the page.
+ * rules, Sard's accounts («تابعنا», under the logo on a phone, across from it from sm), and the legal pages («الشروط
+ * والسياسات»); the theme control (hidden while switching is off, so guests can choose too); the copyright line. On
+ * surface-container-low, 64 below the page.
  */
 const SiteFooter = () => {
   const { t } = useTranslation();
@@ -37,9 +39,12 @@ const SiteFooter = () => {
   return (
     <footer data-shell="footer" className="mt-16 bg-surface-container-low">
       <Container className="flex flex-col gap-8 pt-8 pb-6 lg:pt-12">
-        <div className="flex flex-col items-start">
-          <LogoLink />
-          <p className="text-body-md text-on-surface-variant">{t("ui.shell.footer.tagline")}</p>
+        <div className="flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
+          <div className="flex flex-col items-start">
+            <LogoLink />
+            <p className="text-body-md text-on-surface-variant">{t("ui.shell.footer.tagline")}</p>
+          </div>
+          <SocialLinks />
         </div>
         <div className="grid grid-cols-2 gap-x-4 gap-y-6 lg:grid-cols-5 lg:gap-x-8">
           <FooterLinks

@@ -1,6 +1,6 @@
 {
   "_about": "Head tags of each route in tests/seo-meta/harness.js as react-helmet-async leaves them, with the API mocked by tests/seo-meta/fixtures. Compared by tests/seo-meta.build.spec.js; rewritten only by UPDATE_SEO_GOLDEN=1.",
-  "_capturedFrom": "commit 1bdbad0 (the design docs commit, before the redesign changed any page), vite build + vite preview; then genre, genre-page-2 from the working tree of claude/beautiful-goodall-m3r4zp (SEO batch 2026-12-13: genre titles and descriptions from src/content/genre-pages.js); then authorsbenefits, earnings from Phase 6B writer pages (working tree); then authorsbenefits, earnings from the working tree; then novel from Phase 1B novel page (working tree of claude/beautiful-goodall-m3r4zp): novelTitle/novelDescription, og:title displayNovelTitle, canonical = encoded API slug, no keywords; then leaderboard from Phase 2A (working tree): robots noindex, follow, as public/_headers sends it (docs/seo/spa-followups.md §1a); then help, help-article from Phase 6A: /help and its articles say noindex, follow (docs/seo/spa-followups.md §1a); then chapter from Phase 1C chapter reader (working tree of claude/beautiful-goodall-m3r4zp): title and description from chapterPageTitle/chapterDescription as the worker, og:title the title, og:image:alt, canonical and og:url the encoded API slug and lower-case id, the worker's Chapter + BreadcrumbList JSON-LD, no keywords or article:author; then chapter from Phase 1C review fixes (working tree of claude/beautiful-goodall-m3r4zp): chapter robots = the worker's index, follow, max-image-preview:large; then wiki-empty from c806443 (before Phase 2B); then novel-leaderboard from ae63ac6 (main, before Phase 6B); then home, privacy, terms, guidelines, android, delete-account, genre, genre-page-2, novel, profile, metwekpeida, contest-im-special, contest-judging-criteria, contest-winning-rules, contest-important-notes from SEO S4b (worker-aligned JSON-LD, noindex on contests and /metwekpeida); then about, novel from SEO S5 (worktree of claude/seo-s5): /about's AboutPage JSON-LD, Book.image from /cdn/covers on the site's domain",
+  "_capturedFrom": "commit 1bdbad0 (the design docs commit, before the redesign changed any page), vite build + vite preview; then genre, genre-page-2 from the working tree of claude/beautiful-goodall-m3r4zp (SEO batch 2026-12-13: genre titles and descriptions from src/content/genre-pages.js); then authorsbenefits, earnings from Phase 6B writer pages (working tree); then authorsbenefits, earnings from the working tree; then novel from Phase 1B novel page (working tree of claude/beautiful-goodall-m3r4zp): novelTitle/novelDescription, og:title displayNovelTitle, canonical = encoded API slug, no keywords; then leaderboard from Phase 2A (working tree): robots noindex, follow, as public/_headers sends it (docs/seo/spa-followups.md §1a); then help, help-article from Phase 6A: /help and its articles say noindex, follow (docs/seo/spa-followups.md §1a); then chapter from Phase 1C chapter reader (working tree of claude/beautiful-goodall-m3r4zp): title and description from chapterPageTitle/chapterDescription as the worker, og:title the title, og:image:alt, canonical and og:url the encoded API slug and lower-case id, the worker's Chapter + BreadcrumbList JSON-LD, no keywords or article:author; then chapter from Phase 1C review fixes (working tree of claude/beautiful-goodall-m3r4zp): chapter robots = the worker's index, follow, max-image-preview:large; then wiki-empty from c806443 (before Phase 2B); then novel-leaderboard from ae63ac6 (main, before Phase 6B); then home, privacy, terms, guidelines, android, delete-account, genre, genre-page-2, novel, profile, metwekpeida, contest-im-special, contest-judging-criteria, contest-winning-rules, contest-important-notes from SEO S4b (worker-aligned JSON-LD, noindex on contests and /metwekpeida); then about, novel from SEO S5 (worktree of claude/seo-s5): /about's AboutPage JSON-LD, Book.image from /cdn/covers on the site's domain; then home, about, wiki from SEO S6 (worktree of claude/seo-s6): the Organization's sameAs with Sard's three social accounts; the wiki's sections fixture carries `novel` as the API does (backend #98), so its h1, title, description and JSON-LD name the novel",
   "about": {
     "canonical": "https://www.sardnovels.com/about",
     "description": "سرد منصة عربية لقراءة الروايات وكتابتها: روايات أصلية يكتبها كتّاب عرب في الفانتازيا والرومانسية والغموض والأكشن والخيال العلمي، تُنشر فصلاً بعد فصل.",
@@ -44,7 +44,10 @@
           },
           "name": "سرد",
           "sameAs": [
-            "https://play.google.com/store/apps/details?id=com.sardnovels.app"
+            "https://play.google.com/store/apps/details?id=com.sardnovels.app",
+            "https://www.facebook.com/1481346861737803",
+            "https://www.instagram.com/sardnovels/",
+            "https://www.tiktok.com/@sardnovels"
           ],
           "url": "https://www.sardnovels.com/"
         },
@@ -953,7 +956,10 @@
         },
         "name": "سرد",
         "sameAs": [
-          "https://play.google.com/store/apps/details?id=com.sardnovels.app"
+          "https://play.google.com/store/apps/details?id=com.sardnovels.app",
+          "https://www.facebook.com/1481346861737803",
+          "https://www.instagram.com/sardnovels/",
+          "https://www.tiktok.com/@sardnovels"
         ],
         "url": "https://www.sardnovels.com/"
       }
@@ -1483,38 +1489,98 @@
   },
   "wiki": {
     "canonical": "https://www.sardnovels.com/novel/3f9a2c71-8b4e-4d1a-9c6f-2e7b5a1d0c84/wikipedia",
-    "description": "موسوعة الرواية على سرد: سيف بن الحدّاد، الساحرة نوار، الصحراء الحمراء.",
+    "description": "موسوعة رواية ظل الأمير الأخير على سرد: سيف بن الحدّاد، الساحرة نوار، الصحراء الحمراء. وريث العرش المفقود، نشأ في قرية الحدّادين دون أن يعرف أصله.",
     "h1": {
-      "logo": [
-        "سَرْد"
-      ],
+      "logo": [],
       "page": [
-        "شخصيات"
+        "موسوعة رواية ظل الأمير الأخير"
       ]
     },
     "html": {
       "dir": "rtl",
       "lang": "ar"
     },
-    "jsonLd": [],
+    "jsonLd": [
+      {
+        "@context": "https://schema.org",
+        "@type": "CollectionPage",
+        "about": {
+          "@type": "Book",
+          "name": "ظل الأمير الأخير",
+          "url": "https://www.sardnovels.com/novel/3f9a2-%D8%B8%D9%84-%D8%A7%D9%84%D8%A3%D9%85%D9%8A%D8%B1-%D8%A7%D9%84%D8%A3%D8%AE%D9%8A%D8%B1"
+        },
+        "description": "موسوعة رواية ظل الأمير الأخير على سرد: سيف بن الحدّاد، الساحرة نوار، الصحراء الحمراء. وريث العرش المفقود، نشأ في قرية الحدّادين دون أن يعرف أصله.",
+        "inLanguage": "ar",
+        "mainEntity": {
+          "@type": "ItemList",
+          "itemListElement": [
+            {
+              "@type": "ListItem",
+              "name": "سيف بن الحدّاد",
+              "position": 1,
+              "url": "https://www.sardnovels.com/novel/3f9a2c71-8b4e-4d1a-9c6f-2e7b5a1d0c84/wikipedia/1e2f3a4b-5c6d-4e7f-8a9b-0c1d2e3f4a51"
+            },
+            {
+              "@type": "ListItem",
+              "name": "الساحرة نوار",
+              "position": 2,
+              "url": "https://www.sardnovels.com/novel/3f9a2c71-8b4e-4d1a-9c6f-2e7b5a1d0c84/wikipedia/1e2f3a4b-5c6d-4e7f-8a9b-0c1d2e3f4a52"
+            },
+            {
+              "@type": "ListItem",
+              "name": "الصحراء الحمراء",
+              "position": 3,
+              "url": "https://www.sardnovels.com/novel/3f9a2c71-8b4e-4d1a-9c6f-2e7b5a1d0c84/wikipedia/1e2f3a4b-5c6d-4e7f-8a9b-0c1d2e3f4a53"
+            }
+          ],
+          "numberOfItems": 3
+        },
+        "name": "موسوعة رواية ظل الأمير الأخير",
+        "url": "https://www.sardnovels.com/novel/3f9a2c71-8b4e-4d1a-9c6f-2e7b5a1d0c84/wikipedia"
+      },
+      {
+        "@context": "https://schema.org",
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          {
+            "@type": "ListItem",
+            "item": "https://www.sardnovels.com/",
+            "name": "سرد",
+            "position": 1
+          },
+          {
+            "@type": "ListItem",
+            "item": "https://www.sardnovels.com/novel/3f9a2-%D8%B8%D9%84-%D8%A7%D9%84%D8%A3%D9%85%D9%8A%D8%B1-%D8%A7%D9%84%D8%A3%D8%AE%D9%8A%D8%B1",
+            "name": "ظل الأمير الأخير",
+            "position": 2
+          },
+          {
+            "@type": "ListItem",
+            "item": "https://www.sardnovels.com/novel/3f9a2c71-8b4e-4d1a-9c6f-2e7b5a1d0c84/wikipedia",
+            "name": "موسوعة الرواية",
+            "position": 3
+          }
+        ]
+      }
+    ],
     "og": {
-      "og:description": "موسوعة الرواية على سرد: سيف بن الحدّاد، الساحرة نوار، الصحراء الحمراء.",
+      "og:description": "موسوعة رواية ظل الأمير الأخير على سرد: سيف بن الحدّاد، الساحرة نوار، الصحراء الحمراء. وريث العرش المفقود، نشأ في قرية الحدّادين دون أن يعرف أصله.",
       "og:image": "https://www.sardnovels.com/og-default.jpg",
       "og:locale": "ar_AR",
       "og:site_name": "سرد",
-      "og:title": "موسوعة الرواية: سيف بن الحدّاد، الساحرة نوار، الصحراء الحمراء | سرد",
+      "og:title": "موسوعة رواية ظل الأمير الأخير | سرد",
       "og:type": "website",
       "og:url": "https://www.sardnovels.com/novel/3f9a2c71-8b4e-4d1a-9c6f-2e7b5a1d0c84/wikipedia"
     },
     "otherHelmetTags": {},
     "path": "/novel/3f9a2c71-8b4e-4d1a-9c6f-2e7b5a1d0c84/wikipedia",
     "robots": null,
-    "title": "موسوعة الرواية: سيف بن الحدّاد، الساحرة نوار، الصحراء الحمراء | سرد",
+    "title": "موسوعة رواية ظل الأمير الأخير | سرد",
     "twitter": {
       "twitter:card": "summary_large_image",
-      "twitter:description": "موسوعة الرواية على سرد: سيف بن الحدّاد، الساحرة نوار، الصحراء الحمراء.",
+      "twitter:description": "موسوعة رواية ظل الأمير الأخير على سرد: سيف بن الحدّاد، الساحرة نوار، الصحراء الحمراء. وريث العرش المفقود، نشأ في قرية الحدّادين دون أن يعرف أصله.",
       "twitter:image": "https://www.sardnovels.com/og-default.jpg",
-      "twitter:title": "موسوعة الرواية: سيف بن الحدّاد، الساحرة نوار، الصحراء الحمراء | سرد"
+      "twitter:title": "موسوعة رواية ظل الأمير الأخير | سرد"
     }
   },
   "wiki-empty": {

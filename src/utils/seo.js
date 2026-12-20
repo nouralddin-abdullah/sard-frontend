@@ -1,6 +1,7 @@
 // Page titles and descriptions shared by the web app and the SEO worker (cloudflare-worker/seo-worker.js), which serves
 // the same pages to crawlers as plain HTML. Keep this module free of browser APIs.
 
+import { SOCIAL_ACCOUNTS } from "../constants/social.js";
 import { GENRE_PAGES } from "../content/genre-pages.js";
 import { normalizeArabic, stripDecoration } from "./arabic-text.js";
 import { proxiedCoverUrl } from "./cover-image.js";
@@ -60,6 +61,52 @@ export const genrePageIntro = (genre) => genreTexts(genre)?.intro ?? "";
 /** The heading of a genre page's newest novels: «أحدث روايات رومانسية», «أحدث روايات كوميدية». */
 export const genreNewestHeading = (genre) => `أحدث ${genrePhrase(genre)}`;
 
+/** How many of the genre's newest novels a genre page offers («أحدث روايات …»), before those it lists already. */
+export const NEWEST_GENRE_LINKS = 6;
+
+/**
+ * The genre's newest novels that a genre page shows under «أحدث روايات …»: the first NEWEST_GENRE_LINKS of `newest`
+ * (the genre's novels with a published chapter, newest first by when they were created), without those the page lists
+ * already (`listed`), so the same novel isn't offered twice. The worker takes `newest` from its catalog, the app from
+ * GET /api/search/novels?genres={slug}&withChapters=true&sortBy=Newest; both are ordered by the novel's creation date.
+ */
+export const newestNotListed = (newest, listed) => {
+  const shown = new Set((listed || []).map((n) => String(n?.id ?? "").toLowerCase()));
+  return (newest || []).slice(0, NEWEST_GENRE_LINKS).filter((n) => !shown.has(String(n?.id ?? "").toLowerCase()));
+};
+
+/** How many complete novels a genre's first page offers under genreCompleteHeading. */
+export const GENRE_COMPLETE_LINKS = 8;
+
+/**
+ * The heading of a genre's complete novels on its first page: «روايات رومانسية مكتملة على سرد». The novels are the
+ * API's: GET /api/genre/{slug}/novels?PageNumber=1&PageSize=GENRE_COMPLETE_LINKS&Sorting=popular&IsCompleted=true
+ * (the novels marked complete, most read first), in the worker and the app alike.
+ */
+export const genreCompleteHeading = (genre) => `${genrePhrase(genre)} مكتملة على سرد`;
+
+/** The query string of that request (the worker's and the app's). */
+export const genreCompleteQuery = () => `PageNumber=1&PageSize=${GENRE_COMPLETE_LINKS}&Sorting=popular&IsCompleted=true`;
+
+/** How many novels the sentence about a genre's most read novels names. */
+export const GENRE_MOST_READ = 3;
+
+/**
+ * The sentence after a genre's intro on its first page, naming its most read novels with links: «أكثر روايات رومانسية
+ * قراءة على سرد: «A» و«B» و«C».», made when the page is made from the genre's novels as the API orders them by reads
+ * (`popular`: the first page of GET /api/genre/{slug}/novels?Sorting=popular, which the page lists anyway). The first
+ * GENRE_MOST_READ with reads and a title, by their displayed titles; null when there is none. src/content/genre-pages.js
+ * never names a novel: this sentence does, from live data. Returns { lead, novels: [{ slug, title }] }; the page writes
+ * lead, then each title in «» as a link to the novel, joined with « و», then a full stop.
+ */
+export const genreMostRead = (genre, popular) => {
+  const novels = (popular || [])
+    .filter((n) => Number(n?.totalViews) > 0 && n?.slug && displayNovelTitle(n.title))
+    .slice(0, GENRE_MOST_READ)
+    .map((n) => ({ slug: n.slug, title: displayNovelTitle(n.title) }));
+  return novels.length ? { lead: `أكثر ${genrePhrase(genre)} قراءة على سرد: `, novels } : null;
+};
+
 /** The account deletion page's name in its breadcrumb trail (the app's /delete-account and the worker's). */
 export const DELETE_ACCOUNT_NAME = "حذف الحساب";
 
@@ -100,8 +147,8 @@ export const publisherJsonLd = () => ({
 
 /**
  * The organization behind the site, for the home page. sameAs lists only addresses that are verifiably Sard's own: the
- * Google Play listing of the app (com.sardnovels.app). The site links no official social accounts; add them here once
- * it does.
+ * Google Play listing of the app (com.sardnovels.app) and the official social accounts (src/constants/social.js), which
+ * the site links in its footer and on /about.
  */
 export const organizationJsonLd = () => ({
   "@context": "https://schema.org",
@@ -113,7 +160,7 @@ export const organizationJsonLd = () => ({
   logo: { "@type": "ImageObject", url: SITE_LOGO.url, width: SITE_LOGO.width, height: SITE_LOGO.height },
   description: LANDING_DESCRIPTION,
   email: "support@sardnovels.com",
-  sameAs: [ANDROID_APP_LISTING],
+  sameAs: [ANDROID_APP_LISTING, ...SOCIAL_ACCOUNTS.map((account) => account.url)],
 });
 
 /** «عن سرد»: the name of /about where crawler pages link it (the app's footer calls it the same). */
@@ -420,7 +467,15 @@ export const chapterTexts = (paragraphs) =>
     .filter(Boolean);
 
 /** True for a chapter whose text is too short to be worth a search result (see CHAPTER_MIN_LETTERS). */
-export const isThinChapter = (texts) => countLetters((texts || []).join(" ")) < CHAPTER_MIN_LETTERS;
+export const isThinChapter = (texts) => {
+  // Paragraph by paragraph, stopping once there are enough: a long chapter needn't be counted to its end.
+  let letters = 0;
+  for (const text of texts || []) {
+    letters += countLetters(text);
+    if (letters >= CHAPTER_MIN_LETTERS) return false;
+  }
+  return true;
+};
 
 // The notes authors put before a chapter's story, matched line by line on normalized text (normalizeArabic: no
 // tashkeel or tatweel, ة -> ه, ى -> ي, ﷺ spelled out), in lines of at most NOTE_MAX_LETTERS letters: voting and comment
@@ -496,14 +551,28 @@ const isArabicText = (texts) => {
 /**
  * The chapter's lines, each with whether it is a note (isNoteLine). A short paragraph (at most NOTE_MAX_LETTERS letters)
  * that is a note as a whole makes each of its lines one too: a greeting, a verse or a quote written over several lines
- * is one note, though only one of its lines has the words. A longer paragraph is judged line by line.
+ * is one note, though only one of its lines has the words. A longer paragraph is judged line by line. `note(i)` judges
+ * line i when first asked (and its paragraph as a whole, once): a description needs the lines up to the story's start
+ * only, and the regular expressions are most of a chapter page's work (the worker has 10 ms per request).
  */
-const chapterLines = (texts, context) =>
-  texts.flatMap((text) => {
+const chapterLines = (texts, context) => {
+  const lines = [];
+  for (const text of texts) {
     const own = String(text).split("\n").map((line) => line.trim()).filter(Boolean);
-    const whole = own.length > 1 && lettersOf(own.join(" ")) <= NOTE_MAX_LETTERS && isNoteLine(own.join(" "), context);
-    return own.map((line) => ({ line, note: whole || isNoteLine(line, context) }));
-  });
+    const paragraph = { own, whole: undefined };
+    for (const line of own) lines.push({ line, paragraph });
+  }
+  const wholeNote = (paragraph) => {
+    if (paragraph.whole === undefined) {
+      const { own } = paragraph;
+      paragraph.whole = own.length > 1 && lettersOf(own.join(" ")) <= NOTE_MAX_LETTERS && isNoteLine(own.join(" "), context);
+    }
+    return paragraph.whole;
+  };
+  const notes = [];
+  const note = (i) => (notes[i] ??= wholeNote(lines[i].paragraph) || isNoteLine(lines[i].line, context));
+  return { lines, note };
+};
 
 /**
  * Where the story can start: after the last line that ends an author's preface (PREFACE_END: the prayer, voting or
@@ -535,16 +604,25 @@ const storyText = (texts, { novelName, chapterTitle, writer }) => {
     writer: countLetters(writerWords) >= 3 ? WHOLE(writerWords.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")) : null,
     arabic: isArabicText(texts),
   };
-  const lines = chapterLines(texts, context);
+  const { lines, note } = chapterLines(texts, context);
   const from = afterPreface(lines);
-  const start = lines.findIndex(({ note }, i) => i >= from && !note);
-  if (start < 0) return "";
-  const story = lines
-    .slice(start)
-    .map(({ line }) => line)
-    .filter((line) => lettersOf(line) >= 3 && !(lettersOf(line) <= 40 && context.writer?.test(normalizeArabic(line))))
-    .join(" ");
-  return lettersOf(story) >= STORY_MIN_LETTERS ? story : "";
+  let start = from;
+  while (start < lines.length && note(start)) start += 1;
+  if (start >= lines.length) return "";
+  // The story's lines, until the description has all it can show (DESCRIPTION_MAX characters, once there are
+  // STORY_MIN_LETTERS letters): it is cut there anyway (clip), and the rest of a long chapter needn't be read.
+  const story = [];
+  let length = -1;
+  let letters = 0;
+  for (let i = start; i < lines.length && !(length >= DESCRIPTION_MAX && letters >= STORY_MIN_LETTERS); i += 1) {
+    const { line } = lines[i];
+    const lineLetters = lettersOf(line);
+    if (lineLetters < 3 || (lineLetters <= 40 && context.writer?.test(normalizeArabic(line)))) continue;
+    story.push(line);
+    length += 1 + line.replace(/\s+/g, " ").length;
+    letters += lineLetters;
+  }
+  return letters >= STORY_MIN_LETTERS ? story.join(" ") : "";
 };
 
 /**
@@ -572,6 +650,32 @@ export const chapterDescription = ({ novel, title, position, texts = [], locked 
  */
 export const chapterPageTitle = ({ chapter, novel }) =>
   `${chapter?.title ?? ""} - ${displayNovelTitle(novel?.title)} | ${SITE_NAME}`;
+
+/** How many novels a chapter's «روايات مشابهة» links, at its end. */
+export const CHAPTER_SIMILAR_LINKS = 3;
+
+/** FNV-1a of a text: a stable number for a chapter id, the same in the worker and the app. */
+const fnv1a = (text) => {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < text.length; i += 1) {
+    hash ^= text.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+  }
+  return hash;
+};
+
+/**
+ * The novels a chapter's «روايات مشابهة» links: CHAPTER_SIMILAR_LINKS in a row from the novel page's own «روايات مشابهة»
+ * (`similar`, in its order), starting at a place the chapter's id picks (and going round to the start), so a novel's
+ * chapters spread their links over the whole list rather than all naming its first three. All of them when there are
+ * no more. The worker passes its novel page's list (the catalog's link plan), the app its novel page's shelf.
+ */
+export const chapterSimilarNovels = (similar, chapterId, count = CHAPTER_SIMILAR_LINKS) => {
+  const list = Array.isArray(similar) ? similar.filter(Boolean) : [];
+  if (list.length <= count) return list;
+  const start = fnv1a(String(chapterId ?? "").toLowerCase()) % list.length;
+  return Array.from({ length: count }, (_, i) => list[(start + i) % list.length]);
+};
 
 /**
  * A BreadcrumbList for a page's trail, as the worker writes it: «سرد» (the home) first, then each { name, url }.
@@ -826,8 +930,11 @@ export const novelBreadcrumbJsonLd = (novel, url) => {
 /** The entries a wiki page lists and names: those with a real name (src/utils/wiki-pages.js). */
 export const namedWikiEntries = (entries) => (entries || []).filter((e) => hasRealWikiName(e?.name));
 
+/** A novel wiki's h1: «موسوعة رواية {novel}» (the novel, never the section shown). novelTitle: as stored. */
+export const wikiHeading = (novelTitle) => `موسوعة رواية ${novelTitle}`;
+
 /** A novel wiki's title: «موسوعة رواية {novel} | سرد». novelTitle: the novel's title as stored. */
-export const wikiPageTitle = (novelTitle) => `موسوعة رواية ${novelTitle} | ${SITE_NAME}`;
+export const wikiPageTitle = (novelTitle) => `${wikiHeading(novelTitle)} | ${SITE_NAME}`;
 
 /**
  * A novel wiki's description: «موسوعة رواية {novel} على سرد: {entry names}. {the first short description of 20+

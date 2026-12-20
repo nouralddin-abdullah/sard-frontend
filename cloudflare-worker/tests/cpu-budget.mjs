@@ -1,11 +1,13 @@
 // The worker runs on Workers Free: 10 ms of CPU per request, and a Worker that goes over it again and again answers
 // Error 1102 (a 5xx for Googlebot). The links between novels are planned once per novel list (linkPlan, in the request
 // that rebuilds the hourly list) and looked up by every page render, so these budgets keep both cheap as the catalog
-// grows. Today's catalog is about 130 novels; the budgets are generous for slow CI machines, and a failure here means
-// the planning cost grew, not that a machine was slow: measure with a warm render before raising one.
+// grows, and whole warm page renders (the catalog cached, as on a warm isolate) stay well under the limit. Today's
+// catalog is about 130 novels; the budgets are generous for slow CI machines, and a failure here means the cost grew,
+// not that a machine was slow: measure with a warm render before raising one.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { linkPlan, pageLinks } from "../novel-links.js";
+import { benchSite } from "./helpers/bench-site.mjs";
 
 const GENRES = ["romance", "fantasy", "drama", "horror", "mystery", "action", "comedy", "science-fiction", "adventure", "thriller"];
 
@@ -46,4 +48,27 @@ test("a page outside the plan works out its own links in well under a millisecon
   pageLinks(novels, {}, { id: "new-novel", author: "uploader", genres: ["romance"] });
   const ms = median(() => pageLinks(novels, {}, { id: "new-novel", author: "uploader", genres: ["romance"] }));
   assert.ok(ms < 3, `pageLinks took ${ms.toFixed(2)} ms (budget 3 ms per render)`);
+});
+
+// Whole renders on a warm isolate, at twice today's catalog (260 novels, benchSite): the genre page's first page (its
+// list, the most read sentence, the newest and the complete novels: SEO S6), the chapter page (a long chapter, 60
+// paragraphs of about 250 letters, and its «روايات مشابهة»), the novel page, /about and the home page. About 2.6, 2.6,
+// 1.7, 1.1 and 1.6 ms here (2026-12-20; the chapter page was 11 ms before its description stopped reading the whole
+// chapter). The budget leaves room for a slow machine, and the Workers Free limit is 10 ms.
+const RENDER_BUDGET_MS = 8;
+
+test("warm page renders stay well under the 10 ms limit at twice today's catalog", async () => {
+  const site = benchSite(260);
+  try {
+    for (const [name, path] of Object.entries(site.paths)) {
+      const { ms, page } = await site.time(path);
+      assert.ok(page.includes("</html>"), `${name}: a whole page`);
+      assert.ok(ms < RENDER_BUDGET_MS, `${name} (${path}) took ${ms.toFixed(2)} ms (budget ${RENDER_BUDGET_MS} ms)`);
+    }
+    // The renders timed are the pages with S6's blocks.
+    assert.ok((await site.time(site.paths.genre, 1)).page.includes("مكتملة على سرد"));
+    assert.ok((await site.time(site.paths.chapter, 1)).page.includes("روايات مشابهة"));
+  } finally {
+    site.restore();
+  }
 });

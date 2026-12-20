@@ -195,7 +195,7 @@ indexable chapter (in the meta tag and in `X-Robots-Tag`), and since the Phase 1
   can show the same from `GET /api/genre/{slug}/novels?Sorting=newest` (by creation date; it also lists novels without
   chapters, which the worker leaves out).
 - Done in SEO S4b: `twitter:card summary_large_image`, the default `og:image`, the `CollectionPage` and `BreadcrumbList`
-  JSON-LD (`genreCollectionJsonLd`, `genreBreadcrumbJsonLd`). Still open: «أحدث روايات …» in the app.
+  JSON-LD (`genreCollectionJsonLd`, `genreBreadcrumbJsonLd`). «أحدث روايات …» is in the app since SEO S6 (5g).
 
 ### 5e. Structured data
 
@@ -214,3 +214,25 @@ indexable chapter (in the meta tag and in `X-Robots-Tag`), and since the Phase 1
 - **Trailing slashes** need nothing in the app: the worker answers them with a 301 before the app is reached.
 - **Covers in lists**: the worker's alt text is «غلاف رواية {displayNovelTitle(title)}»; the app's cover component can use
   the same.
+
+### 5g. SEO S6 (2026-12-20): blocks shown to people and crawlers alike
+
+Every block below is in the worker's crawler HTML and in the app, from the same helpers in `src/utils/seo.js`; none is
+crawler-only.
+
+- **Genre page, first page**: the sentence after the intro naming the three most read novels with links
+  (`genreMostRead`, from the popular list the page shows anyway; `src/content/genre-pages.js` still names no novel), and
+  «روايات … مكتملة على سرد» (`genreCompleteHeading`): up to 8 novels from `GET /api/genre/{slug}/novels` with
+  `genreCompleteQuery()` (`IsCompleted=true`, most read first), one request. Every page: «أحدث روايات …» (six newest
+  with a published chapter, less those listed: `newestNotListed`); the app reads `GET /api/search/novels?genres={slug}
+  &withChapters=true&sortBy=Newest`, the worker its catalog by creation date (it also leaves out near-duplicate copies,
+  which the app can't tell). Both put the shelves after the list and its page links (`src/pages/genre/GenreLinks.jsx`).
+- **Chapter page**: «روايات مشابهة», three novels in a row from the novel page's own «روايات مشابهة», where the
+  chapter's id says (`chapterSimilarNovels`). The worker's list is its link plan (no request); the app's is the novel
+  page's shelf (recommendations, less the author's novels), loaded only near the end of the chapter
+  (`ReaderSimilarNovels.jsx`). The rule is the same; the lists can differ where the two sources do.
+- **Novel page**: «آخر تحديث: {day}» after the status, the newest published chapter's day on the UTC calendar
+  (`latestChapterDate`, `formatUtcDate`), so the worker and every reader show the same day.
+- **Wiki**: the h1 is `wikiHeading(novel)` («موسوعة رواية …»), never the section shown (often «غلاف»).
+- **Social accounts** (`src/constants/social.js`): the Organization's `sameAs`, the footer's «تابعنا» row (the app's
+  icons, the worker's text links), and a line on /about; `rel="me noopener"`, a new tab.

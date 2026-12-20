@@ -114,6 +114,9 @@ export const novelBreadcrumbs = (novel, { home = "سرد", genreLabel = (name) =
 /** How many novels each shelf shows, as the worker links them. */
 export const AUTHOR_SHELF_SIZE = 12;
 export const SIMILAR_SHELF_SIZE = 6;
+/** Recommendations asked for (GET /api/novel/{id}/recommendations?count=): room for the six once the author's own and
+ * those without chapters are left out. The novel page and the reader's «روايات مشابهة» share the request. */
+export const RECOMMENDATIONS = 12;
 
 const readable = (novel) =>
   Boolean(novel?.slug) && String(novel?.title ?? "").trim() !== "" && Number(novel?.chapterCount) > 0 && !novel?.isDraft;
