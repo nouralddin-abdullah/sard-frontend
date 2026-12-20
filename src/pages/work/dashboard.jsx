@@ -1,141 +1,130 @@
+import "../../locale/studio";
 import { useMemo, useState } from "react";
-import WorkDashboardHeader from "../../components/work/WorkDashboardHeader";
+import { Plus, SearchX } from "lucide-react";
+import { useTranslation } from "react-i18next";
+import ProtectedRoute from "../../components/auth/protected-route";
+import PageMeta from "../../components/common/PageMeta";
+import WorkCard from "../../components/work/WorkCard";
+import WorkEmptyState from "../../components/work/WorkEmptyState";
 import WorkFilters from "../../components/work/WorkFilters";
 import WorkSkeletonGrid from "../../components/work/WorkSkeletonGrid";
-import WorkEmptyState from "../../components/work/WorkEmptyState";
-import WorkGrid from "../../components/work/WorkGrid";
 import { useGetMyWorks } from "../../hooks/work/useGetMyWorks";
-import ProtectedRoute from "../../components/auth/protected-route";
+import Button from "../../ui/Button";
+import Container from "../../ui/Container";
+import EmptyState from "../../ui/EmptyState";
+import ErrorState from "../../ui/ErrorState";
+import LoadMore from "../../ui/LoadMore";
+import PageHeader from "../../ui/PageHeader";
+import CoverGrid from "../../ui/novel/CoverGrid";
+import { filterOptions, filterWorks } from "./studio/works-filter.js";
 
-const filterByStatus = (work, statusFilter) => {
-  if (statusFilter === "all") return true;
-  const status = work?.status?.toLowerCase?.();
-  return status === statusFilter;
-};
+const PAGE_SIZE = 12;
 
-const computeLastUpdatedLabel = (works) => {
-  const timestamps = works
-    .map((work) => {
-      if (!work?.lastUpdatedAt) return null;
-      // Ensure UTC parsing
-      const dateStr = work.lastUpdatedAt.endsWith('Z') ? work.lastUpdatedAt : work.lastUpdatedAt + 'Z';
-      return new Date(dateStr);
-    })
-    .filter((date) => date instanceof Date && !Number.isNaN(date?.getTime()));
+/**
+ * The writer studio's dashboard, /dashboard/works (docs/design/page-inventory.md Phase 5A; the app's «استوديو الكتابة»):
+ * the h1 and «رواية جديدة» (primary), the filters (title, status chips), then her novels as a cover grid of WorkCards,
+ * hidden ones included, the most recently updated first, with «عرض المزيد» for the next page. «ابدأ روايتك الأولى»
+ * when she has none; a failure says so with a retry, never as an empty studio. The filters work on the novels loaded
+ * (as before).
+ */
+const WorkDashboard = () => {
+  const { t } = useTranslation();
+  const [search, setSearch] = useState("");
+  const [filter, setFilter] = useState("all");
+  const query = useGetMyWorks({ pageSize: PAGE_SIZE });
 
-  if (timestamps.length === 0) return "لا توجد تحديثات";
+  const works = useMemo(() => query.data?.pages?.flatMap((page) => page?.items ?? []) ?? [], [query.data]);
+  const options = useMemo(() => filterOptions(works), [works]);
+  const chosen = options.includes(filter) ? filter : "all";
+  const shown = useMemo(() => filterWorks(works, { filter: chosen, search }), [works, chosen, search]);
 
-  const mostRecent = timestamps.sort((a, b) => b.getTime() - a.getTime())[0];
-  const day = mostRecent.getDate();
-  const months = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
-  const month = months[mostRecent.getMonth()];
-  const year = mostRecent.getFullYear();
-  
-  return `${day} ${month} ${year}`;
-};
+  let body;
+  if (query.isPending) body = <WorkSkeletonGrid />;
+  else if (query.isError && works.length === 0) {
+    body = (
+      <ErrorState
+        error={query.error}
+        message={t("studio.dashboard.loadFailed")}
+        onRetry={() => query.refetch()}
+        retrying={query.isFetching}
+      />
+    );
+  } else if (works.length === 0) body = <WorkEmptyState />;
+  else {
+    body = (
+      <>
+        <WorkFilters
+          options={options}
+          filter={chosen}
+          onFilterChange={setFilter}
+          search={search}
+          onSearchChange={setSearch}
+          onRefresh={() => query.refetch()}
+          refreshing={query.isRefetching && !query.isFetchingNextPage}
+        />
+        {shown.length === 0 ? (
+          <EmptyState
+            icon={SearchX}
+            titleAs="h2"
+            title={t("studio.dashboard.noMatchTitle")}
+            description={t("studio.dashboard.noMatchMessage")}
+            action={
+              <Button
+                variant="tonal"
+                size="compact"
+                onClick={() => {
+                  setFilter("all");
+                  setSearch("");
+                }}
+              >
+                {t("studio.dashboard.showAll")}
+              </Button>
+            }
+          />
+        ) : (
+          <CoverGrid label={t("studio.dashboard.list")}>
+            {shown.map((work, index) => (
+              <WorkCard key={work.id} work={work} priority={index < 3} />
+            ))}
+          </CoverGrid>
+        )}
+        <LoadMore
+          hasMore={Boolean(query.hasNextPage)}
+          loading={query.isFetchingNextPage}
+          error={query.isFetchNextPageError ? query.error : null}
+          onLoadMore={() => query.fetchNextPage()}
+          pagesLoaded={query.data?.pages.length ?? 1}
+          loadedCount={works.length}
+        />
+      </>
+    );
+  }
 
-const filterBySearch = (work, searchTerm) => {
-  if (!searchTerm) return true;
-  const normalized = searchTerm.trim().toLowerCase();
-  return work?.title?.toLowerCase?.().includes(normalized);
+  return (
+    <Container width="page" className="flex flex-col gap-6 pt-6 pb-16 lg:gap-8 lg:pt-8">
+      <PageHeader
+        title={t("studio.dashboard.title")}
+        description={t("studio.dashboard.description")}
+        actions={
+          <Button href="/novel/create" icon={Plus} className="w-full sm:w-auto">
+            {t("studio.dashboard.newNovel")}
+          </Button>
+        }
+      />
+      {body}
+    </Container>
+  );
 };
 
 const WorkDashboardPage = () => {
-  const [searchTerm, setSearchTerm] = useState("");
-  const [statusFilter, setStatusFilter] = useState("all");
-  const [isRefreshing, setIsRefreshing] = useState(false);
-
-  const {
-    data,
-    error,
-    isPending,
-    fetchNextPage,
-    hasNextPage,
-    isFetchingNextPage,
-    refetch,
-  } = useGetMyWorks({ pageSize: 12 });
-
-  const works = useMemo(
-    () => data?.pages?.flatMap((page) => page?.items ?? []) ?? [],
-    [data]
-  );
-
-  const filteredWorks = useMemo(
-    () =>
-      works.filter(
-        (work) => filterByStatus(work, statusFilter) && filterBySearch(work, searchTerm)
-      ),
-    [works, statusFilter, searchTerm]
-  );
-
-  const { ongoingCount, completedCount, hiatusCount } = useMemo(() => {
-    return works.reduce(
-      (acc, work) => {
-        const status = work?.status?.toLowerCase?.();
-        if (status === "ongoing") acc.ongoingCount += 1;
-        if (status === "completed") acc.completedCount += 1;
-        if (status === "hiatus") acc.hiatusCount += 1;
-        return acc;
-      },
-      { ongoingCount: 0, completedCount: 0, hiatusCount: 0 }
-    );
-  }, [works]);
-
-  const lastUpdatedLabel = useMemo(() => computeLastUpdatedLabel(works), [works]);
-
+  const { t } = useTranslation();
   return (
-    <ProtectedRoute>
     <>
-      <div className="min-h-screen bg-[#2C2C2C] py-12 px-4 md:px-8 lg:px-16 space-y-10 text-white" dir="rtl">
-      <WorkDashboardHeader
-        totalWorks={works.length}
-        ongoingCount={ongoingCount}
-        completedCount={completedCount}
-        hiatusCount={hiatusCount}
-        lastUpdatedLabel={lastUpdatedLabel}
-      />
-
-      <WorkFilters
-        searchTerm={searchTerm}
-        onSearchChange={setSearchTerm}
-        statusFilter={statusFilter}
-        onStatusChange={setStatusFilter}
-        onClearFilters={() => {
-          setSearchTerm("");
-          setStatusFilter("all");
-        }}
-        onRefresh={async () => {
-          setIsRefreshing(true);
-          try {
-            await refetch();
-          } finally {
-            setIsRefreshing(false);
-          }
-        }}
-        isRefreshing={isRefreshing}
-      />
-
-      {error && (
-        <div className="bg-red-900/30 border border-red-700/60 rounded-xl px-6 py-5 text-sm text-red-200 noto-sans-arabic-medium">
-          فشل تحميل أعمالك. يرجى تحديث الصفحة.
-        </div>
-      )}
-
-      {isPending ? (
-        <WorkSkeletonGrid itemCount={6} />
-      ) : filteredWorks.length === 0 ? (
-        <WorkEmptyState />
-      ) : (
-        <WorkGrid
-          works={filteredWorks}
-          onLoadMore={fetchNextPage}
-          hasNextPage={hasNextPage}
-          isFetchingNextPage={isFetchingNextPage}
-        />
-      )}
-    </div>
+      <PageMeta title={t("studio.dashboard.metaTitle")} robots="noindex" />
+      <ProtectedRoute>
+        <WorkDashboard />
+      </ProtectedRoute>
     </>
-    </ProtectedRoute>
   );
 };
 

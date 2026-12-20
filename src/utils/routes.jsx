@@ -69,10 +69,8 @@ const ImportantNotesPage = lazy(() => import("../pages/contests/important-notes"
 
 // Each route names its shell (docs/design/web-design-system.md §12; AppRouter groups the routes under these layout
 // routes): "standard" (site header, footer, bottom nav), "reader" (the chapter reader's own bars), "auth" (the sign-in
-// pages: logo, back, legal links), "studio" (the writer studio's header) or "bare" (pages that still draw their own
-// header, until Phase 6B). `legacy: true` marks a page not yet rewritten on the design tokens: it stays dark in a light
-// preview (useForcedTheme) and keeps the old base styles (index.css). Each phase drops the flag from the pages it
-// rewrites (docs/design/page-inventory.md).
+// pages: logo, back, legal links), "studio" (the writer studio's header) or "bare" (no shell: the dev style guide).
+// Every page follows the site theme (Phase 7 removed the forcing of unmigrated pages to dark).
 const routes = [
   // auth
   {
@@ -115,25 +113,21 @@ const routes = [
   {
     url: ABOUT_PATH,
     layout: "standard",
-    legacy: true,
     component: <CanonicalRedirect to={ABOUT_PATH}><LandingPage /></CanonicalRedirect>,
   },
   {
     url: "/home",
     layout: "standard",
-    legacy: true,
     component: <CanonicalRedirect to={HOME_PATH} />,
   },
   {
     url: "/home/",
     layout: "standard",
-    legacy: true,
     component: <CanonicalRedirect to={HOME_PATH} />,
   },
   {
     url: "/about/",
     layout: "standard",
-    legacy: true,
     component: <CanonicalRedirect to={ABOUT_PATH}><LandingPage /></CanonicalRedirect>,
   },
   {
@@ -164,7 +158,6 @@ const routes = [
   {
     url: "/profile/:username",
     layout: "standard",
-    legacy: true,
     component: <ProfilePage />,
   },
   {
@@ -220,7 +213,6 @@ const routes = [
   {
     url: "/novel/:novelSlug/leaderboard",
     layout: "standard",
-    legacy: true,
     component: <NovelLeaderboardPage />,
   },
   {
@@ -231,19 +223,16 @@ const routes = [
   {
     url: "/novel/:novelId/wikipedia",
     layout: "standard",
-    legacy: true,
     component: <NovelWikipediaPage />,
   },
   {
     url: "/novel/:novelId/wikipedia/:entityId/edit",
     layout: "studio",
-    legacy: true,
     component: <EntityEditPage />,
   },
   {
     url: "/novel/:novelId/wikipedia/:entityId",
     layout: "standard",
-    legacy: true,
     component: <EntityDetailsPage />,
   },
   {
@@ -254,7 +243,6 @@ const routes = [
   {
     url: "/novel/create",
     layout: "studio",
-    legacy: true,
     component: <CreateNovelPage />,
   },
   {
@@ -265,25 +253,21 @@ const routes = [
   {
     url: "/dashboard/works",
     layout: "studio",
-    legacy: true,
     component: <WorkDashboardPage />,
   },
   {
     url: "/dashboard/works/:workId/edit",
     layout: "studio",
-    legacy: true,
     component: <EditWorkPage />,
   },
   {
     url: "/dashboard/works/:workId/chapters/:chapterId/edit",
     layout: "studio",
-    legacy: true,
     component: <ChapterEditorPage />,
   },
   {
     url: "/dashboard/works/:workId/chapters/new",
     layout: "studio",
-    legacy: true,
     component: <ChapterEditorPage />,
   },
   {
@@ -303,34 +287,29 @@ const routes = [
   },
   {
     url: "/metwekpeida",
-    layout: "bare",
-    legacy: true,
+    layout: "standard",
     component: <WekipeidaTutorial />,
   },
   // Contests - Individual competition pages at /contests/{slug}
   {
     url: "/contests/im-special",
     layout: "standard",
-    legacy: true,
     component: <ImSpecialContestPage />,
   },
   // Contests - Shared pages (judging criteria, winning rules, important notes)
   {
     url: "/contests/judging-criteria",
     layout: "standard",
-    legacy: true,
     component: <JudgingCriteriaPage />,
   },
   {
     url: "/contests/winning-rules",
     layout: "standard",
-    legacy: true,
     component: <WinningRulesPage />,
   },
   {
     url: "/contests/important-notes",
     layout: "standard",
-    legacy: true,
     component: <ImportantNotesPage />,
   },
   // 404 catch-all route - must be last
@@ -342,19 +321,18 @@ const routes = [
 ];
 
 // Dev only: the /__ui style guide of the src/ui primitives (docs/design/web-design-system.md §17), and /__shell, a
-// page on the tokens inside each layout shell, to review the shell in both themes while every real page is still
-// legacy (forced dark). Vite replaces import.meta.env.DEV with false in a production build, so this block, the routes
-// and their chunks are not in dist/.
+// page on the tokens inside each layout shell, to review the shell alone in both themes. Vite replaces
+// import.meta.env.DEV with false in a production build, so this block, the routes and their chunks are not in dist/.
 if (import.meta.env.DEV) {
   const StyleGuidePage = lazy(() => import("../ui/styleguide/StyleGuidePage"));
   const ShellPreviewPage = lazy(() => import("../ui/styleguide/ShellPreviewPage"));
   routes.splice(
     routes.length - 1,
     0,
-    { url: "/__ui", layout: "bare", legacy: false, component: <StyleGuidePage /> },
-    { url: "/__shell", layout: "standard", legacy: false, component: <ShellPreviewPage /> },
-    { url: "/__shell/studio", layout: "studio", legacy: false, component: <ShellPreviewPage layout="studio" /> },
-    { url: "/__shell/auth", layout: "auth", legacy: false, component: <ShellPreviewPage layout="auth" /> }
+    { url: "/__ui", layout: "bare", component: <StyleGuidePage /> },
+    { url: "/__shell", layout: "standard", component: <ShellPreviewPage /> },
+    { url: "/__shell/studio", layout: "studio", component: <ShellPreviewPage layout="studio" /> },
+    { url: "/__shell/auth", layout: "auth", component: <ShellPreviewPage layout="auth" /> }
   );
 }
 

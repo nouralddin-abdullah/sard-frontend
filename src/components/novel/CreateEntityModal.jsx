@@ -1,212 +1,210 @@
-import React, { useState } from "react";
-import { X, Upload } from "lucide-react";
+import { useEffect, useId, useRef, useState } from "react";
+import { CircleAlert, ImagePlus } from "lucide-react";
 import { toast } from "sonner";
+import { useTranslation } from "react-i18next";
 import { useCreateEntity } from "../../hooks/entity/useCreateEntity";
+import { arabicMessage } from "../../utils/api-error";
+import Button from "../../ui/Button";
+import Icon from "../../ui/Icon";
+import Sheet from "../../ui/Sheet";
+import TextArea from "../../ui/TextArea";
+import TextField from "../../ui/TextField";
 
-const CreateEntityModal = ({ isOpen, onClose, categoryName = "شخصية", categoryIcon = "users", novelId }) => {
-  const [entityName, setEntityName] = useState("");
+// The API's limits (CreateEntityCommandValidator): name 200, role 100, short description 500; a JPEG, PNG or WebP picture
+// of 5 MB or less.
+const NAME_MAX = 200;
+const ROLE_MAX = 100;
+const SHORT_MAX = 500;
+const PICTURE_MAX_BYTES = 5 * 1024 * 1024;
+const PICTURE_TYPES = ["image/jpeg", "image/png", "image/webp"];
+
+/**
+ * A new entry in a wiki section (docs/design/page-inventory.md Phase 2B: the old modal as a Sheet, same props): its name,
+ * role and short description, and a picture with a preview. POST /api/novels/{novelId}/entities (multipart: Name,
+ * Section, Role, ShortDescription, ImageFile; useCreateEntity, which refreshes the wiki). The novel's author only, as
+ * the API allows. A refusal is said in the sheet (role="alert", the API's own Arabic message) and the form keeps what
+ * she typed; a backdrop click doesn't close it once something was filled in.
+ */
+// (The page also passes `categoryIcon`, the section's; an entry is sent without one, as before.)
+const CreateEntityModal = ({ isOpen, onClose, categoryName = "شخصية", novelId }) => {
+  const { t } = useTranslation();
+  const [name, setName] = useState("");
   const [role, setRole] = useState("");
   const [shortDescription, setShortDescription] = useState("");
-  const [imageFile, setImageFile] = useState(null);
-  const [imagePreview, setImagePreview] = useState(null);
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [picture, setPicture] = useState(null);
+  const [preview, setPreview] = useState(null);
+  const [nameError, setNameError] = useState(null);
+  const [pictureError, setPictureError] = useState(null);
+  const [submitError, setSubmitError] = useState(null);
+  const fileInput = useRef(null);
+  const nameInput = useRef(null);
+  const formId = useId();
+  const pictureLabelId = useId();
+  const createEntity = useCreateEntity();
+  // Rendered from its first opening on (closed until then), so it can close with its animation and return focus.
+  const [opened, setOpened] = useState(Boolean(isOpen));
+  if (isOpen && !opened) setOpened(true);
 
-  const createEntityMutation = useCreateEntity();
+  // Empty every time it opens.
+  useEffect(() => {
+    if (!isOpen) return;
+    setName("");
+    setRole("");
+    setShortDescription("");
+    setPicture(null);
+    setNameError(null);
+    setPictureError(null);
+    setSubmitError(null);
+  }, [isOpen]);
 
-  if (!isOpen) return null;
-
-  const handleImageChange = (e) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      setImageFile(file);
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setImagePreview(reader.result);
-      };
-      reader.readAsDataURL(file);
+  // The chosen file's preview lives as long as the file.
+  useEffect(() => {
+    if (!picture) {
+      setPreview(null);
+      return undefined;
     }
+    const url = URL.createObjectURL(picture);
+    setPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [picture]);
+
+  if (!opened) return null;
+
+  const filled = Boolean(name.trim() || role.trim() || shortDescription.trim() || picture);
+  const saving = createEntity.isPending;
+
+  const pickPicture = (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    if (!PICTURE_TYPES.includes(file.type)) return setPictureError(t("wiki.entrySheet.pictureType"));
+    if (file.size > PICTURE_MAX_BYTES) return setPictureError(t("wiki.entrySheet.pictureTooLarge"));
+    setPictureError(null);
+    setPicture(file);
   };
 
-  const handleSubmit = async () => {
-    if (!entityName.trim() || !novelId) return;
-    
-    setIsSubmitting(true);
-    
-    try {
-      // Create FormData to send image file (backend handles Cloudflare R2 upload)
-      const formData = new FormData();
-      formData.append('Name', entityName);
-      formData.append('Section', categoryName); // Section replaces CategoryName and EntityType
-      
-      if (role) {
-        formData.append('Role', role);
-      }
-      
-      if (shortDescription) {
-        formData.append('ShortDescription', shortDescription);
-      }
-      
-      if (imageFile) {
-        formData.append('ImageFile', imageFile);
-      }
-      
-      // Create entity with FormData (backend uploads to Cloudflare R2)
-      await createEntityMutation.mutateAsync({
-        novelId,
-        data: formData
-      });
-      
-      toast.success("تم إنشاء الكيان بنجاح");
-      onClose();
-      // Reset form
-      setEntityName("");
-      setRole("");
-      setShortDescription("");
-      setImageFile(null);
-      setImagePreview(null);
-    } catch (error) {
-      console.error('Failed to create entity:', error);
-      toast.error(error.message || 'فشل إنشاء الكيان');
-    } finally {
-      setIsSubmitting(false);
+  const submit = (event) => {
+    event.preventDefault();
+    if (saving || !novelId) return;
+    if (!name.trim()) {
+      setNameError(t("wiki.entrySheet.nameRequired"));
+      nameInput.current?.focus();
+      return;
     }
+    setSubmitError(null);
+    // FormData carries the picture (the backend stores it on Cloudflare R2).
+    const formData = new FormData();
+    formData.append("Name", name.trim());
+    formData.append("Section", categoryName); // Section replaces CategoryName and EntityType
+    if (role.trim()) formData.append("Role", role.trim());
+    if (shortDescription.trim()) formData.append("ShortDescription", shortDescription.trim());
+    if (picture) formData.append("ImageFile", picture);
+    createEntity.mutate(
+      { novelId, data: formData },
+      {
+        onSuccess: () => {
+          toast.success(t("wiki.entrySheet.created"));
+          onClose();
+        },
+        // The API's Arabic message; a lost connection ("Failed to fetch") gets ours.
+        onError: (error) => setSubmitError(arabicMessage(error?.message) || t("wiki.entrySheet.failed")),
+      }
+    );
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4" dir="rtl">
-      {/* Backdrop */}
-      <div
-        className="absolute inset-0 bg-black/50 backdrop-blur-sm"
-        onClick={onClose}
-      />
-
-      {/* Modal */}
-      <div className="relative w-full max-w-lg bg-[#3C3C3C] rounded-xl border border-[#5A5A5A] shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
-        {/* Header - Fixed */}
-        <div className="flex items-center justify-between border-b border-[#5A5A5A] p-6 flex-shrink-0">
-          <div className="flex flex-col gap-1">
-            <h2 className="text-white text-xl font-bold leading-tight noto-sans-arabic-extrabold">
-              إضافة {categoryName} جديدة
-            </h2>
-            <p className="text-[#B8B8B8] text-sm font-normal leading-normal noto-sans-arabic-regular">
-              املأ التفاصيل أدناه لإنشاء كيان جديد
-            </p>
-          </div>
-          <button aria-label="إغلاق"
-            onClick={onClose}
-            className="flex h-8 w-8 items-center justify-center rounded-lg text-[#B8B8B8] transition-colors hover:bg-white/10 hover:text-white focus:outline-none focus:ring-2 focus:ring-[#0077FF] focus:ring-offset-2 focus:ring-offset-[#3C3C3C]"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-
-        {/* Form Content - Scrollable without scrollbar */}
-        <div className="flex flex-col gap-6 p-6 overflow-y-auto scrollbar-hide flex-1">
-          {/* Entity Name Input */}
-          <label className="flex flex-col">
-            <p className="pb-2 text-base font-medium leading-normal text-white noto-sans-arabic-bold">
-              اسم {categoryName}
-            </p>
-            <input
-              type="text"
-              value={entityName}
-              onChange={(e) => setEntityName(e.target.value)}
-              className="form-input flex h-14 w-full min-w-0 flex-1 resize-none overflow-hidden rounded-lg border border-[#5A5A5A] bg-[#2C2C2C] p-4 text-base font-normal leading-normal text-white placeholder:text-[#797979] focus:border-[#0077FF] focus:outline-0 focus:ring-2 focus:ring-[#0077FF]/50 noto-sans-arabic-regular"
-              placeholder="مثال: أراجورن، ابن أراثورن"
-            />
-          </label>
-
-          {/* Role Input */}
-          <label className="flex flex-col">
-            <p className="pb-2 text-base font-medium leading-normal text-white noto-sans-arabic-bold">
-              الدور (اختياري)
-            </p>
-            <input
-              type="text"
-              value={role}
-              onChange={(e) => setRole(e.target.value)}
-              className="form-input flex h-14 w-full min-w-0 flex-1 resize-none overflow-hidden rounded-lg border border-[#5A5A5A] bg-[#2C2C2C] p-4 text-base font-normal leading-normal text-white placeholder:text-[#797979] focus:border-[#0077FF] focus:outline-0 focus:ring-2 focus:ring-[#0077FF]/50 noto-sans-arabic-regular"
-              placeholder="مثال: بطل، شرير، شخصية ثانوية"
-            />
-          </label>
-
-          {/* Short Description Input */}
-          <label className="flex flex-col">
-            <p className="pb-2 text-base font-medium leading-normal text-white noto-sans-arabic-bold">
-              وصف مختصر (اختياري)
-            </p>
-            <input
-              type="text"
-              value={shortDescription}
-              onChange={(e) => setShortDescription(e.target.value)}
-              className="form-input flex h-14 w-full min-w-0 flex-1 resize-none overflow-hidden rounded-lg border border-[#5A5A5A] bg-[#2C2C2C] p-4 text-base font-normal leading-normal text-white placeholder:text-[#797979] focus:border-[#0077FF] focus:outline-0 focus:ring-2 focus:ring-[#0077FF]/50 noto-sans-arabic-regular"
-              placeholder="وصف قصير عن الكيان"
-            />
-          </label>
-
-          {/* Image Uploader */}
-          <div className="flex flex-col items-center gap-6 rounded-lg border-2 border-dashed border-[#5A5A5A] px-6 py-10">
-            {imagePreview ? (
-              <div className="relative w-full max-w-xs">
-                <img
-                  src={imagePreview}
-                  alt="Preview"
-                  className="w-full h-auto rounded-lg"
-                />
-                <button aria-label="إزالة الصورة"
-                  onClick={() => {
-                    setImageFile(null);
-                    setImagePreview(null);
-                  }}
-                  className="absolute top-2 right-2 p-1 bg-black/50 rounded-full hover:bg-black/70 transition-colors"
-                >
-                  <X className="w-4 h-4 text-white" />
-                </button>
-              </div>
+    <Sheet
+      open={isOpen}
+      onClose={onClose}
+      title={t("wiki.entrySheet.title", { section: categoryName })}
+      closeOnBackdrop={!filled && !saving}
+      dismissible={!saving}
+      initialFocus='input:not([type="file"])'
+      footer={
+        <Button type="submit" form={formId} loading={saving}>
+          {t("wiki.entrySheet.create")}
+        </Button>
+      }
+    >
+      <form id={formId} onSubmit={submit} noValidate className="flex flex-col gap-4 pt-1">
+        <TextField
+          ref={nameInput}
+          label={t("wiki.entrySheet.name")}
+          value={name}
+          maxLength={NAME_MAX}
+          required
+          error={nameError}
+          onChange={(event) => {
+            setName(event.target.value);
+            if (nameError && event.target.value.trim()) setNameError(null);
+          }}
+        />
+        <TextField
+          label={t("wiki.entrySheet.role")}
+          value={role}
+          maxLength={ROLE_MAX}
+          helper={t("wiki.entrySheet.roleHelper")}
+          onChange={(event) => setRole(event.target.value)}
+        />
+        <TextArea
+          label={t("wiki.entrySheet.shortDescription")}
+          value={shortDescription}
+          maxLength={SHORT_MAX}
+          showCount
+          rows={3}
+          onChange={(event) => setShortDescription(event.target.value)}
+        />
+        <div className="flex items-center gap-4">
+          <span className="relative isolate flex aspect-[3/4] w-16 shrink-0 items-center justify-center overflow-hidden rounded-input bg-surface-container-highest image-frame">
+            {preview ? (
+              <img src={preview} alt={t("wiki.entrySheet.picturePreview")} className="absolute inset-0 size-full object-cover" />
             ) : (
-              <>
-                <div className="flex flex-col items-center gap-2 text-center">
-                  <p className="text-lg font-bold leading-tight tracking-[-0.015em] text-white noto-sans-arabic-extrabold">
-                    صورة مصغرة
-                  </p>
-                  <p className="text-sm font-normal leading-normal text-[#B8B8B8] noto-sans-arabic-regular">
-                    اسحب وأفلت صورة هنا، أو انقر للتصفح
-                  </p>
-                </div>
-                <label className="flex h-10 min-w-[84px] max-w-[480px] cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-lg bg-[#4A4A4A] px-4 text-sm font-bold leading-normal tracking-[0.015em] text-white transition-colors hover:bg-[#5A5A5A] noto-sans-arabic-bold">
-                  <Upload className="w-4 h-4" />
-                  <span className="truncate">رفع صورة</span>
-                  <input
-                    type="file"
-                    accept="image/*"
-                    onChange={handleImageChange}
-                    className="hidden"
-                  />
-                </label>
-              </>
+              <Icon icon={ImagePlus} size={24} className="text-on-surface-variant" />
+            )}
+          </span>
+          <div className="flex min-w-0 flex-col items-start gap-1">
+            <span id={pictureLabelId} className="text-title-sm text-on-surface">
+              {t("wiki.entrySheet.picture")}
+            </span>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                variant="tonal"
+                size="compact"
+                aria-describedby={pictureLabelId}
+                onClick={() => fileInput.current?.click()}
+              >
+                {picture ? t("wiki.entrySheet.changePicture") : t("wiki.entrySheet.choosePicture")}
+              </Button>
+              {picture && (
+                <Button variant="text" size="compact" onClick={() => setPicture(null)}>
+                  {t("wiki.entrySheet.removePicture")}
+                </Button>
+              )}
+            </div>
+            {pictureError && (
+              <span role="alert" className="flex items-start gap-1 text-body-sm text-error">
+                <Icon icon={CircleAlert} size={16} className="mt-0.5" />
+                {pictureError}
+              </span>
             )}
           </div>
+          <input
+            ref={fileInput}
+            type="file"
+            accept={PICTURE_TYPES.join(",")}
+            onChange={pickPicture}
+            tabIndex={-1}
+            aria-hidden="true"
+            className="hidden"
+          />
         </div>
-
-        {/* Footer Buttons - Fixed */}
-        <div className="flex flex-wrap items-center justify-end gap-3 border-t border-[#5A5A5A] px-6 py-4 flex-shrink-0 bg-[#3C3C3C]">
-          <button
-            onClick={onClose}
-            disabled={isSubmitting}
-            className="flex h-12 min-w-[84px] max-w-[480px] cursor-pointer items-center justify-center overflow-hidden rounded-lg bg-[#4A4A4A] px-5 text-base font-bold leading-normal tracking-[0.015em] text-white transition-colors hover:bg-[#5A5A5A] disabled:opacity-50 disabled:cursor-not-allowed noto-sans-arabic-bold"
-          >
-            <span className="truncate">إلغاء</span>
-          </button>
-          <button
-            onClick={handleSubmit}
-            disabled={!entityName.trim() || isSubmitting}
-            className="flex h-12 min-w-[84px] max-w-[480px] cursor-pointer items-center justify-center overflow-hidden rounded-lg bg-[#0077FF] px-5 text-base font-bold leading-normal tracking-[0.015em] text-white transition-opacity hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed noto-sans-arabic-bold"
-          >
-            <span className="truncate noto-sans-arabic-bold">{isSubmitting ? 'جاري الإنشاء...' : 'إنشاء الكيان'}</span>
-          </button>
-        </div>
-      </div>
-    </div>
+        {submitError && (
+          <p role="alert" className="rounded-input bg-error-container p-3 text-body-md text-on-error-container">
+            {submitError}
+          </p>
+        )}
+      </form>
+    </Sheet>
   );
 };
 

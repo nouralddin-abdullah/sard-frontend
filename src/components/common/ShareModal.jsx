@@ -32,6 +32,8 @@ const ShareModal = ({ isOpen, onClose, title, description, imageUrl, shareUrl, i
   const [customMessage, setCustomMessage] = useState("");
   const [copied, setCopied] = useState(false);
   const [opened, setOpened] = useState(Boolean(isOpen));
+  // A preview picture that can't load is left out (the title and text still say what is shared).
+  const [brokenImage, setBrokenImage] = useState(null);
   if (isOpen && !opened) setOpened(true);
   if (!opened) return null;
 
@@ -83,9 +85,16 @@ const ShareModal = ({ isOpen, onClose, title, description, imageUrl, shareUrl, i
     >
       <div className="flex flex-col gap-5 pb-2">
         <div className="flex gap-3 rounded-card bg-surface-container p-3">
-          {imageUrl && (
+          {imageUrl && imageUrl !== brokenImage && (
             <span className="relative w-16 shrink-0 overflow-hidden rounded-cover bg-surface-container-highest image-frame">
-              <img src={imageUrl} alt="" width={64} height={96} className="aspect-[2/3] w-full object-cover" />
+              <img
+                src={imageUrl}
+                alt=""
+                width={64}
+                height={96}
+                onError={() => setBrokenImage(imageUrl)}
+                className="aspect-[2/3] w-full object-cover"
+              />
             </span>
           )}
           <span className="flex min-w-0 flex-1 flex-col gap-1">
@@ -103,7 +112,7 @@ const ShareModal = ({ isOpen, onClose, title, description, imageUrl, shareUrl, i
           </span>
         </div>
 
-        <div className="flex items-center gap-2 rounded-input bg-surface-container-high p-1 ps-4">
+        <div className="flex items-center gap-2 rounded-input bg-field p-1 ps-4">
           <input
             readOnly
             dir="ltr"

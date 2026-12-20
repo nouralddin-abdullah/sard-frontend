@@ -1,3 +1,4 @@
+import "../../../../locale/comments";
 import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { MessageSquare } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -22,8 +23,8 @@ import Skeleton from "../../../../ui/Skeleton";
 import SkeletonRegion from "../../../../ui/SkeletonRegion";
 import CommentItem from "../../../../ui/social/CommentItem";
 import { formatNumber } from "../../../../ui/format";
-import CommentComposer from "./CommentComposer";
-import CommentReplies from "./CommentReplies";
+import CommentComposer from "../../../../ui/social/CommentComposer";
+import CommentReplies from "../../../../ui/social/CommentReplies";
 
 const ReportModal = lazy(() => import("../../../../components/common/ReportModal"));
 

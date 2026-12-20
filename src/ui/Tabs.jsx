@@ -1,4 +1,4 @@
-import { useCallback, useId, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { cx } from "../utils/cx";
 import Anchor from "./Anchor";
@@ -25,14 +25,15 @@ const TAB =
  *   (in RTL the left arrow goes to the next one), Home/End jump, Enter or Space chooses (manual activation).
  *   `children(value)` renders the chosen tab's panel.
  * - Route tabs (the profile's ?tab=): items with `href`. A <nav> of links with aria-current, the same look, so crawlers
- *   and middle-click keep working.
+ *   and middle-click keep working. `replace` makes following one replace the history entry (switching tabs doesn't
+ *   stack up Back presses, as the profile's tabs never did).
  *
  *   <Tabs label="أقسام الرواية" value={tab} onChange={setTab}
  *     items={[{ value: "about", label: "نبذة" }, { value: "chapters", label: "الفصول", count: 14 }]}>
  *     {(value) => …panel…}
  *   </Tabs>
  */
-const Tabs = ({ label, items, value, onChange, children, className }) => {
+const Tabs = ({ label, items, value, onChange, replace = false, children, className }) => {
   const baseId = useId();
   const routes = items.some((item) => item.href !== undefined);
   const row = useRef(null);
@@ -78,6 +79,20 @@ const Tabs = ({ label, items, value, onChange, children, className }) => {
     for (const element of labels.current.values()) observer.observe(element);
     return () => observer.disconnect();
   }, [measure, items, value]);
+
+  // The chosen tab is in view when the row scrolls (a route tab chosen by the address, a phone too narrow for all of
+  // them): the row moves sideways only, never the page.
+  useEffect(() => {
+    const container = row.current;
+    const tab = tabs.current[selectedIndex];
+    if (!container || !tab || container.scrollWidth <= container.clientWidth) return;
+    const box = container.getBoundingClientRect();
+    const rect = tab.getBoundingClientRect();
+    // Clear of the edge fade (24px), with a little room.
+    const margin = 32;
+    if (rect.left < box.left + margin) container.scrollBy({ left: rect.left - box.left - margin, behavior: "instant" });
+    else if (rect.right > box.right - margin) container.scrollBy({ left: rect.right - box.right + margin, behavior: "instant" });
+  }, [selectedIndex]);
 
   const panelId = `${baseId}-panel`;
   const tabId = (item) => `${baseId}-tab-${item.value}`;
@@ -140,6 +155,7 @@ const Tabs = ({ label, items, value, onChange, children, className }) => {
                   tabs.current[index] = element;
                 }}
                 href={item.href}
+                replace={replace || undefined}
                 aria-label={tabName(item)}
                 aria-current={selected ? "page" : undefined}
                 className={TAB}

@@ -24,6 +24,8 @@
   --outline: #6E6E6E;
   --outline-strong: #6E6E6E;            /* web: control borders (= outline in dark) */
   --outline-variant: #262626;
+  --field: #242424;                     /* web: filled fields (= surface-container-high), D19 */
+  --panel: #171717;                     /* web: the sign-in panel (= surface-container-low), D19 */
   --primary: #F5F5F5;
   --on-primary: #121212;
   --error: #F2555A;
@@ -54,6 +56,8 @@
   --outline: #A1A1A6;
   --outline-strong: #808086;            /* web: 3:1 on every light surface */
   --outline-variant: #EBEBEC;
+  --field: #E4E4E7;                     /* web: one step darker than high (1.15:1 on a card), D19 */
+  --panel: #F4F4F5;                     /* web: one step up from low (1.10:1 on the page), D19 */
   --primary: #121212;
   --on-primary: #FFFFFF;
   --error: #C4262D;                     /* web: app #D92D34 */
@@ -77,6 +81,7 @@
 [data-reader-theme] {
   background-color: var(--surface);
   color: var(--on-surface);
+  --field: var(--surface-container-high);  /* each page theme's own (custom included): D19 is the site's */
 }
 [data-reader-theme="light"] {
   color-scheme: light;
@@ -158,8 +163,11 @@
 }
 
 /* 4. Tailwind mapping (runtime values -> utilities such as bg-surface,
-   text-on-surface-variant, bg-surface-container-high, text-accent-text).    */
+   text-on-surface-variant, bg-surface-container-high, text-accent-text).
+   Tailwind's default palette is removed first (Phase 7): these tokens are
+   the only colours, so bg-gray-800 or text-white style nothing.             */
 @theme inline {
+  --color-*: initial;
   --color-surface: var(--surface);
   --color-surface-container-lowest: var(--surface-container-lowest);
   --color-surface-container-low: var(--surface-container-low);
@@ -183,6 +191,8 @@
   --color-accent-text: var(--accent-text);
   --color-accent-container: var(--accent-container);
   --color-on-accent: var(--on-accent);
+  --color-field: var(--field);
+  --color-panel: var(--panel);
   --color-scrim: var(--scrim);
 }
 
@@ -229,7 +239,6 @@
   :root {
     background-color: var(--surface);
     color: var(--on-surface);
-    scrollbar-color: var(--surface-container-highest) transparent;
     scrollbar-gutter: stable;
     font-synthesis-weight: none;          /* never fake bold; synthetic italic is allowed */
     -webkit-tap-highlight-color: transparent;
@@ -242,6 +251,12 @@
     font-family: var(--font-sans);
     font-size: 1rem;
     line-height: 1.6;
+  }
+  /* Every scrollbar, the page's and each scrolling area's (sheets, drawers, lists): thin, an outline-tone thumb on no
+     track. Set on every element, so each reads its own tokens: the reader's page themes colour theirs. */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--outline) transparent;
   }
   :focus-visible {
     outline: 2px solid var(--accent);

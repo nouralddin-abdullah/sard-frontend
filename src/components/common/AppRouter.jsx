@@ -8,7 +8,6 @@ import StandardLayout from "../../ui/layout/StandardLayout";
 import StudioLayout from "../../ui/layout/StudioLayout";
 import { loadShell } from "../../ui/layout/load-shell";
 import { useShell } from "../../ui/layout/shell-state";
-import useForcedTheme from "../../ui/theme/useForcedTheme";
 
 // The layout shells (docs/design/web-design-system.md §12). Each route in utils/routes names one; the pages are grouped
 // under it as a React Router layout route, so the shell stays on screen while a page's lazy chunk loads (the loading
@@ -21,9 +20,9 @@ const LAYOUTS = {
   bare: BareLayout,
 };
 
-const MATCHABLE = routes.map((route) => ({ path: route.url, layout: route.layout, legacy: route.legacy }));
+const MATCHABLE = routes.map((route) => ({ path: route.url, layout: route.layout }));
 
-/** The route the URL shows (its layout and legacy flag), by React Router's own ranking. */
+/** The route the URL shows (its layout), by React Router's own ranking. */
 const currentRoute = (location) => {
   const matches = matchRoutes(MATCHABLE, location);
   return matches ? matches[matches.length - 1].route : null;
@@ -44,23 +43,18 @@ const AppRouter = () => {
   const location = useLocation();
   const route = currentRoute(location);
   const layout = route?.layout ?? "standard";
-  const legacy = route?.legacy === true;
-
-  // A page not yet on the tokens stays dark in a light preview (DS §2.2). Keyed on the flag, not the page, so moving
-  // between two legacy pages never flips the theme.
-  useForcedTheme("dark", legacy);
 
   // For what sits outside the routes: the toaster (above the bottom nav) and the skip link (only where there is a main).
   useLayoutEffect(() => {
-    useShell.setState({ layout, legacy });
-  }, [layout, legacy]);
+    useShell.setState({ layout });
+  }, [layout]);
 
   return (
     <Routes>
       {Object.keys(LAYOUTS).map((name) => {
         const Layout = LAYOUTS[name];
         return (
-          <Route key={name} element={<Layout legacy={legacy} />}>
+          <Route key={name} element={<Layout />}>
             {routes
               .filter((item) => item.layout === name)
               .map((item) => (

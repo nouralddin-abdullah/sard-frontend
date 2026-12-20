@@ -3,10 +3,11 @@
 
 import { GENRE_PAGES } from "../content/genre-pages.js";
 import { normalizeArabic, stripDecoration } from "./arabic-text.js";
+import { proxiedCoverUrl } from "./cover-image.js";
 import { GENRES } from "./genreSections.js";
 import { translateGenre } from "./translate-genre.js";
 import { SITE_URL } from "./site-url.js";
-import { countLetters } from "./wiki-pages.js";
+import { countLetters, hasRealWikiName } from "./wiki-pages.js";
 
 export { SITE_URL };
 export const SITE_NAME = "سرد";
@@ -20,6 +21,12 @@ export const ANDROID_APP_LISTING = "https://play.google.com/store/apps/details?i
 /** Title tags longer than this get cut in search results (about 600 px). */
 const TITLE_MAX = 60;
 const DESCRIPTION_MAX = 160;
+
+/**
+ * The h1 of «عن سرد» (/about), as the page has always said it (src/pages/landing/content.js shows it; the SEO worker's
+ * crawler page of /about uses it too, so both say the same).
+ */
+export const ABOUT_HEADING = "اكتشف عالماً من الإبداع";
 
 export const LANDING_DESCRIPTION =
   "سرد منصة عربية لقراءة الروايات وكتابتها: روايات أصلية يكتبها كتّاب عرب في الفانتازيا والرومانسية والغموض والأكشن والخيال العلمي، تُنشر فصلاً بعد فصل.";
@@ -52,6 +59,9 @@ export const genrePageIntro = (genre) => genreTexts(genre)?.intro ?? "";
 
 /** The heading of a genre page's newest novels: «أحدث روايات رومانسية», «أحدث روايات كوميدية». */
 export const genreNewestHeading = (genre) => `أحدث ${genrePhrase(genre)}`;
+
+/** The account deletion page's name in its breadcrumb trail (the app's /delete-account and the worker's). */
+export const DELETE_ACCOUNT_NAME = "حذف الحساب";
 
 /** A member's profile: authors are listed under their novels, everyone else under their name. */
 export const profileTitle = (name, isAuthor) => (isAuthor ? `روايات ${name} | سرد` : `${name} | سرد`);
@@ -106,6 +116,25 @@ export const organizationJsonLd = () => ({
   sameAs: [ANDROID_APP_LISTING],
 });
 
+/** «عن سرد»: the name of /about where crawler pages link it (the app's footer calls it the same). */
+export const ABOUT_PAGE_NAME = "عن سرد";
+
+/**
+ * /about as an AboutPage of the site, about the organization behind it: the home page's Organization (same @id), in
+ * full, so the page says on its own who runs Sard. The app's /about and the worker's write the same block.
+ */
+export const aboutPageJsonLd = () => ({
+  "@context": "https://schema.org",
+  "@type": "AboutPage",
+  "@id": `${SITE_URL}/about#webpage`,
+  url: `${SITE_URL}/about`,
+  name: ABOUT_PAGE_NAME,
+  description: LANDING_DESCRIPTION,
+  inLanguage: "ar",
+  isPartOf: { "@type": "WebSite", "@id": `${SITE_URL}/#website`, name: SITE_NAME, url: `${SITE_URL}/` },
+  mainEntity: { ...organizationJsonLd(), "@context": undefined },
+});
+
 /** Plain text of at most max characters, cut at a word with an ellipsis. */
 export const clip = (text, max = 160) => {
   const clean = String(text ?? "").replace(/\s+/g, " ").trim();
@@ -115,18 +144,102 @@ export const clip = (text, max = 160) => {
   return `${(lastSpace > max * 0.6 ? cut.slice(0, lastSpace) : cut).trimEnd()}…`;
 };
 
-/** Editor HTML or plain text -> one line of plain text (tags become spaces, common character references decoded). */
-const plainText = (html) =>
-  String(html ?? "")
-    .replace(/<[^>]*>/g, " ")
+/** Common character references of editor HTML, decoded (&amp; last, so «&amp;lt;» stays «&lt;»). */
+const decodeEntities = (text) =>
+  text
     .replace(/&nbsp;/g, " ")
     .replace(/&lt;/g, "<")
     .replace(/&gt;/g, ">")
     .replace(/&quot;/g, '"')
     .replace(/&#0?39;/g, "'")
-    .replace(/&amp;/g, "&")
-    .replace(/\s+/g, " ")
-    .trim();
+    .replace(/&amp;/g, "&");
+
+/**
+ * Editor HTML or plain text -> plain text that keeps its lines: a <br>, a block's end or a line break starts a new
+ * line, other tags become spaces, spaces are collapsed within each line, and empty lines are dropped.
+ */
+const plainLines = (html) =>
+  decodeEntities(
+    String(html ?? "")
+      .replace(/<br\s*\/?>/gi, "\n")
+      .replace(/<\/(?:p|div|h[1-6]|li|blockquote)>/gi, "\n")
+      .replace(/<[^>]*>/g, " ")
+  )
+    .split(/\r?\n/)
+    .map((line) => line.replace(/\s+/g, " ").trim())
+    .filter(Boolean)
+    .join("\n");
+
+// Markdown that authors type into summaries (the summary is shown as plain text): a heading's «#», emphasis («**»,
+// «__»), list markers, and hashtags. A line of hashtags or a run of two or more is a tag list and goes; a lone hashtag
+// in a sentence keeps its words («#جنون_العقلاء» -> «جنون العقلاء»).
+const MARKDOWN_HEADING = /^\s{0,3}#{1,6}(?=\s|$)\s*/;
+const HASHTAG_LINE = /^(?:#[^\s#]+\s*)+$/u;
+const HASHTAG_RUN = /(?:^|\s)#[^\s#]+(?:\s+#[^\s#]+)+(?=\s|$)/gu;
+const HASHTAG = /(^|\s)#([^\s#]+)/gu;
+
+// The writer's credit in a summary («تأليف: …», «رواية عربية بقلم …», «بقلم :سيد عرب فى زمن…»): no writer in titles or
+// descriptions (the owner's rule; the account is often an uploader). A short line that credits someone goes; inside a
+// longer line, «بقلم» or «تأليف:» and the two words after it.
+const CREDIT_HINT = /بقلم|تأليف|تاليف|الكاتب|إعداد|اعداد/;
+const CREDIT_WORDS = /(?:^|[^\p{L}])(?:بقلم|بقلمي|تاليف|الكاتبه|الكاتب|اعداد)(?=$|[^\p{L}])/u;
+const isCreditLine = (line) => {
+  if (!CREDIT_HINT.test(line)) return false;
+  const plain = normalizeArabic(line);
+  return countLetters(plain) <= 60 && CREDIT_WORDS.test(plain);
+};
+const INLINE_CREDIT = /(?:بقلمي?|تأليف\s*:|تاليف\s*:)\s*[:/]?\s*[^\s.،,:]+(?:\s+[^\s.،,:]+)?/gu;
+const MARKDOWN_HINT = /[#*_]|^\s*(?:[-+]|\d+[.)])\s/;
+const HAS_LETTER = /[\p{L}\p{N}]/u;
+
+/** One line of a summary without its Markdown, hashtags and inline credit (summaryText). */
+const summaryLine = (line) => {
+  let text = line;
+  if (MARKDOWN_HINT.test(text)) {
+    text = text
+      .replace(MARKDOWN_HEADING, "")
+      .replace(/(\*\*|__)(?=\S)(.+?)(?<=\S)\1/g, "$2")
+      .replace(/(^|[\s(«"])\*(?=\S)([^*]+?)(?<=\S)\*(?=$|[\s.,،:؛!؟?)»"])/g, "$1$2")
+      .replace(/^\s*(?:[-*+]|\d+[.)])\s+/, "")
+      .replace(HASHTAG_LINE, "")
+      .replace(HASHTAG_RUN, " ")
+      .replace(HASHTAG, (_, before, tag) => `${before}${tag.replace(/_+/g, " ")}`)
+      .replace(/\*{2,}|(?<![\p{L}\p{N}])_{2,}|_{2,}(?![\p{L}\p{N}])/gu, " ");
+  }
+  if (CREDIT_HINT.test(text)) text = text.replace(INLINE_CREDIT, " ");
+  return text.replace(/\s+/g, " ").trim();
+};
+
+// A summary that has anything summaryText takes out: HTML, Markdown or hashtag marks, a credit, a list marker, or a line of
+// only dots or dashes. Most summaries have none, and then the cheap path gives the same text.
+const SUMMARY_CLEANUP = /[#*_<]|بقلم|تأليف|تاليف|الكاتب|إعداد|اعداد|^\s*(?:[-+]|\d+[.)])\s|^[^\S\n]*[^\p{L}\p{N}\s][^\p{L}\p{N}\n]*$/mu;
+
+/**
+ * A novel's summary as plain text for its descriptions and lists: no HTML, no Markdown heading markers or emphasis, no
+ * tag lists of hashtags (a lone hashtag keeps its words), no writer's credit, one line.
+ */
+export const summaryText = (summary) => {
+  const text = String(summary ?? "");
+  if (!SUMMARY_CLEANUP.test(text)) {
+    return decodeEntities(text.replace(/<[^>]*>/g, " ")).replace(/\s+/g, " ").trim();
+  }
+  return plainLines(text)
+    .split("\n")
+    .filter((line) => !isCreditLine(line))
+    .map(summaryLine)
+    .filter((line) => HAS_LETTER.test(line))
+    .join(" ");
+};
+
+/**
+ * The start of a novel's summary in a list (the worker's home, genre and profile lists): at most max characters, cut
+ * with an ellipsis, as truncate gives it, and cleaned by summaryText when the summary has anything to take out.
+ */
+export const listSummary = (summary, max = 200) => {
+  if (!SUMMARY_CLEANUP.test(String(summary ?? ""))) return truncate(summary, max);
+  const clean = summaryText(summary);
+  return clean.length <= max ? clean : `${clean.slice(0, max - 1).trimEnd()}…`;
+};
 
 // ─── Novels ───
 
@@ -249,7 +362,7 @@ const SUMMARY_LEAD_MIN_LETTERS = 60;
  */
 export const novelDescription = (novel, { free = false } = {}) => {
   const { phrase, complete } = novelPhrase(novel);
-  const summary = plainText(novel?.summary);
+  const summary = summaryText(novel?.summary);
   const how = `${complete ? " كاملة" : ""}${free ? " مجاناً" : ""}`;
   if (countLetters(summary) >= SUMMARY_LEAD_MIN_LETTERS) {
     const tail = `اقرأها${how} على سرد أو حمّلها في التطبيق.`;
@@ -291,7 +404,9 @@ export const CHAPTER_MIN_LETTERS = 50;
 
 /**
  * A chapter's paragraphs as a reader sees them, in order, as plain text: text, centered and quoted paragraphs, a
- * picture's caption; a scene break and an empty paragraph give nothing. paragraphs: the API's chapter.paragraphs.
+ * picture's caption; a scene break and an empty paragraph give nothing. A paragraph's own line breaks (<br>) stay as
+ * "\n": an author's note and the story's first sentence are often lines of one paragraph. paragraphs: the API's
+ * chapter.paragraphs.
  */
 export const chapterTexts = (paragraphs) =>
   (Array.isArray(paragraphs) ? paragraphs : [])
@@ -300,60 +415,163 @@ export const chapterTexts = (paragraphs) =>
     .map((p) => {
       const kind = String(p?.contentType || "text").toLowerCase();
       if (kind === "break") return "";
-      return plainText(kind === "image" ? p?.caption : p?.content);
+      return plainLines(kind === "image" ? p?.caption : p?.content);
     })
     .filter(Boolean);
 
 /** True for a chapter whose text is too short to be worth a search result (see CHAPTER_MIN_LETTERS). */
 export const isThinChapter = (texts) => countLetters((texts || []).join(" ")) < CHAPTER_MIN_LETTERS;
 
-// Words of the notes authors put before a chapter's story: voting and comment requests, greetings, prayers, bylines,
-// apologies for a delay, schedules and accounts. Matched on normalized text (normalizeArabic), in short paragraphs only.
+// The notes authors put before a chapter's story, matched line by line on normalized text (normalizeArabic: no
+// tashkeel or tatweel, ة -> ه, ى -> ي, ﷺ spelled out), in lines of at most NOTE_MAX_LETTERS letters: voting and comment
+// requests, greetings, prayers and Quran quotes, bylines, apologies, schedules, accounts, hashtags. Words a story uses
+// in other forms are matched as whole words only («تفاعل», not «تتفاعل»; «انشره», not «فأنشرها»; «صل عليه», not
+// «حصل عليه»; «vote», not «devoted»). A note only counts before the story starts: once it has, the chapter's text is
+// taken as it is (a verse, a prayer or an account a character mentions is the story's).
 const NOTE_WORDS =
-  /تصويت|صوتو|فوت|ڤوت|vote|تفاعل|كومنت|لايك|لا تنسو|لاتنسو|متنسوش|متنساش|ماتنسو|قبل القراءه|قبل ما تقر|مساء الخير|صباح الخير|السلام عليكم|مرحبا|اهلا|صلوا علي|صلو علي|اللهم صل|صلي الله|استغفر|سبحان الله|بقلم|الكاتبه|الكاتب|تاليف|قراءه ممتعه|اتمني|رايكم|انتظروني|البارت القادم|الفصل القادم|البارت الجاي|نزل البارت|بعتذر|اعتذر|اسفه|اسف علي|متاسف|التاخير|sorry|الحمد لله|انستا|instagram|تيك توك|tiktok|تلجرام|telegram|واتباد|wattpad|حسابي|الاكونت/;
-const HEADING = /^(?:الفصل|البارت|بارت|الجزء|part|chapter|ch)(?:[\s\d٠-٩:.-]|$)/;
+  /تصويت|صوتو|كومنت|متنسوش|متنساش|ماتنسو|ما تنسو|لا تنسو|لاتنسو|قبل القراءه|قبل ما تقر|قراءه ممتعه|الصلاه علي النبي|الصلاه والسلام علي|اللهم صل|صلي الله عليه|اذكروا الله|اذكرو الله|قال تعالي|قوله تعالي|قال رسول الله|لا اله الا انت سبحانك|انستگرام|انستجرام|انستقرام|انستغرام|instagram|تيك توك|تيكتوك|tiktok|تلجرام|تليجرام|تيليجرام|telegram|واتباد|wattpad|الاكونت|مساء الخير|صباح الخير|السلام عليكم|استغفر|سبحان الله|بقلم|الكاتبه|تاليف|اتمني|رايكم|انتظروني|البارت القادم|الفصل القادم|البارت الجاي|نزل البارت|نزل الفصل|انزل الفصل|انزل فصل|بعتذر|اسف علي|متاسف|التاخير|sorry|الحمد لله|دعواتكم|ادعولي|ادعو لي|اعلان ممول|رمضانكم|رمضان كريم|رمضان مبارك|كل عام وانتم|كل سنه وانتم|عيدكم|عيد مبارك|انشر الفصل|انشر البارت|قبل البدا|قبل البدء|قبل ما نبدا|قبل منبدا|ملحوظه|ملاحظه مهمه|تنويه|مستنياكم|مستنيينكم|دمتم/;
+const WHOLE = (words) => new RegExp(`(?:^|[^\\p{L}\\p{N}])(?:${words})(?=$|[^\\p{L}\\p{N}])`, "u");
+const NOTE_TOKENS = WHOLE(
+  "صلوا علي|صلو علي|صل علي النبي|صل عليه|الفوت|فوت|ڤوت|لايك|لايكات|التفاعل|تفاعل|تفاعلكم|تفاعلوا|بتفاعل|انشره|اهلا|مرحبا|اعتذر|اسفه|حسابي|الكاتب|الانستا|انستا|النت|الانترنت|insta|vote|votes|voting"
+);
+// What authors write last, right before the story: the request to pray on the Prophet, to vote or comment, «قراءة
+// ممتعة». Everything before the last such line near the start is the preface (afterPreface).
+const PREFACE_END = WHOLE(
+  "صلوا علي|صلو علي|الصلاه علي النبي|اذكروا الله|اذكرو الله|تصويت|بتصويت|التصويت|تصويتكم|متنسوش|متنساش|لا تنسو|لا تنسوا|لاتنسو|لاتنسوا|ماتنسو|ماتنسوا|قراءه ممتعه|قبل القراءه"
+);
+// A line that opens with a Quran bracket or the ornament that marks a verse or a prayer (normalizeArabic drops ۞, so
+// the line as written). Old books also use ﴿ ﴾ as quotation marks inside their text: only a line that starts with one.
+const NOTE_MARKS = /^[\s"'«“‏(]*[۞﴿]/;
+// A hashtag (not «#12»), and an account written alone on its line («@writer.name»).
+const HASHTAG_WORD = /(?:^|\s)#[^\s#\d]/;
+const ACCOUNT_LINE = /^@[\p{L}\p{N}._]+$/u;
+const ARABIC_LETTER = /[ء-يٮ-ۓۺ-ۿ]/;
+const HEADING = /^(?:الفصل|البارت|بارت|الجزء|المقدمه|مقدمه|part|chapter|ch)(?:[\s\d٠-٩:.-]|$)/;
+// A byline line: «بقلم إيمان نصر», «بقلم: …».
+const BYLINE = /^بقلم(?:\s|:|$)/;
 const NOTE_MAX_LETTERS = 200;
+// A preface ends near the start: its last line comes before this many letters of the chapter.
+const PREFACE_MAX_LETTERS = 400;
+const PREFACE_END_MAX_LETTERS = 100;
+// A story shorter than this is no story to describe the chapter with (a sign-off, a line left after the notes).
+const STORY_MIN_LETTERS = 40;
 
-/** True for a paragraph that is an author's note, a heading or decoration rather than the story. */
-const isAuthorNote = (text, novelName) => {
-  const letters = countLetters(text);
+const lettersOf = (text) => countLetters(normalizeArabic(text));
+
+/** Words of a line for comparing it with a title: normalized, punctuation and hashtag marks as spaces. */
+const titleWords = (text) =>
+  normalizeArabic(text)
+    .replace(/[#_"'«»“”()[\].,،:؛!؟?*~|/\\\-–—]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+/**
+ * True when a line is an author's note, a heading or decoration rather than the story. context: the normalized words of
+ * the novel's displayed name and the chapter's title (lines that repeat them), the account's name as a whole-word
+ * pattern (`writer`: a short line with it is a byline or a sign-off), and whether the chapter is in Arabic.
+ */
+const isNoteLine = (line, context) => {
+  const plain = normalizeArabic(line);
+  const letters = countLetters(plain);
   if (letters < 3) return true;
-  const plain = normalizeArabic(text);
-  if (plain.startsWith("#")) return true;
-  const words = plain.replace(/[#_"'«»“”()[\].,،:؛!؟?*~\-–—]+/g, " ").replace(/\s+/g, " ").trim();
-  if (novelName && words === normalizeArabic(novelName)) return true;
-  if (letters <= 40 && HEADING.test(words)) return true;
-  return letters <= NOTE_MAX_LETTERS && NOTE_WORDS.test(plain);
+  if (/^#(?!\d)/.test(plain) || ACCOUNT_LINE.test(plain)) return true;
+  if (letters <= NOTE_MAX_LETTERS) {
+    if (NOTE_MARKS.test(line) || HASHTAG_WORD.test(plain) || BYLINE.test(plain)) return true;
+    if (NOTE_WORDS.test(plain) || NOTE_TOKENS.test(plain)) return true;
+  }
+  if (letters <= 40 && context.writer?.test(plain)) return true;
+  const words = titleWords(plain);
+  if (context.titles.includes(words)) return true;
+  // A heading, or in an Arabic chapter a short line in another script («Part 1», «开始吧»).
+  return letters <= 40 && (HEADING.test(words) || (context.arabic && !ARABIC_LETTER.test(plain)));
 };
 
-/** The chapter's story from its first paragraph that isn't an author's note; "" when there is none. */
-const storyText = (texts, novelName) => {
-  const start = texts.findIndex((text) => !isAuthorNote(text, novelName));
-  return start < 0 ? "" : texts.slice(start).filter((text) => countLetters(text) >= 3).join(" ");
+/** True when most letters of the chapter's first 2,000 characters are Arabic (a few novels on Sard are in English). */
+const isArabicText = (texts) => {
+  const sample = texts.join(" ").slice(0, 2000);
+  const letters = countLetters(sample);
+  return letters > 0 && (sample.match(new RegExp(ARABIC_LETTER.source, "g"))?.length ?? 0) * 2 >= letters;
+};
+
+/**
+ * The chapter's lines, each with whether it is a note (isNoteLine). A short paragraph (at most NOTE_MAX_LETTERS letters)
+ * that is a note as a whole makes each of its lines one too: a greeting, a verse or a quote written over several lines
+ * is one note, though only one of its lines has the words. A longer paragraph is judged line by line.
+ */
+const chapterLines = (texts, context) =>
+  texts.flatMap((text) => {
+    const own = String(text).split("\n").map((line) => line.trim()).filter(Boolean);
+    const whole = own.length > 1 && lettersOf(own.join(" ")) <= NOTE_MAX_LETTERS && isNoteLine(own.join(" "), context);
+    return own.map((line) => ({ line, note: whole || isNoteLine(line, context) }));
+  });
+
+/**
+ * Where the story can start: after the last line that ends an author's preface (PREFACE_END: the prayer, voting or
+ * reading request authors write right before the story) within the chapter's first PREFACE_MAX_LETTERS
+ * letters, so an epigraph or a quote inside the preface goes with it; 0 when there is none.
+ */
+const afterPreface = (lines) => {
+  let seen = 0;
+  let after = 0;
+  for (let i = 0; i < lines.length && seen <= PREFACE_MAX_LETTERS; i++) {
+    const plain = normalizeArabic(lines[i].line);
+    const letters = countLetters(plain);
+    if (letters <= PREFACE_END_MAX_LETTERS && PREFACE_END.test(plain)) after = i + 1;
+    seen += letters;
+  }
+  return after;
+};
+
+/**
+ * The chapter's story: from its first line after the preface (afterPreface) that isn't a note, to its end, without a
+ * short line that names the account (a byline or a sign-off: no writer in descriptions); "" when there is none, or when
+ * it is under STORY_MIN_LETTERS letters.
+ */
+const storyText = (texts, { novelName, chapterTitle, writer }) => {
+  const names = [novelName, novelName && `رواية ${novelName}`, chapterTitle];
+  const writerWords = titleWords(writer ?? "");
+  const context = {
+    titles: names.map(titleWords).filter(Boolean),
+    writer: countLetters(writerWords) >= 3 ? WHOLE(writerWords.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")) : null,
+    arabic: isArabicText(texts),
+  };
+  const lines = chapterLines(texts, context);
+  const from = afterPreface(lines);
+  const start = lines.findIndex(({ note }, i) => i >= from && !note);
+  if (start < 0) return "";
+  const story = lines
+    .slice(start)
+    .map(({ line }) => line)
+    .filter((line) => lettersOf(line) >= 3 && !(lettersOf(line) <= 40 && context.writer?.test(normalizeArabic(line))))
+    .join(" ");
+  return lettersOf(story) >= STORY_MIN_LETTERS ? story : "";
 };
 
 /**
  * A chapter page's meta description: «{chapter} من رواية {novel}: {the story's first words}…», skipping the author's
- * notes before the story; no writer (see novelTitle), so more of the chapter's own text fits. A chapter titled with no
- * letters («.») is «الفصل {position}». Locked, or with no story text: «… على سرد.» and the novel's summary (or what the
- * chapter says). novel: the API's novel; title, position (1-based): the chapter's; texts: chapterTexts(chapter.paragraphs).
+ * notes before the story (storyText); no writer (see novelTitle): a line naming the account is left out too. A chapter
+ * titled with no letters («.») is «الفصل {position}». Locked, or without a story to quote (only notes, or a few words):
+ * «… على سرد.» and the novel's summary. novel: the API's novel; title, position (1-based): the chapter's; texts:
+ * chapterTexts(chapter.paragraphs).
  */
 export const chapterDescription = ({ novel, title, position, texts = [], locked = false }) => {
   const { name, phrase } = novelPhrase(novel);
   const chapterName = stripDecoration(title);
   const label = countLetters(chapterName) ? chapterName : position ? `الفصل ${position}` : "فصل";
   const lead = `${label} من ${phrase}`;
-  const story = locked ? "" : storyText(texts, name);
+  const writer = stripDecoration(novel?.author?.displayName);
+  const story = locked ? "" : storyText(texts, { novelName: name, chapterTitle: chapterName, writer });
   if (story) return clip(`${lead}: ${story}`, DESCRIPTION_MAX);
-  const said = locked ? "" : texts.filter((text) => countLetters(text) >= 3).join(" ");
-  return clip(`${lead} على سرد. ${said || plainText(novel?.summary)}`, DESCRIPTION_MAX);
+  return clip(`${lead} على سرد. ${summaryText(novel?.summary)}`, DESCRIPTION_MAX);
 };
 
 /**
- * A chapter page's title tag, as the SEO worker writes it: «{chapter} - {novel} | سرد», the chapter's and the novel's
- * own titles as stored. chapter, novel: the API's ({ title }).
+ * A chapter page's title tag, as the SEO worker writes it: «{chapter} - {novel} | سرد», the chapter's title as stored
+ * and the novel's as search results show it (displayNovelTitle: no «( مكتملة )» or «( جاري تعديل السرد )» in it).
+ * chapter, novel: the API's ({ title }).
  */
-export const chapterPageTitle = ({ chapter, novel }) => `${chapter?.title ?? ""} - ${novel?.title ?? ""} | ${SITE_NAME}`;
+export const chapterPageTitle = ({ chapter, novel }) =>
+  `${chapter?.title ?? ""} - ${displayNovelTitle(novel?.title)} | ${SITE_NAME}`;
 
 /**
  * A BreadcrumbList for a page's trail, as the worker writes it: «سرد» (the home) first, then each { name, url }.
@@ -368,6 +586,9 @@ export const breadcrumbListJsonLd = (items) => ({
     item: item.url,
   })),
 });
+
+/** A page directly under the home page as a BreadcrumbList: سرد › {name}, as the worker writes it. path: "/privacy". */
+export const pageBreadcrumbJsonLd = (name, path) => breadcrumbListJsonLd([{ name, url: `${SITE_URL}${path}` }]);
 
 /**
  * A chapter page's `Chapter` (schema.org), as the worker writes it. url: the chapter's canonical address; novelUrl: the
@@ -393,4 +614,303 @@ export const chapterJsonLd = ({ chapter, novel, url, novelUrl, position, publish
     datePublished: published ?? undefined,
     dateModified: modified ?? undefined,
   };
+};
+
+// ─── Text, times and links as the SEO worker reads the API (shared, so the app writes the same values) ───
+
+/** Editor HTML -> plain text lines (never re-emitted as HTML): block ends and <br> become line breaks. */
+export const htmlToText = (html) =>
+  String(html || "")
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/<\/(p|div|h[1-6]|li|blockquote)>/gi, "\n")
+    .replace(/<[^>]*>/g, "")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#0?39;/g, "'")
+    .replace(/&amp;/g, "&")
+    .replace(/[ \t]+/g, " ")
+    .trim();
+
+/** Plain text (from editor HTML or text) of at most max characters, cut with an ellipsis: the worker's descriptions. */
+export const truncate = (text, max) => {
+  const clean = htmlToText(text).replace(/\s+/g, " ");
+  return clean.length <= max ? clean : `${clean.slice(0, max - 1).trimEnd()}…`;
+};
+
+/** An API time as ISO 8601 in UTC (API times without a zone designator are UTC); undefined without a valid one. */
+export const toIso = (value) => {
+  if (!value) return undefined;
+  const s = String(value);
+  const date = new Date(/[zZ]|[+-]\d\d:\d\d$/.test(s) ? s : `${s}Z`);
+  return Number.isNaN(date.getTime()) ? undefined : date.toISOString();
+};
+
+/** The URL when it is an absolute http(s) URL, otherwise null (user-supplied links and pictures). */
+export const httpUrl = (value) => {
+  const text = String(value || "").trim();
+  return /^https?:\/\/[^\s"<>]+$/i.test(text) ? text : null;
+};
+
+/** Addresses on the site as the worker links them (slugs and user names percent-encoded). */
+export const novelPagePath = (slug) => `/novel/${encodeURIComponent(slug)}`;
+export const genrePagePath = (slug) => `/genre/${encodeURIComponent(slug)}`;
+export const profilePagePath = (userName) => `/profile/${encodeURIComponent(userName)}`;
+
+// ─── Structured data of the pages the worker renders (the app writes the same blocks) ───
+
+/**
+ * A genre page's CollectionPage: the page's novels as an ItemList. label: the genre's Arabic name; url: the page's
+ * canonical; totalItems: the genre's novel count; offset: the novels before this page; novels: this page's ({ slug,
+ * title }).
+ */
+export const genreCollectionJsonLd = ({ label, url, description, totalItems, offset = 0, novels = [] }) => ({
+  "@context": "https://schema.org",
+  "@type": "CollectionPage",
+  name: `روايات ${label}`,
+  url,
+  description,
+  inLanguage: "ar",
+  isPartOf: { "@type": "WebSite", name: SITE_NAME, url: `${SITE_URL}/` },
+  mainEntity: {
+    "@type": "ItemList",
+    numberOfItems: totalItems,
+    itemListElement: novels.map((n, i) => ({
+      "@type": "ListItem",
+      position: offset + i + 1,
+      url: `${SITE_URL}${novelPagePath(n.slug)}`,
+      name: n.title,
+    })),
+  },
+});
+
+/** A genre page's trail: سرد › روايات {genre} (its first page). */
+export const genreBreadcrumbJsonLd = (label, slug) =>
+  breadcrumbListJsonLd([{ name: `روايات ${label}`, url: `${SITE_URL}${genrePagePath(slug)}` }]);
+
+/**
+ * A bio says something about its member when it has at least this many letters (about four words): «أكتب ما أشعر به
+ * لأصل إلى قلبك» passes, «١٢ يوم وهختفي» or «كاتب .» doesn't. Emoji and decoration don't count.
+ */
+export const PROFILE_BIO_MIN_LETTERS = 20;
+
+/** True for a bio worth showing as a profile's description (PROFILE_BIO_MIN_LETTERS). */
+export const isDescriptiveBio = (bio) => countLetters(stripDecoration(htmlToText(bio))) >= PROFILE_BIO_MIN_LETTERS;
+
+/**
+ * A member's profile description: a bio that says something (isDescriptiveBio), else for an author «{name} على سرد:
+ * {their novels}» (the titles as search results show them), else the bio as it is, else «{name} (@{user}) على سرد، …».
+ * novelTitles: the titles of their public novels (an author has at least one).
+ */
+export const profileDescription = ({ name, userName, bio, novelTitles = [] }) =>
+  (isDescriptiveBio(bio) && truncate(bio, DESCRIPTION_MAX)) ||
+  (novelTitles.length
+    ? truncate(`${name} على سرد: ${novelTitles.map(displayNovelTitle).join("، ")}`, DESCRIPTION_MAX)
+    : truncate(bio, DESCRIPTION_MAX) || `${name} (@${userName}) على سرد، منصة القراءة والكتابة العربية.`);
+
+/**
+ * Whether a member's profile is worth a search result: one of their public novels has a published chapter, or, when
+ * none has, they are an author whose bio says something (isDescriptiveBio). A member without a public novel, or whose
+ * novels have no chapter yet and no bio to speak of, is noindex: the page has nothing a search could show (the novels'
+ * own pages are noindex too). novels: their public novels as the API lists them (with chapterCount; the first page of
+ * them); novelCount: how many there are. A novel the list doesn't show, or one without a chapter count, counts as
+ * read: the page stays indexable rather than lose a real author.
+ */
+export const isIndexableProfile = ({ novels = [], novelCount, bio }) => {
+  const shown = (novels ?? []).filter((novel) => novel && !novel.isDraft);
+  const count = Math.max(Number(novelCount) || 0, shown.length);
+  if (!count) return false;
+  if (count > shown.length || shown.some((novel) => !Number.isFinite(novel.chapterCount) || novel.chapterCount > 0)) {
+    return true;
+  }
+  return isDescriptiveBio(bio);
+};
+
+/** Sard's own account: its profile is the organization's (organizationJsonLd), not a person's. */
+export const OFFICIAL_ACCOUNT = "sardnovels-official";
+const isOfficialAccount = (userName) => String(userName ?? "").toLowerCase() === OFFICIAL_ACCOUNT;
+
+/**
+ * A member's ProfilePage (Person; for Sard's own account the Organization of the home page, by its @id). user: the
+ * API's member (/api/User/{name}); name: the shown name; title: the page's title; url: the profile's canonical;
+ * novelCount: their public novels.
+ */
+export const profilePageJsonLd = ({ user, name, title, url, novelCount }) => {
+  const bio = String(user?.userBio || "").trim();
+  const sameAs = [user?.facebookUrl, user?.twitterUrl].map(httpUrl).filter(Boolean);
+  const counters = {
+    interactionStatistic: {
+      "@type": "InteractionCounter",
+      interactionType: "https://schema.org/FollowAction",
+      userInteractionCount: user?.totalFollowers || 0,
+    },
+    agentInteractionStatistic: {
+      "@type": "InteractionCounter",
+      interactionType: "https://schema.org/WriteAction",
+      userInteractionCount: novelCount,
+    },
+  };
+  return {
+    "@context": "https://schema.org",
+    "@type": "ProfilePage",
+    url,
+    name: title,
+    inLanguage: "ar",
+    dateCreated: toIso(user?.createdAt),
+    mainEntity: isOfficialAccount(user?.userName)
+      ? { ...publisherJsonLd(), ...counters }
+      : {
+          "@type": "Person",
+          name,
+          alternateName: `@${user?.userName}`,
+          identifier: user?.userName,
+          url,
+          image: httpUrl(user?.profilePhoto) || undefined,
+          description: bio || undefined,
+          sameAs: sameAs.length ? sameAs : undefined,
+          ...counters,
+        },
+  };
+};
+
+/** A novel's average rating (two decimals) once it has reviews, else null. novel: the API's. */
+export const novelRating = (novel) =>
+  novel?.reviewCount > 0 && novel.totalAverageScore >= 1 ? Math.round(novel.totalAverageScore * 100) / 100 : null;
+
+/**
+ * A novel page's Book. url: the novel's canonical; image: its cover (or share image), a standard cover given from the
+ * site's own domain (proxiedCoverUrl: /cdn/covers/…, as the crawler pages show it); chapters: its published chapters
+ * (the API's list), or null when the list couldn't be read (then isAccessibleForFree is unsaid).
+ */
+export const novelBookJsonLd = ({ novel, url, image, chapters }) => {
+  const userName = novel?.author?.userName;
+  const rating = novelRating(novel);
+  const free = Boolean(chapters?.length) && chapters.every((c) => !c.isLocked);
+  return {
+    "@context": "https://schema.org",
+    "@type": "Book",
+    name: novel?.title,
+    url,
+    image: proxiedCoverUrl(image),
+    author: {
+      "@type": "Person",
+      name: String(novel?.author?.displayName || "").trim(),
+      url: userName ? `${SITE_URL}${profilePagePath(userName)}` : undefined,
+    },
+    description: novel?.summary || "",
+    genre: (novel?.genresList || []).filter((g) => g?.slug).map((g) => translateGenre(g.name)),
+    inLanguage: "ar",
+    datePublished: toIso(novel?.createdAt),
+    dateModified: toIso(novel?.lastUpdatedAt || novel?.createdAt),
+    aggregateRating: rating
+      ? { "@type": "AggregateRating", ratingValue: rating, bestRating: 5, worstRating: 1, ratingCount: novel.reviewCount }
+      : undefined,
+    publisher: publisherJsonLd(),
+    // Free when no published chapter is locked (early access); unsaid while the chapter list is empty or unknown.
+    isAccessibleForFree: chapters?.length ? free : undefined,
+  };
+};
+
+/** A novel page's trail: سرد › روايات {its first genre} › {novel}. url: the novel's canonical. */
+export const novelBreadcrumbJsonLd = (novel, url) => {
+  const genre = (novel?.genresList || []).find((g) => g?.slug);
+  return breadcrumbListJsonLd([
+    ...(genre ? [{ name: `روايات ${translateGenre(genre.name)}`, url: `${SITE_URL}${genrePagePath(genre.slug)}` }] : []),
+    { name: novel?.title, url },
+  ]);
+};
+
+// ─── A novel's wiki (موسوعة الرواية) ───
+
+/** The entries a wiki page lists and names: those with a real name (src/utils/wiki-pages.js). */
+export const namedWikiEntries = (entries) => (entries || []).filter((e) => hasRealWikiName(e?.name));
+
+/** A novel wiki's title: «موسوعة رواية {novel} | سرد». novelTitle: the novel's title as stored. */
+export const wikiPageTitle = (novelTitle) => `موسوعة رواية ${novelTitle} | ${SITE_NAME}`;
+
+/**
+ * A novel wiki's description: «موسوعة رواية {novel} على سرد: {entry names}. {the first short description of 20+
+ * letters}», cut at 160 characters. entries: namedWikiEntries of the wiki's first page (the worker reads 100).
+ */
+export const wikiPageDescription = (novelTitle, entries) => {
+  const names = entries.map((e) => e.name.trim());
+  const firstLine = entries.map((e) => (e.shortDescription || "").trim()).find((line) => countLetters(line) >= 20);
+  return truncate(
+    entries.length
+      ? `موسوعة رواية ${novelTitle} على سرد: ${names.join("، ")}.${firstLine ? ` ${firstLine}` : ""}`
+      : `موسوعة رواية ${novelTitle} على سرد.`,
+    DESCRIPTION_MAX
+  );
+};
+
+/**
+ * A novel wiki's CollectionPage (its entries as an ItemList) and trail (سرد › {novel} › موسوعة الرواية). url: the wiki's
+ * address (the novel's id in lower case); novelUrl: the novel's canonical; entries: namedWikiEntries.
+ */
+export const wikiJsonLd = ({ novelTitle, novelUrl, url, description, entries }) => [
+  {
+    "@context": "https://schema.org",
+    "@type": "CollectionPage",
+    name: `موسوعة رواية ${novelTitle}`,
+    url,
+    description,
+    inLanguage: "ar",
+    about: { "@type": "Book", name: novelTitle, url: novelUrl },
+    mainEntity: {
+      "@type": "ItemList",
+      numberOfItems: entries.length,
+      itemListElement: entries.map((e, i) => ({
+        "@type": "ListItem",
+        position: i + 1,
+        url: `${url}/${e.id}`,
+        name: e.name.trim(),
+      })),
+    },
+  },
+  breadcrumbListJsonLd([
+    { name: novelTitle, url: novelUrl },
+    { name: "موسوعة الرواية", url },
+  ]),
+];
+
+/** A wiki entry's name as its page shows it: a placeholder name («.») reads «مدخل بلا اسم». */
+export const wikiEntryName = (entity) => (hasRealWikiName(entity?.name) ? entity.name.trim() : "مدخل بلا اسم");
+
+/** A wiki entry's title: «{name} - موسوعة رواية {novel} | سرد». */
+export const wikiEntryTitle = (name, novelTitle) => `${name} - موسوعة رواية ${novelTitle} | ${SITE_NAME}`;
+
+/** A wiki entry's description: its short description, else its text, else «{name} في موسوعة رواية {novel} على سرد.». */
+export const wikiEntryDescription = (entity, name, novelTitle) =>
+  truncate(
+    String(entity?.shortDescription || "").trim() || entity?.description || `${name} في موسوعة رواية ${novelTitle} على سرد.`,
+    DESCRIPTION_MAX
+  );
+
+/**
+ * A wiki entry's Article and trail (سرد › {novel} › موسوعة الرواية › {entry}). url: the entry's address; wikiUrl: the
+ * wiki's; novelUrl: the novel's canonical; image: the entry's picture (httpUrl) or null.
+ */
+export const wikiEntryJsonLd = ({ entity, name, novelTitle, novelUrl, wikiUrl, url, image }) => {
+  const shortDescription = String(entity?.shortDescription || "").trim();
+  return [
+    {
+      "@context": "https://schema.org",
+      "@type": "Article",
+      headline: truncate(`${name} - موسوعة رواية ${novelTitle}`, 110),
+      url,
+      description: truncate(shortDescription || entity?.description, DESCRIPTION_MAX) || undefined,
+      image: image || undefined,
+      inLanguage: "ar",
+      datePublished: toIso(entity?.createdAt),
+      dateModified: toIso(entity?.updatedAt || entity?.createdAt),
+      about: { "@type": "Thing", name, description: shortDescription || undefined },
+      isPartOf: { "@type": "Book", name: novelTitle, url: novelUrl },
+    },
+    breadcrumbListJsonLd([
+      { name: novelTitle, url: novelUrl },
+      { name: "موسوعة الرواية", url: wikiUrl },
+      { name, url },
+    ]),
+  ];
 };

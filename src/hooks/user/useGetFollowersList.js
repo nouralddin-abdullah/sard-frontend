@@ -2,6 +2,7 @@ import { useInfiniteQuery } from "@tanstack/react-query";
 import Cookies from "js-cookie";
 import { BASE_URL } from "../../constants/base-url";
 import { TOKEN_KEY } from "../../constants/token-key";
+import { apiError } from "../../utils/api-error";
 
 export const useGetFollowersList = (userId, pageSize = 20, enabled = true) => {
   return useInfiniteQuery({
@@ -21,9 +22,7 @@ export const useGetFollowersList = (userId, pageSize = 20, enabled = true) => {
         }
       );
 
-      if (!response.ok) {
-        throw new Error("Failed to fetch followers list");
-      }
+      if (!response.ok) throw await apiError(response, "تعذّر تحميل القائمة");
 
       return response.json();
     },

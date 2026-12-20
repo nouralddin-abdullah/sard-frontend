@@ -35,6 +35,15 @@ test("only the listed pages are remembered", () => {
   assert.equal(takeReturnPath(), "/delete-account");
 });
 
+test("the competition page and the studio are remembered for a guest asked to sign in there (Phase 6B)", () => {
+  rememberReturnPath("/contests/im-special");
+  assert.equal(takeReturnPath(), "/contests/im-special");
+  rememberReturnPath("/dashboard/works");
+  assert.equal(takeReturnPath(), "/dashboard/works");
+  rememberReturnPath("/contests/judging-criteria");
+  assert.equal(takeReturnPath(), null);
+});
+
 test("after 15 minutes it is forgotten", () => {
   globalThis.sessionStorage.setItem(
     "sard-return-path",
@@ -59,4 +68,28 @@ test("without storage nothing throws", () => {
   assert.doesNotThrow(() => rememberReturnPath("/settings"));
   assert.equal(peekReturnPath(), null);
   assert.equal(takeReturnPath(), null);
+});
+
+test("a novel's page in the studio is remembered, nothing else under /dashboard", () => {
+  rememberReturnPath("/dashboard/works/5a000000-0000-4000-8000-000000000001/edit");
+  assert.equal(takeReturnPath(), "/dashboard/works/5a000000-0000-4000-8000-000000000001/edit");
+  rememberReturnPath("/dashboard/works/5a000000-0000-4000-8000-000000000001/edit/../../evil");
+  assert.equal(takeReturnPath(), null);
+  rememberReturnPath("/dashboard/works/not-an-id/edit");
+  assert.equal(takeReturnPath(), null);
+});
+
+test("a wiki entry's editor is remembered, in that exact shape only", () => {
+  const editor = "/novel/3f9a2c71-8b4e-4d1a-9c6f-2e7b5a1d0c84/wikipedia/1E2F3A4B-5C6D-4E7F-8A9B-0C1D2E3F4A51/edit";
+  rememberReturnPath(editor);
+  assert.equal(takeReturnPath(), editor);
+  for (const path of [
+    "/novel/3f9a2c71-8b4e-4d1a-9c6f-2e7b5a1d0c84/wikipedia/1e2f3a4b-5c6d-4e7f-8a9b-0c1d2e3f4a51",
+    "/novel/3f9a2c71-8b4e-4d1a-9c6f-2e7b5a1d0c84/wikipedia/x/edit",
+    "/novel/3f9a2-slug/wikipedia/1e2f3a4b-5c6d-4e7f-8a9b-0c1d2e3f4a51/edit",
+    `${editor}/../../evil`,
+  ]) {
+    rememberReturnPath(path);
+    assert.equal(takeReturnPath(), null, path);
+  }
 });

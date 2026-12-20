@@ -1,5 +1,4 @@
 import { useTranslation } from "react-i18next";
-import { cx } from "../../utils/cx";
 import { ANDROID_BETA_NAME, ANDROID_BETA_PATH } from "../../utils/android-beta";
 import { GENRES } from "../../utils/genreSections";
 import { translateGenre } from "../../utils/translate-genre";
@@ -15,10 +14,9 @@ import { useCompetitionLinks } from "./useCompetitionLinks";
  * The site footer of the standard layout, on phones too (docs/design/web-design-system.md §12, D13): crawlable links to
  * every genre, the about and Android pages, the leaderboard and help, the writers' pages, the competitions and their
  * rules, and the legal pages («الشروط والسياسات»); the theme control (hidden while switching is off, so guests can
- * choose too); the copyright line. On surface-container-low, 64 below the page (`flush` drops that gap for legacy
- * pages, which paint their own background to the end).
+ * choose too); the copyright line. On surface-container-low, 64 below the page.
  */
-const SiteFooter = ({ flush = false }) => {
+const SiteFooter = () => {
   const { t } = useTranslation();
   const { competitions, rules } = useCompetitionLinks();
 
@@ -37,7 +35,7 @@ const SiteFooter = ({ flush = false }) => {
   ];
 
   return (
-    <footer data-shell="footer" className={cx("bg-surface-container-low", !flush && "mt-16")}>
+    <footer data-shell="footer" className="mt-16 bg-surface-container-low">
       <Container className="flex flex-col gap-8 pt-8 pb-6 lg:pt-12">
         <div className="flex flex-col items-start">
           <LogoLink />

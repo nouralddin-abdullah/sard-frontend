@@ -3,6 +3,7 @@ import { ImageOff, MessageSquare, MessageSquarePlus } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import Icon from "../../../ui/Icon";
 import { formatNumber } from "../../../ui/format";
+import { hideBrokenImages } from "../../../ui/hide-broken-images";
 import { cx } from "../../../utils/cx";
 import { paragraphKind, safeImageSrc } from "../../../utils/chapter-paragraphs";
 import { safeInlineHtml, safeParagraphHtml } from "../../../utils/safe-html";
@@ -100,7 +101,8 @@ const Picture = ({ src, caption, marker }) => {
 const ReaderParagraph = memo(({ paragraph, active, open, onComment }) => {
   const kind = paragraphKind(paragraph);
   const count = Number(paragraph.commentsCount) || 0;
-  // Text paragraphs stored before format v1 may still hold a picture among their words: the older cleaning keeps it.
+  // Text paragraphs stored before format v1 may still hold a picture among their words: the older cleaning keeps it,
+  // and hides it if its address is dead (hideBrokenImages).
   const html = useMemo(() => {
     if (kind === "center" || kind === "quote") return safeInlineHtml(paragraph.content);
     if (kind === "text") return safeParagraphHtml(paragraph.content);
@@ -126,7 +128,7 @@ const ReaderParagraph = memo(({ paragraph, active, open, onComment }) => {
 
   const comment = () => onComment(paragraph);
   const marker = count > 0 ? <CountMarker count={count} onClick={comment} /> : null;
-  const text = <span dangerouslySetInnerHTML={{ __html: html }} />;
+  const text = <span ref={hideBrokenImages} dangerouslySetInnerHTML={{ __html: html }} />;
 
   let body;
   if (kind === "image") {

@@ -1,3 +1,4 @@
+import "../../locale/info";
 import { useTranslation } from "react-i18next";
 import NotFoundPage from "../../components/common/NotFoundPage";
 import PageMeta from "../../components/common/PageMeta";

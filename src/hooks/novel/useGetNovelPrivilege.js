@@ -32,11 +32,13 @@ const fetchNovelPrivilege = async (novelId) => {
   return response.json();
 };
 
-export const useGetNovelPrivilege = (novelId, enabled = true) => {
+// `options` override the query's (the studio reads it fresh: staleTime 0).
+export const useGetNovelPrivilege = (novelId, enabled = true, options = {}) => {
   return useQuery({
     queryKey: ["novel-privilege", novelId],
     queryFn: () => fetchNovelPrivilege(novelId),
     enabled: !!novelId && enabled,
     staleTime: 1000 * 60 * 5, // 5 minutes - privilege info doesn't change often
+    ...options,
   });
 };

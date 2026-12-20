@@ -1,3 +1,4 @@
+import "../../locale/account";
 import { useId, useRef, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { useQueryClient } from "@tanstack/react-query";
@@ -24,6 +25,7 @@ import TextField from "../../ui/TextField";
 import { formatNumber } from "../../ui/format";
 import { signedInRecently } from "../../utils/recent-sign-in";
 import { rememberReturnPath } from "../../utils/return-path";
+import { DELETE_ACCOUNT_NAME, pageBreadcrumbJsonLd } from "../../utils/seo";
 import { isConfirmWord } from "./delete-account/confirm-word";
 
 const PATH = "/delete-account";
@@ -140,7 +142,12 @@ const DeleteAccountPage = () => {
   };
 
   const meta = (
-    <PageMeta title={t("deleteAccount.metaTitle")} description={t("deleteAccount.metaDescription")} path={PATH} />
+    <PageMeta
+      title={t("deleteAccount.metaTitle")}
+      description={t("deleteAccount.metaDescription")}
+      path={PATH}
+      jsonLd={pageBreadcrumbJsonLd(DELETE_ACCOUNT_NAME, PATH)}
+    />
   );
 
   if (deleted) {

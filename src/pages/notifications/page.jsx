@@ -1,3 +1,4 @@
+import "../../locale/notifications";
 import { useId, useMemo, useState } from "react";
 import { Bell, CheckCheck } from "lucide-react";
 import Cookies from "js-cookie";

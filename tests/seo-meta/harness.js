@@ -24,6 +24,9 @@ const COMPETITION = fixture("competition-im-special");
 const GIFT_LEADERBOARD = fixture("gift-leaderboard");
 const REVIEWS = fixture("reviews");
 
+// A published novel whose wiki is still empty (no sections, no entries): its wiki page is noindex, follow.
+const EMPTY_WIKI_NOVEL = NOVELS.find((novel) => novel.id === "a7c3e9d1-2f4b-4c6d-8e0a-1b3c5d7e9f02");
+
 // The genre page claims more pages than the fixture has novels, so page 2 is a real page with its own title.
 const GENRE_TOTAL_PAGES = 3;
 
@@ -44,7 +47,10 @@ export const ROUTES = [
   { name: "genre-page-2", path: "/genre/fantasy?page=2" },
   { name: "novel", path: `/novel/${encodeURIComponent(NOVEL.slug)}` },
   { name: "chapter", path: `/novel/${encodeURIComponent(NOVEL.slug)}/chapter/${CHAPTER.id}` },
+  // The novel's old leaderboard address: it opens the supporters page (Phase 6B keeps the redirect), whose tags these are.
+  { name: "novel-leaderboard", path: `/novel/${encodeURIComponent(NOVEL.slug)}/leaderboard` },
   { name: "wiki", path: `/novel/${NOVEL.id}/wikipedia` },
+  { name: "wiki-empty", path: `/novel/${EMPTY_WIKI_NOVEL.id}/wikipedia` },
   { name: "wiki-entry", path: `/novel/${NOVEL.id}/wikipedia/${WIKI_ENTITY.id}` },
   { name: "wiki-entry-thin", path: `/novel/${NOVEL.id}/wikipedia/${WIKI_ENTITY_THIN.id}` },
   { name: "profile", path: `/profile/${USER.userName}` },
@@ -148,8 +154,10 @@ const API_ROUTES = [
       }))],
   ["GET", /^\/api\/novel\/([^/]+)\/chapter\/([^/]+)$/, ([, id, chapterId]) =>
     id === NOVEL.id && same(chapterId, CHAPTER.id) ? CHAPTER : { status: 404, body: {} }],
-  ["GET", /^\/api\/novels\/([^/]+)\/entities\/sections$/, ([, id]) => (id === NOVEL.id ? WIKI_SECTIONS : { status: 404, body: {} })],
+  ["GET", /^\/api\/novels\/([^/]+)\/entities\/sections$/, ([, id]) =>
+    id === NOVEL.id ? WIKI_SECTIONS : id === EMPTY_WIKI_NOVEL.id ? { sections: [], isOwner: false } : { status: 404, body: {} }],
   ["GET", /^\/api\/novels\/([^/]+)\/entities$/, ([, id], url) => {
+    if (id === EMPTY_WIKI_NOVEL.id) return paged([], 1, queryNumber(url, ["pageSize", "PageSize"], 50), 0, 0);
     if (id !== NOVEL.id) return { status: 404, body: {} };
     const section = url.searchParams.get("section") || url.searchParams.get("Section");
     const items = WIKI_ENTITIES.items.filter((entry) => !section || entry.section === section);

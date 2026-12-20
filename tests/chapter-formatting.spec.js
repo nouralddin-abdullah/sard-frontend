@@ -67,7 +67,7 @@ const MAP_PICTURE = `<svg xmlns="http://www.w3.org/2000/svg" width="640" height=
 </svg>`;
 
 /** Mocks the API; `onPatch(request, { dryRun, body })` answers chapter saves. Returns the requests it saw. */
-const mockApi = async (page, { signedIn = false, onPatch } = {}) => {
+const mockApi = async (page, { signedIn = false, onPatch, chapter: served = CHAPTER } = {}) => {
   const seen = { patches: [], uploads: 0 };
   const json = (route, body, status = 200) =>
     route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
@@ -86,7 +86,7 @@ const mockApi = async (page, { signedIn = false, onPatch } = {}) => {
     if (path === "/api/User/my-profile") return signedIn ? json(route, { ...AUTHOR, email: "author1@example.test" }) : json(route, {}, 401);
     if (path === `/api/novel/${NOVEL.slug}` || path === `/api/novel/by-id/${NOVEL.id}`) return json(route, NOVEL);
     if (path === `/api/novel/${NOVEL.id}/chapter` && method === "GET") return json(route, [{ ...CHAPTER, paragraphs: undefined }]);
-    if (path === `/api/novel/${NOVEL.id}/chapter/${CHAPTER.id}` && method === "GET") return json(route, CHAPTER);
+    if (path === `/api/novel/${NOVEL.id}/chapter/${CHAPTER.id}` && method === "GET") return json(route, served);
     if (path === `/api/novel/${NOVEL.id}/chapter/${CHAPTER.id}` && method === "PATCH") {
       const body = JSON.parse(request.postData() || "{}");
       const dryRun = url.searchParams.get("dryRun") === "true";
@@ -100,7 +100,7 @@ const mockApi = async (page, { signedIn = false, onPatch } = {}) => {
     if (path === `/api/novel/${NOVEL.id}/privilege`) return json(route, { isEnabled: false });
     if (path === `/api/myworks/${NOVEL.id}`) return json(route, NOVEL);
     if (path === `/api/myworks/${NOVEL.id}/chapters`) return json(route, [{ ...CHAPTER, paragraphs: undefined }]);
-    if (path === `/api/myworks/${NOVEL.id}/chapters/${CHAPTER.id}`) return json(route, CHAPTER);
+    if (path === `/api/myworks/${NOVEL.id}/chapters/${CHAPTER.id}`) return json(route, served);
     if (path === "/api/genre") return json(route, [{ id: 1, name: "Fantasy", slug: "fantasy" }]);
     if (path === "/api/notifications/unread-count") return json(route, { unreadCount: 0 });
     if (method === "POST") return json(route, {});
@@ -109,8 +109,30 @@ const mockApi = async (page, { signedIn = false, onPatch } = {}) => {
   return seen;
 };
 
-const signIn = (context) =>
-  context.addCookies([{ name: "sard-auth-token", value: "test-token", url: "http://127.0.0.1:5173" }]);
+const signIn = (context, baseURL) =>
+  context.addCookies([{ name: "sard-auth-token", value: "test-token", url: baseURL }]);
+
+/**
+ * Puts the caret at the end of `paragraph` and waits until the editor has it. The test used to set the selection in the
+ * DOM and press Enter at once; ProseMirror reads a DOM selection on the browser's selectionchange event, which Chromium
+ * can run after a key pressed right away (input goes first under load), or skip: Enter then split the paragraph where
+ * the click had left the caret, and the save had two paragraphs where one was expected. That is why the test was flaky.
+ * The selection is now the editor's own (the end of the paragraph's content), and the test waits until it is set.
+ */
+const caretAtEnd = async (page, paragraph) => {
+  const text = await paragraph.textContent();
+  await paragraph.click();
+  await paragraph.evaluate((p) => {
+    const editor = p.closest(".ProseMirror").editor;
+    editor.commands.setTextSelection(editor.view.posAtDOM(p, p.childNodes.length));
+  });
+  await page.waitForFunction((expected) => {
+    const selection = document.querySelector(".ProseMirror")?.editor?.state.selection;
+    if (!selection?.empty) return false;
+    const { $head } = selection;
+    return $head.parent.textContent === expected && $head.parentOffset === $head.parent.content.size;
+  }, text);
+};
 
 const screenshot = async (page, name, locator) => {
   if (!SCREENS_DIR) return;
@@ -154,9 +176,9 @@ for (const width of [390, 1440]) {
       await expect(page.getByText(MAP_URL)).toHaveCount(0);
     });
 
-    test("the editor loads every kind without changing it, and a save keeps them", async ({ page, context }) => {
+    test("the editor loads every kind without changing it, and a save keeps them", async ({ page, context, baseURL }) => {
       const seen = await mockApi(page, { signedIn: true });
-      await signIn(context);
+      await signIn(context, baseURL);
       await page.goto(editorUrl);
 
       const editor = page.locator(".ProseMirror");
@@ -170,15 +192,7 @@ for (const width of [390, 1440]) {
 
       // Enter starts a new paragraph (each is what readers comment on); Shift+Enter breaks the line inside one. The cursor
       // goes to the end of the centered paragraph itself (End only reaches the end of a wrapped line on a phone).
-      await editor.locator('p[data-kind="center"]').click();
-      await editor.locator('p[data-kind="center"]').evaluate((p) => {
-        const range = document.createRange();
-        range.selectNodeContents(p);
-        range.collapse(false);
-        const selection = window.getSelection();
-        selection.removeAllRanges();
-        selection.addRange(range);
-      });
+      await caretAtEnd(page, editor.locator('p[data-kind="center"]'));
       await page.keyboard.press("Enter");
       await page.getByRole("button", { name: /^فقرة في الوسط/ }).click();
       await page.keyboard.type("فقرة جديدة");
@@ -204,9 +218,9 @@ for (const width of [390, 1440]) {
       await screenshot(page, "editor");
     });
 
-    test("a picture is uploaded and inserted where the cursor is", async ({ page, context }) => {
+    test("a picture is uploaded and inserted where the cursor is", async ({ page, context, baseURL }) => {
       const seen = await mockApi(page, { signedIn: true });
-      await signIn(context);
+      await signIn(context, baseURL);
       await page.goto(editorUrl);
 
       const editor = page.locator(".ProseMirror");
@@ -228,7 +242,7 @@ for (const width of [390, 1440]) {
       expect(saved.content).toContain(`<p data-kind="image"><img src="${NEW_PICTURE_URL}">رسم البطلة</p>`);
     });
 
-    test("a save that would delete comments asks first; a conflict saves nothing", async ({ page, context }) => {
+    test("a save that would delete comments asks first; a conflict saves nothing", async ({ page, context, baseURL }) => {
       let conflict = false;
       const seen = await mockApi(page, {
         signedIn: true,
@@ -240,7 +254,7 @@ for (const width of [390, 1440]) {
           return json(route, { success: true, revision: 8, status: "Published" });
         },
       });
-      await signIn(context);
+      await signIn(context, baseURL);
       await page.goto(editorUrl);
 
       const editor = page.locator(".ProseMirror");
@@ -249,8 +263,9 @@ for (const width of [390, 1440]) {
       await page.keyboard.type(" بشدة");
 
       await page.getByRole("button", { name: /^حفظ/ }).first().click();
-      const warning = page.getByTestId("comment-loss-modal");
-      await expect(warning).toContainText("سيُحذف 3 تعليقات");
+      // The app's words: «ستُحذف 3 تعليقات عند الحفظ».
+      const warning = page.getByRole("alertdialog", { name: /تعليقات عند الحفظ/ });
+      await expect(warning).toContainText("ستُحذف 3 تعليقات");
       expect(seen.patches.filter((p) => !p.dryRun)).toHaveLength(0);
       await screenshot(page, "comment-warning");
 
@@ -261,9 +276,47 @@ for (const width of [390, 1440]) {
       conflict = true;
       await page.getByRole("button", { name: /^حفظ/ }).first().click();
       await warning.getByRole("button", { name: "احفظ واحذف التعليقات" }).click();
-      await expect(page.getByTestId("chapter-conflict-modal")).toBeVisible();
+      await expect(page.getByRole("alertdialog", { name: "حُفظ هذا الفصل من مكان آخر" })).toBeVisible();
       await expect(page.getByTestId("save-status")).toContainText("تغييرات غير محفوظة");
       await screenshot(page, "conflict");
+    });
+
+    test("bold and italic: the editor draws them as the reader does (font, weight, slant and its room)", async ({ page, context, baseURL }) => {
+      const marked = {
+        ...CHAPTER,
+        paragraphs: [{ ...PARAGRAPHS[0], content: "كان <strong>الليل</strong> طويلاً، و<em>الريح</em> تعوي." }, ...PARAGRAPHS.slice(1)],
+      };
+      await mockApi(page, { signedIn: true, chapter: marked });
+      await signIn(context, baseURL);
+      const look = (locator) =>
+        locator.evaluate((element) => {
+          const css = getComputedStyle(element);
+          return {
+            family: css.fontFamily,
+            size: css.fontSize,
+            weight: css.fontWeight,
+            style: css.fontStyle,
+            start: css.marginInlineStart,
+            end: css.marginInlineEnd,
+            lineHeight: getComputedStyle(element.closest("p")).lineHeight,
+          };
+        });
+
+      await page.goto(`/novel/${NOVEL.slug}/chapter/${CHAPTER.id}`);
+      const reader = page.locator('p[data-paragraph-kind="text"]').first();
+      await expect(reader.locator("em")).toHaveText("الريح");
+      const inReader = { strong: await look(reader.locator("strong")), em: await look(reader.locator("em")) };
+      await screenshot(page, "marks-reader", reader);
+
+      await page.goto(editorUrl);
+      const editor = page.locator(".ProseMirror p").first();
+      await expect(editor.locator("em")).toHaveText("الريح");
+      const inEditor = { strong: await look(editor.locator("strong")), em: await look(editor.locator("em")) };
+      await screenshot(page, "marks-editor", editor);
+
+      expect(inEditor).toEqual(inReader);
+      expect(inEditor.strong.weight).toBe("700");
+      expect(inEditor.em).toMatchObject({ style: "italic", size: "20px", start: "5px", end: "2.4px", lineHeight: "38px" });
     });
   });
 }

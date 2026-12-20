@@ -1,23 +1,37 @@
 import { Helmet } from "react-helmet-async";
 import { encodeImageUrl, novelShareImageUrl } from "../../../utils/cover-image";
-import { displayNovelTitle, novelDescription, novelTitle } from "../../../utils/seo";
-import { translateGenre } from "../../../utils/translate-genre";
+import {
+  displayNovelTitle,
+  novelBookJsonLd,
+  novelBreadcrumbJsonLd,
+  novelDescription,
+  novelTitle,
+} from "../../../utils/seo";
 import { novelCanonical } from "./novel-page";
 
 /**
  * The novel page's head (docs/seo/spa-followups.md §5b): the title and description from the same helpers as the SEO
  * worker (novelTitle, novelDescription with `free`), so people and crawlers read the same text; og:title the displayed
  * title; the canonical and og:url the API's slug, encoded (as the worker); `noindex, follow` while the novel has no
- * published chapter (as the worker). The share image is the worker's /api/og route. The Book JSON-LD is unchanged but
- * for its url, which is the canonical.
+ * published chapter (as the worker). The share image is the worker's /api/og route. The Book and the trail (genre ›
+ * novel) are the worker's (src/utils/seo.js: novelBookJsonLd, novelBreadcrumbJsonLd; docs/seo/spa-followups.md §2):
+ * the cover as its image, isAccessibleForFree once the chapter list is known (`chapters` is undefined until then, and
+ * when it failed). Both blocks wait for the chapter list to settle (`chaptersPending`): Helmet moves a script whose
+ * text changes to the end of the head, so a Book written before the list and again after it would land after the
+ * trail on some loads and before it on others.
  */
-const NovelMeta = ({ novel, chapters, free, indexable }) => {
+const NovelMeta = ({ novel, chapters, chaptersPending = false, free, indexable }) => {
   const title = novelTitle(novel);
   const description = novelDescription(novel, { free });
   const shownTitle = displayNovelTitle(novel.title);
   const canonical = novelCanonical(novel.slug);
   const image = novelShareImageUrl(novel.slug, novel.coverImageUrl);
-  const genres = (novel.genresList ?? []).map((genre) => translateGenre(genre.name));
+  const book = novelBookJsonLd({
+    novel,
+    url: canonical,
+    image: encodeImageUrl(novel.coverImageUrl) || image,
+    chapters: chapters ?? null,
+  });
 
   return (
     <Helmet>
@@ -44,34 +58,10 @@ const NovelMeta = ({ novel, chapters, free, indexable }) => {
 
       <link rel="canonical" href={canonical} />
 
-      <script type="application/ld+json">
-        {JSON.stringify({
-          "@context": "https://schema.org",
-          "@type": "Book",
-          name: novel.title,
-          description: novel.summary,
-          image: encodeImageUrl(novel.coverImageUrl) || undefined,
-          author: {
-            "@type": "Person",
-            name: novel.author?.displayName,
-            url: `https://www.sardnovels.com/profile/${novel.author?.userName}`,
-          },
-          aggregateRating: novel.overallRating
-            ? {
-                "@type": "AggregateRating",
-                ratingValue: novel.overallRating,
-                reviewCount: novel.reviewCount || 0,
-                bestRating: 5,
-                worstRating: 1,
-              }
-            : undefined,
-          genre: genres.join(", "),
-          inLanguage: "ar",
-          datePublished: novel.createdAt,
-          numberOfPages: chapters?.length || 0,
-          url: canonical,
-        })}
-      </script>
+      {!chaptersPending && <script type="application/ld+json">{JSON.stringify(book)}</script>}
+      {!chaptersPending && (
+        <script type="application/ld+json">{JSON.stringify(novelBreadcrumbJsonLd(novel, canonical))}</script>
+      )}
     </Helmet>
   );
 };

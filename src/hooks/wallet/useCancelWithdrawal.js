@@ -44,10 +44,12 @@ export const useCancelWithdrawal = () => {
   return useMutation({
     mutationKey: ["cancel-withdrawal"],
     mutationFn: cancelWithdrawal,
-    // Cancelled, or decided by an admin meanwhile: either way the history and what can be withdrawn changed.
-    onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: ["withdrawHistory"] });
-      queryClient.invalidateQueries({ queryKey: ["walletBalance"] });
-    },
+    // Cancelled, or decided by an admin meanwhile: either way the history and what can be withdrawn changed. Returned,
+    // so that mutateAsync resolves once they are asked for again (the list shows the new state when the confirm closes).
+    onSettled: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["withdrawHistory"] }),
+        queryClient.invalidateQueries({ queryKey: ["walletBalance"] }),
+      ]),
   });
 };

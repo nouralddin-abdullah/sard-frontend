@@ -779,21 +779,22 @@ test.describe("settings (1440)", () => {
     expectClean(guard, [503]);
   });
 
-  test("«المظهر»: hidden while theme switching is off; with it, the choice changes the site at once", async ({ page, context, baseURL }) => {
+  test("«المظهر» shows for every visitor (Phase 7); the choice changes the site at once and is kept", async ({ page, context, baseURL }) => {
     await signIn(context, baseURL);
     const { guard } = await prepare(page, baseURL);
+    // Without the harness's preview key: what every visitor gets now that VITE_THEME_SWITCHING=1.
+    await page.addInitScript(() => localStorage.removeItem("sard-theme-preview"));
     await open(page, "/settings", page.getByRole("heading", { level: 2, name: "الملف الشخصي" }));
+    await expect(page.getByRole("navigation", { name: "أقسام الإعدادات" }).getByRole("link", { name: "المظهر" })).toHaveCount(1);
     await page.locator("section#appearance").getByRole("radio", { name: "فاتح" }).click();
     await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
     await page.locator("section#appearance").getByRole("radio", { name: "داكن" }).click();
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
 
-    // The flag off (no preview in this browser): no «المظهر», and the page stays dark.
-    await page.addInitScript(() => localStorage.removeItem("sard-theme-preview"));
+    // Kept: the next visit opens dark, with «داكن» chosen.
     await open(page, "/settings", page.getByRole("heading", { level: 2, name: "الملف الشخصي" }));
-    await expect(page.locator("section#appearance")).toHaveCount(0);
-    await expect(page.getByRole("navigation", { name: "أقسام الإعدادات" }).getByRole("link", { name: "المظهر" })).toHaveCount(0);
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+    await expect(page.locator("section#appearance").getByRole("radio", { name: "داكن" })).toHaveAttribute("aria-checked", "true");
     expectClean(guard);
   });
 });
@@ -1045,11 +1046,9 @@ for (const variant of [VARIANTS[0], VARIANTS[3]]) {
       await expect(page).toHaveURL(/\/login$/);
       expect(await returnPath(page)).toBe("/settings");
       expect(state.writes).toEqual([]);
-      // The shell's own read of the profile (useGetLoggedInUser, shared and unchanged in this phase) can't parse the
-      // empty 401 body: it logs that and returns nothing, which TanStack Query logs too. Every page logs both for a
-      // session that ended; only those two lines are let through here.
-      const shellLogs = /Unexpected end of JSON input|Query data cannot be undefined[^"]*"me"/;
-      expectClean({ ...guard, errors: guard.errors.filter((error) => !shellLogs.test(error)) }, [401]);
+      // The shell's own read of the profile (useGetLoggedInUser) takes the empty 401 body as signed out (Phase 3B):
+      // nothing is logged but the browser's own line about the 401.
+      expectClean(guard, [401]);
     });
 
     test("/auth/error with Google's code: the reason in Arabic, never the code", async ({ page, baseURL }) => {

@@ -31,8 +31,40 @@ const INLINE = {
 /** A format v1 paragraph's inline HTML (text, center, quote), safe to render. */
 export const safeInlineHtml = (html) => DOMPurify.sanitize(html ?? "", INLINE);
 
-/** A wiki article's stored HTML, safe to render: its formatting stays, while scripts, event handlers and unsafe links go. */
-export const safeArticleHtml = (html) => DOMPurify.sanitize(html ?? "", { USE_PROFILES: { html: true } });
+// A wiki article keeps the editor's formatting (AddArticleModal: Tiptap's StarterKit, underline, and a "font" that the
+// editor writes as a class on a <span>: noto-sans-arabic-regular «عادي» or -extrabold «ثقيل»; the other weights of
+// that family are the old classes, still mapped in index.css). Author `style` and `id` never stay: a style could lay a
+// fixed layer over the whole page (or a link over it), an id could clash with the page's own. Any other class goes
+// too, so an author can't borrow the site's utilities either (a pasted span keeps whatever class it had).
+const ARTICLE_CLASS = /^noto-sans-arabic-(?:regular|medium|semibold|bold|extrabold)$/;
+
+/** The classes of an article element that stay: the editor's font classes, in order, without repeats; null for none. */
+export const articleClasses = (value) => {
+  const kept = [...new Set(String(value ?? "").split(/\s+/).filter((name) => ARTICLE_CLASS.test(name)))];
+  return kept.length ? kept.join(" ") : null;
+};
+
+const ARTICLE = { USE_PROFILES: { html: true }, FORBID_ATTR: ["style", "id"] };
+
+const keepArticleClasses = (_node, data) => {
+  if (data.attrName !== "class") return;
+  const kept = articleClasses(data.attrValue);
+  if (kept) data.attrValue = kept;
+  else data.keepAttr = false;
+};
+
+/**
+ * A wiki article's stored HTML, safe to render: its formatting stays (with the editor's font classes), while scripts,
+ * event handlers, unsafe links, author styles and ids, and any other class go.
+ */
+export const safeArticleHtml = (html) => {
+  DOMPurify.addHook("uponSanitizeAttribute", keepArticleClasses);
+  try {
+    return DOMPurify.sanitize(html ?? "", ARTICLE);
+  } finally {
+    DOMPurify.removeHook("uponSanitizeAttribute", keepArticleClasses);
+  }
+};
 
 /**
  * Stored HTML as an inert document: nothing in it runs or loads (unlike an element's innerHTML, where a picture still

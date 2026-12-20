@@ -1,274 +1,283 @@
-import { useState, useEffect } from 'react';
-import { X, Search, ArrowRightLeft } from 'lucide-react';
-import { useSearchEntities } from '../../hooks/entity/useSearchEntities';
+import { useEffect, useId, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { Check, Search } from "lucide-react";
+import { useTranslation } from "react-i18next";
+import { fetchEntities } from "../../hooks/entity/useGetEntities";
+import { useSearchEntities } from "../../hooks/entity/useSearchEntities";
+import RelationshipLabels from "../../pages/novel/wiki-edit/RelationshipLabels";
+import { cleanValue, relationshipCandidates } from "../../pages/novel/wiki-edit/entry-edit.js";
+import { sameId } from "../../pages/novel/wiki/wiki";
+import Avatar from "../../ui/Avatar";
+import Button from "../../ui/Button";
+import ErrorRetryPanel from "../../ui/ErrorRetryPanel";
+import Icon from "../../ui/Icon";
+import Sheet from "../../ui/Sheet";
+import Skeleton from "../../ui/Skeleton";
+import SkeletonRegion from "../../ui/SkeletonRegion";
+import TextField from "../../ui/TextField";
+import { cx } from "../../utils/cx";
 
-const RELATIONSHIP_TYPES = [
-  'حليف',
-  'عدو',
-  'صديق',
-  'أب',
-  'أم',
-  'شقيق',
-  'زوج',
-  'معلم'
-];
+// The wiki's entries the picker reads at once (the API's largest page); a bigger wiki is searched on the server.
+const PAGE = 100;
+const EMPTY = { thisIs: "", otherIs: "" };
 
-const AddRelationshipModal = ({ isOpen, onClose, onSave, currentEntity, novelId }) => {
-  const [searchQuery, setSearchQuery] = useState('');
-  const [selectedEntity, setSelectedEntity] = useState(null);
-  const [relationshipFromCurrent, setRelationshipFromCurrent] = useState('');
-  const [relationshipToSelected, setRelationshipToSelected] = useState('');
-  const [activeField, setActiveField] = useState('from'); // Track which field is active: 'from' or 'to'
-  const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('');
-
-  // Debounce search query to avoid too many API calls
+/** The picker's list: the wiki's entries (first 100), filtered here; past 100, a search on the server. */
+const useCandidates = (novelId, entityId, query, open) => {
+  const [debounced, setDebounced] = useState(query);
   useEffect(() => {
-    const timer = setTimeout(() => {
-      setDebouncedSearchQuery(searchQuery);
-    }, 300);
-
+    const timer = setTimeout(() => setDebounced(query), 300);
     return () => clearTimeout(timer);
-  }, [searchQuery]);
+  }, [query]);
+  const list = useQuery({
+    queryKey: ["entities", novelId, "picker"],
+    queryFn: () => fetchEntities(novelId, { pageNumber: 1, pageSize: PAGE }),
+    enabled: open && Boolean(novelId),
+  });
+  const large = Number(list.data?.totalItemsCount) > PAGE;
+  const search = useSearchEntities(novelId, debounced.trim(), null, 1, 20, open && large && debounced.trim() !== "");
+  const source = large && query.trim() ? search : list;
+  const items = relationshipCandidates(source.data?.items, { entityId, query: large ? "" : query });
+  return { items, query: source, pending: source.isPending && source.fetchStatus !== "idle", stale: large && query !== debounced };
+};
 
-  // Fetch entities from API
-  const { data: searchResults } = useSearchEntities(
-    novelId,
-    debouncedSearchQuery,
-    null, // section
-    1, // pageNumber
-    20, // pageSize
-    !!debouncedSearchQuery && isOpen // only enabled when there's a search query and modal is open
-  );
+/**
+ * A new relationship of a wiki entry (docs/design/page-inventory.md Phase 5C: the old modal as a Sheet). First the
+ * other entry, picked from the wiki's entries (a search that folds Arabic forms; not this entry, not an entry without a
+ * real name); an entry already linked with this one is shown but can't be picked: two relationships between the same
+ * two entries stop the API from saving either entry's details. Then both sides (RelationshipLabels), both required.
+ *
+ * `onSave({ target, thisIs, otherIs })` is the page's write (it also asks the other entry whether it links back, which
+ * this entry's view can't show when that link has no reverse label); it rejects with the words to show, and the sheet
+ * keeps everything. `linkedIds` are the entries this one already has a relationship with, refused as targets while the
+ * API can't save two entries linked twice (`refuseLinked`). The sheet empties itself when a new `session` starts
+ * (useSheetDraft), so a reopening keeps what she chose and typed; the fields are read-only while the save runs.
+ */
+const AddRelationshipModal = ({
+  isOpen,
+  session,
+  onClose,
+  onDone,
+  refuseLinked = true,
+  novelId,
+  currentEntity,
+  linkedIds = [],
+  onSave,
+  saving = false,
+  blocked = false,
+  onDirtyChange,
+}) => {
+  const { t } = useTranslation();
+  const formId = useId();
+  const listLabelId = useId();
+  const [query, setQuery] = useState("");
+  const [target, setTarget] = useState(null);
+  const [labels, setLabels] = useState(EMPTY);
+  const [errors, setErrors] = useState({});
+  const [submitError, setSubmitError] = useState(null);
+  const firstLabel = useRef(null);
+  const searchInput = useRef(null);
+  const [opened, setOpened] = useState(Boolean(isOpen));
+  if (isOpen && !opened) setOpened(true);
+  const candidates = useCandidates(novelId, currentEntity?.id, query, isOpen);
 
-  // Filter out the current entity from search results
-  const filteredEntities = (searchResults?.items || []).filter(
-    entity => entity.id !== currentEntity?.id
-  );
+  // A new session: empty.
+  useEffect(() => {
+    setQuery("");
+    setTarget(null);
+    setLabels(EMPTY);
+    setErrors({});
+    setSubmitError(null);
+  }, [session]);
 
-  const handleSave = () => {
-    if (!selectedEntity || !relationshipFromCurrent || !relationshipToSelected) {
+  const dirty = Boolean(target || labels.thisIs.trim() || labels.otherIs.trim());
+  useEffect(() => {
+    onDirtyChange?.(dirty);
+  }, [dirty, onDirtyChange]);
+
+  // Once an entry is picked, the first field takes the focus.
+  const picked = target?.id;
+  useEffect(() => {
+    if (picked) firstLabel.current?.focus();
+  }, [picked]);
+
+  if (!opened) return null;
+
+  const linked = (id) => refuseLinked && linkedIds.some((other) => sameId(other, id));
+
+  const submit = async (event) => {
+    event.preventDefault();
+    if (!target) {
+      setErrors({ target: t("wikiEditor.relationships.sheet.pickRequired") });
+      searchInput.current?.focus();
       return;
     }
-
-    onSave({
-      targetEntityId: selectedEntity.id,
-      targetEntityName: selectedEntity.name,
-      targetEntityImage: selectedEntity.imageUrl,
-      relationshipType: relationshipFromCurrent,
-      reverseRelationshipType: relationshipToSelected
-    });
-
-    // Reset form
-    setSearchQuery('');
-    setDebouncedSearchQuery('');
-    setSelectedEntity(null);
-    setRelationshipFromCurrent('');
-    setRelationshipToSelected('');
-    setActiveField('from');
-    onClose();
-  };
-
-  const handleQuickSelect = (type) => {
-    if (activeField === 'from') {
-      setRelationshipFromCurrent(type);
-    } else {
-      setRelationshipToSelected(type);
+    const next = {};
+    if (!cleanValue(labels.thisIs)) next.thisIs = t("wikiEditor.relationships.sheet.labelRequired");
+    if (!cleanValue(labels.otherIs)) next.otherIs = t("wikiEditor.relationships.sheet.labelRequired");
+    setErrors(next);
+    if (next.thisIs || next.otherIs) {
+      if (next.thisIs) firstLabel.current?.focus();
+      return;
+    }
+    setSubmitError(null);
+    try {
+      const done = await onSave({ target, thisIs: cleanValue(labels.thisIs), otherIs: cleanValue(labels.otherIs) });
+      if (done === undefined) return;
+      setTarget(null);
+      setLabels(EMPTY);
+      onDone?.();
+    } catch (error) {
+      setSubmitError(error?.userMessage ?? t("wikiEditor.saveFailed"));
     }
   };
 
-  if (!isOpen) return null;
+  let list;
+  if (candidates.pending) {
+    list = (
+      <SkeletonRegion label={t("wikiEditor.relationships.sheet.loading")} className="flex flex-col gap-3 py-2">
+        {[0, 1, 2].map((row) => (
+          <span key={row} className="flex items-center gap-3">
+            <Skeleton className="size-10 shrink-0 rounded-full" />
+            <Skeleton variant="text" className="w-40 text-title-sm" />
+          </span>
+        ))}
+      </SkeletonRegion>
+    );
+  } else if (candidates.query.isError) {
+    list = (
+      <ErrorRetryPanel
+        error={candidates.query.error}
+        message={t("wikiEditor.relationships.sheet.loadFailed")}
+        onRetry={() => candidates.query.refetch()}
+        retrying={candidates.query.isFetching}
+        className="bg-surface-container"
+      />
+    );
+  } else if (candidates.items.length === 0) {
+    list = (
+      <p className="py-3 text-body-md text-on-surface-variant">
+        {query.trim() ? t("wikiEditor.relationships.sheet.noMatches") : t("wikiEditor.relationships.sheet.noEntries")}
+      </p>
+    );
+  } else {
+    list = (
+      <ul aria-labelledby={listLabelId} className="-mx-2 flex flex-col">
+        {candidates.items.map((entry) => {
+          const already = linked(entry.id);
+          return (
+            <li key={entry.id}>
+              <button
+                type="button"
+                disabled={already}
+                onClick={() => {
+                  setTarget({ id: entry.id, name: entry.name.trim(), imageUrl: entry.imageUrl || null, section: entry.section });
+                  setErrors({});
+                }}
+                className={cx(
+                  "relative flex min-h-14 w-full items-center gap-3 rounded-input px-2 py-2 text-start state-layer",
+                  already && "cursor-default"
+                )}
+              >
+                <Avatar src={entry.imageUrl || null} name={entry.name} size={40} decorative />
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <bdi className={cx("truncate text-title-sm", already ? "text-on-surface/38" : "text-on-surface")}>
+                    {entry.name.trim()}
+                  </bdi>
+                  <span className="truncate text-body-sm text-on-surface-variant">
+                    {already ? t("wikiEditor.relationships.sheet.linked") : entry.section}
+                  </span>
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    );
+  }
 
   return (
-    <div 
-      className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4"
-      onClick={onClose}
+    <Sheet
+      open={isOpen}
+      onClose={onClose}
+      title={t("wikiEditor.relationships.sheet.addTitle")}
+      closeOnBackdrop={!dirty && !saving}
+      dismissible={!saving}
+      initialFocus='input[type="search"]'
+      footer={
+        <Button type="submit" form={formId} loading={saving} disabled={blocked && !saving}>
+          {t("wikiEditor.relationships.sheet.add")}
+        </Button>
+      }
     >
-      <div 
-        className="bg-[#2C2C2C] rounded-lg w-full max-w-2xl border border-[#5A5A5A]"
-        onClick={(e) => e.stopPropagation()}
-        dir="rtl"
-      >
-        {/* Header */}
-        <div className="flex items-start justify-between p-6 border-b border-[#5A5A5A]">
-          <div>
-            <h2 className="text-xl font-bold text-white noto-sans-arabic-bold">
-              إضافة علاقة جديدة
-            </h2>
-            <p className="text-sm text-[#797979] mt-1 noto-sans-arabic-regular">
-              حدد العلاقة بين {currentEntity?.name || 'الشخصية'} وكيان آخر
+      <form id={formId} onSubmit={submit} noValidate className="flex flex-col gap-5 pt-1">
+        {target ? (
+          <div className="flex items-center gap-3 rounded-input bg-surface-container-high p-3">
+            <Avatar src={target.imageUrl} name={target.name} size={40} decorative />
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className="text-body-sm text-on-surface-variant">{t("wikiEditor.relationships.sheet.chosen")}</span>
+              <bdi className="truncate text-title-sm text-on-surface">{target.name}</bdi>
+            </span>
+            <Icon icon={Check} size={20} className="text-on-surface-variant" />
+            <Button
+              variant="text"
+              size="compact"
+              disabled={saving}
+              onClick={() => {
+                setTarget(null);
+                requestAnimationFrame(() => searchInput.current?.focus());
+              }}
+            >
+              {t("wikiEditor.relationships.sheet.change")}
+            </Button>
+          </div>
+        ) : (
+          <div className="flex flex-col gap-2">
+            <TextField
+              ref={searchInput}
+              type="search"
+              label={t("wikiEditor.relationships.sheet.search")}
+              value={query}
+              autoComplete="off"
+              enterKeyHint="search"
+              error={errors.target}
+              onKeyDown={(event) => {
+                // Enter searches as she types already; it must not send the form.
+                if (event.key === "Enter") event.preventDefault();
+              }}
+              onChange={(event) => setQuery(event.target.value)}
+            />
+            <p id={listLabelId} className="flex items-center gap-2 text-title-sm text-on-surface">
+              <Icon icon={Search} size={16} className="text-on-surface-variant" />
+              {t("wikiEditor.relationships.sheet.entries")}
             </p>
+            <div aria-busy={candidates.stale || undefined}>{list}</div>
           </div>
-          <button aria-label="إغلاق"
-            onClick={onClose}
-            className="text-[#797979] hover:text-white transition-colors"
-          >
-            <X size={24} />
-          </button>
-        </div>
-
-        {/* Content */}
-        <div className="p-6 space-y-6">
-          {/* Step 1: Search Entity */}
-          <div className="space-y-2">
-            <label className="text-sm font-medium text-white noto-sans-arabic-medium">
-              1. اختر الكيان المرتبط
-            </label>
-            <div className="relative">
-              <Search className="absolute right-3 top-1/2 -translate-y-1/2 text-[#797979]" size={20} />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="ابحث عن كيان بالاسم..."
-                className="w-full bg-[#3C3C3C] border border-[#5A5A5A] rounded-lg pr-10 pl-4 py-2 text-white placeholder-[#797979] focus:outline-none focus:ring-2 focus:ring-[#0077FF] noto-sans-arabic-regular"
-              />
-            </div>
-
-            {/* Search Results */}
-            {searchQuery && (
-              <div className="mt-2 bg-[#3C3C3C] border border-[#5A5A5A] rounded-lg max-h-48 overflow-y-auto">
-                {filteredEntities.length > 0 ? (
-                  filteredEntities.map(entity => (
-                    <button
-                      key={entity.id}
-                      onClick={() => {
-                        setSelectedEntity(entity);
-                        setSearchQuery('');
-                      }}
-                      className="w-full flex items-center gap-3 p-3 hover:bg-[#4A4A4A] transition-colors text-right"
-                    >
-                      <div
-                        className="w-10 h-10 rounded-full bg-cover bg-center flex-shrink-0"
-                        style={{ backgroundImage: `url(${entity.imageUrl})` }}
-                      />
-                      <span className="text-white noto-sans-arabic-medium">{entity.name}</span>
-                    </button>
-                  ))
-                ) : (
-                  <div className="p-4 text-center text-[#797979] noto-sans-arabic-regular">
-                    لا توجد نتائج
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-
-          {/* Step 2: Define Relationship */}
-          {selectedEntity && (
-            <>
-              <div className="space-y-3">
-                <p className="text-sm font-medium text-white noto-sans-arabic-medium">
-                  2. حدد العلاقة
-                </p>
-                <div className="flex items-center justify-center gap-4 text-center">
-                  {/* Current Entity */}
-                  <div className="flex flex-col items-center gap-2">
-                    <div
-                      className="w-16 h-16 rounded-full bg-cover bg-center"
-                      style={{ backgroundImage: `url(${currentEntity?.imageUrl})` }}
-                    />
-                    <p className="text-sm font-semibold text-white noto-sans-arabic-bold">
-                      {currentEntity?.name}
-                    </p>
-                    {relationshipFromCurrent && (
-                      <p className="text-xs text-[#0077FF] noto-sans-arabic-regular bg-[#0077FF]/10 px-2 py-1 rounded-full">
-                        {relationshipFromCurrent}
-                      </p>
-                    )}
-                  </div>
-
-                  {/* Relationship Inputs */}
-                  <div className="flex flex-col items-center flex-1 max-w-xs gap-2">
-                    <input
-                      type="text"
-                      value={relationshipFromCurrent}
-                      onChange={(e) => setRelationshipFromCurrent(e.target.value)}
-                      onFocus={() => setActiveField('from')}
-                      placeholder="أب، صديق، حليف..."
-                      className={`w-full text-center bg-[#3C3C3C] border rounded-lg px-3 py-2 text-white placeholder-[#797979] focus:outline-none focus:ring-2 focus:ring-[#0077FF] noto-sans-arabic-regular ${
-                        activeField === 'from' ? 'border-[#0077FF]' : 'border-[#5A5A5A]'
-                      }`}
-                    />
-                    <ArrowRightLeft className="text-[#0077FF]" size={24} />
-                    <input
-                      type="text"
-                      value={relationshipToSelected}
-                      onChange={(e) => setRelationshipToSelected(e.target.value)}
-                      onFocus={() => setActiveField('to')}
-                      placeholder="ابن، صديق، حليف..."
-                      className={`w-full text-center bg-[#3C3C3C] border rounded-lg px-3 py-2 text-white placeholder-[#797979] focus:outline-none focus:ring-2 focus:ring-[#0077FF] noto-sans-arabic-regular ${
-                        activeField === 'to' ? 'border-[#0077FF]' : 'border-[#5A5A5A]'
-                      }`}
-                    />
-                  </div>
-
-                  {/* Selected Entity */}
-                  <div className="flex flex-col items-center gap-2">
-                    <div
-                      className="w-16 h-16 rounded-full bg-cover bg-center"
-                      style={{ backgroundImage: `url(${selectedEntity.imageUrl})` }}
-                    />
-                    <p className="text-sm font-semibold text-white noto-sans-arabic-bold">
-                      {selectedEntity.name}
-                    </p>
-                    {relationshipToSelected && (
-                      <p className="text-xs text-[#0077FF] noto-sans-arabic-regular bg-[#0077FF]/10 px-2 py-1 rounded-full">
-                        {relationshipToSelected}
-                      </p>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              {/* Quick Select Relationship Types */}
-              <div className="space-y-2">
-                <p className="text-sm font-medium text-white noto-sans-arabic-medium">
-                  أنواع العلاقات الشائعة {activeField === 'from' ? '(للحقل الأول)' : '(للحقل الثاني)'}
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  {RELATIONSHIP_TYPES.map(type => {
-                    const isActive = activeField === 'from' 
-                      ? relationshipFromCurrent === type 
-                      : relationshipToSelected === type;
-                    
-                    return (
-                      <button
-                        key={type}
-                        onClick={() => handleQuickSelect(type)}
-                        className={`px-3 py-1 text-sm rounded-full transition-colors noto-sans-arabic-regular ${
-                          isActive
-                            ? 'bg-[#0077FF]/20 text-[#0077FF] border border-[#0077FF]'
-                            : 'bg-[#3C3C3C] text-[#B8B8B8] hover:bg-[#4A4A4A]'
-                        }`}
-                      >
-                        {type}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            </>
-          )}
-        </div>
-
-        {/* Footer */}
-        <div className="flex justify-end gap-3 p-6 bg-[#242424] border-t border-[#5A5A5A] rounded-b-lg">
-          <button
-            onClick={onClose}
-            className="px-4 py-2 bg-[#3C3C3C] hover:bg-[#4A4A4A] rounded-lg transition-colors text-white noto-sans-arabic-medium"
-          >
-            إلغاء
-          </button>
-          <button
-            onClick={handleSave}
-            disabled={!selectedEntity || !relationshipFromCurrent}
-            className="px-4 py-2 bg-[#0077FF] hover:bg-[#0066DD] disabled:bg-[#5A5A5A] disabled:cursor-not-allowed rounded-lg transition-colors text-white noto-sans-arabic-bold flex items-center gap-2"
-          >
-            <span>حفظ العلاقة</span>
-          </button>
-        </div>
-      </div>
-    </div>
+        )}
+        {target && (
+          <RelationshipLabels
+            thisName={currentEntity?.name}
+            otherName={target.name}
+            value={labels}
+            onChange={(next) => {
+              setLabels(next);
+              setErrors((current) => ({
+                ...current,
+                thisIs: next.thisIs.trim() ? null : current.thisIs,
+                otherIs: next.otherIs.trim() ? null : current.otherIs,
+              }));
+            }}
+            errors={errors}
+            firstRef={firstLabel}
+            readOnly={saving}
+          />
+        )}
+        {submitError && (
+          <p role="alert" className="rounded-input bg-error-container p-3 text-body-md text-on-error-container">
+            {submitError}
+          </p>
+        )}
+      </form>
+    </Sheet>
   );
 };
 

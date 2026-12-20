@@ -1,18 +1,23 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Cropper from "react-easy-crop";
 import { useTranslation } from "react-i18next";
-import { AlertTriangle, Crop, Loader2, Maximize, ZoomIn, ZoomOut } from "lucide-react";
-import { Modal } from "../ui/modal";
-import Button from "../ui/button";
-import NovelCover from "../common/NovelCover";
+import { CircleAlert, Crop, Info, Maximize, ZoomIn, ZoomOut } from "lucide-react";
+import Button from "../../ui/Button";
+import Icon from "../../ui/Icon";
+import SegmentedControl from "../../ui/SegmentedControl";
+import Sheet from "../../ui/Sheet";
+import Spinner from "../../ui/Spinner";
+import NovelCover from "../../ui/novel/NovelCover";
 import { COVER_ASPECT, COVER_MIN_WIDTH, COVER_RECOMMENDED_WIDTH } from "../../utils/cover-image";
 import { canvasToFile, fitWidth, isTooSmallForCover, loadImage, renderCrop, renderFit } from "../../utils/cover-render";
 
 const PREVIEW_WIDTH = 360;
 
 /**
- * Crop step for a picked cover image: the author frames the 2:3 cover (or keeps the whole image on a blurred backdrop)
- * and sees it as a card and on the novel page before it is used. `onConfirm` gets the JPEG to upload.
+ * The crop step for a picked cover image, as a sheet (a bottom sheet on phones, a 720 dialog from 768): the author
+ * frames the 2:3 cover (or keeps the whole image on a blurred backdrop) and sees it on the novel page and in a list
+ * before it is used. `onConfirm` gets the JPEG to upload. A backdrop click doesn't close it (the framing would be
+ * lost); Escape, × and «إلغاء» do, except while the cover is being made.
  */
 const CoverCropModal = ({ file, isOpen, title = "", onCancel, onConfirm }) => {
   const { t } = useTranslation();
@@ -24,6 +29,7 @@ const CoverCropModal = ({ file, isOpen, title = "", onCancel, onConfirm }) => {
   const [area, setArea] = useState(null);
   const [previewUrl, setPreviewUrl] = useState(null);
   const [busy, setBusy] = useState(false);
+  const making = useRef(false);
   const previewTimer = useRef(null);
 
   // Created and revoked by the same effect, so a remount (StrictMode, fast refresh) never leaves a revoked URL.
@@ -46,7 +52,7 @@ const CoverCropModal = ({ file, isOpen, title = "", onCancel, onConfirm }) => {
     setCrop({ x: 0, y: 0 });
     setZoom(1);
     setArea(null);
-    if (!objectUrl) return;
+    if (!objectUrl) return undefined;
     let cancelled = false;
     loadImage(objectUrl)
       .then((img) => !cancelled && setImage(img))
@@ -83,7 +89,7 @@ const CoverCropModal = ({ file, isOpen, title = "", onCancel, onConfirm }) => {
 
   // Small live preview of the exact result, redrawn shortly after the author stops moving the crop.
   useEffect(() => {
-    if (!image || fitImpossible || (mode === "crop" && (!area || cropImpossible))) return;
+    if (!image || fitImpossible || (mode === "crop" && (!area || cropImpossible))) return undefined;
     clearTimeout(previewTimer.current);
     previewTimer.current = setTimeout(() => {
       const canvas = mode === "crop" ? renderCrop(image, area, PREVIEW_WIDTH) : renderFit(image, PREVIEW_WIDTH);
@@ -95,7 +101,9 @@ const CoverCropModal = ({ file, isOpen, title = "", onCancel, onConfirm }) => {
   const onCropComplete = useCallback((_, pixels) => setArea(pixels), []);
 
   const confirm = async () => {
-    if (blocked) return;
+    // One press makes one cover (a double click would make two).
+    if (blocked || making.current) return;
+    making.current = true;
     setBusy(true);
     try {
       const canvas = mode === "crop" ? renderCrop(image, area) : renderFit(image);
@@ -104,53 +112,58 @@ const CoverCropModal = ({ file, isOpen, title = "", onCancel, onConfirm }) => {
     } catch {
       setLoadError(true);
     } finally {
+      making.current = false;
       setBusy(false);
     }
   };
 
-  const modeButton = (value, Icon, label) => (
-    <button
-      type="button"
-      onClick={() => setMode(value)}
-      aria-pressed={mode === value}
-      className={`flex flex-1 items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm noto-sans-arabic-bold transition-colors ${
-        mode === value ? "bg-[#0077FF] text-white" : "text-zinc-300 hover:bg-white/5"
-      }`}
-    >
-      <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-      <span>{label}</span>
-    </button>
-  );
-
   return (
-    <Modal
-      isOpen={isOpen}
-      onClose={busy ? undefined : onCancel}
-      unstyled
-      contentClassName="w-full max-w-3xl mx-3 sm:mx-4 max-h-[92vh] overflow-y-auto rounded-2xl bg-zinc-800 px-4 pt-4 sm:px-6 sm:pt-6 shadow-2xl transition-all duration-200"
+    <Sheet
+      open={isOpen}
+      onClose={onCancel}
+      title={t("cover.crop.title")}
+      size="lg"
+      closeOnBackdrop={false}
+      dismissible={!busy}
+      initialFocus="[data-crop-mode] [aria-checked='true']"
+      footer={
+        <>
+          <Button variant="text" onClick={busy ? undefined : onCancel} aria-disabled={busy || undefined}>
+            {t("cover.crop.cancel")}
+          </Button>
+          <Button onClick={confirm} loading={busy} disabled={blocked || loadError}>
+            {t("cover.crop.confirm")}
+          </Button>
+        </>
+      }
     >
-      <div className="space-y-4 text-start">
-        <div className="space-y-1">
-          <h2 className="noto-sans-arabic-extrabold text-lg text-white sm:text-xl">{t("cover.crop.title")}</h2>
-          <p className="noto-sans-arabic-medium text-sm text-zinc-400">{t("cover.crop.subtitle")}</p>
-        </div>
+      <div className="flex flex-col gap-4 pb-2">
+        <p className="text-body-md text-on-surface-variant">{t("cover.crop.subtitle")}</p>
 
         {loadError ? (
-          <p role="alert" className="rounded-lg border border-red-500/40 bg-red-500/10 p-3 text-sm text-red-300 noto-sans-arabic-medium">
+          <p role="alert" className="flex items-start gap-2 rounded-input bg-error-container p-3 text-body-md text-on-error-container">
+            <Icon icon={CircleAlert} size={20} className="mt-0.5" />
             {t("cover.errors.unreadable")}
           </p>
         ) : (
-          <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_13rem]">
-            <div className="space-y-3">
-              <div className="flex gap-1 rounded-xl bg-zinc-900 p-1" role="group" aria-label={t("cover.crop.modeLabel")}>
-                {modeButton("crop", Crop, t("cover.crop.modeCrop"))}
-                {modeButton("fit", Maximize, t("cover.crop.modeFit"))}
+          <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_12rem]">
+            <div className="flex min-w-0 flex-col gap-3">
+              <div data-crop-mode="">
+                <SegmentedControl
+                  label={t("cover.crop.modeLabel")}
+                  value={mode}
+                  onChange={setMode}
+                  options={[
+                    { value: "crop", label: t("cover.crop.modeCrop"), icon: Crop },
+                    { value: "fit", label: t("cover.crop.modeFit"), icon: Maximize },
+                  ]}
+                />
               </div>
 
-              <div className="relative h-[42vh] max-h-[440px] min-h-[240px] overflow-hidden rounded-xl bg-zinc-950 md:h-[52vh]">
+              <div className="relative h-[42dvh] max-h-110 min-h-60 overflow-hidden rounded-card bg-surface-container-lowest md:h-[48dvh]">
                 {!image && (
-                  <div className="absolute inset-0 flex items-center justify-center text-zinc-400">
-                    <Loader2 className="h-6 w-6 animate-spin" aria-label={t("cover.crop.loading")} />
+                  <div className="absolute inset-0 flex items-center justify-center text-on-surface-variant">
+                    <Spinner label={t("cover.crop.loading")} />
                   </div>
                 )}
                 {image && mode === "crop" && !cropImpossible && (
@@ -171,14 +184,14 @@ const CoverCropModal = ({ file, isOpen, title = "", onCancel, onConfirm }) => {
                 )}
                 {image && mode === "fit" && previewUrl && (
                   <div className="absolute inset-0 flex items-center justify-center p-4">
-                    <img src={previewUrl} alt="" className="h-full w-auto rounded-md object-contain shadow-2xl" />
+                    <img src={previewUrl} alt="" className="h-full w-auto rounded-cover object-contain" />
                   </div>
                 )}
               </div>
 
-              {mode === "crop" && image && (
-                <label className="flex items-center gap-3 text-zinc-300">
-                  <ZoomOut className="h-4 w-4 shrink-0" aria-hidden="true" />
+              {mode === "crop" && image && !cropImpossible && (
+                <label className="flex min-h-12 items-center gap-3 text-on-surface-variant">
+                  <Icon icon={ZoomOut} size={20} />
                   <span className="sr-only">{t("cover.crop.zoom")}</span>
                   <input
                     type="range"
@@ -186,32 +199,34 @@ const CoverCropModal = ({ file, isOpen, title = "", onCancel, onConfirm }) => {
                     max={5}
                     step={0.01}
                     value={zoom}
-                    onChange={(e) => setZoom(Number(e.target.value))}
-                    className="w-full accent-[#0077FF]"
+                    onChange={(event) => setZoom(Number(event.target.value))}
+                    className="h-12 w-full accent-accent"
                   />
-                  <ZoomIn className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <Icon icon={ZoomIn} size={20} />
                 </label>
               )}
-              <p className="noto-sans-arabic-medium text-xs text-zinc-500">
+              <p className="text-body-sm text-on-surface-variant">
                 {mode === "crop" ? t("cover.crop.hintCrop") : t("cover.crop.hintFit")}
               </p>
             </div>
 
-            <div className="space-y-2">
-              <p className="noto-sans-arabic-bold text-xs text-zinc-400">{t("cover.crop.previewTitle")}</p>
+            <div className="flex flex-col gap-2">
+              <p className="text-label-md text-on-surface-variant">{t("cover.crop.previewTitle")}</p>
               <div className="flex items-end gap-3 md:flex-col md:items-stretch">
-                <div className="flex-1 rounded-xl bg-[#2C2C2C] p-3">
-                  <p className="mb-2 noto-sans-arabic-medium text-[11px] text-zinc-500">{t("cover.crop.previewPage")}</p>
-                  <NovelCover src={previewUrl} title={title} className="mx-auto w-28 shadow-xl" sizes="112px" />
+                <div className="flex-1 rounded-card bg-surface-container p-3">
+                  <p className="mb-2 text-body-sm text-on-surface-variant">{t("cover.crop.previewPage")}</p>
+                  <NovelCover src={previewUrl} title={title} className="mx-auto w-24 md:w-28" sizes="112px" />
                 </div>
-                <div className="flex-1 rounded-xl bg-[#2C2C2C] p-3">
-                  <p className="mb-2 noto-sans-arabic-medium text-[11px] text-zinc-500">{t("cover.crop.previewCard")}</p>
+                <div className="flex-1 rounded-card bg-surface-container p-3">
+                  <p className="mb-2 text-body-sm text-on-surface-variant">{t("cover.crop.previewCard")}</p>
                   <div className="flex items-center gap-2">
-                    <NovelCover src={previewUrl} title={title} className="w-12 shrink-0" rounded="rounded" sizes="48px" />
-                    <div className="min-w-0 flex-1 space-y-1.5">
-                      <p dir="auto" className="truncate noto-sans-arabic-bold text-xs text-white">{title || t("cover.crop.previewUntitled")}</p>
-                      <div className="h-1.5 w-3/4 rounded bg-zinc-600" />
-                      <div className="h-1.5 w-1/2 rounded bg-zinc-700" />
+                    <NovelCover src={previewUrl} title={title} className="w-12 shrink-0" sizes="48px" />
+                    <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+                      <p dir="auto" className="truncate text-title-sm text-on-surface">
+                        {title || t("cover.crop.previewUntitled")}
+                      </p>
+                      <span aria-hidden="true" className="h-1.5 w-3/4 rounded-full bg-surface-container-highest" />
+                      <span aria-hidden="true" className="h-1.5 w-1/2 rounded-full bg-surface-container-highest" />
                     </div>
                   </div>
                 </div>
@@ -221,29 +236,19 @@ const CoverCropModal = ({ file, isOpen, title = "", onCancel, onConfirm }) => {
         )}
 
         {problem && (
-          <p role="alert" className="flex items-start gap-2 rounded-lg border border-red-500/40 bg-red-500/10 p-3 text-sm text-red-300 noto-sans-arabic-medium">
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          <p role="alert" className="flex items-start gap-2 rounded-input bg-error-container p-3 text-body-md text-on-error-container">
+            <Icon icon={CircleAlert} size={20} className="mt-0.5" />
             {problem}
           </p>
         )}
         {lowResolution && (
-          <p className="flex items-start gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-200 noto-sans-arabic-medium">
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          <p className="flex items-start gap-2 rounded-input bg-surface-container p-3 text-body-md text-on-surface">
+            <Icon icon={Info} size={20} className="mt-0.5 text-on-surface-variant" />
             {t("cover.crop.lowResolution", { width: chosenWidth })}
           </p>
         )}
-
-        {/* Kept in view while the modal scrolls on small screens. */}
-        <div className="sticky bottom-0 z-10 -mx-4 flex flex-col-reverse gap-2 border-t border-zinc-700 bg-zinc-800 px-4 pb-4 pt-3 sm:-mx-6 sm:flex-row sm:justify-end sm:px-6 sm:pb-6 sm:pt-4">
-          <Button variant="ghost" onClick={onCancel} disabled={busy} className="text-zinc-300 hover:bg-white/5 hover:text-white">
-            {t("cover.crop.cancel")}
-          </Button>
-          <Button onClick={confirm} isLoading={busy} disabled={blocked || loadError}>
-            {t("cover.crop.confirm")}
-          </Button>
-        </div>
       </div>
-    </Modal>
+    </Sheet>
   );
 };
 

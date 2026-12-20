@@ -1,252 +1,178 @@
-import { useState, useEffect } from "react";
-import "@fontsource/markazi-text/400.css";
-import "@fontsource/markazi-text/500.css";
-import "@fontsource/markazi-text/600.css";
-import "@fontsource/markazi-text/700.css";
-import { Link, useNavigate } from "react-router-dom";
+import { useState } from "react";
+import { ArrowDown, BookMarked } from "lucide-react";
 import { Helmet } from "react-helmet-async";
-import { useGetLoggedInUser } from "../../hooks/user/useGetLoggedInUser";
 import AuthRequiredModal from "../../components/common/AuthRequiredModal";
-import backgroundImage from "../../assets/wekipedia-background.webp";
-import step1Image from "../../assets/wekepdia-step1.png";
-import step1Video from "../../assets/Timelinsde 1.mp4";
-import step3Video from "../../assets/step3-video.mp4";
-import step4Image from "../../assets/step4-entitypreview.webp";
+import Button from "../../ui/Button";
+import Container from "../../ui/Container";
+import Icon from "../../ui/Icon";
+import useMediaQuery, { REDUCED_MOTION } from "../../ui/useMediaQuery";
+import { STUDIO_PATH } from "../../ui/layout/nav";
+import { cx } from "../../utils/cx";
+import { useWriterCta } from "../writers/useWriterCta";
+import { CLOSING, HERO, META, STEPS } from "./content";
 
+/**
+ * A step's picture or video, in a framed card. Videos play muted on a loop (not under reduced motion), with controls, in
+ * a 16:9 frame that crops a recording's black bands, as the old page did.
+ */
+const StepMedia = ({ media, label }) => {
+  const reduced = useMediaQuery(REDUCED_MOTION);
+  if (media.kind === "mask") {
+    // White lettering made for the old brown page: drawn in the text colour through it, so it reads in both themes,
+    // centred in its card.
+    return (
+      <div className="flex min-h-48 items-center justify-center rounded-card bg-surface-container p-6 lg:min-h-64 lg:p-10">
+        <div
+          role="img"
+          aria-label={media.alt}
+          className="w-full max-w-60 bg-on-surface lg:max-w-72"
+          style={{
+            aspectRatio: `${media.width} / ${media.height}`,
+            maskImage: `url("${media.src}")`,
+            WebkitMaskImage: `url("${media.src}")`,
+            maskSize: "contain",
+            WebkitMaskSize: "contain",
+            maskRepeat: "no-repeat",
+            WebkitMaskRepeat: "no-repeat",
+            maskPosition: "center",
+            WebkitMaskPosition: "center",
+          }}
+        />
+      </div>
+    );
+  }
+  if (media.kind === "video") {
+    return (
+      <div className="relative overflow-hidden rounded-card bg-surface-container-highest image-frame">
+        <video
+          // Keyed so that turning reduced motion on or off starts the video, or leaves it still, from the beginning.
+          key={reduced ? "still" : "playing"}
+          src={media.src}
+          width={media.width}
+          height={media.height}
+          autoPlay={!reduced}
+          loop
+          muted
+          playsInline
+          controls
+          preload="metadata"
+          aria-label={label}
+          className="block aspect-video h-auto w-full object-cover"
+        />
+      </div>
+    );
+  }
+  return (
+    <div className="relative mx-auto w-full max-w-md overflow-hidden rounded-card bg-surface-container-highest image-frame">
+      <img
+        src={media.src}
+        alt={media.alt}
+        width={media.width}
+        height={media.height}
+        loading="lazy"
+        decoding="async"
+        className="block h-auto w-full"
+      />
+    </div>
+  );
+};
+
+/** One step of the guide: its number, its h2 and line in a card, beside its picture (alternating sides from md). */
+const GuideStep = ({ step, index }) => {
+  const titleId = `section-${index + 1}-title`;
+  const flip = index % 2 === 1;
+  return (
+    <li>
+      <section
+        id={`section-${index + 1}`}
+        aria-labelledby={titleId}
+        className="grid scroll-mt-20 items-center gap-6 md:grid-cols-2 md:gap-10 lg:scroll-mt-24 lg:gap-16"
+      >
+        <div className={cx("flex flex-col gap-2", flip && "md:order-2")}>
+          <span aria-hidden="true" className="text-title-lg font-extrabold text-on-surface-variant tabular-nums">
+            {step.number}
+          </span>
+          <h2 id={titleId} className="text-title-lg text-on-surface lg:text-headline-sm">
+            {step.title}
+          </h2>
+          <p className="max-w-text text-body-lg text-on-surface-variant">{step.text}</p>
+        </div>
+        <div className={cx("min-w-0", flip && "md:order-1")}>
+          <StepMedia media={step.media} label={step.title} />
+        </div>
+      </section>
+    </li>
+  );
+};
+
+/**
+ * The wiki guide (/metwekpeida; docs/design/page-inventory.md Phase 6B): on the standard layout and the tokens (no
+ * longer its own full-screen scroll-snap box, its Markazi type, copper and brown). The hero (the h1 «مرحباً بك في
+ * ويكبيديا سرد», its line, «ابدأ الدليل» down to the first step), the four steps with their pictures and videos, and «أنت
+ * جاهز الآن» (now an h2: one h1 per page) with «ابدأ استكشاف ويكبيديا»: a link to the writer studio, which asks a
+ * guest to sign in first, as before, and brings her to the studio once she has. The head tags are as before, plus
+ * `noindex, follow`.
+ */
 const WekipeidaTutorial = () => {
-  const [activeSection, setActiveSection] = useState(0);
-  const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
-  const navigate = useNavigate();
-  const { data: currentUser } = useGetLoggedInUser();
-
-  const handleStartClick = () => {
-    if (currentUser) {
-      navigate("/dashboard/works");
-    } else {
-      setIsAuthModalOpen(true);
-    }
+  const [signInOpen, setSignInOpen] = useState(false);
+  const cta = useWriterCta();
+  const startStudio = (event) => {
+    if (!cta.guest) return;
+    event.preventDefault();
+    setSignInOpen(true);
   };
-
-  useEffect(() => {
-    const scrollContainer = document.querySelector('.scroll-snap-container');
-    
-    const handleScroll = () => {
-      if (!scrollContainer) return;
-      
-      const sections = document.querySelectorAll('.scroll-snap-section');
-      const scrollPosition = scrollContainer.scrollTop + scrollContainer.clientHeight / 2;
-
-      sections.forEach((section, index) => {
-        const sectionTop = section.offsetTop;
-        const sectionBottom = sectionTop + section.offsetHeight;
-
-        if (scrollPosition >= sectionTop && scrollPosition < sectionBottom) {
-          setActiveSection(index);
-        }
-      });
-    };
-
-    if (scrollContainer) {
-      scrollContainer.addEventListener('scroll', handleScroll);
-      handleScroll(); // Initial call
-    }
-
-    return () => {
-      if (scrollContainer) {
-        scrollContainer.removeEventListener('scroll', handleScroll);
-      }
-    };
-  }, []);
 
   return (
     <>
+      {/* noindex, follow: as public/_headers says for /metwekpeida (docs/seo/indexing-decisions.md). */}
       <Helmet>
-        <title>دليل ويكبيديا - سرد</title>
-        <meta name="description" content="تعلم كيفية استخدام ويكبيديا سرد بكل سهولة" />
-        <link rel="canonical" href="https://www.sardnovels.com/metwekpeida" />
+        <title>{META.title}</title>
+        <meta name="description" content={META.description} />
+        <meta name="robots" content="noindex, follow" />
+        <link rel="canonical" href={META.canonical} />
       </Helmet>
+      <div className="flex flex-col gap-14 pt-6 lg:gap-20 lg:pt-12">
+        <Container as="section" aria-labelledby="guide-title" className="flex flex-col items-center gap-4 text-center">
+          <p className="inline-flex items-center gap-2 text-label-lg text-on-surface-variant">
+            <Icon icon={BookMarked} size={20} />
+            {HERO.label}
+          </p>
+          <h1 id="guide-title" className="text-headline-lg text-on-surface lg:text-display-sm">
+            {HERO.title}
+          </h1>
+          <p className="max-w-text text-body-lg text-on-surface-variant">{HERO.lead}</p>
+          <Button href="#section-1" variant="tonal" trailingIcon={ArrowDown} className="mt-2">
+            {HERO.start}
+          </Button>
+        </Container>
 
-      {/* The guide fills the screen below the site banner (index.css: --site-banner-offset); its sections fill the box. */}
-      <div className="fixed inset-x-0 bottom-0 top-[var(--site-banner-offset,0px)] text-[#3D2817] overflow-hidden">
-
-        {/* Navigation Dots */}
-        <nav className="fixed top-1/2 left-4 md:left-8 -translate-y-1/2 z-50">
-          <div className="flex flex-col items-center gap-4">
-            {[0, 1, 2, 3, 4, 5].map((index) => (
-              <a
-                key={index}
-                href={`#section-${index}`}
-                aria-label={`Go to section ${index + 1}`}
-                className={`block w-2.5 h-2.5 rounded-full transition-all duration-300 ${
-                  activeSection === index
-                    ? "bg-[#B76E4F] scale-125"
-                    : "bg-[#3D2817]/30 hover:bg-[#B76E4F]/70"
-                }`}
-              ></a>
+        <Container>
+          <ol className="flex flex-col gap-14 lg:gap-20">
+            {STEPS.map((step, index) => (
+              <GuideStep key={step.number} step={step} index={index} />
             ))}
+          </ol>
+        </Container>
+
+        <Container as="section" aria-labelledby="guide-ready">
+          <div className="flex flex-col items-center gap-4 rounded-sheet bg-surface-container px-4 py-8 text-center md:px-8 lg:py-12">
+            <span className="flex size-14 items-center justify-center rounded-full bg-surface-container-high">
+              <Icon icon={BookMarked} size={28} className="text-on-surface" />
+            </span>
+            <h2 id="guide-ready" className="text-title-lg text-on-surface lg:text-headline-sm">
+              {CLOSING.title}
+            </h2>
+            <Button href={STUDIO_PATH} onClick={startStudio} className="w-full sm:w-auto">
+              {CLOSING.cta}
+            </Button>
           </div>
-        </nav>
-
-        {/* Scroll Container */}
-        <div className="scroll-snap-container w-full h-full" style={{ 
-          scrollSnapType: 'y mandatory', 
-          overflowY: 'scroll', 
-          scrollbarWidth: 'none', 
-          msOverflowStyle: 'none',
-          backgroundImage: `url(${backgroundImage})`,
-          backgroundSize: 'cover',
-          backgroundPosition: 'center',
-          backgroundAttachment: 'fixed',
-        }}>
-          <style>{`
-            .scroll-snap-container::-webkit-scrollbar {
-              display: none;
-            }
-          `}</style>
-          
-          {/* Hero Section */}
-          <section id="section-0" className="scroll-snap-section px-4" style={{ scrollSnapAlign: 'start', minHeight: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <div className="flex min-h-[480px] w-full flex-col gap-6 items-center justify-center p-4 text-center">
-              <div className="flex flex-col gap-4 backdrop-blur-xl bg-white/70 p-8 md:p-12 rounded-2xl shadow-xl">
-                <h1 className="text-5xl md:text-7xl font-black leading-tight tracking-tight noto-sans-arabic-extrabold text-[#3D2817]">
-                  مرحباً بك في ويكبيديا سرد
-                </h1>
-                <h2 className="text-lg md:text-xl text-[#3D2817] noto-sans-arabic-regular" style={{ fontFamily: 'Markazi Text, serif' }}>
-                  ابدع موسوعة روايتك وأحيِ عالمك الخاص
-                </h2>
-              </div>
-              <a 
-                href="#section-1"
-                className="flex min-w-[84px] cursor-pointer items-center justify-center overflow-hidden rounded-lg h-12 px-8 bg-gradient-to-r from-[#B76E4F] to-[#8B5A3C] hover:from-[#8B5A3C] hover:to-[#B76E4F] text-white text-base font-bold transition-all duration-300 transform hover:scale-105 shadow-lg shadow-[#B76E4F]/30 mt-4 noto-sans-arabic-bold"
-              >
-                <span>ابدأ الدليل</span>
-              </a>
-            </div>
-          </section>
-
-          {/* Step 1 Section */}
-          <section id="section-1" className="scroll-snap-section px-4 py-16" style={{ scrollSnapAlign: 'start', minHeight: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <div className="container mx-auto max-w-6xl">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-12 md:gap-16 items-center">
-                <div className="order-2 md:order-1 text-center md:text-right backdrop-blur-xl bg-white/70 p-6 md:p-8 rounded-2xl shadow-xl">
-                  <h3 className="text-[#B76E4F] text-lg font-bold noto-sans-arabic-bold">01</h3>
-                  <h4 className="text-3xl md:text-4xl font-bold leading-tight tracking-tight mt-1 text-[#3D2817] noto-sans-arabic-bold">ما هي ويكبيديا سرد؟</h4>
-                  <p className="text-[#3D2817] text-base leading-normal mt-3 max-w-md mx-auto md:mx-0 md:mr-0 noto-sans-arabic-regular" style={{ fontFamily: 'Markazi Text, serif' }}>
-                    موسوعة تفاعلية لروايتك تتيح لك إنشاء وتوثيق الشخصيات والأماكن والأشياء والفصائل والمزيد. امنح قراءك عالماً متكاملاً يستكشفونه
-                  </p>
-                </div>
-                <div className="order-1 md:order-2 w-full h-auto rounded-lg overflow-hidden scale-110">
-                  <img 
-                    src={step1Image}
-                    alt="ما هي ويكبيديا سرد؟"
-                    className="w-full h-full object-cover"
-                  />
-                </div>
-              </div>
-            </div>
-          </section>
-
-          {/* Step 2 Section */}
-          <section id="section-2" className="scroll-snap-section px-4 py-16" style={{ scrollSnapAlign: 'start', minHeight: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <div className="container mx-auto max-w-6xl">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-12 md:gap-16 items-center">
-                <div className="order-1 md:order-2 text-center md:text-right backdrop-blur-xl bg-white/70 p-6 md:p-8 rounded-2xl shadow-xl">
-                  <h3 className="text-[#B76E4F] text-lg font-bold noto-sans-arabic-bold">02</h3>
-                  <h4 className="text-3xl md:text-4xl font-bold leading-tight tracking-tight mt-1 text-[#3D2817] noto-sans-arabic-bold">أنشئ فئات وعناصر</h4>
-                  <p className="text-[#3D2817] text-base leading-normal mt-3 max-w-md mx-auto md:mx-0 md:mr-0 noto-sans-arabic-regular" style={{ fontFamily: 'Markazi Text, serif' }}>
-                    قم بإنشاء فئات خاصة بروايتك (شخصيات، أماكن، أشياء، فصائل)، ثم أضف عناصر داخل كل فئة مع تفاصيلها وصورها
-                  </p>
-                </div>
-                <div className="order-2 md:order-1 w-full h-auto aspect-video rounded-lg overflow-hidden">
-                  <video 
-                    src={step1Video}
-                    autoPlay
-                    loop
-                    muted
-                    playsInline
-                    className="w-full h-full object-cover"
-                  />
-                </div>
-              </div>
-            </div>
-          </section>
-
-          {/* Step 3 Section */}
-          <section id="section-3" className="scroll-snap-section px-4 py-16" style={{ scrollSnapAlign: 'start', minHeight: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <div className="container mx-auto max-w-6xl">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-12 md:gap-16 items-center">
-                <div className="order-2 md:order-1 text-center md:text-right backdrop-blur-xl bg-white/70 p-6 md:p-8 rounded-2xl shadow-xl">
-                  <h3 className="text-[#B76E4F] text-lg font-bold noto-sans-arabic-bold">03</h3>
-                  <h4 className="text-3xl md:text-4xl font-bold leading-tight tracking-tight mt-1 text-[#3D2817] noto-sans-arabic-bold">خصص وأضف التفاصيل</h4>
-                  <p className="text-[#3D2817] text-base leading-normal mt-3 max-w-md mx-auto md:mx-0 md:mr-0 noto-sans-arabic-regular" style={{ fontFamily: 'Markazi Text, serif' }}>
-                    أضف خصائص مفردة أو قوائم لكل عنصر، واملأ التفاصيل والوصف والعلاقات. أحيِ عالمك ببيانات غنية ومنظمة
-                  </p>
-                </div>
-                <div className="order-1 md:order-2 w-full h-auto aspect-video rounded-lg overflow-hidden">
-                  <video 
-                    src={step3Video}
-                    autoPlay
-                    loop
-                    muted
-                    playsInline
-                    className="w-full h-full object-cover"
-                  />
-                </div>
-              </div>
-            </div>
-          </section>
-
-          {/* Step 4 Section */}
-          <section id="section-4" className="scroll-snap-section px-4 py-16" style={{ scrollSnapAlign: 'start', minHeight: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <div className="container mx-auto max-w-6xl">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-12 md:gap-16 items-center">
-                <div className="order-2 md:order-1 text-center md:text-right backdrop-blur-xl bg-white/70 p-6 md:p-8 rounded-2xl shadow-xl">
-                  <h3 className="text-[#B76E4F] text-lg font-bold noto-sans-arabic-bold">04</h3>
-                  <h4 className="text-3xl md:text-4xl font-bold leading-tight tracking-tight mt-1 text-[#3D2817] noto-sans-arabic-bold">هكذا يرى القراء عالمك</h4>
-                  <p className="text-[#3D2817] text-base leading-normal mt-3 max-w-md mx-auto md:mx-0 md:mr-0 noto-sans-arabic-regular" style={{ fontFamily: 'Markazi Text, serif' }}>
-                    صفحات جميلة ومنظمة تعرض كل عنصر بتفاصيله وصوره. يستكشف القراء موسوعتك بسهولة ويغوصون في عمق عالم روايتك
-                  </p>
-                </div>
-                <div className="order-1 md:order-2 w-full h-auto rounded-lg overflow-hidden">
-                  <img
-                    src={step4Image}
-                    alt="هكذا يرى القراء عالمك"
-                    width={1200}
-                    height={1577}
-                    loading="lazy"
-                    decoding="async"
-                    className="w-full h-full object-cover"
-                  />
-                </div>
-              </div>
-            </div>
-          </section>
-
-          {/* Final CTA Section */}
-          <section id="section-5" className="scroll-snap-section px-4" style={{ scrollSnapAlign: 'start', minHeight: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <div className="flex min-h-[480px] w-full flex-col gap-6 items-center justify-center p-4 text-center">
-              <div className="flex flex-col gap-4 backdrop-blur-xl bg-white/70 p-8 md:p-12 rounded-2xl shadow-xl">
-                <h1 className="text-5xl md:text-7xl font-black leading-tight tracking-tight text-[#3D2817] noto-sans-arabic-extrabold">
-                  أنت جاهز الآن
-                </h1>
-              </div>
-              <button
-                onClick={handleStartClick}
-                className="flex min-w-[84px] cursor-pointer items-center justify-center overflow-hidden rounded-lg h-12 px-8 bg-gradient-to-r from-[#B76E4F] to-[#8B5A3C] hover:from-[#8B5A3C] hover:to-[#B76E4F] text-white text-base font-bold transition-all duration-300 transform hover:scale-105 shadow-lg shadow-[#B76E4F]/30 mt-4 noto-sans-arabic-bold"
-              >
-                <span>ابدأ استكشاف ويكبيديا</span>
-              </button>
-            </div>
-          </section>
-
-        </div>
+        </Container>
       </div>
-
-      {/* Auth Required Modal */}
       <AuthRequiredModal
-        isOpen={isAuthModalOpen}
-        onClose={() => setIsAuthModalOpen(false)}
-        actionDescription="الوصول إلى أدوات الكاتب"
+        isOpen={signInOpen}
+        onClose={() => setSignInOpen(false)}
+        action={CLOSING.signIn}
+        returnTo={STUDIO_PATH}
       />
     </>
   );

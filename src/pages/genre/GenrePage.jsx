@@ -1,3 +1,4 @@
+import "../../locale/discover";
 import { useEffect, useRef } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
@@ -20,7 +21,14 @@ import CoverGrid from "../../ui/novel/CoverGrid";
 import NovelTile from "../../ui/novel/NovelTile";
 import { COVER_SIZES } from "../../ui/novel/cover-sizes";
 import { GENRES } from "../../utils/genreSections";
-import { genrePageDescription, genrePageIntro, genrePageTitle } from "../../utils/seo";
+import {
+  DEFAULT_SHARE_IMAGE,
+  genreBreadcrumbJsonLd,
+  genreCollectionJsonLd,
+  genrePageDescription,
+  genrePageIntro,
+  genrePageTitle,
+} from "../../utils/seo";
 import { novelPath } from "../novel/details/novel-page";
 import { translateGenre } from "../../utils/translate-genre";
 import {
@@ -98,7 +106,9 @@ const GenreNotFound = () => {
  *
  * The state is the URL: ?page, ?sorting, ?completed (genre-params.js), written back without the defaults as before.
  * The title, description, canonical and robots are unchanged (tests/seo-meta.build.spec.js): page 2 onwards is its own
- * page in the default view; a sorted or filtered view canonicalizes to page 1; an empty genre is noindex, follow.
+ * page in the default view; a sorted or filtered view canonicalizes to page 1; an empty genre is noindex, follow. The
+ * share tags and structured data are the SEO worker's (docs/seo/spa-followups.md §2): the default share image with
+ * summary_large_image, and once the novels are known the CollectionPage of this page's novels and the trail.
  */
 const GenrePage = () => {
   const { t } = useTranslation();
@@ -205,9 +215,30 @@ const GenrePage = () => {
         <meta property="og:description" content={metaDescription} />
         <meta property="og:url" content={canonicalUrl} />
         <meta property="og:site_name" content={t("genrePage.meta.siteName")} />
-        <meta name="twitter:card" content="summary" />
+        <meta property="og:image" content={DEFAULT_SHARE_IMAGE} />
+        <meta property="og:locale" content="ar_AR" />
+        <meta name="twitter:card" content="summary_large_image" />
         <meta name="twitter:title" content={metaTitle} />
         <meta name="twitter:description" content={metaDescription} />
+        <meta name="twitter:image" content={DEFAULT_SHARE_IMAGE} />
+        {/* Both once the novels are known, in the worker's order (Helmet moves a changed script to the end). */}
+        {novelsData && (
+          <script type="application/ld+json">
+            {JSON.stringify(
+              genreCollectionJsonLd({
+                label: genreLabel,
+                url: canonicalUrl,
+                description: metaDescription,
+                totalItems: novelsData.totalItemsCount ?? 0,
+                offset: (currentPage - 1) * PAGE_SIZE,
+                novels,
+              })
+            )}
+          </script>
+        )}
+        {novelsData && (
+          <script type="application/ld+json">{JSON.stringify(genreBreadcrumbJsonLd(genreLabel, genreSlug))}</script>
+        )}
       </Helmet>
 
       <Container className="flex flex-col gap-7 pt-6 lg:gap-8 lg:pt-8">

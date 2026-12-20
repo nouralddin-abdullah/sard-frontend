@@ -1,3 +1,4 @@
+import "../../locale/novel";
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -193,7 +194,13 @@ const NovelDetails = ({ novel }) => {
 
   return (
     <>
-      <NovelMeta novel={novel} chapters={chaptersLoaded ? chapters : undefined} free={free} indexable={indexable} />
+      <NovelMeta
+        novel={novel}
+        chapters={chaptersLoaded ? chapters : undefined}
+        chaptersPending={chaptersQuery.isPending}
+        free={free}
+        indexable={indexable}
+      />
       <div className="relative isolate">
         <CoverBackdrop coverBox={coverBox} src={novel.coverImageUrl} />
         <Container className="pt-4 lg:pt-6">

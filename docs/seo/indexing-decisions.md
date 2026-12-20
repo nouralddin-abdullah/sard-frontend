@@ -13,7 +13,7 @@ How to read the table: "Worker page" = the worker renders it for crawlers (route
 
 | Page | Decision | Why |
 | --- | --- | --- |
-| `/delete-account` | **Worker page**, indexable, in the sitemap | Real, current text (what is deleted, what stays without a name, what is lost) in the app's own strings (`deleteAccount` in `src/locale/ar/translation.json`), which the worker imports, so crawler and app never disagree. It answers "how do I delete my Sard account", Google Play links it, and the privacy policy (section 9) links it. |
+| `/delete-account` | **Worker page**, indexable, in the sitemap | Real, current text (what is deleted, what stays without a name, what is lost) in the app's own strings (`deleteAccount` in `src/locale/ar/account.json`), which the worker imports, so crawler and app never disagree. It answers "how do I delete my Sard account", Google Play links it, and the privacy policy (section 9) links it. |
 | `/leaderboard` | **noindex, follow**; removed from the sitemap | A ranking of members by the gifts they sent. On 2026-12-13 the all-time list had one member (`/api/gift/leaderboard/AllTime`: `totalCount` 1). Thin, changes weekly, nobody searches for it, and it ranks members by money spent. It stays linked from the crawler header (the app's own navigation); `follow` lets crawlers go on to the profiles. |
 | `/help`, `/help/article/{id}` | **noindex, follow** (until the help texts are reviewed) | Phase 6A (2026-12-14) removed the 15 links to articles that never existed and the invented view and "helpful" counts; 11 real articles remain. Some article texts still describe features the site doesn't have (the editor's headings and import, web bookmarks, an Instagram link, reading statuses), so the help centre stays out of search until they are corrected. |
 | `/contests/im-special`, `/contests/judging-criteria`, `/contests/winning-rules`, `/contests/important-notes` | **noindex, follow** | The only contest ("أنا مميز") ended (status `Completed`, results 2026-02-01) with 0 participants; its picture is on an expiring Discord link. The three rule pages are generic and only make sense next to a running contest. A new contest page can drop the header for its own path while it runs. |
@@ -28,6 +28,19 @@ How to read the table: "Worker page" = the worker renders it for crawlers (route
 
 Every other public page keeps what it had: the worker renders home, `/about`, genres, profiles, novels, chapters,
 wikis, the legal pages and `/android`; none of them got a `noindex`.
+
+## Profiles (decided 2026-12-15, SEO S5)
+
+| Page | Decision | Why |
+| --- | --- | --- |
+| `/profile/{username}` of a member without a public novel | **noindex, follow** (unchanged) | Nothing for search to show. |
+| `/profile/{username}` of an author none of whose public novels has a published chapter | **noindex, follow**, unless the bio says something (20 letters or more) | The page is a name and a list of novels that are themselves `noindex`. A bio that says something is the one thing such a page could offer. `isIndexableProfile` in `src/utils/seo.js`, used by the worker and the app's profile page; a novel the page didn't read (more than the first page of works) or without a chapter count counts as read, so a real author is never dropped by mistake. Not in the sitemap either way (it lists the authors of novels with chapters). |
+| Every other author's profile | indexable (unchanged) | |
+
+The description of a profile is its bio only when the bio says something (`isDescriptiveBio`: 20 letters or more,
+emoji and decoration not counted); otherwise an author's profile is described by their novels' displayed titles
+(«نورالدين على سرد: …» instead of «١٢ يوم وهختفي»). `/profile/sardnovels-official`, Sard's own account, is marked up as
+the home page's `Organization` (same `@id`), not a `Person`.
 
 ## Thin novels and chapters (decided 2026-12-13, batch 2)
 

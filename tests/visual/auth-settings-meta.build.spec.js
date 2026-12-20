@@ -1,7 +1,9 @@
+import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import { setSession } from "./fixtures/api.js";
 import { accountApi, accountState } from "./fixtures/account.js";
 import { contextOptions, expectClean, preparePage, VARIANTS } from "./harness.js";
+import { diffLines, settledHead, sortKeys } from "../seo-meta/harness.js";
 
 // Phase 4 on a production build (the dev server's StrictMode drops react-helmet-async's tags, and sends a token on
 // /auth/success to port 5173): the head of the account pages, and /auth/success reading the token.
@@ -12,6 +14,9 @@ import { contextOptions, expectClean, preparePage, VARIANTS } from "./harness.js
 //   golden values are in tests/seo-meta). /delete-account keeps its own tags in every state (also tests/seo-meta).
 // - /auth/success stores the token from the URL fragment (or the older query form), strips it from the address bar and
 //   goes back to the page that sent the reader to sign in.
+// - Phase 7: /login and /register set that default head themselves (DefaultMeta), so after an in-app move from a page
+//   with its own tags (the studio sending a guest to /login, «العودة لتسجيل الدخول» from /forgot-password) the head is
+//   the golden one again, not the last page's title, and not without the defaults that page had replaced.
 
 const TOKEN = "sard-auth-token";
 
@@ -59,6 +64,45 @@ test("the sign-in pages: their titles and noindex; /login and /register keep the
     await expect(page.locator("main h1")).toBeVisible();
     await test.step(path, () => expectHead(page, { title: "سرد - منصة القراءة والكتابة العربية", robots: "index, follow" }));
   }
+  expectClean(guard);
+});
+
+// The golden head of /login and /register (tests/seo-meta/golden.json, compared there on a fresh load), field by field.
+const GOLDEN = JSON.parse(readFileSync(new URL("../seo-meta/golden.json", import.meta.url), "utf8"));
+const ASSERTED = ["title", "description", "canonical", "robots", "og", "twitter", "jsonLd", "otherHelmetTags", "html"];
+const pick = (head) => sortKeys(Object.fromEntries(ASSERTED.map((field) => [field, head[field] ?? null])));
+
+const expectGoldenHead = async (page, route) => {
+  await expect.poll(() => page.title()).toBe(GOLDEN[route].title);
+  const now = pick(await settledHead(page));
+  const want = pick(GOLDEN[route]);
+  expect(diffLines(want, now), `${route}: the head differs from the golden one`).toEqual([]);
+};
+
+test("/login and /register after an in-app move from a page with its own tags: the site's default head, as on a fresh load", async ({
+  page,
+  baseURL,
+}) => {
+  setSession({});
+  const { guard } = await prepare(page, baseURL);
+
+  // A guest opens the studio (its title, noindex), which sends her to /login.
+  await page.goto("/dashboard/works");
+  await expect(page).toHaveURL(`${baseURL}/login`);
+  await expect(page.locator("main h1")).toHaveText("مرحباً بعودتك");
+  await test.step("/login after the studio", () => expectGoldenHead(page, "login"));
+
+  // «إنشاء حساب»: an in-app move to /register.
+  await page.locator("main").getByRole("link", { name: "إنشاء حساب" }).click();
+  await expect(page).toHaveURL(`${baseURL}/register`);
+  await test.step("/register after /login", () => expectGoldenHead(page, "register"));
+
+  // /forgot-password has its own title and noindex; its «العودة لتسجيل الدخول» comes back to /login.
+  await page.goto("/forgot-password");
+  await expect.poll(() => page.title()).toBe("نسيت كلمة المرور | سرد");
+  await page.locator("main").getByRole("link", { name: "العودة لتسجيل الدخول" }).click();
+  await expect(page).toHaveURL(`${baseURL}/login`);
+  await test.step("/login after /forgot-password", () => expectGoldenHead(page, "login"));
   expectClean(guard);
 });
 
