@@ -1548,8 +1548,10 @@ async function sitemapUrls(env, ctx) {
  * entries (image:loc only: Google ignores the other image tags since 2022).
  */
 function urlset(urls) {
-  const lines = urls.map(({ loc, lastmod, priority, images = [] }) =>
-    `  <url><loc>${escapeHtml(loc)}</loc>${toIso(lastmod) ? `<lastmod>${toIso(lastmod)}</lastmod>` : ''}<priority>${priority}</priority>${images.map((image) => `<image:image><image:loc>${escapeHtml(image)}</image:loc></image:image>`).join('')}</url>`);
+  const lines = urls.map(({ loc, lastmod, priority, images = [] }) => {
+    const modified = toIso(lastmod);
+    return `  <url><loc>${escapeHtml(loc)}</loc>${modified ? `<lastmod>${modified}</lastmod>` : ''}<priority>${priority}</priority>${images.map((image) => `<image:image><image:loc>${escapeHtml(image)}</image:loc></image:image>`).join('')}</url>`;
+  });
   return `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
 ${lines.join('\n')}
@@ -1773,9 +1775,15 @@ function coverError(status, maxAge = 0) {
 // eslint-disable-next-line no-control-regex -- matching control characters is the point
 const CONTROL_CHARACTERS = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g;
 
+// Whether text has anything escapeHtml changes: most of it (every sitemap URL) has nothing, and skips the six passes.
+// eslint-disable-next-line no-control-regex -- matching control characters is the point
+const NEEDS_ESCAPING = /[&<>"'\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/;
+
 function escapeHtml(text) {
   if (!text) return '';
-  return String(text)
+  const value = String(text);
+  if (!NEEDS_ESCAPING.test(value)) return value;
+  return value
     .replace(CONTROL_CHARACTERS, '')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
