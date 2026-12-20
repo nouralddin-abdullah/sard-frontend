@@ -639,10 +639,26 @@ export const truncate = (text, max) => {
   return clean.length <= max ? clean : `${clean.slice(0, max - 1).trimEnd()}…`;
 };
 
+// The API's own time format ("2026-12-11T19:54:06.1345187", sometimes with Z), read without a Date: the worker's
+// sitemap formats about 2,000 of them per build on a 10 ms CPU budget. Anything else, or a day the month doesn't have,
+// goes through Date, so the result is always what Date gives (fractions truncated to milliseconds, as Date does).
+const API_TIME = /^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d):(\d\d)(?:\.(\d{1,9}))?Z?$/;
+const MONTH_DAYS = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+
 /** An API time as ISO 8601 in UTC (API times without a zone designator are UTC); undefined without a valid one. */
 export const toIso = (value) => {
   if (!value) return undefined;
   const s = String(value);
+  const m = API_TIME.exec(s);
+  if (m) {
+    const year = Number(m[1]);
+    const month = Number(m[2]);
+    const leapDay = month === 2 && year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0) ? 1 : 0;
+    if (year >= 1000 && month >= 1 && month <= 12 && Number(m[3]) >= 1 && Number(m[3]) <= MONTH_DAYS[month - 1] + leapDay
+      && Number(m[4]) < 24 && Number(m[5]) < 60 && Number(m[6]) < 60) {
+      return `${s.slice(0, 19)}.${`${m[7] || ""}000`.slice(0, 3)}Z`;
+    }
+  }
   const date = new Date(/[zZ]|[+-]\d\d:\d\d$/.test(s) ? s : `${s}Z`);
   return Number.isNaN(date.getTime()) ? undefined : date.toISOString();
 };
