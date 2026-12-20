@@ -1,0 +1,162 @@
+{
+  "novel": {
+    "loading": "جارٍ تحميل الرواية…",
+    "breadcrumbGenre": "روايات {{genre}}",
+    "genres": "التصنيفات",
+    "start": "ابدأ القراءة",
+    "continue": "أكمل القراءة: {{chapter}}",
+    "continueShort": "أكمل القراءة",
+    "noChapters": "لا توجد فصول منشورة بعد",
+    "story": "القصة",
+    "more": "المزيد",
+    "less": "أقل",
+    "shareText": "اقرأ «{{title}}» على سرد",
+    "status": {
+      "complete": "مكتملة",
+      "ongoing": "مستمرة",
+      "hiatus": "متوقفة"
+    },
+    "stats": {
+      "label": "إحصاءات الرواية",
+      "views": "المشاهدات",
+      "new": "جديدة",
+      "noRating": "لا تقييمات بعد",
+      "reviews_zero": "بلا مراجعات",
+      "reviews_one": "مراجعة واحدة",
+      "reviews_two": "مراجعتان",
+      "reviews_few": "{{formatted}} مراجعات",
+      "reviews_many": "{{formatted}} مراجعة",
+      "reviews_other": "{{formatted}} مراجعة",
+      "chapters": "الفصول",
+      "status": "الحالة",
+      "statusSpoken": "الحالة: {{status}}"
+    },
+    "chapters": {
+      "count_zero": "لا فصول",
+      "count_one": "فصل واحد",
+      "count_two": "فصلان",
+      "count_few": "{{formatted}} فصول",
+      "count_many": "{{formatted}} فصلًا",
+      "count_other": "{{formatted}} فصل",
+      "oldest": "الأقدم أولًا",
+      "newest": "الأحدث أولًا",
+      "sort": "ترتيب الفصول: {{order}}"
+    },
+    "actions": {
+      "label": "إجراءات الرواية",
+      "addToList": "أضف لقائمة القراءة",
+      "gift": "إرسال هدية",
+      "share": "مشاركة",
+      "more": "خيارات أخرى",
+      "menu": "خيارات الرواية",
+      "wiki": "موسوعة الرواية",
+      "report": "الإبلاغ عن الرواية"
+    },
+    "auth": {
+      "review": "لمشاركة تقييمك",
+      "like": "للإعجاب بالمراجعة",
+      "subscribe": "للاشتراك في الوصول المبكر"
+    },
+    "earlyAccess": {
+      "title": "اقرأ قبل الجميع",
+      "body_zero": "لا فصول في الوصول المبكر. اشترك مرة واحدة واقرأ الفصول الحصرية فور نشرها، وادعم الكاتب مباشرة.",
+      "body_one": "فصل واحد في الوصول المبكر. اشترك مرة واحدة واقرأ الفصول الحصرية فور نشرها، وادعم الكاتب مباشرة.",
+      "body_two": "فصلان في الوصول المبكر. اشترك مرة واحدة واقرأ الفصول الحصرية فور نشرها، وادعم الكاتب مباشرة.",
+      "body_few": "{{formatted}} فصول في الوصول المبكر. اشترك مرة واحدة واقرأ الفصول الحصرية فور نشرها، وادعم الكاتب مباشرة.",
+      "body_many": "{{formatted}} فصلًا في الوصول المبكر. اشترك مرة واحدة واقرأ الفصول الحصرية فور نشرها، وادعم الكاتب مباشرة.",
+      "body_other": "{{formatted}} فصل في الوصول المبكر. اشترك مرة واحدة واقرأ الفصول الحصرية فور نشرها، وادعم الكاتب مباشرة.",
+      "subscribe": "اشترك",
+      "subscribed": "أنت مشترك في الوصول المبكر، وكل فصوله مفتوحة لك."
+    },
+    "tabs": {
+      "label": "أقسام الرواية",
+      "chapters": "الفصول",
+      "reviews": "المراجعات",
+      "wiki": "الموسوعة"
+    },
+    "reviews": {
+      "someone": "قارئ",
+      "yours": "مراجعتك",
+      "spoiler": "تحتوي على حرق للأحداث، اضغط لعرضها",
+      "like_zero": "أعجبني",
+      "like_one": "أعجبني، إعجاب واحد",
+      "like_two": "أعجبني، إعجابان",
+      "like_few": "أعجبني، {{formatted}} إعجابات",
+      "like_many": "أعجبني، {{formatted}} إعجابًا",
+      "like_other": "أعجبني، {{formatted}} إعجاب",
+      "likes_zero": "لا إعجابات",
+      "likes_one": "إعجاب واحد",
+      "likes_two": "إعجابان",
+      "likes_few": "{{formatted}} إعجابات",
+      "likes_many": "{{formatted}} إعجابًا",
+      "likes_other": "{{formatted}} إعجاب",
+      "actions": "خيارات المراجعة",
+      "delete": "حذف",
+      "deleteMine": "حذف مراجعتي",
+      "report": "الإبلاغ عن المراجعة",
+      "basedOn_zero": "لا توجد مراجعات بعد",
+      "basedOn_one": "من مراجعة واحدة",
+      "basedOn_two": "من مراجعتين",
+      "basedOn_few": "من {{formatted}} مراجعات",
+      "basedOn_many": "من {{formatted}} مراجعة",
+      "basedOn_other": "من {{formatted}} مراجعة",
+      "criteria": {
+        "writing": "جودة الكتابة",
+        "stability": "استقرار التحديثات",
+        "characters": "بناء الشخصيات",
+        "world": "بناء العالم القصصي"
+      },
+      "write": "اكتب مراجعة",
+      "all": "مراجعات القرّاء",
+      "sort": "ترتيب المراجعات",
+      "mostLiked": "الأكثر إعجابًا",
+      "newest": "الأحدث",
+      "pages": "صفحات المراجعات",
+      "empty": "لا توجد مراجعات بعد",
+      "emptyHint": "شارك رأيك وساعد القرّاء على اكتشاف هذه الرواية.",
+      "loadFailed": "تعذّر تحميل المراجعات",
+      "deleteTitle": "حذف مراجعتك؟",
+      "deleteMessage": "ستُحذف مراجعتك وتقييمك لهذه الرواية نهائيًا."
+    },
+    "wiki": {
+      "all": "عرض الموسوعة كاملة"
+    },
+    "support": {
+      "label": "دعم الكاتب",
+      "supporters": "داعمو الكاتب",
+      "gifts": "الهدايا الأخيرة",
+      "giftAuthor": "أهدِ الكاتب",
+      "noneYet": "لم يدعم أحد الكاتب بعد. كن أول الداعمين بهدية.",
+      "noneYetReadOnly": "لم يدعم أحد الكاتب بعد.",
+      "noGifts": "لا هدايا بعد.",
+      "rank": "المركز {{rank}}",
+      "points_zero": "0 نقطة",
+      "points_one": "نقطة واحدة",
+      "points_two": "نقطتان",
+      "points_few": "{{formatted}} نقاط",
+      "points_many": "{{formatted}} نقطة",
+      "points_other": "{{formatted}} نقطة",
+      "gave": "أهدى {{gift}}",
+      "giftTimes": "{{gift}} ×{{count}}",
+      "aGift": "هدية",
+      "reportMessage": "الإبلاغ عن رسالة {{name}}",
+      "report": "إبلاغ"
+    },
+    "shelves": {
+      "byAuthor": "روايات أخرى نشرها {{name}}",
+      "similar": "روايات مشابهة"
+    },
+    "notFound": {
+      "metaTitle": "الرواية غير موجودة | سرد",
+      "title": "الرواية غير موجودة",
+      "message": "ربما حذفها الكاتب أو تغيّر رابطها.",
+      "home": "الصفحة الرئيسية",
+      "discover": "اكتشف روايات"
+    },
+    "loadError": {
+      "metaTitle": "تعذّر تحميل الرواية | سرد",
+      "title": "تعذّر تحميل الرواية",
+      "message": "تحقّق من اتصالك ثم أعد المحاولة."
+    }
+  }
+}

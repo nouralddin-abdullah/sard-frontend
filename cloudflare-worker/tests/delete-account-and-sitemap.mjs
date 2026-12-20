@@ -10,8 +10,8 @@ const GOOGLEBOT = "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.co
 const BROWSER = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131.0.0.0";
 Object.defineProperty(globalThis, "caches", { configurable: true, value: { default: { match: async () => undefined, put: async () => undefined } } });
 
-const translation = JSON.parse(await readFile(new URL("../../src/locale/ar/translation.json", import.meta.url), "utf8"));
-const T = translation.deleteAccount;
+const accountTexts = JSON.parse(await readFile(new URL("../../src/locale/ar/account.json", import.meta.url), "utf8"));
+const T = accountTexts.deleteAccount;
 
 const escapeHtml = (text) => String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
 

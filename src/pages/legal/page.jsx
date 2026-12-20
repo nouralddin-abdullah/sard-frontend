@@ -1,3 +1,4 @@
+import "../../locale/info";
 import { cx } from "../../utils/cx";
 import { useMemo } from "react";
 import PageMeta from "../../components/common/PageMeta";

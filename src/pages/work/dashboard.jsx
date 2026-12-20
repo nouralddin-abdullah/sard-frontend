@@ -1,3 +1,4 @@
+import "../../locale/studio";
 import { useMemo, useState } from "react";
 import { Plus, SearchX } from "lucide-react";
 import { useTranslation } from "react-i18next";

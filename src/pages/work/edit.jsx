@@ -1,3 +1,4 @@
+import "../../locale/studio";
 import { useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Lock, NotebookPen, Save, Undo2 } from "lucide-react";

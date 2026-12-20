@@ -1,3 +1,5 @@
+import "../../locale/studio";
+import "../../locale/wiki";
 import { useTranslation } from "react-i18next";
 import { useParams } from "react-router-dom";
 import ProtectedRoute from "../../components/auth/protected-route";

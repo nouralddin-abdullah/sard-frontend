@@ -1,3 +1,4 @@
+import "../../locale/discover";
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";

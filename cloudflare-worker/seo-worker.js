@@ -31,7 +31,7 @@ import { ANDROID_BETA_PAGE } from '../src/content/android-beta-page.js';
 import { ABOUT_PATH, HOME_PATH, canonicalRedirectTarget } from '../src/utils/site-routes.js';
 import { chapterDate } from '../src/utils/chapter-date.js';
 import { toUtcIso } from '../src/utils/date.js';
-import TRANSLATION from '../src/locale/ar/translation.json' with { type: 'json' };
+import ACCOUNT_TEXTS from '../src/locale/ar/account.json' with { type: 'json' };
 import LEGAL_HTML from './dist/legal-pages.js';
 import { chapterListsNeeded, duplicateDecisions, titleGroups } from './near-duplicates.js';
 import {
@@ -740,9 +740,9 @@ ${faq.items.map((item) => `        <h3>${escapeHtml(item.question)}</h3>\n      
 
 // ─── Account deletion ───
 
-/** What deleting an account does, in the texts the app's /delete-account page shows (deleteAccount in src/locale/ar). */
+/** What deleting an account does, in the texts the app's /delete-account page shows (deleteAccount in src/locale/ar/account.json). */
 function renderDeleteAccount() {
-  const t = TRANSLATION.deleteAccount;
+  const t = ACCOUNT_TEXTS.deleteAccount;
   const url = `${SITE}${DELETE_ACCOUNT_PATH}`;
   const section = ({ title, items }) => `<section>
         <h2>${escapeHtml(title)}</h2>

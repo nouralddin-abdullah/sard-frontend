@@ -107,7 +107,7 @@ export const linkIssue = (value, { web = true } = {}) => {
   }
 };
 
-// What each issue says (account.rules.* in src/locale/ar/translation.json), with the numbers it names.
+// What each issue says (account.rules.* in src/locale/ar/account.json), with the numbers it names.
 const MESSAGES = {
   userName: {
     keys: {

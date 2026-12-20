@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import axios from "axios";
 import { BASE_URL } from "../../constants/base-url";
 import { TOKEN_KEY } from "../../constants/token-key";
+import { apiError } from "../../utils/api-error";
 import Cookies from "js-cookie";
 
 /**
@@ -32,16 +32,16 @@ export const useTrackReadingProgress = () => {
         return null;
       }
 
-      const { data } = await axios.post(
-        `${BASE_URL}/api/library/track-progress/${chapterId}`,
-        {},
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        }
-      );
-      return data;
+      // fetch, not axios: the chapter reader sends this, and axios (14 KB gzipped) would otherwise load with it. The same
+      // request as before: an empty JSON body.
+      const response = await fetch(`${BASE_URL}/api/library/track-progress/${chapterId}`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        body: "{}",
+      });
+      if (!response.ok) throw await apiError(response, "تعذّر حفظ موضع القراءة");
+      const text = await response.text();
+      return text ? JSON.parse(text) : null;
     },
     onSuccess: () => {
       // Invalidate reading history and the novel page's "continue reading" so both show the new position

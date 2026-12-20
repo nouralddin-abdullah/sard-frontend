@@ -1,3 +1,4 @@
+import "../../locale/wallet";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useGetRechargeHistory } from "../../hooks/wallet/useGetRechargeHistory";

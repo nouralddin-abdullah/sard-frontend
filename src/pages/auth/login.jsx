@@ -1,3 +1,4 @@
+import "../../locale/account";
 import { useTranslation } from "react-i18next";
 import AuthDivider from "../../components/auth/AuthDivider";
 import AuthPanel from "../../components/auth/AuthPanel";
