@@ -1,3 +1,4 @@
+import "../../../locale/reader";
 // The reading fonts (docs/design/web-design-system.md §5.2): Noto Naskh Arabic (the default) and Amiri, regular and
 // bold, Arabic and Latin subsets only; Tajawal is the site's own. Fontsource declares them with font-display: swap and
 // unicode-range, so a page downloads only the faces and subsets its text uses. Naskh 400 (Arabic and Latin) is preloaded

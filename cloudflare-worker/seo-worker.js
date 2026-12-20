@@ -32,7 +32,7 @@ import { ABOUT_PATH, HOME_PATH, canonicalRedirectTarget } from '../src/utils/sit
 import { chapterDate } from '../src/utils/chapter-date.js';
 import { toUtcIso } from '../src/utils/date.js';
 import { proxiedCoverUrl } from '../src/utils/cover-image.js';
-import TRANSLATION from '../src/locale/ar/translation.json' with { type: 'json' };
+import ACCOUNT_TEXTS from '../src/locale/ar/account.json' with { type: 'json' };
 import LEGAL_HTML from './dist/legal-pages.js';
 import { chapterListsNeeded, duplicateDecisions, titleGroups } from './near-duplicates.js';
 import { linkPlan, pageLinks } from './novel-links.js';
@@ -67,7 +67,6 @@ import {
   chapterJsonLd,
   breadcrumbListJsonLd,
   htmlToText,
-  truncate,
   listSummary,
   toIso,
   httpUrl,
@@ -750,9 +749,9 @@ ${faq.items.map((item) => `        <h3>${escapeHtml(item.question)}</h3>\n      
 
 // ─── Account deletion ───
 
-/** What deleting an account does, in the texts the app's /delete-account page shows (deleteAccount in src/locale/ar). */
+/** What deleting an account does, in the texts the app's /delete-account page shows (deleteAccount in src/locale/ar/account.json). */
 function renderDeleteAccount() {
-  const t = TRANSLATION.deleteAccount;
+  const t = ACCOUNT_TEXTS.deleteAccount;
   const url = `${SITE}${DELETE_ACCOUNT_PATH}`;
   const section = ({ title, items }) => `<section>
         <h2>${escapeHtml(title)}</h2>
@@ -1771,6 +1770,7 @@ function coverError(status, maxAge = 0) {
 
 // Control characters that authors' text sometimes carries (a NUL in one summary reached the home page) aren't valid in
 // HTML text: they are dropped (tab, line feed and carriage return stay).
+// eslint-disable-next-line no-control-regex -- matching control characters is the point
 const CONTROL_CHARACTERS = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g;
 
 function escapeHtml(text) {

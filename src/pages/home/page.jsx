@@ -1,3 +1,4 @@
+import "../../locale/home";
 import { useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import Cookies from "js-cookie";

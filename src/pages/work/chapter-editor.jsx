@@ -1,3 +1,4 @@
+import "../../locale/studio";
 import { useState } from "react";
 import { FileX2, Lock, NotebookPen } from "lucide-react";
 import { useTranslation } from "react-i18next";

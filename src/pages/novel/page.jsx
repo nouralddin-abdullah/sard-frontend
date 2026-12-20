@@ -1,3 +1,4 @@
+import "../../locale/novel";
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";

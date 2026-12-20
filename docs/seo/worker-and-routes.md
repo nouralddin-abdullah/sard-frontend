@@ -100,7 +100,7 @@ their bucket URL.
 | Wiki entry | `/novel/{novelId}/wikipedia/{entityId}` | «{name} - موسوعة رواية {novel} \| سرد» | same URL | `Article`, `BreadcrumbList` | the entry must belong to that novel; thin entries (under 150 letters of own text): `noindex, follow` |
 | Legal | `/privacy`, `/terms`, `/guidelines` | from `src/utils/legal-pages.js` | the path without slash | `BreadcrumbList` | the whole text, built from `src/content/legal/*.ar.md` by `build-legal-pages.mjs` |
 | Android app | `/android` | from `src/content/android-beta-page.js` | `/android` | `BreadcrumbList` (no `SoftwareApplication`: without a real rating Search Console reports it as an invalid app item) | Google Play links, screenshots, FAQ; its own share image |
-| Account deletion | `/delete-account` | `deleteAccount.metaTitle` («حذف الحساب \| سرد») from `src/locale/ar/translation.json` | `/delete-account` | `BreadcrumbList` | since the 2026-12 fixes; h1, what is deleted / kept without a name / lost, sign-in link (`nofollow`), support e-mail; the same strings the app shows |
+| Account deletion | `/delete-account` | `deleteAccount.metaTitle` («حذف الحساب \| سرد») from `src/locale/ar/account.json` | `/delete-account` | `BreadcrumbList` | since the 2026-12 fixes; h1, what is deleted / kept without a name / lost, sign-in link (`nofollow`), support e-mail; the same strings the app shows |
 | Not found | (any 404 above) | «الصفحة غير موجودة - سرد» | none | none | status 404, `noindex` (meta and header). Since the 2026-12 fixes also for a slug or user name the API answers with 400 (blank, unreadable), a slug that isn't valid percent-encoding, and a chapter id that isn't a GUID |
 
 Trailing slashes: since batch 3, `/novel/{slug}/`, `/novel/.../chapter/{uuid}/`, `/genre/{slug}/`, `/profile/{name}/`,
@@ -203,7 +203,7 @@ title, description, robots, canonical, og:*, twitter:*, JSON-LD) or their own `<
 The worker imports the app's modules: `src/utils/seo.js` (which imports `arabic-text.js` and
 `src/content/genre-pages.js`), `site-routes.js`, `legal-pages.js`, `android-beta.js`,
 `genreSections.js`, `translate-genre.js`, `wiki-pages.js`, `chapter-date.js`, `date.js`, and
-`src/content/android-beta-page.js`, `src/content/legal/*.ar.md` and `src/locale/ar/translation.json` (the
+`src/content/android-beta-page.js`, `src/content/legal/*.ar.md` and `src/locale/ar/account.json` (the
 `deleteAccount` keys). Moving or renaming them breaks the worker's build.
 
 ## What the web redesign must not break

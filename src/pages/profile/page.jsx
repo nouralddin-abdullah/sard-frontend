@@ -1,3 +1,6 @@
+import "../../locale/profile";
+import "../../locale/comments";
+import "../../locale/readingLists";
 import { Suspense, lazy, useCallback, useEffect, useState } from "react";
 import { House, UserRoundX } from "lucide-react";
 import { useTranslation } from "react-i18next";
