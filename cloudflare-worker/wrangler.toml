@@ -81,3 +81,11 @@ zone_name = "sardnovels.com"
 # Not routed here on purpose (docs/seo/indexing-decisions.md): "/" with a query string (only "www.sardnovels.com/*",
 # the whole site, would match it; public/_headers gives it a canonical instead), and the pages that are noindex
 # (public/_headers) or stay with the app for now (/authorsbenefits, /earnings).
+
+# Workers Logs (free up to 200,000 requests a day; this worker gets a few thousand): every request's path, outcome,
+# CPU and wall time, kept 7 days (Workers & Pages, Observability), so a page that comes near the Free plan's 10 ms of
+# CPU can be found. Query strings are redacted from the logged URLs.
+[observability]
+enabled = true
+head_sampling_rate = 1
+redact_query_string = true
