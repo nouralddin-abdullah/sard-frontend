@@ -1,9 +1,12 @@
-import { BookOpen, Eye, EyeOff, ListOrdered, Star, WholeWord } from "lucide-react";
+import { BookOpen, EllipsisVertical, Eye, EyeOff, Globe, ListOrdered, Star, Trash2, WholeWord } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import Anchor from "../../../ui/Anchor";
 import Breadcrumbs from "../../../ui/Breadcrumbs";
 import Button from "../../../ui/Button";
 import Icon from "../../../ui/Icon";
+import IconButton from "../../../ui/IconButton";
+import Menu from "../../../ui/Menu";
+import MenuItem from "../../../ui/MenuItem";
+import MenuSeparator from "../../../ui/MenuSeparator";
 import Pill from "../../../ui/Pill";
 import { formatCompact, formatScore } from "../../../ui/format";
 import { STUDIO_PATH } from "../../../ui/layout/nav";
@@ -15,10 +18,11 @@ import { isHidden, workStatus } from "../studio/works-filter.js";
 /**
  * The top of the work page (the app's workspace header): «استوديو الكتابة › {title}», the cover, the h1 (the novel's
  * saved title, as before), «مخفية» for a novel hidden from readers (#76) and its status, her numbers (published
- * chapters, views, rating once rated, words once counted, #77), and «صفحة الرواية» (as readers see it). A hidden novel
- * says what that means, and that it is published from the Sard app (the web has no way to publish it).
+ * chapters, views, rating once rated, words once counted, #77), «صفحة الرواية» (as readers see it), and «⋮»: what she
+ * does to the whole novel (useWorkActions: «نشر الرواية» or «إخفاء الرواية», then «حذف الرواية»). A hidden novel says
+ * what that means, with «نشر الرواية» right there.
  */
-const WorkHeader = ({ work, title }) => {
+const WorkHeader = ({ work, title, actions }) => {
   const { t } = useTranslation();
   const hidden = isHidden(work);
   const chapters = Number(work.chapterCount ?? 0) || 0;
@@ -66,13 +70,40 @@ const WorkHeader = ({ work, title }) => {
             )}
           </p>
         </div>
-        {work.slug && (
-          <span className="hidden shrink-0 sm:block">
-            <Button variant="tonal" size="compact" icon={BookOpen} href={`/novel/${work.slug}`}>
-              {t("studio.edit.novelPage")}
-            </Button>
-          </span>
-        )}
+        <span className="flex shrink-0 items-center gap-2">
+          {work.slug && (
+            <span className="hidden sm:block">
+              <Button variant="tonal" size="compact" icon={BookOpen} href={`/novel/${work.slug}`}>
+                {t("studio.edit.novelPage")}
+              </Button>
+            </span>
+          )}
+          <Menu
+            label={t("studio.novelActions.menu", { title })}
+            trigger={(props) => (
+              <IconButton
+                icon={EllipsisVertical}
+                label={t("studio.novelActions.menu", { title })}
+                data-testid="work-actions-trigger"
+                {...props}
+              />
+            )}
+          >
+            {hidden ? (
+              <MenuItem icon={Globe} onSelect={actions.askPublish} disabled={actions.busy}>
+                {t("studio.novelActions.publish")}
+              </MenuItem>
+            ) : (
+              <MenuItem icon={EyeOff} onSelect={actions.askHide} disabled={actions.busy}>
+                {t("studio.novelActions.hide")}
+              </MenuItem>
+            )}
+            <MenuSeparator />
+            <MenuItem icon={Trash2} destructive onSelect={actions.askDelete} disabled={actions.busy}>
+              {t("studio.novelActions.delete")}
+            </MenuItem>
+          </Menu>
+        </span>
       </div>
       {work.slug && (
         <span className="sm:hidden">
@@ -82,16 +113,25 @@ const WorkHeader = ({ work, title }) => {
         </span>
       )}
       {hidden && (
-        <p className="flex items-start gap-2 rounded-input bg-surface-container p-3 text-body-md text-on-surface">
-          <Icon icon={EyeOff} size={20} className="mt-0.5 text-on-surface-variant" />
-          <span>
-            <span className="font-bold">{t("studio.edit.hiddenTitle")}</span> {t("studio.edit.hiddenMessage")}{" "}
-            <Anchor href="/android" className="relative text-accent-text hit-target hover:underline">
-              {t("studio.appLink")}
-            </Anchor>
-            .
-          </span>
-        </p>
+        <div className="flex flex-col items-start gap-3 rounded-input bg-surface-container p-3 sm:flex-row sm:items-center">
+          <p className="flex flex-1 items-start gap-2 text-body-md text-on-surface">
+            <Icon icon={EyeOff} size={20} className="mt-0.5 shrink-0 text-on-surface-variant" />
+            <span>
+              <span className="font-bold">{t("studio.edit.hiddenTitle")}</span> {t("studio.edit.hiddenMessage")}
+            </span>
+          </p>
+          <Button
+            variant="outlined"
+            size="compact"
+            icon={Globe}
+            onClick={actions.askPublish}
+            loading={actions.changing}
+            disabled={actions.busy}
+            className="shrink-0"
+          >
+            {t("studio.novelActions.publish")}
+          </Button>
+        </div>
       )}
     </header>
   );

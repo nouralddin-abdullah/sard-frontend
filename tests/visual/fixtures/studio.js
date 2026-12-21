@@ -52,6 +52,9 @@ export const MESSAGES = {
   notOwner: "هذا الإجراء متاح لكاتب الرواية فقط",
   novelNotFound: "الرواية غير موجودة",
   serverError: "حدث خطأ غير متوقع. حاول مرة أخرى بعد قليل.",
+  // The novel's own actions (DraftWork, PublishWork, DeleteWork): what the API says when they fail.
+  draftFailed: "تعذّر تحويل الرواية إلى مسودة. حاول مرة أخرى.",
+  novelDeleteFailed: "تعذّر حذف الرواية. حاول مرة أخرى.",
 };
 
 const work = (id, overrides) => ({
@@ -349,6 +352,31 @@ export const studioApi = async (page, state = studioState()) => {
       if (Array.isArray(body.genreIds)) next.genresList = body.genreIds.map((genreId) => GENRES.find((genre) => genre.id === genreId));
       state.details[id] = next;
       return json(route, { success: true, message: "تم تحديث الرواية" });
+    }
+
+    // Hiding and publishing the novel (no body; asking for the state it is in succeeds, as on the server).
+    if (method === "PATCH" && (m = path.match(/^\/api\/myworks\/([^/]+)\/(draft|publish)$/))) {
+      write(`PATCH ${path}`);
+      await hold();
+      if (m[1] === NOT_MINE_ID) return json(route, { code: "NotOwner", message: MESSAGES.notOwner }, 403);
+      if (refuse(m[2])) return json(route, { success: false, code: "OperationFailed", message: MESSAGES.draftFailed }, 400);
+      const isDraft = m[2] === "draft";
+      if (state.details[m[1]]) state.details[m[1]] = { ...state.details[m[1]], isDraft };
+      state.works = state.works.map((item) => (item.id === m[1] ? { ...item, isDraft } : item));
+      return json(route, { success: true, message: isDraft ? "أصبحت الرواية مسودة، ولن تظهر للقرّاء" : "نُشرت الرواية" });
+    }
+
+    // Deleting the novel: gone from her list and its page (a GET then answers 404, as the server's query filter does).
+    if (method === "DELETE" && (m = path.match(/^\/api\/myworks\/([^/]+)\/delete$/))) {
+      write(`DELETE ${path}`);
+      await hold();
+      if (refuse("deleteWork")) return json(route, { success: false, code: "OperationFailed", message: MESSAGES.novelDeleteFailed }, 400);
+      if (refuse("deleteWorkGone") || !state.details[m[1]]) {
+        return json(route, { code: "NovelNotFound", message: MESSAGES.novelNotFound }, 404);
+      }
+      delete state.details[m[1]];
+      state.works = state.works.filter((item) => item.id !== m[1]);
+      return json(route, { success: true, message: "حُذفت الرواية" });
     }
 
     if (method === "PATCH" && (m = path.match(/^\/api\/myworks\/([^/]+)\/chapters$/))) {

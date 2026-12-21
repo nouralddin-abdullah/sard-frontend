@@ -603,10 +603,13 @@ not. Swiper is removed from home. `AuthRequiredModal` and `AddNovelToReadingList
   - `TextField`s, genre chips,
   - a chapters list (`ChapterRow` variant with drag handle and delete) on the edit page,
   - `PrivilegeSystemSetup` restyled,
-  - a sticky save bar on mobile.
+  - a sticky save bar on mobile,
+  - the work page's «⋮» (the app's, with its dialogs' words): «إخفاء الرواية» or «نشر الرواية» (a hidden novel's notice
+    has «نشر الرواية» too), and «حذف الرواية», held until she types the title, with «إخفاء بدلًا من ذلك» while it is public.
 - `protected-route` gets an Arabic skeleton and no `console.log`.
 
-**Extra checks:** creating, editing, reordering and deleting a chapter work against mocks. Unsaved changes prompt before leaving.
+**Extra checks:** creating, editing, reordering and deleting a chapter work against mocks, and so do hiding, publishing and
+deleting the novel. Unsaved changes prompt before leaving (a deleted novel's page leaves without asking).
 
 ### Phase 5B: Chapter editor
 
