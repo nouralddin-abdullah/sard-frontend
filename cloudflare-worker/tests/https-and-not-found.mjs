@@ -47,6 +47,7 @@ function mockFetch() {
     if (/^\/api\/genre\/[^/]+\/novels$/.test(path)) return Response.json({ items: [], totalItemsCount: 0, totalPages: 0 });
     // The novel list (renamed slugs, links between novels).
     if (path === "/api/novel") return Response.json({ totalPages: 1, items: [{ id: NOVEL_ID, slug: NOVEL.slug, title: NOVEL.title }] });
+    if (/^\/api\/seo\/sitemap.*\.xml$/.test(path)) return new Response("Not found", { status: 404 });
     if (path === "/api/seo/sitemap") return Response.json([]);
     // The real API: 400 for a slug or user name it can't read (blank), 404 for one it doesn't know.
     if (path.startsWith("/api/novel/") || path.startsWith("/api/User/")) {

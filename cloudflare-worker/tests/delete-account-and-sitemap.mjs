@@ -26,6 +26,7 @@ function mockFetch() {
   globalThis.fetch = async (input) => {
     const url = new URL(input instanceof Request ? input.url : String(input));
     if (url.origin === SITE) return new Response("React app", { status: 200 });
+    if (/^\/api\/seo\/sitemap.*\.xml$/.test(url.pathname)) return new Response("Not found", { status: 404 });
     if (url.pathname === "/api/seo/sitemap") return Response.json([]);
     if (url.pathname === "/api/genre") return Response.json([]);
     // The novel list behind the sitemap's images and near-duplicates (none here).

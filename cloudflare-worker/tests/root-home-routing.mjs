@@ -23,6 +23,7 @@ const mockApi = () => {
     if (url.origin === SITE) return new Response("React app", { status: 200 });
     if (url.pathname === "/api/genre" || url.pathname === "/api/competition") return Response.json([]);
     if (url.pathname.startsWith("/api/rankings/")) return Response.json({ items: [] });
+    if (/^\/api\/seo\/sitemap.*\.xml$/.test(url.pathname)) return new Response("Not found", { status: 404 });
     if (url.pathname === "/api/seo/sitemap") return Response.json([]);
     // The novel list behind the sitemap's images and near-duplicates (none here).
     if (url.pathname === "/api/novel") return Response.json({ totalPages: 1, items: [] });

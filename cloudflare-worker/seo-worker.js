@@ -1,5 +1,6 @@
 // Cloudflare Worker for www.sardnovels.com:
-//   /sitemap.xml                              -> every public page (a sitemap index of /sitemap-N.xml past 50,000 URLs)
+//   /sitemap.xml                              -> every public page (a sitemap index of /sitemap-N.xml past 50,000 URLs):
+//                                                the backend's copy (/api/seo/sitemap.xml), or built here without it
 //   /api/og/novel/:slug                       -> the novel's share image (og.jpg made by the API with its cover)
 //   /cdn/covers/novel-covers/…/{width}.webp   -> a novel's standard cover from the bucket, edge-cached (for the web app)
 //   Search engines and link-preview bots get server-rendered HTML of the public pages; everyone else gets the React app:
@@ -117,6 +118,9 @@ const CRAWLER = /googlebot|google-inspectiontool|googleother|storebot-google|bin
 // Identifies us to the API so these requests don't count as reader views.
 const API_HEADERS = { 'User-Agent': 'SardSeoWorker/1.0 (+https://www.sardnovels.com)', Accept: 'application/json' };
 const API_TIMEOUT_MS = 20000;
+// The backend's sitemap is kept in its memory and answers at once; after a restart it is built first. Short enough that
+// the worker can still build the sitemap itself within a crawler's patience.
+const SITEMAP_API_TIMEOUT_MS = 10000;
 
 const HTML_CACHE_SECONDS = 3600;
 const SITEMAP_CACHE_SECONDS = 3600;
@@ -124,6 +128,8 @@ const OG_CACHE_SECONDS = 604800;
 const PARTIAL_CACHE_SECONDS = 300;
 // Set on a response made without all of its data; withCache keeps it for PARTIAL_CACHE_SECONDS at most.
 const PARTIAL = 'X-Sard-Partial';
+// Who made the sitemap a crawler got: "api" (the backend's copy) or "worker" (built here).
+const SITEMAP_SOURCE = 'X-Sard-Sitemap';
 
 const SITEMAP_MAX_URLS = 50000;
 const GENRE_PAGE_SIZE = 20; // as on the web app's genre page
@@ -292,7 +298,10 @@ const isMissing = (status) => status === 400 || status === 404;
 
 // ─── Caching ───
 
-/** Serves from the edge cache, otherwise renders; only 200s are cached. A null render means "use the app". */
+/**
+ * Serves from the edge cache, otherwise renders; only 200s are cached. A null render means "use the app". A render can
+ * ask for less than `seconds` with its own Cache-Control max-age (the backend's sitemap: what the backend says).
+ */
 async function withCache(url, ctx, seconds, render) {
   const cache = caches.default;
   const key = new Request(url.toString(), { method: 'GET' });
@@ -304,9 +313,12 @@ async function withCache(url, ctx, seconds, render) {
 
   const response = await render();
   if (response && response.status === 200) {
-    const ttl = response.headers.has(PARTIAL) ? Math.min(seconds, PARTIAL_CACHE_SECONDS) : seconds;
+    const own = /max-age=(\d+)/.exec(response.headers.get('Cache-Control') || '');
+    const ttl = Math.min(seconds, own ? Number(own[1]) : seconds, response.headers.has(PARTIAL) ? PARTIAL_CACHE_SECONDS : seconds);
     response.headers.set('Cache-Control', `public, max-age=${ttl}`);
-    ctx.waitUntil(cache.put(key, response.clone()));
+    if (ttl > 0) {
+      ctx.waitUntil(cache.put(key, response.clone()));
+    }
   }
   return response;
 }
@@ -1543,6 +1555,60 @@ function profilePath(userName) {
 
 // ─── Sitemap ───
 
+/**
+ * /sitemap.xml and its parts: the backend builds them (GET /api/seo/sitemap.xml, /api/seo/sitemap-{n}.xml, byte for byte
+ * what buildSitemap makes, kept in its memory for an hour), so the worker passes its copy on. The worker builds the
+ * sitemap itself when the backend has no whole copy for it: an API from before the backend's sitemap (404), a 503 while
+ * the backend has none yet, an error or a timeout, or an answer that isn't a whole sitemap of this site.
+ */
+async function renderSitemap(env, ctx, part) {
+  return (await apiSitemap(env, part)) || buildSitemap(env, ctx, part);
+}
+
+// A page address on another site (SITE has no regex characters but its dots).
+const FOREIGN_LOC = new RegExp(`<loc>(?!${SITE.replace(/\./g, '\\.')}/)`);
+
+/**
+ * The backend's copy of the sitemap or of its part `part`, or null to build it here. Taken only whole: the XML
+ * declaration, then a urlset (or, for /sitemap.xml, a sitemap index) that is closed at the end, with pages and all of
+ * them on this site. Marked partial when the backend made it without all of its data, and kept at the edge no longer than the
+ * backend says (five minutes for a partial copy or one it serves while it rebuilds).
+ */
+async function apiSitemap(env, part) {
+  const path = `/api/seo/sitemap${part === undefined ? '' : `-${part}`}.xml`;
+  try {
+    const res = await fetch(`${env.API_URL}${path}`, {
+      headers: { ...API_HEADERS, Accept: 'application/xml' },
+      signal: AbortSignal.timeout(SITEMAP_API_TIMEOUT_MS),
+    });
+    if (res.status !== 200 || !/\bxml\b/i.test(res.headers.get('Content-Type') || '')) {
+      console.warn(`Sitemap: ${path} answered ${res.status} ${res.headers.get('Content-Type') || ''}; building it here`);
+      await res.body?.cancel();
+      return null;
+    }
+    const body = await res.text();
+    const kind = /^<\?xml version="1\.0" encoding="UTF-8"\?>\n<(urlset|sitemapindex) /.exec(body)?.[1];
+    if (!kind || (part !== undefined && kind !== 'urlset') || !body.endsWith(`</${kind}>`) ||
+        !body.includes(`<loc>${SITE}/`) || FOREIGN_LOC.test(body)) {
+      console.error(`Sitemap: ${path} is not a whole sitemap of ${SITE} (${body.length} characters); building it here`);
+      return null;
+    }
+    const response = xml(body);
+    response.headers.set(SITEMAP_SOURCE, 'api');
+    const maxAge = /max-age=(\d+)/.exec(res.headers.get('Cache-Control') || '');
+    if (maxAge) {
+      response.headers.set('Cache-Control', `public, max-age=${maxAge[1]}`);
+    }
+    if (res.headers.get(PARTIAL) === '1') {
+      response.headers.set(PARTIAL, '1');
+    }
+    return response;
+  } catch (error) {
+    console.warn(`Sitemap: ${path} failed (${error?.name || error}); building it here`);
+    return null;
+  }
+}
+
 // Everything a search engine should index: home pages, genres, novels (with their covers as image entries) and their
 // chapters, the authors' profiles, the wiki pages with real content, the legal pages, the account deletion page and
 // the Android app's production page. An API from before the author/genre/wiki fields still gives novels and chapters,
@@ -1550,7 +1616,7 @@ function profilePath(userName) {
 // without chapters, near-duplicate copies and their chapters that point at the kept ones:
 // docs/seo/indexing-decisions.md). The near-duplicates come from the novel list (novelCatalog), the covers from
 // novelCovers; without them the sitemap lists every novel and chapter, or has no images, and is cached for five minutes.
-async function renderSitemap(env, ctx, part) {
+async function buildSitemap(env, ctx, part) {
   const result = await sitemapUrls(env, ctx);
   if (!result) {
     return new Response('Sitemap temporarily unavailable', { status: 503, headers: { 'Retry-After': '600' } });
@@ -1568,6 +1634,7 @@ async function renderSitemap(env, ctx, part) {
     }
     response = xml(urlset(urls.slice((n - 1) * SITEMAP_MAX_URLS, n * SITEMAP_MAX_URLS)));
   }
+  response.headers.set(SITEMAP_SOURCE, 'worker');
   if (partial) {
     response.headers.set(PARTIAL, '1');
   }

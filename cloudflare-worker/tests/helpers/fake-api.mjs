@@ -19,8 +19,10 @@ export const BROWSER = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/53
  * recommendations(novelId, count): GET /api/novel/{id}/recommendations's answer for a novel (by default the other
  * public novels with chapters, in the order given, as the API's items), cut to count (at most 20, as the API).
  * works(authorId): the items of GET /api/myworks/user/{authorId} in place of the account's public novels.
+ * sitemapXml(path): the answer to GET /api/seo/sitemap.xml or /api/seo/sitemap-{n}.xml (path), or nothing for the API's
+ * 404 from before the backend built the sitemap (the worker then builds it).
  */
-export function fakeApi(novels, { fail = () => undefined, recommendations, works } = {}) {
+export function fakeApi(novels, { fail = () => undefined, recommendations, works, sitemapXml } = {}) {
   const requests = [];
   const store = new Map();
   const cache = {
@@ -53,6 +55,9 @@ export function fakeApi(novels, { fail = () => undefined, recommendations, works
     let m;
     if (path === "/api/novel") {
       return Response.json({ totalPages: 1, items: pub.map((n) => ({ id: n.id, slug: n.slug, title: n.title, createdAt: n.createdAt ?? "2026-01-01T00:00:00" })) });
+    }
+    if (/^\/api\/seo\/sitemap(-[^/]*)?\.xml$/.test(path)) {
+      return sitemapXml?.(path) ?? new Response("Not found", { status: 404 });
     }
     if (path === "/api/seo/sitemap") {
       return Response.json(pub.filter((n) => n.chapters?.length).map((n) => ({

@@ -72,6 +72,7 @@ UA="Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)"
 curl -s -A "$UA" https://www.sardnovels.com/genre/fantasy | grep -E "<title>|canonical|robots"
 curl -s -A "$UA" -o /dev/null -w "%{http_code}\n" https://www.sardnovels.com/genre/unknown   # 404
 curl -s -A "$UA" https://www.sardnovels.com/sitemap.xml | head
+curl -s -o /dev/null -D - https://www.sardnovels.com/sitemap.xml | grep -i '^x-sard'                   # X-Sard-Sitemap: api (the backend's copy) or worker
 curl -s -A "$UA" https://www.sardnovels.com/privacy | grep -E "<title>|canonical|<h1>"
 curl -s -A "$UA" https://www.sardnovels.com/android | grep -E "<title>|canonical|<h1>|og:image\""
 curl -s -A "$UA" https://www.sardnovels.com/delete-account | grep -E "<title>|canonical|<h1>"
