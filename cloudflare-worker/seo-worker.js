@@ -60,6 +60,7 @@ import {
   genrePageTitle,
   genrePageDescription,
   genrePageIntro,
+  genrePhrase,
   genreNewestHeading,
   newestNotListed,
   genreCompleteHeading,
@@ -109,11 +110,12 @@ import {
 } from '../src/utils/seo.js';
 
 // Search engines, Search Console's live test, link-preview bots, and the AI search and answer engines that cite and
-// link their sources (ChatGPT search, Claude, Perplexity, DuckDuckGo's DuckAssist), which don't run JavaScript either.
+// link their sources (ChatGPT search, Claude, Perplexity, DuckDuckGo's DuckAssist, Mistral), which don't run
+// JavaScript either.
 // AI training crawlers (GPTBot, ClaudeBot, ...) are not here: robots.txt and Cloudflare keep them out. Nor are PetalBot
 // and Baiduspider: the live robots.txt (Cloudflare's managed block, and public/robots.txt) tells them to keep out, so a
 // page for them would only be made for a crawler that ignores it (docs/seo/indexing-decisions.md).
-const CRAWLER = /googlebot|google-inspectiontool|googleother|storebot-google|bingbot|bingpreview|yandex|duckduckbot|applebot|twitterbot|facebookexternalhit|linkedinbot|embedly|quora link preview|showyoubot|outbrain|pinterest|slackbot|vkshare|whatsapp|telegrambot|discordbot|w3c_validator|oai-searchbot|chatgpt-user|claude-searchbot|claude-user|perplexitybot|perplexity-user|duckassistbot/i;
+const CRAWLER = /googlebot|google-inspectiontool|googleother|storebot-google|bingbot|bingpreview|yandex|duckduckbot|applebot|twitterbot|facebookexternalhit|linkedinbot|embedly|quora link preview|showyoubot|outbrain|pinterest|slackbot|vkshare|whatsapp|telegrambot|discordbot|w3c_validator|oai-searchbot|chatgpt-user|claude-searchbot|claude-user|perplexitybot|perplexity-user|duckassistbot|mistralai-user/i;
 
 // Identifies us to the API so these requests don't count as reader views.
 const API_HEADERS = { 'User-Agent': 'SardSeoWorker/1.0 (+https://www.sardnovels.com)', Accept: 'application/json' };
@@ -134,6 +136,8 @@ const SITEMAP_SOURCE = 'X-Sard-Sitemap';
 const SITEMAP_MAX_URLS = 50000;
 const GENRE_PAGE_SIZE = 20; // as on the web app's genre page
 const HOME_LIST_SIZE = 12;
+// The genre pages every page's header links (the footer links all ten): four that many novels are in, by slug.
+const HEADER_GENRES = ['romance', 'fantasy', 'mystery', 'drama'];
 const NOVEL_LIST_PAGE_SIZE = 1000; // the API's maximum for GET /api/novel
 const WIKI_LIST_SIZE = 100;
 const PROFILE_NOVELS = 50;
@@ -1604,13 +1608,13 @@ function html({ title, ogTitle, description, url, canonical = url, image = DEFAU
   return new Response(page, { headers });
 }
 
-/** Site links and the breadcrumb trail ({ name, path? }; the last item is the current page). */
+/** Site links (home, HEADER_GENRES) and the breadcrumb trail ({ name, path? }; the last item is the current page). */
 function siteHeader(trail = []) {
   const crumbs = trail
     .map((item) => (item.path ? `<a href="${escapeHtml(item.path)}">${escapeHtml(item.name)}</a>` : `<span>${escapeHtml(item.name)}</span>`))
     .join(' › ');
   return `<header>
-    <nav aria-label="سرد"><a href="/">سرد</a> | <a href="/">الرئيسية</a> | <a href="/leaderboard">المتصدرون</a></nav>
+    <nav aria-label="سرد"><a href="/">سرد</a> | ${HEADER_GENRES.map((slug) => `<a href="${genrePath(slug)}">${escapeHtml(genrePhrase(slug))}</a>`).join(' | ')}</nav>
     ${crumbs ? `<nav aria-label="مسار التصفح"><a href="/">سرد</a> › ${crumbs}</nav>` : ''}
   </header>`;
 }

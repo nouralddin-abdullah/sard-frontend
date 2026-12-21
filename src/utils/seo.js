@@ -14,7 +14,7 @@ export { SITE_URL };
 export const SITE_NAME = "سرد";
 export const SITE_TITLE = "سرد - منصة القراءة والكتابة العربية";
 export const DEFAULT_SHARE_IMAGE = `${SITE_URL}/og-default.jpg`;
-export const SITE_LOGO = { url: `${SITE_URL}/logo.png`, width: 362, height: 202 };
+export const SITE_LOGO = { url: `${SITE_URL}/logo.png`, width: 512, height: 512 };
 
 /** The Android app's Google Play listing, without tracking parameters (structured data names it as the app). */
 export const ANDROID_APP_LISTING = "https://play.google.com/store/apps/details?id=com.sardnovels.app";

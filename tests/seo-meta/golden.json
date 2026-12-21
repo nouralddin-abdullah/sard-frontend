@@ -38,9 +38,9 @@
           "email": "support@sardnovels.com",
           "logo": {
             "@type": "ImageObject",
-            "height": 202,
+            "height": 512,
             "url": "https://www.sardnovels.com/logo.png",
-            "width": 362
+            "width": 512
           },
           "name": "سرد",
           "sameAs": [
@@ -950,9 +950,9 @@
         "email": "support@sardnovels.com",
         "logo": {
           "@type": "ImageObject",
-          "height": 202,
+          "height": 512,
           "url": "https://www.sardnovels.com/logo.png",
-          "width": 362
+          "width": 512
         },
         "name": "سرد",
         "sameAs": [
