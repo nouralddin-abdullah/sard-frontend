@@ -45,7 +45,7 @@ import {
 import { proxiedCoverUrl } from '../src/utils/cover-image.js';
 import ACCOUNT_TEXTS from '../src/locale/ar/account.json' with { type: 'json' };
 import LEGAL_HTML from './dist/legal-pages.js';
-import { chapterListsNeeded, duplicateDecisions, titleGroups } from './near-duplicates.js';
+import { NEAR_EMPTY_CHAPTERS, chapterListsNeeded, duplicateDecisions, titleGroups } from './near-duplicates.js';
 import { linkPlan, pageLinks } from './novel-links.js';
 import {
   SITE_URL as SITE,
@@ -118,8 +118,8 @@ const CRAWLER = /googlebot|google-inspectiontool|googleother|storebot-google|bin
 // Identifies us to the API so these requests don't count as reader views.
 const API_HEADERS = { 'User-Agent': 'SardSeoWorker/1.0 (+https://www.sardnovels.com)', Accept: 'application/json' };
 const API_TIMEOUT_MS = 20000;
-// The backend's sitemap is kept in its memory and answers at once; after a restart it is built first. Short enough that
-// the worker can still build the sitemap itself within a crawler's patience.
+// The backend's sitemap and its near-duplicate decisions are kept in its memory and answer at once; after a restart
+// they are built first. Short enough that the worker can still make them itself within a crawler's patience.
 const SITEMAP_API_TIMEOUT_MS = 10000;
 
 const HTML_CACHE_SECONDS = 3600;
@@ -323,17 +323,17 @@ async function withCache(url, ctx, seconds, render) {
   return response;
 }
 
-function api(env, path) {
-  return fetch(`${env.API_URL}${path}`, { headers: API_HEADERS, signal: AbortSignal.timeout(API_TIMEOUT_MS) });
+function api(env, path, timeout = API_TIMEOUT_MS) {
+  return fetch(`${env.API_URL}${path}`, { headers: API_HEADERS, signal: AbortSignal.timeout(timeout) });
 }
 
 /**
  * GET an API path as JSON: { status, data, headers }. status is 0, data null and headers missing when the call failed
- * outright (no answer, or a 2xx that isn't JSON).
+ * outright (no answer within `timeout` ms, or a 2xx that isn't JSON).
  */
-async function getJson(env, path) {
+async function getJson(env, path, timeout = API_TIMEOUT_MS) {
   try {
-    const res = await api(env, path);
+    const res = await api(env, path, timeout);
     return { status: res.status, data: res.ok ? await res.json() : null, headers: res.headers };
   } catch (error) {
     console.error(`API ${path} failed:`, error);
@@ -380,7 +380,7 @@ async function novelCatalog(env, ctx) {
   const [list, seo, decided] = await Promise.all([
     publicNovels(env),
     getJson(env, '/api/seo/sitemap'),
-    getJson(env, '/api/seo/duplicates'),
+    getJson(env, '/api/seo/duplicates', SITEMAP_API_TIMEOUT_MS),
   ]);
   if (!list) {
     return null;
@@ -399,11 +399,15 @@ async function novelCatalog(env, ctx) {
   });
   const seen = new Set();
   const novels = [];
+  // Each novel's published chapters as the sitemap data gives them, to check the backend's decisions against
+  // (apiDuplicates, which reads the few novels they name).
+  const published = new Map();
   for (const n of withChapters) {
     const id = String(n.id || '').toLowerCase();
     if (!id || !list.has(id) || seen.has(id)) continue;
     seen.add(id);
     const chapters = n.chapters || [];
+    published.set(id, chapters);
     novels.push(entry(id, list.get(id).slug || n.slug, {
       author: n.authorUserName || '',
       genres: Array.isArray(n.genres) ? n.genres : [],
@@ -415,7 +419,8 @@ async function novelCatalog(env, ctx) {
     if (!seen.has(id) && n.slug) novels.push(entry(id, n.slug));
   }
 
-  const duplicates = apiDuplicates(decided) || (await nearDuplicates(env, novels));
+  const duplicates = apiDuplicates(decided, novels, Array.isArray(seo.data) ? published : null) ||
+    (await nearDuplicates(env, novels));
   // Each linkable novel's links to other novels (novel-links.js), planned here once rather than on every page.
   linkPlan(novels, duplicates.decisions).forEach((links, i) => {
     if (links) novels[i].links = links;
@@ -506,26 +511,54 @@ async function nearDuplicates(env, novels) {
  * The backend's near-duplicate decisions, as nearDuplicates gives them ({ decisions, complete }), or null to decide here.
  * GET /api/seo/duplicates answers the decisions its sitemap was built with: near-duplicates.js's rule ported to the
  * backend (Application/Seo/Sitemap/NearDuplicates.cs) on the same API data, so the worker reads no chapter list. Taken
- * only whole: a 200 whose body is an object of copy id -> { keep: kept id, same, chapters: { copy chapter id: kept
- * chapter id } only when same }, every id a GUID (lower-cased here, as the catalog compares them). One entry that isn't
- * means none is used, so the catalog never mixes the backend's decisions with its own. complete unless the backend
- * marked its answer partial (X-Sard-Partial: 1). Anything else (a 404 from an API before it, the 503 while the backend
- * has no sitemap yet, an error, a body that isn't valid) and the worker decides as before. Logs which it was, and why.
+ * only whole, and only when it still holds:
+ * - a 200 that isn't stale: a complete answer past its hour comes with a max-age under CATALOG_CACHE_SECONDS (the
+ *   backend serves its old copy while it rebuilds, and keeps serving it while rebuilds fail). Without a max-age it is
+ *   taken as fresh, as apiSitemap does. One marked partial (X-Sard-Partial: 1, five minutes) is taken, the catalog
+ *   then partial too;
+ * - its body valid throughout (validDuplicates);
+ * - and still true of the catalog's novel list and sitemap data, which can be up to an hour newer (currentDuplicates);
+ *   unchecked (no sitemap data, published null) means not taken.
+ * One entry that fails means none is used, so the catalog never mixes the backend's decisions with its own. Anything
+ * else (a 404 from an API before it, the 503 while the backend has no sitemap yet, an error) and the worker decides as
+ * before. Logs which it was, and why, as apiSitemap does: an error for an answer that is wrong, a warning otherwise.
  */
-function apiDuplicates(res) {
-  const decisions = res.status === 200 ? validDuplicates(res.data) : res.status ? `answered ${res.status}` : 'failed';
-  if (typeof decisions === 'string') {
-    console.log(`catalog duplicates: worker (/api/seo/duplicates ${decisions})`);
+function apiDuplicates(res, novels, published) {
+  const fallBack = (log, reason) => {
+    log(`catalog duplicates: worker (/api/seo/duplicates ${reason})`);
     return null;
+  };
+  if (res.status !== 200) {
+    return fallBack(console.warn, res.status ? `answered ${res.status}` : 'failed');
+  }
+  const partial = res.headers.get(PARTIAL) === '1';
+  const maxAge = /max-age=(\d+)/.exec(res.headers.get('Cache-Control') || '')?.[1];
+  if (!partial && maxAge !== undefined && Number(maxAge) < CATALOG_CACHE_SECONDS) {
+    return fallBack(console.warn, `stale (max-age=${maxAge})`);
+  }
+  const valid = validDuplicates(res.data);
+  if (typeof valid === 'string') {
+    return fallBack(console.error, valid);
+  }
+  if (!published) {
+    return fallBack(console.warn, 'unchecked: no sitemap data to check it against');
+  }
+  const decisions = currentDuplicates(valid, novels, published);
+  if (typeof decisions === 'string') {
+    return fallBack(console.error, `out of date: ${decisions}`);
   }
   console.log('catalog duplicates: api');
-  return { decisions, complete: res.headers?.get(PARTIAL) !== '1' };
+  return { decisions, complete: !partial };
 }
 
 const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 const isGuid = (value) => typeof value === 'string' && GUID.test(value);
 
-/** apiDuplicates: the decisions of /api/seo/duplicates's body with lower-cased ids, or what is wrong with the body. */
+/**
+ * apiDuplicates: the decisions of /api/seo/duplicates's body with lower-cased ids, or what is wrong with the body.
+ * Valid: an object of GUID copy id -> { keep: GUID, same: boolean, chapters: { GUID: GUID } when same, none (or null)
+ * when not }. Other fields are left out.
+ */
 function validDuplicates(body) {
   if (!isObject(body)) return 'answered something other than an object';
   const decisions = {};
@@ -533,7 +566,7 @@ function validDuplicates(body) {
     const { keep, same, chapters } = isObject(decision) ? decision : {};
     const pairs = isObject(chapters) ? Object.entries(chapters) : null;
     const valid = isGuid(copy) && isGuid(keep) && typeof same === 'boolean' &&
-      (same ? pairs?.every(([c, k]) => isGuid(c) && isGuid(k)) : chapters === undefined);
+      (same ? pairs?.every(([c, k]) => isGuid(c) && isGuid(k)) : chapters == null);
     if (!valid) return `answered a malformed entry ${JSON.stringify(copy.slice(0, 40))}`;
     decisions[copy.toLowerCase()] = { keep: keep.toLowerCase(), same };
     if (same) {
@@ -541,6 +574,43 @@ function validDuplicates(body) {
     }
   }
   return decisions;
+}
+
+/**
+ * apiDuplicates: the backend's decisions as they hold on the catalog (novels, and published: each novel's published
+ * chapters from the sitemap data, [{ id }]), or the first one that no longer does. The backend's snapshot can be up to
+ * an hour older than the catalog. A decision about a copy the catalog doesn't have (made a draft or deleted since) is
+ * left out: the worker's rule never has one, and no page, link or sitemap entry would read it. Every other one must
+ * still be one the worker's rule could make today, as far as the catalog tells without chapter titles: the kept novel
+ * is in the catalog with published chapters (else the copy would point at a missing or noindex page, or be left out of
+ * the sitemap and links while its page is indexable); a copy that is the same has published chapters and maps each of
+ * them (else a chapter added since would be indexable under a novel that points at the kept one) to a chapter the kept
+ * novel has published (else the canonical would be a missing page); a copy that isn't the same is still near-empty. A
+ * mapped copy chapter that isn't published any more is kept: its page isn't served or listed.
+ */
+function currentDuplicates(decisions, novels, published) {
+  const byId = new Map(novels.map((n) => [n.id, n]));
+  const chapterIds = (id) => (published.get(id) || []).map((c) => String(c.id).toLowerCase());
+  const current = {};
+  for (const [id, decision] of Object.entries(decisions)) {
+    const copy = byId.get(id);
+    if (!copy) continue;
+    const kept = byId.get(decision.keep);
+    if (!kept) return `${id} keeps ${decision.keep}, which isn't in the novel list`;
+    if (!kept.chapters) return `${id} keeps ${decision.keep}, which has no published chapter`;
+    if (decision.same) {
+      if (!copy.chapters) return `${id} is the same as ${decision.keep} but has no published chapter`;
+      const unmapped = chapterIds(id).find((chapter) => !decision.chapters[chapter]);
+      if (unmapped) return `${id} has a published chapter ${unmapped} it doesn't map`;
+      const keptChapters = new Set(chapterIds(decision.keep));
+      const gone = Object.values(decision.chapters).find((chapter) => !keptChapters.has(chapter));
+      if (gone) return `${id} maps a chapter to ${gone}, which ${decision.keep} hasn't published`;
+    } else if (copy.chapters > NEAR_EMPTY_CHAPTERS || copy.chapters >= kept.chapters) {
+      return `${id} isn't near-empty next to ${decision.keep} any more (${copy.chapters}, ${kept.chapters} chapters)`;
+    }
+    current[id] = decision;
+  }
+  return current;
 }
 
 /** The near-duplicate decision for a novel (near-duplicates.js) and the kept novel it points at, or null. */

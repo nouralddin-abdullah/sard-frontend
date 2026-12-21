@@ -128,17 +128,27 @@ sitemap (its images) read them, so novel and chapter pages never pay the ten gen
 without another API call; the similar ones share the novel's genres (main genre first) in an order seeded by the
 novel's id, so the links spread over the genre and stay the same between renders.
 
-**Near-duplicates from the backend (since 2026-12).** The catalog build asks `/api/seo/duplicates` alongside the novel
-list and the sitemap data: the decisions the backend's sitemap was built with, by the same rule (ported in
-`Sareed-novels-backend` `Application/Seo/Sitemap/NearDuplicates.cs`, served by `Controllers/SeoController.cs`), in the
-catalog's own shape. A 200 that is valid throughout (an object of copy id -> `{ keep, same, chapters }`, `chapters` only
-when `same`, every id a GUID; the ids are lower-cased) is used as it is and no chapter list is read: a cold build is the
-novel list, the sitemap data and this answer (it was those two and up to 8 chapter lists; 4 on 2026-12-21).
-`X-Sard-Partial: 1` on it makes the catalog partial (five minutes). Anything else (a 404 from an API before it, the
-backend's 503 while it has no sitemap yet, an error, a body with even one malformed entry) and the worker decides itself
-with `near-duplicates.js` as before; the two sources are never mixed. Each build logs one line: `catalog duplicates:
-api` or `catalog duplicates: worker (<why>)`. On 2026-12-21 both gave the same decisions on production (2 copies, 1 of
-them the same work). A change to the rule goes into both `near-duplicates.js` and `NearDuplicates.cs`.
+**Near-duplicates from the backend (since 2026-12).** The catalog build asks `/api/seo/duplicates` (10 s timeout)
+alongside the novel list and the sitemap data: the decisions the backend's sitemap was built with, by the same rule
+(ported in `Sareed-novels-backend` `Application/Seo/Sitemap/NearDuplicates.cs`, served by
+`Controllers/SeoController.cs`), in the catalog's own shape. It is used as it is, and no chapter list is read (a cold
+build is the novel list, the sitemap data and this answer; it was those two and up to 8 chapter lists, 4 on 2026-12-21),
+when it is a 200 that is fresh, valid and still true: fresh means not a complete answer with a `max-age` under an hour
+(the backend's old copy, served while it rebuilds; no `max-age` counts as fresh, as for the sitemap); valid means an
+object of copy id -> `{ keep, same, chapters }`, `chapters` only when `same` (null allowed otherwise), every id a GUID
+(the ids are lower-cased); still true means checked against the catalog's novel list and sitemap data, which can be up
+to an hour newer: the kept novel is public with published chapters, a copy that is the same has published chapters and
+maps every one of them to a chapter the kept novel has published, a copy that isn't is still near-empty (a decision
+about a copy that is no longer public is left out). `X-Sard-Partial: 1` on it makes the catalog partial (five minutes).
+The backend sets that header for the whole snapshot, covers included, so once a genre has more than 300 novels every
+answer would be partial and novel and chapter pages would be kept five minutes instead of an hour (not reachable with
+today's 156 public novels; the backend needs a flag of its own for the decisions first). Anything else (a 404 from an
+API before it, the backend's 503 while it has no sitemap yet, an error, a stale answer, a body with even one malformed
+or out-of-date entry, no sitemap data to check it against) and the worker decides itself with `near-duplicates.js` as
+before; the two sources are never mixed. Each build logs one line: `catalog duplicates: api`, or `catalog duplicates:
+worker (<why>)` as a warning (an error for an answer that is malformed or out of date). On 2026-12-21 both gave the same
+decisions on production (2 copies, 1 of them the same work). A change to the rule goes into both `near-duplicates.js`
+and `NearDuplicates.cs`.
 
 **Renamed novels (since batch 2).** A rename gives the novel a new slug and the API forgets the old one, but the first
 five characters of a slug are the novel's id's (`<5 hex>-<title>`). When `/api/novel/{slug}` answers 404 or 400 and
