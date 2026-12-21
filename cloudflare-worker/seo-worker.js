@@ -1941,7 +1941,9 @@ async function sitemapUrls(env, ctx) {
     }
     for (const chapter of novel.chapters || []) {
       if (duplicate?.chapters?.[String(chapter.id).toLowerCase()]) continue;
-      urls.push({ loc: `${novelLoc}/chapter/${chapter.id}`, lastmod: chapter.lastModified, priority: '0.6' });
+      // updatedAt: when it was edited after it came out (sent for those chapters only). The chapter's own page changed,
+      // nothing else did: the novel, its genres, its author and the home page keep going by lastModified.
+      urls.push({ loc: `${novelLoc}/chapter/${chapter.id}`, lastmod: latest([chapter.lastModified, chapter.updatedAt]), priority: '0.6' });
     }
     if (novel.id && novel.wiki?.length) {
       const wikiLoc = `${SITE}/novel/${String(novel.id).toLowerCase()}/wikipedia`;
