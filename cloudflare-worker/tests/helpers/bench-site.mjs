@@ -69,6 +69,7 @@ export function benchSite(n = 260) {
         genres: v.genresList.map((g) => g.slug), chapters: v.chapters.map((c) => ({ id: c.id, lastModified: c.publishedAt })), wiki: [],
       }));
     }
+    if (path === "/api/seo/duplicates") return undefined; // an API from before it: the worker decides them
     if (path === "/api/genre") return GENRES.map((slug) => ({ id: slug, name: slug, slug, description: "" }));
     if ((m = path.match(/^\/api\/genre\/([^/]+)\/novels$/))) {
       let list = novels.filter((v) => v.genresList.some((g) => g.slug === m[1]));
