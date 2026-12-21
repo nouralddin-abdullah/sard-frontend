@@ -11,7 +11,8 @@ import Sheet from "./Sheet";
  * (aria-disabled), and focus is moved to it, so it never drops to the page when the confirm button turns disabled.
  * `returnFocusTo` is the Sheet's: where focus goes on close when the action took away what opened the dialog.
  * `children` come under the sentence: what the consequence touches, when it is worth listing (the chapter editor's
- * paragraphs whose comments a save deletes).
+ * paragraphs whose comments a save deletes), or what a strong confirmation asks her to type (deleting a novel): then
+ * `confirmDisabled` holds the confirm button until it is typed, and `initialFocus` (a selector) starts focus there.
  *
  *   <ConfirmDialog open={open} onClose={close} onConfirm={remove} destructive
  *     title="حذف التعليق؟" message="سيُحذف التعليق وردوده نهائيًا." confirmLabel="حذف" />
@@ -26,6 +27,8 @@ const ConfirmDialog = ({
   cancelLabel,
   destructive = false,
   loading = false,
+  confirmDisabled = false,
+  initialFocus = "[data-confirm-cancel]",
   returnFocusTo,
   children,
 }) => {
@@ -49,7 +52,7 @@ const ConfirmDialog = ({
       showClose={false}
       role="alertdialog"
       describedBy={message ? messageId : undefined}
-      initialFocus="[data-confirm-cancel]"
+      initialFocus={initialFocus}
       returnFocusTo={returnFocusTo}
       footer={
         <>
@@ -62,7 +65,12 @@ const ConfirmDialog = ({
           >
             {cancelLabel ?? t("ui.cancel")}
           </Button>
-          <Button variant={destructive ? "destructive-filled" : "primary"} loading={loading} onClick={onConfirm}>
+          <Button
+            variant={destructive ? "destructive-filled" : "primary"}
+            loading={loading}
+            disabled={confirmDisabled && !loading}
+            onClick={onConfirm}
+          >
             {confirmLabel}
           </Button>
         </>

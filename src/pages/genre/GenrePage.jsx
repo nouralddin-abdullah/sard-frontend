@@ -28,6 +28,7 @@ import {
   genrePageDescription,
   genrePageIntro,
   genrePageTitle,
+  genrePhrase,
 } from "../../utils/seo";
 import { novelPath } from "../novel/details/novel-page";
 import { GenreMostRead, GenreShelves } from "./GenreLinks";
@@ -37,6 +38,7 @@ import {
   PAGE_SIZE,
   SORTINGS,
   completedFrom,
+  emptyView,
   genreParams,
   pageFrom,
   sameParams,
@@ -176,11 +178,30 @@ const GenrePage = () => {
   if (isLoading) body = <GridSkeleton />;
   else if (error) body = <ErrorState error={error} onRetry={() => novelsQuery.refetch()} retrying={novelsQuery.isFetching} />;
   else if (novels.length === 0) {
+    // What is empty, in words («لا توجد روايات أكشن مكتملة في «الأفضل»»), and the one view that may have them.
+    const empty = emptyView({ sorting, completed: isCompleted });
+    const status = isCompleted === null ? "" : ` ${t(`genrePage.status.${statusKey(isCompleted)}`)}`;
+    const novelsPhrase = `${genrePhrase(genreLabel)}${status}`;
+    const sortLabel = t(`genrePage.sort.${sorting}`);
+    const titles = {
+      list: t("genrePage.empty.notInList", { novels: novelsPhrase, sort: sortLabel }),
+      status: t("genrePage.empty.none", { novels: novelsPhrase }),
+      genre: t("genrePage.empty.title"),
+    };
+    const descriptions = { list: t("genrePage.empty.listNote", { sort: sortLabel }), genre: t("genrePage.empty.message") };
+    const nextLabel = empty.kind === "list" ? t(`genrePage.sort.${DEFAULT_SORTING}`) : t("genrePage.status.all");
     body = (
       <EmptyState
         icon={BookOpen}
-        title={t("genrePage.empty.title")}
-        description={isDefaultView ? t("genrePage.empty.message") : t("genrePage.empty.filtered")}
+        title={titles[empty.kind]}
+        description={descriptions[empty.kind]}
+        action={
+          empty.next && (
+            <Button variant="primary" size="compact" onClick={() => changeView(empty.next)}>
+              {t("genrePage.empty.show", { option: nextLabel })}
+            </Button>
+          )
+        }
       />
     );
   } else {

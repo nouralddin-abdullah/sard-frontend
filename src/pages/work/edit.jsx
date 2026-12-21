@@ -1,5 +1,5 @@
 import "../../locale/studio";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Lock, NotebookPen, Save, Undo2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -11,6 +11,7 @@ import PrivilegeSystemSetup from "../../components/work/PrivilegeSystemSetup";
 import { useGetGenresList } from "../../hooks/genre/useGetGenreList";
 import { useGetNovelPrivilege } from "../../hooks/novel/useGetNovelPrivilege";
 import { useDeleteChapter } from "../../hooks/work/useDeleteChapter";
+import { forgetWork } from "../../hooks/work/useDeleteWork";
 import { useGetWorkById } from "../../hooks/work/useGetWorkById";
 import { useGetWorkChapters } from "../../hooks/work/useGetWorkChapters";
 import { useReorderWorkChapters } from "../../hooks/work/useReorderWorkChapters";
@@ -30,10 +31,12 @@ import { STUDIO_PATH } from "../../ui/layout/nav";
 import { coverErrorKey } from "../../utils/cover-image";
 import ChaptersPanel from "./edit/ChaptersPanel";
 import WorkHeader from "./edit/WorkHeader";
+import useWorkActions from "./edit/useWorkActions";
 import NovelForm from "./studio/NovelForm";
 import { DEFAULT_VIEW, mergeOrder, normalizeChapters, orderedBy, sameOrder } from "./studio/chapter-list.js";
 import { EMPTY_DRAFT, draftView, publishedSequence, settingsOf } from "./studio/early-access.js";
 import { changedDetails, fieldIds, rebaseDetails, serverFieldErrors, valuesOf } from "./studio/novel-form.js";
+import { publishedChapters } from "./studio/work-actions.js";
 import useCoverState from "./studio/useCoverState";
 import useLeaveGuard from "./studio/useLeaveGuard";
 import useNovelForm from "./studio/useNovelForm";
@@ -91,9 +94,11 @@ const EditSkeleton = () => {
  * and its early-access screen as tabs): the header, then «التفاصيل» (the novel form: cover, title, summary, genres and
  * status, saved together; the cover upload after the details), «الفصول» (ChaptersPanel: reorder, delete, the editor),
  * and «الوصول المبكر» (PrivilegeSystemSetup). Every form's state lives here, so switching tabs loses nothing, and leaving
- * with anything unsaved asks first (useLeaveGuard). Every write is one request per press (useSingleFlight).
+ * with anything unsaved asks first (useLeaveGuard). Every write is one request per press (useSingleFlight). The
+ * header's «⋮» publishes, hides or deletes the novel (useWorkActions); deleted, the page gives way to her studio
+ * without asking about unsaved edits (they belonged to the novel), and Back doesn't come back to it.
  */
-const WorkEditor = ({ work, workQuery }) => {
+const WorkEditor = ({ work, workQuery, onDeleted }) => {
   const { t } = useTranslation();
   const location = useLocation();
   const queryClient = useQueryClient();
@@ -268,6 +273,16 @@ const WorkEditor = ({ work, workQuery }) => {
 
   const leave = useLeaveGuard(detailsDirty || Boolean(cover) || orderDirty || earlyAccessDirty);
 
+  const actions = useWorkActions({
+    work,
+    title,
+    publishedCount: publishedChapters(work, chaptersQuery.isSuccess ? chapters : undefined),
+    onDeleted: () => {
+      onDeleted();
+      leave.replaceWith(STUDIO_PATH);
+    },
+  });
+
   const details = (
     <div className="pt-6">
       <NovelForm
@@ -307,7 +322,7 @@ const WorkEditor = ({ work, workQuery }) => {
   return (
     <Container width="content" className="flex flex-col gap-6 pt-6 pb-16 lg:gap-8 lg:pt-8">
       <PageMeta title={t("studio.edit.metaTitle", { title })} robots="noindex" />
-      <WorkHeader work={work} title={title} />
+      <WorkHeader work={work} title={title} actions={actions} />
       <Tabs
         label={t("studio.edit.sections")}
         value={tab}
@@ -371,6 +386,7 @@ const WorkEditor = ({ work, workQuery }) => {
         }
         confirmLabel={t("studio.chapters.deleteConfirm")}
       />
+      {actions.dialogs}
       {leave.dialog}
     </Container>
   );
@@ -398,8 +414,19 @@ const MissingWork = ({ forbidden, message }) => {
 
 const EditWork = ({ workId }) => {
   const { t } = useTranslation();
+  const queryClient = useQueryClient();
   const workQuery = useGetWorkById(workId);
   const work = workQuery.data;
+  // Deleted from this page: once it has gone, its queries go too, so opening its address again finds it gone rather
+  // than its old copy (read again, a 404 would keep that copy as the data). Left while the delete ran, the page is gone
+  // before the answer: the delete drops them itself (useDeleteWork), and this page isn't told.
+  const deleted = useRef(false);
+  useEffect(
+    () => () => {
+      if (deleted.current) forgetWork(queryClient, workId);
+    },
+    [queryClient, workId]
+  );
 
   if (workQuery.isPending) return <EditSkeleton />;
   if (!work?.id) {
@@ -418,7 +445,16 @@ const EditWork = ({ workId }) => {
       </Container>
     );
   }
-  return <WorkEditor key={work.id} work={work} workQuery={workQuery} />;
+  return (
+    <WorkEditor
+      key={work.id}
+      work={work}
+      workQuery={workQuery}
+      onDeleted={() => {
+        deleted.current = true;
+      }}
+    />
+  );
 };
 
 const EditWorkPage = () => {
