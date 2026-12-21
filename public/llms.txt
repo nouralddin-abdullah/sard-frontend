@@ -31,6 +31,11 @@ Sard is an Arabic-only platform for reading and writing web novels, published ch
 
 - [تطبيق سرد لأندرويد](https://www.sardnovels.com/android): قراءة الروايات وتحميل فصولها للقراءة بدون إنترنت، من Google Play
 
+## للكتّاب
+
+- [مميزات الكتّاب](https://www.sardnovels.com/authorsbenefits): ما يقدّمه سرد لمن يكتب الروايات: نشر مجاني، وتعليقات على كل فقرة، وكتابة من الموقع والتطبيق، وحقوق الكاتب في روايته
+- [نظام الأرباح](https://www.sardnovels.com/earnings): كيف يربح الكاتب من هدايا القرّاء واشتراكات الوصول المبكر، وشروط السحب
+
 ## Optional
 
 - [سياسة الخصوصية](https://www.sardnovels.com/privacy)

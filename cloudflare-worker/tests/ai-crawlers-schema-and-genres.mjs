@@ -128,13 +128,13 @@ test("a genre page has the new title, description and intro; ?page=N keeps its o
   } finally { api.restore(); }
 });
 
-test("llms.txt links only indexable pages: all ten genres, /android and /about, nothing noindex", async () => {
+test("llms.txt links only indexable pages: all ten genres, /android, /about and the writers' pages, nothing noindex", async () => {
   const llms = await readFile(new URL("../../public/llms.txt", import.meta.url), "utf8");
   const links = [...llms.matchAll(/\]\((https:\/\/www\.sardnovels\.com[^)]*)\)/g)].map((m) => m[1].slice(SITE.length) || "/");
   for (const genre of GENRES) assert.ok(links.includes(`/genre/${genre.slug}`), genre.slug);
-  for (const path of ["/", "/about", "/android", "/sitemap.xml"]) assert.ok(links.includes(path), path);
+  for (const path of ["/", "/about", "/android", "/authorsbenefits", "/earnings", "/sitemap.xml"]) assert.ok(links.includes(path), path);
   for (const path of links) {
-    assert.equal(/^\/(leaderboard|help|metwekpeida|search|contests|login|register|library|settings|explore|authorsbenefits|earnings)/.test(path), false, path);
+    assert.equal(/^\/(leaderboard|help|metwekpeida|search|contests|login|register|library|settings|explore)/.test(path), false, path);
   }
   assert.equal(/pdf/.test(llms.replace("لا يوفّر سرد ملفات pdf", "")), false);
 });
