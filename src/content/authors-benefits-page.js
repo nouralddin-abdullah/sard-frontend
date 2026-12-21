@@ -1,19 +1,10 @@
-import {
-  BellRing,
-  BookMarked,
-  Gift,
-  MessageSquareText,
-  Monitor,
-  MonitorSmartphone,
-  Smartphone,
-  Star,
-  Wallet,
-  WifiOff,
-  Zap,
-} from "lucide-react";
-
-// The copy of «مميزات الكتّاب» (/authorsbenefits). Every claim is something the product does today; where each is
-// checked (as of 2026-12-13):
+// The copy of «مميزات الكتّاب» (/authorsbenefits), shared by the app's page (src/pages/authorsbenefits/page.jsx) and the
+// SEO worker's page for crawlers (cloudflare-worker/seo-worker.js), so the two always show the same text. Plain data
+// without imports: `icon` is the name of a lucide-react icon, which only the app draws. The call to action and the line
+// under the questions are both writer pages': ./writer-pages.js. The FAQ is also the page's FAQPage JSON-LD
+// (src/pages/writers/faq.js): change it here and both follow.
+//
+// Every claim is something the product does today; where each is checked (as of 2026-12-13):
 //   - the app: Sard for Android on Google Play (build 7, sard-app docs/decisions.md), offline downloads
 //     (sard-app data/services/offline), its writer studio and chapter editor (sard-app docs/design-system.md «Writer
 //     studio», «Chapter editor»: drafts kept on the phone, offline writing, scheduled publishing, the earnings page);
@@ -24,7 +15,8 @@ import {
 //   - early access: Application/Privileges/EarlyAccess.cs (10 free chapters, 11 published to enable, up to 20 locked
 //     at once, 1–30 days or subscribers only, 100–2000 points); gifts and withdrawals: src/constants/payout-rules.js;
 //   - rights: /terms 4.1, 4.2 and 4.4 (src/content/legal/terms-of-service.ar.md); no review before publishing: /terms 4.3.
-// The FAQ is also the page's FAQPage JSON-LD (../writers/faq.js): change it here and both follow.
+
+export const PATH = "/authorsbenefits";
 
 export const META = {
   title: "مميزات الكتّاب في سرد: اكتب روايتك وانشرها واربح من قرّائك",
@@ -37,57 +29,62 @@ export const HERO = {
   label: "مميزات الكتّاب",
   title: "اكتب روايتك، وانشرها لقرّاء ينتظرون فصلك التالي",
   lead: "سرد منصة عربية لكتابة الروايات ونشرها. يظهر فصلك على الموقع وفي تطبيق أندرويد فور نشره، ويعلّق القرّاء على فقراتك، ويدعمونك بالهدايا والوصول المبكر. النشر مجاني، وروايتك ملكك.",
+  secondary: { href: "/earnings", label: "كيف تربح من كتابتك" },
 };
 
-export const FEATURES = [
-  {
-    icon: MonitorSmartphone,
-    title: "قرّاء على الموقع والتطبيق",
-    text: "تُقرأ روايتك على الموقع وفي تطبيق سرد لأندرويد على Google Play، بحساب واحد ومكتبة واحدة للقارئ.",
-  },
-  {
-    icon: WifiOff,
-    title: "قراءة دون إنترنت",
-    text: "ينزّل القرّاء فصولك في التطبيق ويقرؤونها بلا اتصال، في الطريق وقبل النوم.",
-  },
-  {
-    icon: MessageSquareText,
-    title: "تعليقات على كل فقرة",
-    text: "يعلّق القارئ على الفقرة التي أثّرت فيه بالذات، فتعرف أي مشهد أضحكه وأي جملة صدمته، وتردّ عليه.",
-  },
-  {
-    icon: BellRing,
-    title: "إشعار بكل فصل جديد",
-    text: "من أضاف روايتك إلى مكتبته يصله إشعار حين تنشر فصلًا، ويصلك إشعار بتعليقات القرّاء على فصولك، وبمراجعاتهم وهداياهم.",
-  },
-  {
-    icon: BookMarked,
-    title: "موسوعة لعالم روايتك",
-    text: "اجمع شخصياتك وأماكنك ومصطلحاتك في موسوعة الرواية، ليرجع إليها القارئ كلما تاه في عالمك.",
-  },
-  {
-    icon: Zap,
-    title: "الوصول المبكر",
-    text: "اجعل أحدث فصولك للمشتركين أولًا، بسعر اشتراك تحدده أنت، وتصلك قيمته كاملة.",
-  },
-  {
-    icon: Gift,
-    title: "الهدايا والنقاط",
-    text: "يرسل القرّاء الهدايا لروايتك بنقاطهم، فتصل قيمتها كاملة إلى محفظتك، ثم تسحبها مالًا.",
-  },
-  {
-    icon: Star,
-    title: "مراجعات وتقييمات",
-    text: "يقيّم القرّاء روايتك ويكتبون مراجعاتهم، فيعرف القارئ الجديد لماذا يبدأ بها.",
-  },
-];
+export const FEATURES = {
+  title: "لماذا تكتب على سرد؟",
+  lead: "كل ما تحتاجه لتنشر روايتك وتبني جمهورها، في مكان واحد.",
+  items: [
+    {
+      icon: "MonitorSmartphone",
+      title: "قرّاء على الموقع والتطبيق",
+      text: "تُقرأ روايتك على الموقع وفي تطبيق سرد لأندرويد على Google Play، بحساب واحد ومكتبة واحدة للقارئ.",
+    },
+    {
+      icon: "WifiOff",
+      title: "قراءة دون إنترنت",
+      text: "ينزّل القرّاء فصولك في التطبيق ويقرؤونها بلا اتصال، في الطريق وقبل النوم.",
+    },
+    {
+      icon: "MessageSquareText",
+      title: "تعليقات على كل فقرة",
+      text: "يعلّق القارئ على الفقرة التي أثّرت فيه بالذات، فتعرف أي مشهد أضحكه وأي جملة صدمته، وتردّ عليه.",
+    },
+    {
+      icon: "BellRing",
+      title: "إشعار بكل فصل جديد",
+      text: "من أضاف روايتك إلى مكتبته يصله إشعار حين تنشر فصلًا، ويصلك إشعار بتعليقات القرّاء على فصولك، وبمراجعاتهم وهداياهم.",
+    },
+    {
+      icon: "BookMarked",
+      title: "موسوعة لعالم روايتك",
+      text: "اجمع شخصياتك وأماكنك ومصطلحاتك في موسوعة الرواية، ليرجع إليها القارئ كلما تاه في عالمك.",
+    },
+    {
+      icon: "Zap",
+      title: "الوصول المبكر",
+      text: "اجعل أحدث فصولك للمشتركين أولًا، بسعر اشتراك تحدده أنت، وتصلك قيمته كاملة.",
+    },
+    {
+      icon: "Gift",
+      title: "الهدايا والنقاط",
+      text: "يرسل القرّاء الهدايا لروايتك بنقاطهم، فتصل قيمتها كاملة إلى محفظتك، ثم تسحبها مالًا.",
+    },
+    {
+      icon: "Star",
+      title: "مراجعات وتقييمات",
+      text: "يقيّم القرّاء روايتك ويكتبون مراجعاتهم، فيعرف القارئ الجديد لماذا يبدأ بها.",
+    },
+  ],
+};
 
 export const STUDIO = {
   title: "استوديو الكتابة: على الويب وعلى هاتفك",
   lead: "اكتب من حيث تحب: روايتك واحدة في المكانين، وما تنشره من أحدهما يظهر في الآخر.",
   places: [
     {
-      icon: Monitor,
+      icon: "Monitor",
       title: "من المتصفح",
       items: [
         "أنشئ روايتك بغلافها ونبذتها وتصنيفاتها.",
@@ -97,7 +94,7 @@ export const STUDIO = {
       ],
     },
     {
-      icon: Smartphone,
+      icon: "Smartphone",
       title: "من تطبيق سرد",
       items: [
         "الصفحة التي تكتب عليها هي الصفحة التي يقرؤها القارئ.",
@@ -107,17 +104,23 @@ export const STUDIO = {
       ],
     },
   ],
+  link: { href: "/android", label: "حمّل تطبيق سرد" },
+  // Under the app page's sample screen (the crawlers' page has no illustrations).
+  caption: "مثال من «استوديو الكتابة» في تطبيق سرد",
 };
 
-export const STEPS = [
-  { title: "أنشئ حسابك", text: "مجانًا، بالبريد الإلكتروني أو بحساب Google." },
-  { title: "أنشئ روايتك", text: "من «استوديو الكتابة»: العنوان والنبذة والغلاف والتصنيفات." },
-  { title: "انشر فصلك الأول", text: "يظهر للقرّاء فور نشره، أو احفظه مسودة حتى يكتمل." },
-  {
-    title: "ابنِ جمهورك",
-    text: "شارك رابط روايتك، وردّ على التعليقات، وانشر بانتظام. وحين تنشر 11 فصلًا يمكنك تفعيل الوصول المبكر.",
-  },
-];
+export const STEPS = {
+  title: "ابدأ في أربع خطوات",
+  items: [
+    { title: "أنشئ حسابك", text: "مجانًا، بالبريد الإلكتروني أو بحساب Google." },
+    { title: "أنشئ روايتك", text: "من «استوديو الكتابة»: العنوان والنبذة والغلاف والتصنيفات." },
+    { title: "انشر فصلك الأول", text: "يظهر للقرّاء فور نشره، أو احفظه مسودة حتى يكتمل." },
+    {
+      title: "ابنِ جمهورك",
+      text: "شارك رابط روايتك، وردّ على التعليقات، وانشر بانتظام. وحين تنشر 11 فصلًا يمكنك تفعيل الوصول المبكر.",
+    },
+  ],
+};
 
 export const RIGHTS = {
   title: "روايتك ملكك",
@@ -128,21 +131,25 @@ export const RIGHTS = {
     "ينتهي الترخيص حين تحذف روايتك أو حسابك.",
     "لن نبيع أعمالك، ولن ننشرها خارج سرد لأغراض تجارية، دون موافقتك.",
   ],
+  link: { href: "/terms", label: "اقرأ شروط الاستخدام" },
 };
 
 export const EARNING = {
   title: "كيف تربح من كتابتك؟",
   lead: "من قرّائك مباشرة: ما يرسلونه لروايتك يصلك كاملًا.",
   items: [
-    { icon: Gift, title: "الهدايا", text: "تصلك قيمة كل هدية يرسلها القرّاء لروايتك كاملة بالنقاط." },
+    { icon: "Gift", title: "الهدايا", text: "تصلك قيمة كل هدية يرسلها القرّاء لروايتك كاملة بالنقاط." },
     {
-      icon: Zap,
+      icon: "Zap",
       title: "الوصول المبكر",
       text: "اشتراك يدفعه القارئ مرة واحدة للرواية، بسعر تحدده من 100 إلى 2000 نقطة.",
     },
-    { icon: Wallet, title: "السحب", text: "من 1000 نقطة، عبر فودافون كاش أو إنستاباي أو باي بال." },
+    { icon: "Wallet", title: "السحب", text: "من 1000 نقطة، عبر فودافون كاش أو إنستاباي أو باي بال." },
   ],
+  link: { href: "/earnings", label: "تفاصيل نظام الأرباح" },
 };
+
+export const FAQ_TITLE = "أسئلة الكتّاب";
 
 export const FAQ = [
   {
@@ -185,4 +192,5 @@ export const FAQ = [
 export const CLOSING = {
   title: "قصتك تنتظر قرّاءها",
   text: "أنشئ حسابك، واكتب الفصل الأول اليوم. والباقي يأتي فصلًا بعد فصل.",
+  secondary: { href: "/earnings", label: "نظام الأرباح" },
 };

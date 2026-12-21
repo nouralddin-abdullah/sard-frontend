@@ -1,9 +1,8 @@
 import { ChevronRight, Mail } from "lucide-react";
+import { WRITER_HELP } from "../../content/writer-pages";
 import Button from "../../ui/Button";
 import Container from "../../ui/Container";
 import Faq from "./Faq";
-
-const SUPPORT_EMAIL = "support@sardnovels.com";
 
 /**
  * A writer page's questions: on desktop the h2 and where to ask anything else (the help centre, Sard's e-mail) in a
@@ -17,13 +16,13 @@ const FaqSection = ({ id, title, items }) => (
           <h2 id={`${id}-title`} className="text-title-lg text-on-surface lg:text-headline-sm">
             {title}
           </h2>
-          <p className="text-body-lg text-on-surface-variant">سؤالك ليس هنا؟</p>
+          <p className="text-body-lg text-on-surface-variant">{WRITER_HELP.question}</p>
           <div className="flex flex-col items-start">
-            <Button href="/help" variant="text" size="compact" trailingIcon={ChevronRight} mirror className="-ms-3">
-              مركز المساعدة
+            <Button href={WRITER_HELP.link.href} variant="text" size="compact" trailingIcon={ChevronRight} mirror className="-ms-3">
+              {WRITER_HELP.link.label}
             </Button>
-            <Button href={`mailto:${SUPPORT_EMAIL}`} variant="text" size="compact" icon={Mail} className="-ms-3">
-              {SUPPORT_EMAIL}
+            <Button href={`mailto:${WRITER_HELP.email}`} variant="text" size="compact" icon={Mail} className="-ms-3">
+              {WRITER_HELP.email}
             </Button>
           </div>
         </div>

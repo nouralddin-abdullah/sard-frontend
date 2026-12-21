@@ -1,4 +1,5 @@
 import { NotebookPen } from "lucide-react";
+import { WRITER_CTA } from "../../content/writer-pages";
 import Button from "../../ui/Button";
 import { cx } from "../../utils/cx";
 import { useWriterCta } from "./useWriterCta";
@@ -15,7 +16,7 @@ const WriterCta = ({ secondary, center = false, className }) => {
     <div className={cx("flex w-full flex-col gap-2", center ? "items-center text-center" : "items-start", className)}>
       <div className={cx("flex w-full flex-col gap-3 sm:w-auto sm:flex-row", center && "sm:justify-center")}>
         <Button href={cta.href} onClick={cta.onClick} icon={NotebookPen} className="w-full sm:w-auto">
-          ابدأ الكتابة الآن
+          {WRITER_CTA.label}
         </Button>
         {secondary && (
           <Button href={secondary.href} variant="tonal" className="w-full sm:w-auto">
@@ -25,9 +26,9 @@ const WriterCta = ({ secondary, center = false, className }) => {
       </div>
       {cta.guest ? (
         <p className={cx("flex flex-wrap items-center gap-x-1 text-body-sm text-on-surface-variant", center && "justify-center")}>
-          <span>الحساب مجاني، والنشر مجاني. لديك حساب؟</span>
+          <span>{WRITER_CTA.guestNote}</span>
           <Button href={WRITER_LOGIN_PATH} onClick={cta.onClick} variant="link" size="compact">
-            سجّل الدخول
+            {WRITER_CTA.signIn}
           </Button>
         </p>
       ) : (
