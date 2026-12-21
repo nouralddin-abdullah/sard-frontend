@@ -10,7 +10,7 @@
     "lint:design": "node scripts/check-design.mjs",
     "preview": "vite preview",
     "test:e2e": "playwright test --reporter=line",
-    "test:unit": "node --test \"src/**/*.test.js\" \"scripts/**/*.test.mjs\"",
+    "test:unit": "node --test \"src/**/*.test.js\"",
     "check:legal": "node scripts/check-legal-texts.mjs"
   },
   "dependencies": {

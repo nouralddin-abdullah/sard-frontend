@@ -175,7 +175,7 @@ summary:
 | P3-6 | 301 the trailing-slash variants | `/genre/fantasy/`, `/android/`, `/novel/{slug}/` answer 200 with a canonical | worker |
 | P3-7 | A real 404 status for unknown paths (plan in `spa-followups.md` §1b) | `/this-page-does-not-exist`, `/ads.txt`, `/manifest.json`, `/llms-full.txt` answer 200 with the shell | build + `public/_redirects` |
 | P3-8 | Add an HSTS header (start with a short `max-age`) | No `Strict-Transport-Security` on responses | Cloudflare |
-| P3-9 | IndexNow and Bing Webmaster Tools. Cloudflare Crawler Hints doesn't cover it: it sends no hint for a URL a Worker route serves, which is every page; an hourly job sends what changed in the sitemap (`indexnow.md`) | Bing gets the worker's HTML; no IndexNow seen | GitHub Actions + owner (Bing account) |
+| P3-9 | IndexNow and Bing Webmaster Tools. Cloudflare Crawler Hints doesn't cover it: it sends no hint for a URL a Worker route serves, which is every page; the backend sends what changed in the sitemap (`indexnow.md`) | Bing gets the worker's HTML; no IndexNow seen | backend + key file + owner (Bing account) |
 | P3-10 | Make robots.txt and the worker agree for PetalBot and Baiduspider (blocked in the managed robots block, rendered for by the worker) | `/robots.txt` | Cloudflare managed robots or the worker |
 | P3-11 | Image sitemap entries for covers; covers on home and genre crawler pages | Home and genre crawler HTML have no `<img>` | worker |
 | P3-12 | Schema details: `publisher` and `isAccessibleForFree` on `Book`, `dateModified` on `Chapter`, `BookSeries` once a series field exists | JSON-LD on novel and chapter pages | worker (+ backend series field) |
