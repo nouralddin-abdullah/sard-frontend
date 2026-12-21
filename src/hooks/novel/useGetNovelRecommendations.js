@@ -1,8 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
 import { BASE_URL } from '../../constants/base-url';
+import { recommendationsPath } from '../../utils/seo';
 
 const fetchNovelRecommendations = async (novelId, count = 5) => {
-  const response = await fetch(`${BASE_URL}/api/novel/${novelId}/recommendations?count=${count}`);
+  // recommendationsPath: the request the SEO worker's chapter page sends too (with RECOMMENDATIONS).
+  const response = await fetch(`${BASE_URL}${recommendationsPath(novelId, count)}`);
   
   if (!response.ok) {
     throw new Error('Failed to fetch novel recommendations');

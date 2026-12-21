@@ -126,6 +126,7 @@ test("no extra API call per page: the decision comes from the cached novel list"
   const api = fakeApi(ALL);
   try {
     await call(novelUrl(SAGA_KEPT)); // builds and caches the novel list
+    await call(novelUrl(SAGA_COPY, cid(5))); // and the copy's «روايات مشابهة» (the reader's requests, kept an hour)
     api.clear();
     await call(novelUrl(SAGA_COPY));
     assert.deepEqual(api.apiRequests().sort(), [

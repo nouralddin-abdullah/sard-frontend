@@ -217,22 +217,32 @@ indexable chapter (in the meta tag and in `X-Robots-Tag`), and since the Phase 1
 
 ### 5g. SEO S6 (2026-12-20): blocks shown to people and crawlers alike
 
-Every block below is in the worker's crawler HTML and in the app, from the same helpers in `src/utils/seo.js`; none is
-crawler-only.
+Every block below is in the worker's crawler HTML and in the app, picked by the same helpers in `src/utils/seo.js` from
+the same API answers, so both list the same novels in the same order (the dates excepted: see the novel page).
 
 - **Genre page, first page**: the sentence after the intro naming the three most read novels with links
   (`genreMostRead`, from the popular list the page shows anyway; `src/content/genre-pages.js` still names no novel), and
-  «روايات … مكتملة على سرد» (`genreCompleteHeading`): up to 8 novels from `GET /api/genre/{slug}/novels` with
-  `genreCompleteQuery()` (`IsCompleted=true`, most read first), one request. Every page: «أحدث روايات …» (six newest
-  with a published chapter, less those listed: `newestNotListed`); the app reads `GET /api/search/novels?genres={slug}
+  «روايات … مكتملة على سرد» (`genreCompleteHeading`): one request, `GET /api/genre/{slug}/novels` with
+  `genreCompleteQuery()` (28 asked for, `IsCompleted=true`, most read first), of which the first 8 the page's own list
+  doesn't show (`completeNotListed`); fewer is fine and none hides the shelf. Only on the first page and when the list
+  isn't filtered by status (`completed`), on both sides. Every page: «أحدث روايات …» (six newest with a published
+  chapter, less those listed: `newestNotListed`); the app reads `GET /api/search/novels?genres={slug}
   &withChapters=true&sortBy=Newest`, the worker its catalog by creation date (it also leaves out near-duplicate copies,
   which the app can't tell). Both put the shelves after the list and its page links (`src/pages/genre/GenreLinks.jsx`).
 - **Chapter page**: «روايات مشابهة», three novels in a row from the novel page's own «روايات مشابهة», where the
-  chapter's id says (`chapterSimilarNovels`). The worker's list is its link plan (no request); the app's is the novel
-  page's shelf (recommendations, less the author's novels), loaded only near the end of the chapter
-  (`ReaderSimilarNovels.jsx`). The rule is the same; the lists can differ where the two sources do.
-- **Novel page**: «آخر تحديث: {day}» after the status, the newest published chapter's day on the UTC calendar
-  (`latestChapterDate`, `formatUtcDate`), so the worker and every reader show the same day.
+  chapter's id says. One source and one helper on both sides: the reader's two requests,
+  `GET /api/novel/{id}/recommendations?count=12` (`recommendationsPath`; deterministic, cached 6 h by the backend) and
+  the author's novels `GET /api/myworks/user/{authorId}?pageNumber=1&pageSize=50` (`authorWorksPath`), picked by
+  `chapterSimilarShelf` (the recommendations less the author's novels, six, then three by the chapter id). The app asks
+  only near the end of the chapter (`ReaderSimilarNovels.jsx`); the worker keeps the two answers (only the fields the
+  block needs) an hour per novel at the edge (`chapter-similar-v1` in `caches.default`). Either request failing hides
+  the block on both sides, and the worker's page is then partial (cached 5 minutes); an empty answer is no failure.
+  Guarded by `cloudflare-worker/tests/genre-chapter-and-novel-links.mjs` and `tests/visual/reader.spec.js` on the same
+  answers.
+- **Novel page**: «آخر تحديث: {day}» after the status, the newest published chapter's day (`latestChapterDate`), with the
+  exact UTC instant in `<time datetime>`. Each page is consistent with itself: the app writes the reader's own day
+  (`formatDate`), as its chapter list dates the chapters; the worker, which has no reader's time zone and dates nothing
+  else, writes the UTC day (`formatUtcDate`).
 - **Wiki**: the h1 is `wikiHeading(novel)` («موسوعة رواية …»), never the section shown (often «غلاف»).
 - **Social accounts** (`src/constants/social.js`): the Organization's `sameAs`, the footer's «تابعنا» row (the app's
   icons, the worker's text links), and a line on /about; `rel="me noopener"`, a new tab.

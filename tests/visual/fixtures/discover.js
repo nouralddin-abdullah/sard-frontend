@@ -215,13 +215,13 @@ export const discoverApi = async (page, state = discoverState()) => {
     let body;
     let name;
     // The genre page's shelves have names of their own (state.fail): «أحدث روايات …» (genreNewest, the search with
-    // withChapters) and «… مكتملة على سرد» (genreComplete, the genre's complete novels, 8 of them).
+    // withChapters) and «… مكتملة على سرد» (genreComplete, the genre's complete novels: 28 asked for, 8 shown).
     if (path === "/api/search/novels") {
       [name, body] = [url.searchParams.get("withChapters") === "true" ? "genreNewest" : "searchNovels", searchNovels(url)];
     }
     else if (path === "/api/search/users") [name, body] = ["searchUsers", searchUsers(url)];
     else if ((m = path.match(/^\/api\/genre\/([^/]+)\/novels$/))) {
-      [name, body] = [url.searchParams.get("PageSize") === "8" ? "genreComplete" : "genreNovels", genreNovels(m[1], url)];
+      [name, body] = [url.searchParams.get("PageSize") === "28" ? "genreComplete" : "genreNovels", genreNovels(m[1], url)];
     }
     else if ((m = path.match(/^\/api\/gift\/leaderboard\/(AllTime|Weekly)$/))) {
       const supporters = m[1] === "Weekly" ? state.weekly : (state.leaders ?? LEADERS);

@@ -6,28 +6,28 @@ import { useGetNovelRecommendations } from "../../../hooks/novel/useGetNovelReco
 import SectionHeader from "../../../ui/SectionHeader";
 import { formatNumber } from "../../../ui/format";
 import NovelTile from "../../../ui/novel/NovelTile";
-import { chapterSimilarNovels, displayNovelTitle } from "../../../utils/seo";
-import { RECOMMENDATIONS, SIMILAR_SHELF_SIZE, authorShelf, novelPath, similarShelf } from "../details/novel-page";
+import { RECOMMENDATIONS, chapterSimilarShelf, displayNovelTitle } from "../../../utils/seo";
+import { novelPath } from "../details/novel-page";
 
 // Three tiles across the reader's column: 30% of a phone's width, about 200 px from the column's full width.
 const SIZES = "(min-width:720px) 200px, 30vw";
 
 /**
- * «روايات مشابهة» at the end of a chapter: three of the novel page's own «روايات مشابهة» (the same requests and rule:
- * recommended novels with chapters, never the author's), picked by the chapter (chapterSimilarNovels, src/utils/seo.js:
- * the SEO worker's chapter page links the same three of its novel page's list). Loaded only when the reader nears the
- * end of the chapter (ReaderView), so it never delays the text. Nothing while it loads, when it fails or is empty: the
- * chapter ends with its card as before.
+ * «روايات مشابهة» at the end of a chapter: three of the novel page's own «روايات مشابهة», picked by the chapter, with the
+ * rule and the two requests the SEO worker's chapter page uses (chapterSimilarShelf in src/utils/seo.js: the
+ * recommendations, less the account's novels), so crawlers and readers see the same three. Loaded only when the reader
+ * nears the end of the chapter (ReaderView), so it never delays the text. Nothing while it loads, when either request
+ * failed (as the worker, which leaves it out then) or when it is empty: the chapter ends with its card as before.
  */
 const ReaderSimilarNovels = ({ novel, chapterId }) => {
   const { t } = useTranslation();
   const headingId = useId();
   const works = useAuthorNovels(novel.author?.id);
   const recommendations = useGetNovelRecommendations(novel.id, RECOMMENDATIONS, true);
-  // As the novel page: the similar novels wait for the author's, which are left out of them.
-  if ((novel.author?.id && works.isPending) || !recommendations.isSuccess) return null;
-  const similar = similarShelf(recommendations.data, novel, authorShelf(works.data, novel), SIMILAR_SHELF_SIZE);
-  const picked = chapterSimilarNovels(similar, chapterId);
+  // Both answers or nothing: the account's novels are left out of the similar ones (a novel without an author id asks
+  // for none, as the worker).
+  if ((novel.author?.id && !works.isSuccess) || !recommendations.isSuccess) return null;
+  const picked = chapterSimilarShelf({ recommendations: recommendations.data, works: works.data ?? [], novel, chapterId });
   if (picked.length === 0) return null;
 
   return (

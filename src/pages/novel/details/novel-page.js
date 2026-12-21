@@ -111,33 +111,9 @@ export const novelBreadcrumbs = (novel, { home = "سرد", genreLabel = (name) =
   ];
 };
 
-/** How many novels each shelf shows, as the worker links them. */
-export const AUTHOR_SHELF_SIZE = 12;
-export const SIMILAR_SHELF_SIZE = 6;
-/** Recommendations asked for (GET /api/novel/{id}/recommendations?count=): room for the six once the author's own and
- * those without chapters are left out. The novel page and the reader's «روايات مشابهة» share the request. */
-export const RECOMMENDATIONS = 12;
-
-const readable = (novel) =>
-  Boolean(novel?.slug) && String(novel?.title ?? "").trim() !== "" && Number(novel?.chapterCount) > 0 && !novel?.isDraft;
-
-/**
- * «روايات أخرى نشرها …»: the account's other novels with a chapter to read, in the API's order (newest first), up to
- * 12. works: GET /api/myworks/user/{authorId} items.
- */
-export const authorShelf = (works, novel, max = AUTHOR_SHELF_SIZE) =>
-  (Array.isArray(works) ? works : []).filter((work) => readable(work) && !sameId(work.id, novel?.id)).slice(0, max);
-
-/**
- * «روايات مشابهة»: recommended novels with a chapter to read, never the novel itself nor one already on the author's
- * shelf, up to 6. recommendations: GET /api/novel/{id}/recommendations.
- */
-export const similarShelf = (recommendations, novel, authorNovels = [], max = SIMILAR_SHELF_SIZE) => {
-  const taken = new Set([novel?.id, ...authorNovels.map((work) => work.id)].map((id) => String(id ?? "").toLowerCase()));
-  return (Array.isArray(recommendations) ? recommendations : [])
-    .filter((item) => readable(item) && !taken.has(String(item.id ?? "").toLowerCase()))
-    .slice(0, max);
-};
+// The two shelves of other novels (and the reader's «روايات مشابهة» from them) are shared with the SEO worker's chapter
+// page: src/utils/seo.js.
+export { AUTHOR_SHELF_SIZE, RECOMMENDATIONS, SIMILAR_SHELF_SIZE, authorShelf, similarShelf } from "../../../utils/seo.js";
 
 /**
  * The parts of the download answer around its link (novelDownloadFaq's appLinkText): [before, link text, after], or

@@ -107,8 +107,9 @@ const format = (formatter, value) => {
 export const formatDate = (value) => format(dates, value);
 
 /**
- * A day on the UTC calendar: «17 ديسمبر 2026», as formatDate writes it but the same for every reader and for the SEO
- * worker (a chapter out at 23:30 UTC is that day everywhere). Read like formatDate; "" for no date.
+ * A day on the UTC calendar: «17 ديسمبر 2026», as formatDate writes it but the same wherever it is read (a chapter out
+ * at 23:30 UTC is that day everywhere): the SEO worker's novel page («آخر تحديث»), which has no reader's time zone.
+ * Read like formatDate; "" for no date.
  */
 export const formatUtcDate = (value) => format(utcDates, value);
 

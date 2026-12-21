@@ -77,16 +77,33 @@ export const newestNotListed = (newest, listed) => {
 
 /** How many complete novels a genre's first page offers under genreCompleteHeading. */
 export const GENRE_COMPLETE_LINKS = 8;
+/**
+ * How many complete novels are asked for: room for GENRE_COMPLETE_LINKS after leaving out the 20 the first page lists
+ * (the web app's and the worker's page size), which are often the genre's most read complete novels themselves.
+ */
+export const GENRE_COMPLETE_ASKED = 28;
 
 /**
  * The heading of a genre's complete novels on its first page: «روايات رومانسية مكتملة على سرد». The novels are the
- * API's: GET /api/genre/{slug}/novels?PageNumber=1&PageSize=GENRE_COMPLETE_LINKS&Sorting=popular&IsCompleted=true
- * (the novels marked complete, most read first), in the worker and the app alike.
+ * API's (genreCompleteQuery: the novels marked complete, most read first), less those the page lists (completeNotListed),
+ * in the worker and the app alike.
  */
 export const genreCompleteHeading = (genre) => `${genrePhrase(genre)} مكتملة على سرد`;
 
-/** The query string of that request (the worker's and the app's). */
-export const genreCompleteQuery = () => `PageNumber=1&PageSize=${GENRE_COMPLETE_LINKS}&Sorting=popular&IsCompleted=true`;
+/** The query string of that request (the worker's and the app's): GET /api/genre/{slug}/novels?{query}. */
+export const genreCompleteQuery = () => `PageNumber=1&PageSize=${GENRE_COMPLETE_ASKED}&Sorting=popular&IsCompleted=true`;
+
+/**
+ * The complete novels a genre's first page shows under genreCompleteHeading: the first GENRE_COMPLETE_LINKS with a slug
+ * of `complete` (the items of genreCompleteQuery's answer, in its order) that the page doesn't list already (`listed`:
+ * its grid), so a novel isn't offered twice. Fewer when there aren't more; none hides the shelf.
+ */
+export const completeNotListed = (complete, listed) => {
+  const shown = new Set((listed || []).map((n) => String(n?.id ?? "").toLowerCase()));
+  return (complete || [])
+    .filter((n) => n?.slug && !shown.has(String(n.id ?? "").toLowerCase()))
+    .slice(0, GENRE_COMPLETE_LINKS);
+};
 
 /** How many novels the sentence about a genre's most read novels names. */
 export const GENRE_MOST_READ = 3;
@@ -213,7 +230,9 @@ const plainLines = (html) =>
       .replace(/<[^>]*>/g, " ")
   )
     .split(/\r?\n/)
-    .map((line) => line.replace(/\s+/g, " ").trim())
+    // Each run of whitespace as one space: only the runs that aren't one already are replaced (a long chapter has
+    // thousands of single spaces, and replacing each was most of the work).
+    .map((line) => line.replace(/\s\s+|[^\S ]/g, " ").trim())
     .filter(Boolean)
     .join("\n");
 
@@ -471,7 +490,7 @@ export const isThinChapter = (texts) => {
   // Paragraph by paragraph, stopping once there are enough: a long chapter needn't be counted to its end.
   let letters = 0;
   for (const text of texts || []) {
-    letters += countLetters(text);
+    letters += countLetters(text, CHAPTER_MIN_LETTERS - letters);
     if (letters >= CHAPTER_MIN_LETTERS) return false;
   }
   return true;
@@ -511,7 +530,26 @@ const PREFACE_END_MAX_LETTERS = 100;
 // A story shorter than this is no story to describe the chapter with (a sign-off, a line left after the notes).
 const STORY_MIN_LETTERS = 40;
 
-const lettersOf = (text) => countLetters(normalizeArabic(text));
+// A long line is judged from its start where its start decides (the worker has 10 ms per request, and a chapter can be
+// one paragraph of 90,000 characters): the line cut just before its first whitespace at or after HEAD_CHARS. Nothing
+// joins across whitespace in normalizeArabic (NFKC composes no character with one before a space; the other steps
+// work character by character), so the letters of the normalized start are a lower bound of the line's, and the
+// normalized line starts as the normalized start does.
+const HEAD_CHARS = 1000;
+const WHITESPACE = /\s/g;
+const headOf = (line) => {
+  if (line.length <= HEAD_CHARS) return line;
+  WHITESPACE.lastIndex = HEAD_CHARS;
+  const space = WHITESPACE.exec(line);
+  return space ? line.slice(0, space.index) : line;
+};
+
+/** min(letters of normalizeArabic(text), cap): from the text's start (headOf) when that has `cap` already. */
+const lettersUpTo = (text, cap) => {
+  const head = headOf(text);
+  if (head !== text && countLetters(normalizeArabic(head), cap) >= cap) return cap;
+  return countLetters(normalizeArabic(text), cap);
+};
 
 /** Words of a line for comparing it with a title: normalized, punctuation and hashtag marks as spaces. */
 const titleWords = (text) =>
@@ -523,9 +561,17 @@ const titleWords = (text) =>
 /**
  * True when a line is an author's note, a heading or decoration rather than the story. context: the normalized words of
  * the novel's displayed name and the chapter's title (lines that repeat them), the account's name as a whole-word
- * pattern (`writer`: a short line with it is a byline or a sign-off), and whether the chapter is in Arabic.
+ * pattern (`writer`: a short line with it is a byline or a sign-off), whether the chapter is in Arabic, and `longest`:
+ * the most letters a line can have and still be a note (NOTE_MAX_LETTERS, or a title's letters when more).
  */
 const isNoteLine = (line, context) => {
+  const head = headOf(line);
+  if (head !== line) {
+    // A line with more letters than any rule below looks at, which doesn't start with «#» or «@» (titleWords keeps the
+    // letters, so it can't repeat a title either): the story, whatever follows its start.
+    const start = normalizeArabic(head);
+    if (start[0] !== "#" && start[0] !== "@" && countLetters(start, context.longest + 1) > context.longest) return false;
+  }
   const plain = normalizeArabic(line);
   const letters = countLetters(plain);
   if (letters < 3) return true;
@@ -541,9 +587,14 @@ const isNoteLine = (line, context) => {
   return letters <= 40 && (HEADING.test(words) || (context.arabic && !ARABIC_LETTER.test(plain)));
 };
 
+const ARABIC_SAMPLE = 2000;
+
 /** True when most letters of the chapter's first 2,000 characters are Arabic (a few novels on Sard are in English). */
 const isArabicText = (texts) => {
-  const sample = texts.join(" ").slice(0, 2000);
+  // texts.join(" ").slice(0, ARABIC_SAMPLE), joining only as far as the sample reaches.
+  let sample = "";
+  for (let i = 0; i < texts.length && sample.length < ARABIC_SAMPLE; i += 1) sample += `${i ? " " : ""}${texts[i] ?? ""}`;
+  sample = sample.slice(0, ARABIC_SAMPLE);
   const letters = countLetters(sample);
   return letters > 0 && (sample.match(new RegExp(ARABIC_LETTER.source, "g"))?.length ?? 0) * 2 >= letters;
 };
@@ -565,7 +616,12 @@ const chapterLines = (texts, context) => {
   const wholeNote = (paragraph) => {
     if (paragraph.whole === undefined) {
       const { own } = paragraph;
-      paragraph.whole = own.length > 1 && lettersOf(own.join(" ")) <= NOTE_MAX_LETTERS && isNoteLine(own.join(" "), context);
+      if (own.length > 1) {
+        const joined = own.join(" ");
+        paragraph.whole = lettersUpTo(joined, NOTE_MAX_LETTERS + 1) <= NOTE_MAX_LETTERS && isNoteLine(joined, context);
+      } else {
+        paragraph.whole = false;
+      }
     }
     return paragraph.whole;
   };
@@ -583,26 +639,35 @@ const afterPreface = (lines) => {
   let seen = 0;
   let after = 0;
   for (let i = 0; i < lines.length && seen <= PREFACE_MAX_LETTERS; i++) {
-    const plain = normalizeArabic(lines[i].line);
-    const letters = countLetters(plain);
-    if (letters <= PREFACE_END_MAX_LETTERS && PREFACE_END.test(plain)) after = i + 1;
+    // Counted up to the first letter past PREFACE_MAX_LETTERS: the loop ends there whatever the rest of the line holds.
+    const letters = lettersUpTo(lines[i].line, PREFACE_MAX_LETTERS + 1);
+    if (letters <= PREFACE_END_MAX_LETTERS && PREFACE_END.test(normalizeArabic(lines[i].line))) after = i + 1;
     seen += letters;
   }
   return after;
 };
 
+// A story line longer than this is cut here in the story when its start already has more than DESCRIPTION_MAX
+// characters with spaces collapsed (STORY_PIECE_MIN: two to spare for a space clip may trim at either end): clip shows
+// the description's first DESCRIPTION_MAX characters only, and reads nothing after them.
+const STORY_PIECE = 2 * DESCRIPTION_MAX;
+const STORY_PIECE_MIN = DESCRIPTION_MAX + 3;
+
 /**
  * The chapter's story: from its first line after the preface (afterPreface) that isn't a note, to its end, without a
  * short line that names the account (a byline or a sign-off: no writer in descriptions); "" when there is none, or when
- * it is under STORY_MIN_LETTERS letters.
+ * it is under STORY_MIN_LETTERS letters. Only as much as the description can show (clip): its lines until it has
+ * DESCRIPTION_MAX characters and STORY_MIN_LETTERS letters, and a long line's start.
  */
 const storyText = (texts, { novelName, chapterTitle, writer }) => {
   const names = [novelName, novelName && `رواية ${novelName}`, chapterTitle];
   const writerWords = titleWords(writer ?? "");
+  const titles = names.map(titleWords).filter(Boolean);
   const context = {
-    titles: names.map(titleWords).filter(Boolean),
+    titles,
     writer: countLetters(writerWords) >= 3 ? WHOLE(writerWords.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")) : null,
     arabic: isArabicText(texts),
+    longest: Math.max(NOTE_MAX_LETTERS, ...titles.map((title) => countLetters(title))),
   };
   const { lines, note } = chapterLines(texts, context);
   const from = afterPreface(lines);
@@ -610,16 +675,22 @@ const storyText = (texts, { novelName, chapterTitle, writer }) => {
   while (start < lines.length && note(start)) start += 1;
   if (start >= lines.length) return "";
   // The story's lines, until the description has all it can show (DESCRIPTION_MAX characters, once there are
-  // STORY_MIN_LETTERS letters): it is cut there anyway (clip), and the rest of a long chapter needn't be read.
+  // STORY_MIN_LETTERS letters): it is cut there anyway (clip), and the rest of a long chapter needn't be read. A line's
+  // letters are counted up to one past STORY_MIN_LETTERS, all the rules below need.
   const story = [];
   let length = -1;
   let letters = 0;
   for (let i = start; i < lines.length && !(length >= DESCRIPTION_MAX && letters >= STORY_MIN_LETTERS); i += 1) {
     const { line } = lines[i];
-    const lineLetters = lettersOf(line);
+    const lineLetters = lettersUpTo(line, STORY_MIN_LETTERS + 1);
     if (lineLetters < 3 || (lineLetters <= 40 && context.writer?.test(normalizeArabic(line)))) continue;
-    story.push(line);
-    length += 1 + line.replace(/\s+/g, " ").length;
+    // A long line's start when that already fills the description (clip then reads nothing after it), else the line.
+    const piece = line.length > STORY_PIECE ? line.slice(0, STORY_PIECE) : line;
+    let spaced = piece.replace(/\s+/g, " ");
+    const cut = piece !== line && spaced.length >= STORY_PIECE_MIN;
+    if (piece !== line && !cut) spaced = line.replace(/\s+/g, " ");
+    story.push(cut ? piece : line);
+    length += 1 + spaced.length;
     letters += lineLetters;
   }
   return letters >= STORY_MIN_LETTERS ? story.join(" ") : "";
@@ -668,7 +739,7 @@ const fnv1a = (text) => {
  * The novels a chapter's «روايات مشابهة» links: CHAPTER_SIMILAR_LINKS in a row from the novel page's own «روايات مشابهة»
  * (`similar`, in its order), starting at a place the chapter's id picks (and going round to the start), so a novel's
  * chapters spread their links over the whole list rather than all naming its first three. All of them when there are
- * no more. The worker passes its novel page's list (the catalog's link plan), the app its novel page's shelf.
+ * no more.
  */
 export const chapterSimilarNovels = (similar, chapterId, count = CHAPTER_SIMILAR_LINKS) => {
   const list = Array.isArray(similar) ? similar.filter(Boolean) : [];
@@ -676,6 +747,59 @@ export const chapterSimilarNovels = (similar, chapterId, count = CHAPTER_SIMILAR
   const start = fnv1a(String(chapterId ?? "").toLowerCase()) % list.length;
   return Array.from({ length: count }, (_, i) => list[(start + i) % list.length]);
 };
+
+// ─── The novel page's shelves of other novels, and the chapter's «روايات مشابهة» from them ───
+// One rule and one pair of requests for the app's novel page (NovelShelves), its reader (ReaderSimilarNovels) and the
+// SEO worker's chapter page, so a crawler and a reader see the same novels.
+
+/** How many novels each shelf shows. */
+export const AUTHOR_SHELF_SIZE = 12;
+export const SIMILAR_SHELF_SIZE = 6;
+/** Recommendations asked for: room for the six once the author's own and those without chapters are left out. */
+export const RECOMMENDATIONS = 12;
+/** One page holds every novel of an account (the busiest had 6 on 2026-12-14). */
+export const AUTHOR_WORKS_PAGE_SIZE = 50;
+
+/** The recommendations request (the backend's NovelRecommendationService: ordered by similarity, the same answer for hours). */
+export const recommendationsPath = (novelId, count = RECOMMENDATIONS) => `/api/novel/${novelId}/recommendations?count=${count}`;
+
+/** The account's published novels, newest first (public: no token): items of GET /api/myworks/user/{authorId}. */
+export const authorWorksPath = (authorId) => `/api/myworks/user/${authorId}?pageNumber=1&pageSize=${AUTHOR_WORKS_PAGE_SIZE}`;
+
+const sameNovelId = (a, b) => String(a ?? "").toLowerCase() === String(b ?? "").toLowerCase();
+
+/** A novel worth a link: a slug, a title, a published chapter, not a draft. */
+const readable = (novel) =>
+  Boolean(novel?.slug) && String(novel?.title ?? "").trim() !== "" && Number(novel?.chapterCount) > 0 && !novel?.isDraft;
+
+/**
+ * «روايات أخرى نشرها …»: the account's other novels with a chapter to read, in the API's order (newest first), up to
+ * 12. works: the items of authorWorksPath.
+ */
+export const authorShelf = (works, novel, max = AUTHOR_SHELF_SIZE) =>
+  (Array.isArray(works) ? works : []).filter((work) => readable(work) && !sameNovelId(work.id, novel?.id)).slice(0, max);
+
+/**
+ * «روايات مشابهة»: recommended novels with a chapter to read, never the novel itself nor one already on the author's
+ * shelf, up to 6. recommendations: the answer of recommendationsPath.
+ */
+export const similarShelf = (recommendations, novel, authorNovels = [], max = SIMILAR_SHELF_SIZE) => {
+  const taken = new Set([novel?.id, ...authorNovels.map((work) => work.id)].map((id) => String(id ?? "").toLowerCase()));
+  return (Array.isArray(recommendations) ? recommendations : [])
+    .filter((item) => readable(item) && !taken.has(String(item.id ?? "").toLowerCase()))
+    .slice(0, max);
+};
+
+/**
+ * A chapter's «روايات مشابهة», in the reader (ReaderSimilarNovels) and on the SEO worker's chapter page alike: the novel
+ * page's «روايات مشابهة» (similarShelf, without the account's novels: authorShelf) and CHAPTER_SIMILAR_LINKS of them
+ * where the chapter's id says (chapterSimilarNovels). recommendations: the answer of recommendationsPath(novel.id);
+ * works: the items of authorWorksPath(novel.author.id) ([] for a novel without an author id, whose account isn't
+ * asked). Both sides show the block only when both answers came (and leave it out while they load or when one failed),
+ * so the same answers give the same novels in the same order.
+ */
+export const chapterSimilarShelf = ({ recommendations, works, novel, chapterId }) =>
+  chapterSimilarNovels(similarShelf(recommendations, novel, authorShelf(works, novel), SIMILAR_SHELF_SIZE), chapterId);
 
 /**
  * A BreadcrumbList for a page's trail, as the worker writes it: «سرد» (the home) first, then each { name, url }.
@@ -734,7 +858,8 @@ export const htmlToText = (html) =>
     .replace(/&quot;/g, '"')
     .replace(/&#0?39;/g, "'")
     .replace(/&amp;/g, "&")
-    .replace(/[ \t]+/g, " ")
+    // Runs of spaces and tabs as one space (those that aren't one already: see plainLines).
+    .replace(/[ \t]{2,}|\t/g, " ")
     .trim();
 
 /** Plain text (from editor HTML or text) of at most max characters, cut with an ellipsis: the worker's descriptions. */

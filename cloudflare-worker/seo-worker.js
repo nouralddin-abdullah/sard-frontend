@@ -32,6 +32,7 @@ import { ABOUT_PATH, HOME_PATH, canonicalRedirectTarget } from '../src/utils/sit
 import { chapterDate, latestChapterDate } from '../src/utils/chapter-date.js';
 import { toUtcIso } from '../src/utils/date.js';
 import { formatUtcDate } from '../src/ui/format.js';
+import { completedFrom } from '../src/pages/genre/genre-params.js';
 import {
   SOCIAL_ACCOUNTS,
   SOCIAL_HEADING,
@@ -62,6 +63,7 @@ import {
   newestNotListed,
   genreCompleteHeading,
   genreCompleteQuery,
+  completeNotListed,
   genreMostRead,
   profileTitle,
   websiteJsonLd,
@@ -77,7 +79,9 @@ import {
   chapterDescription,
   isThinChapter,
   chapterPageTitle,
-  chapterSimilarNovels,
+  chapterSimilarShelf,
+  recommendationsPath,
+  authorWorksPath,
   chapterJsonLd,
   breadcrumbListJsonLd,
   htmlToText,
@@ -140,6 +144,11 @@ const CATALOG_CACHE_SECONDS = 3600;
 // The novels' covers (novelCovers), kept apart: only the genre pages and the sitemap need them, and reading them costs
 // one call per genre, which the novel and chapter pages shouldn't pay for.
 const COVERS_CACHE_KEY = `${SITE}/__seo-worker/novel-covers-v1.json`;
+// A chapter page's «روايات مشابهة» reads what the reader's does (ReaderSimilarNovels): the novel's recommendations and its
+// account's novels, kept at the edge for an hour per novel under this prefix (the backend keeps its recommendations for
+// six hours, and they change only with readers and novels). Version it when the stored shape changes.
+const SIMILAR_CACHE_PREFIX = `${SITE}/__seo-worker/chapter-similar-v1/`;
+const SIMILAR_CACHE_SECONDS = 3600;
 
 // Share images are 1200x630 JPEGs. Novels without a cover in the standard format (not converted yet, or no cover)
 // get the site's branded default (the web app's public/og-default.jpg), as do the other pages.
@@ -821,14 +830,16 @@ async function renderGenre(rawSlug, params, env, ctx) {
   const page = /^[1-9][0-9]{0,3}$/.test(pageParam || '') ? Number(pageParam) : 1;
   const sorting = params.get('sorting');
   const isDefaultView = (!sorting || sorting === 'popular') && !params.has('completed');
+  // The genre's complete novels (genreCompleteHeading) where the app shows them: the first page of a view that isn't
+  // filtered by status (?completed=true or false; the app reads it with completedFrom). One more request, the app's.
+  const showComplete = page === 1 && completedFrom(params.get('completed')) === null;
 
-  // The first page also shows the genre's complete novels (genreCompleteHeading): one more request, the same the app makes.
   const [novelsRes, genresRes, catalog, covers, completeRes] = await Promise.all([
     getJson(env, `/api/genre/${encodeURIComponent(slug)}/novels?PageNumber=${page}&PageSize=${GENRE_PAGE_SIZE}&Sorting=popular`),
     getJson(env, '/api/genre'),
     novelCatalog(env, ctx),
     novelCovers(env, ctx),
-    page === 1 ? getJson(env, `/api/genre/${encodeURIComponent(slug)}/novels?${genreCompleteQuery()}`) : null,
+    showComplete ? getJson(env, `/api/genre/${encodeURIComponent(slug)}/novels?${genreCompleteQuery()}`) : null,
   ]);
   if (novelsRes.status === 404) {
     return notFound();
@@ -851,9 +862,10 @@ async function renderGenre(rawSlug, params, env, ctx) {
   const description = genrePageDescription(label, page, totalPages);
   const offset = (page - 1) * GENRE_PAGE_SIZE;
   const newest = newestInGenre(catalog, slug, items);
-  // Page 1 only, as in the app: the sentence naming the most read novels (from this page's list), the complete novels.
+  // Page 1 only, as in the app: the sentence naming the most read novels (from this page's list).
   const mostRead = page === 1 ? genreMostRead(label, items) : null;
-  const complete = (completeRes?.data?.items || []).filter((n) => n?.slug);
+  // Up to eight the list above doesn't show (completeNotListed, as the app).
+  const complete = showComplete ? completeNotListed(completeRes?.data?.items, items) : [];
 
   // The same CollectionPage and trail the app's genre page writes (src/utils/seo.js).
   const collection = genreCollectionJsonLd({ label, url, description, totalItems: totalItemsCount, offset, novels: items });
@@ -879,7 +891,7 @@ async function renderGenre(rawSlug, params, env, ctx) {
       page > 1 && isDefaultView ? `<link rel="prev" href="${pageUrl(page - 1)}">` : '',
       page < totalPages && isDefaultView ? `<link rel="next" href="${pageUrl(page + 1)}">` : '',
     ].join(''),
-    partial: !genresRes.data || catalogPartial(catalog) || !covers.complete || (page === 1 && !completeRes?.data),
+    partial: !genresRes.data || catalogPartial(catalog) || !covers.complete || (showComplete && !completeRes?.data),
     body: `
   ${siteHeader([{ name: `روايات ${label}` }])}
   <main>
@@ -1023,7 +1035,8 @@ async function renderNovel(slug, url, env, ctx) {
   ]);
   const chapters = chaptersRes.data || [];
   const wikiEntries = (wikiRes.data?.items || []).filter((e) => hasRealWikiName(e.name));
-  // When its newest chapter came out, on the UTC calendar (the app's novel page writes the same day).
+  // When its newest chapter came out, on the UTC calendar: a crawler has no time zone, and this page shows no other date
+  // (the app writes the reader's own day, as its chapter list does; <time datetime> is the same UTC instant in both).
   const updated = latestChapterDate(chapters);
 
   const novelPathname = novelPath(novel.slug);
@@ -1096,6 +1109,44 @@ async function renderNovel(slug, url, env, ctx) {
 
 // ─── Chapter page ───
 
+/**
+ * What a chapter's «روايات مشابهة» is made from, as the reader gets it (ReaderSimilarNovels): { recommendations, works },
+ * the answers of recommendationsPath(novel.id) and authorWorksPath(novel.author.id) (no request, and no works, for a
+ * novel without an author id), the same requests the app sends. Kept at the edge for SIMILAR_CACHE_SECONDS per novel,
+ * with only the fields chapterSimilarShelf and the page read. null when either couldn't be read: the page leaves the
+ * block out, as the app does, and nothing is kept.
+ */
+async function chapterSimilarSource(env, ctx, novel) {
+  const authorId = novel.author?.id ? String(novel.author.id) : '';
+  const key = new Request(`${SIMILAR_CACHE_PREFIX}${encodeURIComponent(String(novel.id).toLowerCase())}/${encodeURIComponent(authorId.toLowerCase())}`);
+  const cache = caches.default;
+  const hit = await cache.match(key);
+  if (hit) {
+    return hit.json();
+  }
+  const [recommendations, works] = await Promise.all([
+    getJson(env, recommendationsPath(novel.id)),
+    authorId ? getJson(env, authorWorksPath(authorId)) : { data: { items: [] } },
+  ]);
+  if (!Array.isArray(recommendations.data) || !works.data) {
+    return null;
+  }
+  const items = works.data.items;
+  const source = {
+    recommendations: recommendations.data.map(similarFields),
+    works: Array.isArray(items) ? items.map(similarFields) : [],
+  };
+  ctx.waitUntil(cache.put(key, Response.json(source, { headers: { 'Cache-Control': `public, max-age=${SIMILAR_CACHE_SECONDS}` } })));
+  return source;
+}
+
+/** A novel of those answers with only what chapterSimilarShelf reads (readable, the ids) and the page shows. */
+const similarFields = (novel) =>
+  novel && typeof novel === 'object'
+    ? { id: novel.id, slug: novel.slug, title: novel.title, chapterCount: novel.chapterCount, isDraft: novel.isDraft }
+    : novel;
+
+
 async function renderChapter(slug, chapterId, requestUrl, env, ctx) {
   if (!safeDecode(slug).trim()) {
     return notFound();
@@ -1109,10 +1160,11 @@ async function renderChapter(slug, chapterId, requestUrl, env, ctx) {
   }
   const novel = novelRes.data;
 
-  const [chapterRes, chaptersRes, catalog] = await Promise.all([
+  const [chapterRes, chaptersRes, catalog, similarSource] = await Promise.all([
     getJson(env, `/api/novel/${novel.id}/chapter/${chapterId}`),
     getJson(env, `/api/novel/${novel.id}/chapter`),
     novelCatalog(env, ctx),
+    chapterSimilarSource(env, ctx, novel),
   ]);
   if (isMissing(chapterRes.status)) {
     return notFound();
@@ -1141,9 +1193,9 @@ async function renderChapter(slug, chapterId, requestUrl, env, ctx) {
   // The same chapter in the kept copy of a near-duplicate novel (near-duplicates.js): a canonical to it.
   const duplicate = duplicateOf(catalog, novel.id);
   const keptChapter = duplicate?.same ? duplicate.chapters?.[chapterId.toLowerCase()] : null;
-  // Three of the novel page's «روايات مشابهة», picked by the chapter (chapterSimilarNovels), from the catalog's link
-  // plan: no request of its own.
-  const similar = chapterSimilarNovels(relatedNovels(catalog, novel).similar, chapterId);
+  // «روايات مشابهة»: the three the reader shows at the chapter's end, from the same answers by the same rule
+  // (chapterSimilarShelf); none when they couldn't be read (the page is then partial, so it is made again soon).
+  const similar = similarSource ? chapterSimilarShelf({ ...similarSource, novel, chapterId }) : [];
 
   // Every paragraph a reader sees (chapter format v1, backend #74): text, centered and quoted paragraphs as their text,
   // a picture as its caption (its address is not text); a scene break and unknown kinds' markup show nothing.
@@ -1200,7 +1252,7 @@ async function renderChapter(slug, chapterId, requestUrl, env, ctx) {
     ogType: 'article',
     jsonLd: [jsonLd, breadcrumbs([{ name: novel.title, url: novelUrl }, { name: chapter.title, url }])],
     head: published ? `<meta property="article:published_time" content="${published}">` : '',
-    partial: !chaptersRes.data || catalogPartial(catalog),
+    partial: !chaptersRes.data || catalogPartial(catalog) || !similarSource,
     body: `
   ${siteHeader([{ name: novel.title, path: novelPathname }, { name: chapter.title }])}
   <main>

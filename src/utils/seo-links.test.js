@@ -14,15 +14,21 @@ import { latestChapterDate } from "./chapter-date.js";
 import {
   ANDROID_APP_LISTING,
   CHAPTER_SIMILAR_LINKS,
+  GENRE_COMPLETE_ASKED,
   GENRE_COMPLETE_LINKS,
   NEWEST_GENRE_LINKS,
+  RECOMMENDATIONS,
+  authorWorksPath,
   chapterSimilarNovels,
+  chapterSimilarShelf,
+  completeNotListed,
   genreCompleteHeading,
   genreCompleteQuery,
   genreMostRead,
   genreNewestHeading,
   newestNotListed,
   organizationJsonLd,
+  recommendationsPath,
   wikiHeading,
   wikiPageTitle,
 } from "./seo.js";
@@ -35,9 +41,22 @@ test("the genre's headings use its phrase: «أحدث روايات …» and «�
   assert.equal(genreCompleteHeading("خيال علمي"), "روايات خيال علمي مكتملة على سرد");
 });
 
-test("the complete novels are one request: page 1, most read first, the novels marked complete", () => {
+test("the complete novels are one request: page 1, most read first, the novels marked complete, room for 8 past the 20 listed", () => {
   assert.equal(GENRE_COMPLETE_LINKS, 8);
-  assert.equal(genreCompleteQuery(), "PageNumber=1&PageSize=8&Sorting=popular&IsCompleted=true");
+  assert.equal(GENRE_COMPLETE_ASKED, 28);
+  assert.equal(genreCompleteQuery(), "PageNumber=1&PageSize=28&Sorting=popular&IsCompleted=true");
+});
+
+test("the complete shelf: the first 8 with a slug the page doesn't list (ids in any case), in the API's order", () => {
+  const complete = Array.from({ length: 14 }, (_, i) => novel(i + 1));
+  complete[4].slug = "";
+  const listed = [{ id: "id-1" }, { id: "ID-3" }, { id: "id-9" }];
+  assert.deepEqual(completeNotListed(complete, listed).map((n) => n.id), ["ID-2", "ID-4", "ID-6", "ID-7", "ID-8", "ID-10", "ID-11", "ID-12"]);
+  // Fewer when there aren't more; none when all are listed; nothing to show from nothing.
+  assert.deepEqual(completeNotListed(complete.slice(0, 3), listed).map((n) => n.id), ["ID-2"]);
+  assert.deepEqual(completeNotListed(complete.slice(0, 1), listed), []);
+  assert.deepEqual(completeNotListed(undefined, listed), []);
+  assert.equal(completeNotListed(complete, undefined).length, 8);
 });
 
 test("the most-read sentence names the first three novels with reads, by their displayed titles", () => {
@@ -89,6 +108,36 @@ test("a chapter's «روايات مشابهة»: three in a row from the novel's
   // Three or fewer: all of them, in order; nothing: nothing.
   assert.deepEqual(chapterSimilarNovels(similar.slice(0, 2), "x"), similar.slice(0, 2));
   assert.deepEqual(chapterSimilarNovels(undefined, "x"), []);
+});
+
+test("a chapter's «روايات مشابهة» from the reader's answers: the recommendations less the account's novels, then the chapter's three", () => {
+  // The two requests, the app's and the worker's alike.
+  assert.equal(RECOMMENDATIONS, 12);
+  assert.equal(recommendationsPath("n-1"), "/api/novel/n-1/recommendations?count=12");
+  assert.equal(recommendationsPath("n-1", 7), "/api/novel/n-1/recommendations?count=7");
+  assert.equal(authorWorksPath("a-1"), "/api/myworks/user/a-1?pageNumber=1&pageSize=50");
+
+  const item = (i, extra = {}) => ({ id: `R-${i}`, slug: `r${i}-رواية`, title: `رواية ${i}`, chapterCount: 3, ...extra });
+  const novel = { id: "N-0", author: { id: "a-1" } };
+  const recommendations = [
+    item(1), item(2), item(3, { chapterCount: 0 }), item(4), item(5, { isDraft: true }), item(6), item(7, { title: "  " }),
+    item(8), item(9), item(10), item(11),
+  ];
+  // The account's novels: one recommended (left out), the novel itself, one without chapters (not on her shelf).
+  const works = [{ ...item(4), id: "r-4" }, { id: "n-0", slug: "n0", title: "هي", chapterCount: 2 }, item(9, { chapterCount: 0 })];
+  // The novel page's six: 1, 2, 6, 8, 9, 10 (3, 5, 7 not readable, 4 hers); 9 stays: it isn't on her shelf.
+  const six = ["R-1", "R-2", "R-6", "R-8", "R-9", "R-10"];
+  for (const chapterId of ["c-1", "c-2", "C-3", "c-4", "c-5"]) {
+    const picked = chapterSimilarShelf({ recommendations, works, novel, chapterId });
+    assert.deepEqual(picked, chapterSimilarNovels(six.map((id) => recommendations.find((n) => n.id === id)), chapterId));
+    assert.equal(picked.length, CHAPTER_SIMILAR_LINKS);
+  }
+  // No account to ask (no author id): nothing left out but the unreadable; no answer: nothing.
+  assert.deepEqual(
+    chapterSimilarShelf({ recommendations, works: [], novel: { id: "N-0" }, chapterId: "c-1" }),
+    chapterSimilarNovels([1, 2, 4, 6, 8, 9].map((i) => item(i)), "c-1")
+  );
+  assert.deepEqual(chapterSimilarShelf({ recommendations: undefined, works: [], novel, chapterId: "c-1" }), []);
 });
 
 test("the wiki's h1 names the novel, and its title is the h1 and the site", () => {

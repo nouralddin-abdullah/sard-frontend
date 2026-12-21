@@ -17,7 +17,7 @@ import {
   settle,
   smallTargets,
 } from "./harness.js";
-import { genreMostRead, genrePageIntro } from "../../src/utils/seo.js";
+import { completeNotListed, genreMostRead, genrePageIntro } from "../../src/utils/seo.js";
 import { COVER_SIZES } from "../../src/ui/novel/cover-sizes.js";
 
 // Phase 2A, the discover pages (docs/design/page-inventory.md §5.0 and "Phase 2A"): /search (the browse panel and the
@@ -137,7 +137,7 @@ for (const variant of VARIANTS) {
     });
 
     test("/genre/fantasy: breadcrumbs, the h1, the intro, sorts and statuses, the grid and page links", async ({ page, baseURL }) => {
-      const { guard } = await prepare(page, baseURL);
+      const { guard, state } = await prepare(page, baseURL);
       let images = [];
       await open(page, "/genre/fantasy", page.locator('main ul[aria-label="روايات فانتازيا"] li').first());
       images = await gridImages(page);
@@ -170,7 +170,15 @@ for (const variant of VARIANTS) {
       await expect(newest.getByRole("link")).toHaveCount(6);
       const listed = await hrefs(tiles);
       for (const href of await hrefs(newest.getByRole("link"))) expect(listed).not.toContain(href);
-      await expect(page.getByRole("region", { name: "روايات فانتازيا مكتملة على سرد" }).getByRole("link")).toHaveCount(8);
+      // The complete ones (the fixture's: every fourth from the second, and those complete already): the first eight of
+      // the 28 asked for that the grid doesn't list, here the eight past page 1 (completeNotListed, as the worker).
+      const completeShelf = page.getByRole("region", { name: "روايات فانتازيا مكتملة على سرد" });
+      const completeNovels = DISCOVER_NOVELS.filter((novel, index) => index % 4 === 1 || novel.status === "Completed");
+      const completeExpected = completeNotListed(completeNovels, DISCOVER_NOVELS.slice(0, 20));
+      expect(completeExpected).toHaveLength(8);
+      expect(await hrefs(completeShelf.getByRole("link"))).toEqual(completeExpected.map((n) => `/novel/${encodeURIComponent(n.slug)}`));
+      for (const href of await hrefs(completeShelf.getByRole("link"))) expect(listed).not.toContain(href);
+      expect(state.requests).toContain("/api/genre/fantasy/novels?PageNumber=1&PageSize=28&Sorting=popular&IsCompleted=true");
       expect(await badLinks(page)).toEqual([]);
       await expectNoHorizontalScroll(page);
       if (phone) expect(await smallTargets(page, { root: "main" })).toEqual([]);

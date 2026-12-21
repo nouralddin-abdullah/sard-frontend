@@ -1,8 +1,8 @@
 // A fake Sard API, app and edge cache for the worker tests (no network). Answers like the real API: GET /api/novel
 // (the public novel list), /api/seo/sitemap, /api/novel/{slug} (exact slug; 400 for a blank one), /api/novel/by-id/{id}
-// (public novels only), the chapter list and chapters, the wiki list and entries, genres and their novel lists (with
-// covers), rankings, members (/api/User/{name}) and their novels. Every other request to the API fails the test;
-// requests to the site itself get the app.
+// (public novels only), the chapter list and chapters, a novel's recommendations, the wiki list and entries, genres and
+// their novel lists (with covers), rankings, members (/api/User/{name}) and their novels (by the member's id, or the
+// author id a novel carries). Every other request to the API fails the test; requests to the site itself get the app.
 import worker from "../../seo-worker.js";
 import { GENRES } from "../../../src/utils/genreSections.js";
 
@@ -16,8 +16,11 @@ export const BROWSER = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/53
  * chapters: [{ id, title, paragraphs, isLocked?, publishedAt?, updatedAt? }], isDraft?, bySlug? (false: the API can't
  * find it by its slug), createdAt?, coverImageUrl?, wiki?: [entity] }].
  * fail(path, search): a status to answer instead (0: the request fails with no answer), or nothing to answer normally.
+ * recommendations(novelId, count): GET /api/novel/{id}/recommendations's answer for a novel (by default the other
+ * public novels with chapters, in the order given, as the API's items), cut to count (at most 20, as the API).
+ * works(authorId): the items of GET /api/myworks/user/{authorId} in place of the account's public novels.
  */
-export function fakeApi(novels, { fail = () => undefined } = {}) {
+export function fakeApi(novels, { fail = () => undefined, recommendations, works } = {}) {
   const requests = [];
   const store = new Map();
   const cache = {
@@ -97,9 +100,21 @@ export function fakeApi(novels, { fail = () => undefined } = {}) {
       if (!author) return new Response("Not found", { status: 404 });
       return Response.json({ id: userId(author.userName), userName: author.userName, displayName: author.displayName, userBio: author.bio ?? "", createdAt: "2026-01-01T00:00:00", totalFollowers: 3 });
     }
+    if ((m = path.match(/^\/api\/novel\/([^/]+)\/recommendations$/))) {
+      const novel = pub.find((n) => n.id === m[1].toLowerCase());
+      if (!novel) return new Response("Not found", { status: 404 });
+      const count = Math.min(Number(new URLSearchParams(url.search).get("count") || 10), 20);
+      const items = recommendations?.(novel.id, count) ??
+        pub.filter((n) => n.id !== novel.id && n.chapters?.length).map((n, i) => ({
+          id: n.id, title: n.title, slug: n.slug, coverImageUrl: n.coverImageUrl ?? null, summary: n.summary ?? "",
+          status: n.status ?? "Ongoing", totalViews: n.totalViews ?? 0, chapterCount: n.chapters.length, similarityScore: 5 - i * 0.1,
+        }));
+      return Response.json(items.slice(0, count));
+    }
     if ((m = path.match(/^\/api\/myworks\/user\/([^/]+)$/))) {
-      const items = pub.filter((n) => n.author && userId(n.author.userName) === m[1]).map(dto);
-      return Response.json({ items, totalItemsCount: items.length });
+      const items = works?.(m[1]) ??
+        pub.filter((n) => n.author && (n.author.id === m[1] || userId(n.author.userName) === m[1])).map(dto);
+      return Response.json({ items, totalItemsCount: items.length, totalPages: 1 });
     }
     if (path === "/api/genre") return Response.json([]);
     if ((m = path.match(/^\/api\/genre\/([^/]+)\/novels$/))) {

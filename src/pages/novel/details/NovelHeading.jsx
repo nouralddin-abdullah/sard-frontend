@@ -5,7 +5,7 @@ import Chip from "../../../ui/Chip";
 import Icon from "../../../ui/Icon";
 import Skeleton from "../../../ui/Skeleton";
 import AuthorLine from "../../../ui/novel/AuthorLine";
-import { formatCompact, formatNumber, formatScore, formatUtcDate } from "../../../ui/format";
+import { formatCompact, formatDate, formatNumber, formatScore } from "../../../ui/format";
 import { translateGenre } from "../../../utils/translate-genre";
 import { genrePath, novelStatus } from "./novel-page";
 
@@ -30,9 +30,9 @@ const Stat = ({ icon, value, label, spoken }) => (
 /**
  * The novel's header text (docs/design/page-inventory.md Phase 1B): the h1 (the title, the page's only h1), the author
  * (a link to the profile), the genres as link chips, the stats: views, rating (with the number of reviews), chapters
- * and status, and under them «آخر تحديث: …», when the newest chapter came out (`lastUpdate`: latestChapterDate, on the
- * UTC calendar as the SEO worker writes it; a line of skeleton while the chapters load, nothing without one). Centered
- * on phones, at the start from lg.
+ * and status, and under them «آخر تحديث: …», when the newest chapter came out (`lastUpdate`: latestChapterDate; the
+ * reader's own day, as the chapter list's dates (ChaptersPanel), with the exact UTC instant in <time dateTime>; a line
+ * of skeleton while the chapters load, nothing without one). Centered on phones, at the start from lg.
  */
 const NovelHeading = ({ novel, chapterCount, lastUpdate = null, updatePending = false }) => {
   const { t } = useTranslation();
@@ -97,7 +97,7 @@ const NovelHeading = ({ novel, chapterCount, lastUpdate = null, updatePending = 
         <p className="text-body-sm text-on-surface-variant">
           {t("novel.lastUpdate")}{" "}
           <time dateTime={lastUpdate} className="whitespace-nowrap">
-            {formatUtcDate(lastUpdate)}
+            {formatDate(lastUpdate)}
           </time>
         </p>
       ) : (

@@ -13,9 +13,14 @@ const SENTENCE = "كان المطر يهطل على المدينة القديم�
 const id = (i, kind = 0) =>
   `${(Math.imul(i + 1, 2654435761) >>> 0).toString(16).padStart(8, "0")}-000${kind}-4000-8000-${String(i).padStart(12, "0")}`;
 
+// A live chapter of a heritage book (2026-12-20): its whole text one paragraph of about 92,000 characters, one line.
+const ONE_PARAGRAPH_CHARS = 92000;
+
 /**
  * n novels over about n/2 accounts (one with many novels), 10 genres, 20 published chapters each (the first novel has
- * 150), a third of them complete; a chapter has 60 paragraphs of about 250 letters (a long web-novel chapter).
+ * 150), a third of them complete; a chapter has 60 paragraphs of about 250 letters (a long web-novel chapter), but the
+ * first novel's chapter 77 is one paragraph of ONE_PARAGRAPH_CHARS characters. A novel's recommendations are the 20
+ * most read others, its account's novels the account's.
  */
 export function benchSite(n = 260) {
   let seed = 11;
@@ -47,6 +52,7 @@ export function benchSite(n = 260) {
       })),
     };
   });
+  const oneParagraphChapter = novels[0].chapters[76].id;
   const byId = new Map(novels.map((novel) => [novel.id, novel]));
   const bySlug = new Map(novels.map((novel) => [novel.slug, novel]));
   const dto = ({ chapters, ...novel }) => ({ ...novel, chapterCount: chapters.length });
@@ -75,10 +81,21 @@ export function benchSite(n = 260) {
     if (path.startsWith("/api/rankings/")) return { items: popular(novels).slice(0, 12).map(dto) };
     if ((m = path.match(/^\/api\/novel\/([^/]+)\/chapter\/([^/]+)$/))) {
       const chapter = byId.get(m[1])?.chapters.find((c) => c.id === m[2]);
-      return chapter && {
-        id: chapter.id, title: chapter.title, isLocked: false, publishedAt: chapter.publishedAt,
-        paragraphs: Array.from({ length: 60 }, (_, p) => ({ orderIndex: p, contentType: "text", content: `<p>${SENTENCE.repeat(2)}</p>` })),
-      };
+      const paragraphs = chapter?.id === oneParagraphChapter
+        ? [{ orderIndex: 0, contentType: "text", content: `<p>${SENTENCE.repeat(Math.ceil(ONE_PARAGRAPH_CHARS / SENTENCE.length)).slice(0, ONE_PARAGRAPH_CHARS).trim()}</p>` }]
+        : Array.from({ length: 60 }, (_, p) => ({ orderIndex: p, contentType: "text", content: `<p>${SENTENCE.repeat(2)}</p>` }));
+      return chapter && { id: chapter.id, title: chapter.title, isLocked: false, publishedAt: chapter.publishedAt, paragraphs };
+    }
+    if ((m = path.match(/^\/api\/novel\/([^/]+)\/recommendations$/))) {
+      const count = Math.min(Number(query.get("count") || 10), 20);
+      return popular(novels.filter((v) => v.id !== m[1])).slice(0, count).map((v, i) => ({
+        id: v.id, title: v.title, slug: v.slug, coverImageUrl: v.coverImageUrl, summary: v.summary, status: v.status,
+        totalViews: v.totalViews, chapterCount: v.chapters.length, similarityScore: 5 - i / 10,
+      }));
+    }
+    if ((m = path.match(/^\/api\/myworks\/user\/([^/]+)$/))) {
+      const items = novels.filter((v) => v.author.id === m[1]).map(dto);
+      return { items, totalPages: 1, totalItemsCount: items.length, itemsFrom: 1, itemsTo: items.length };
     }
     if ((m = path.match(/^\/api\/novel\/([^/]+)\/chapter$/))) return byId.get(m[1])?.chapters ?? [];
     if ((m = path.match(/^\/api\/novels\/([^/]+)\/entities$/))) return { items: [] };
@@ -148,6 +165,7 @@ export function benchSite(n = 260) {
       genrePage2: "/genre/romance?page=2",
       novel: `/novel/${encodeURIComponent(first.slug)}`,
       chapter: `/novel/${encodeURIComponent(first.slug)}/chapter/${first.chapters[75].id}`,
+      chapterOneParagraph: `/novel/${encodeURIComponent(first.slug)}/chapter/${first.chapters[76].id}`,
       about: "/about",
       home: "/",
     },

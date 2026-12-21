@@ -1,18 +1,17 @@
 import { useQuery } from "@tanstack/react-query";
 import { BASE_URL } from "../../constants/base-url";
-
-// One page holds every novel of an account (the busiest had 6 on 2026-12-14).
-const PAGE_SIZE = 50;
+import { authorWorksPath } from "../../utils/seo";
 
 /**
- * An account's published novels (GET /api/myworks/user/{authorId}, newest first), for the novel page's «روايات أخرى
- * نشرها …». Public: no token is sent.
+ * An account's published novels (authorWorksPath: GET /api/myworks/user/{authorId}, newest first, one page holds them
+ * all), for the novel page's «روايات أخرى نشرها …» and the novels its «روايات مشابهة» leaves out (the SEO worker's chapter
+ * page sends the same request). Public: no token is sent.
  */
 export const useAuthorNovels = (authorId) =>
   useQuery({
     queryKey: ["author-novels", authorId],
     queryFn: async () => {
-      const response = await fetch(`${BASE_URL}/api/myworks/user/${authorId}?pageNumber=1&pageSize=${PAGE_SIZE}`);
+      const response = await fetch(`${BASE_URL}${authorWorksPath(authorId)}`);
       if (!response.ok) throw new Error("Failed to load the author's novels");
       const data = await response.json();
       return data?.items ?? [];

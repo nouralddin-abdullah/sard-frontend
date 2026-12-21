@@ -9,7 +9,8 @@ import Shelf from "../../ui/novel/Shelf";
 import ShelfSkeleton from "../../ui/novel/ShelfSkeleton";
 import { COVER_SIZES } from "../../ui/novel/cover-sizes";
 import {
-  GENRE_COMPLETE_LINKS,
+  GENRE_COMPLETE_ASKED,
+  completeNotListed,
   displayNovelTitle,
   genreCompleteHeading,
   genreMostRead,
@@ -86,15 +87,17 @@ const GenreShelf = ({ title, query, items }) => {
  * The genre's other novels under its grid, as the SEO worker lists them after its pages (docs/seo/spa-followups.md):
  * «أحدث روايات …» on every page (the genre's six newest novels with a published chapter, by GET /api/search/novels
  * sortBy=Newest, less those the page lists: newestNotListed) and, on the first page of the views that aren't filtered by
- * status, «روايات … مكتملة على سرد» (GET /api/genre/{slug}/novels with IsCompleted=true, most read first, up to
- * GENRE_COMPLETE_LINKS). Each loads on its own and leaves the page as it is when it fails.
+ * status, «روايات … مكتملة على سرد» (GET /api/genre/{slug}/novels with genreCompleteQuery's IsCompleted=true, most read
+ * first, the first 8 the page doesn't list: completeNotListed). Each loads on its own and leaves the page as it is when
+ * it fails. `listed`: the novels of the page's grid.
  */
 export const GenreShelves = ({ genreSlug, genreLabel, listed, showComplete }) => {
   const newest = useGenreNewest(genreSlug);
   const complete = useGetGenreNovels({
     genreSlug: showComplete ? genreSlug : null,
     pageNumber: 1,
-    pageSize: GENRE_COMPLETE_LINKS,
+    // genreCompleteQuery's request (the worker's): PageNumber=1&PageSize=28&Sorting=popular&IsCompleted=true.
+    pageSize: GENRE_COMPLETE_ASKED,
     sorting: DEFAULT_SORTING,
     isCompleted: true,
   });
@@ -110,7 +113,7 @@ export const GenreShelves = ({ genreSlug, genreLabel, listed, showComplete }) =>
         <GenreShelf
           title={genreCompleteHeading(genreLabel)}
           query={complete}
-          items={(complete.data?.items ?? []).filter((novel) => novel?.slug)}
+          items={completeNotListed(complete.data?.items, listed)}
         />
       )}
     </div>
