@@ -41,7 +41,8 @@ export const HOME_DESCRIPTION =
 // The genre's own texts (src/content/genre-pages.js) by its Arabic name, as the pages pass it (translateGenre), or slug.
 const GENRE_SLUGS = new Map(GENRES.flatMap((g) => [[translateGenre(g.name), g.slug], [g.slug, g.slug]]));
 const genreTexts = (genre) => GENRE_PAGES[GENRE_SLUGS.get(genre)] ?? null;
-const genrePhrase = (genre) => genreTexts(genre)?.phrase ?? `روايات ${genre}`;
+/** «روايات رومانسية», «روايات خيال علمي»: how a genre's novels are named in its titles and headings. */
+export const genrePhrase = (genre) => genreTexts(genre)?.phrase ?? `روايات ${genre}`;
 
 /** Genre page title and description; page 2 onwards is its own page with its own title. genre: the Arabic name. */
 export const genrePageTitle = (genre, page = 1) =>
