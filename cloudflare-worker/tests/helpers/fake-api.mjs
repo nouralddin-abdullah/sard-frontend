@@ -21,8 +21,10 @@ export const BROWSER = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/53
  * works(authorId): the items of GET /api/myworks/user/{authorId} in place of the account's public novels.
  * sitemapXml(path): the answer to GET /api/seo/sitemap.xml or /api/seo/sitemap-{n}.xml (path), or nothing for the API's
  * 404 from before the backend built the sitemap (the worker then builds it).
+ * duplicates(): the answer to GET /api/seo/duplicates (the backend's near-duplicate decisions), or nothing for the API's
+ * 404 from before it (the worker then decides them itself).
  */
-export function fakeApi(novels, { fail = () => undefined, recommendations, works, sitemapXml } = {}) {
+export function fakeApi(novels, { fail = () => undefined, recommendations, works, sitemapXml, duplicates } = {}) {
   const requests = [];
   const store = new Map();
   const cache = {
@@ -59,6 +61,7 @@ export function fakeApi(novels, { fail = () => undefined, recommendations, works
     if (/^\/api\/seo\/sitemap(-[^/]*)?\.xml$/.test(path)) {
       return sitemapXml?.(path) ?? new Response("Not found", { status: 404 });
     }
+    if (path === "/api/seo/duplicates") return duplicates?.() ?? new Response("Not found", { status: 404 });
     if (path === "/api/seo/sitemap") {
       return Response.json(pub.filter((n) => n.chapters?.length).map((n) => ({
         id: n.id,

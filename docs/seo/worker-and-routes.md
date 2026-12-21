@@ -109,8 +109,9 @@ without the slash (step 1 above). Before, they answered 200 with the canonical w
 
 Data comes from the public API (`API_URL`, GET only): `/api/novel/{slug}`, `/api/novel/{id}/chapter[/{chapterId}]`,
 `/api/novels/{id}/entities[/{entityId}]`, `/api/genre`, `/api/genre/{slug}/novels`, `/api/User/{name}`,
-`/api/myworks/user/{id}`, `/api/rankings/site-wide/{Trending|NewArrivals|AllTime}`, `/api/seo/sitemap`, `/api/novel`,
-`/api/novel/by-id/{id}`, and for the novel list `/api/genre/{slug}/novels?Sorting=newest&PageSize=100` (covers).
+`/api/myworks/user/{id}`, `/api/rankings/site-wide/{Trending|NewArrivals|AllTime}`, `/api/seo/sitemap`,
+`/api/seo/duplicates`, `/api/novel`, `/api/novel/by-id/{id}`, and for the novel list
+`/api/genre/{slug}/novels?Sorting=newest&PageSize=100` (covers).
 
 **The novel list (since batch 2).** `novelCatalog()` joins `/api/novel` (every public novel: id, slug, title, created)
 and `/api/seo/sitemap` (those with published chapters: author, genres, chapter count, and since batch 3 when the first
@@ -119,13 +120,25 @@ chapter came out) and keeps the result in the edge cache for an hour under
 minutes when part of it couldn't be read. Since batch 3 it also holds the near-duplicate decisions
 (`cloudflare-worker/near-duplicates.js`, which reads the chapter lists of the few novels it must compare, at most 8; 4 on
 2026-12-13). Novel, chapter and genre pages and the sitemap read it; a cold build costs the novel list, the sitemap data
-and those chapter lists. **The covers (since batch 3)** are kept apart under
+and the backend's decisions (or, without them, those chapter lists). **The covers (since batch 3)** are kept apart under
 `https://www.sardnovels.com/__seo-worker/novel-covers-v1.json` (an hour; five minutes when a list failed), from every
 genre's novel list (`Sorting=newest`, 100 to a page, at most 3 pages a genre: `/api/novel` and `/api/seo/sitemap` carry
 no covers; all 156 public novels were in a genre list on 2026-12-13). Only the genre pages (their newest novels) and the
 sitemap (its images) read them, so novel and chapter pages never pay the ten genre calls. Novel pages take their «روايات أخرى نشرها …» / «روايات مشابهة» links from it
 without another API call; the similar ones share the novel's genres (main genre first) in an order seeded by the
 novel's id, so the links spread over the genre and stay the same between renders.
+
+**Near-duplicates from the backend (since 2026-12).** The catalog build asks `/api/seo/duplicates` alongside the novel
+list and the sitemap data: the decisions the backend's sitemap was built with, by the same rule (ported in
+`Sareed-novels-backend` `Application/Seo/Sitemap/NearDuplicates.cs`, served by `Controllers/SeoController.cs`), in the
+catalog's own shape. A 200 that is valid throughout (an object of copy id -> `{ keep, same, chapters }`, `chapters` only
+when `same`, every id a GUID; the ids are lower-cased) is used as it is and no chapter list is read: a cold build is the
+novel list, the sitemap data and this answer (it was those two and up to 8 chapter lists; 4 on 2026-12-21).
+`X-Sard-Partial: 1` on it makes the catalog partial (five minutes). Anything else (a 404 from an API before it, the
+backend's 503 while it has no sitemap yet, an error, a body with even one malformed entry) and the worker decides itself
+with `near-duplicates.js` as before; the two sources are never mixed. Each build logs one line: `catalog duplicates:
+api` or `catalog duplicates: worker (<why>)`. On 2026-12-21 both gave the same decisions on production (2 copies, 1 of
+them the same work). A change to the rule goes into both `near-duplicates.js` and `NearDuplicates.cs`.
 
 **Renamed novels (since batch 2).** A rename gives the novel a new slug and the API forgets the old one, but the first
 five characters of a slug are the novel's id's (`<5 hex>-<title>`). When `/api/novel/{slug}` answers 404 or 400 and
