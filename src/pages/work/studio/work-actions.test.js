@@ -1,7 +1,18 @@
 // Unit tests for src/pages/work/studio/work-actions.js: npm run test:unit (node --test, no dependency).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { publishedChapters, titleTyped, withVisibility, withoutWork } from "./work-actions.js";
+import {
+  deletedAlready,
+  isWorkPageQuery,
+  isWorkQuery,
+  publishedChapters,
+  sameWork,
+  titleTyped,
+  withVisibility,
+  withoutWork,
+} from "./work-actions.js";
+
+const ID = "5a000000-0000-4000-8000-00000000000a";
 
 test("titleTyped: the title as typed, Arabic folded, spaces and case aside", () => {
   assert.equal(titleTyped("ظل الأمير", "ظل الأمير"), true);
@@ -68,4 +79,41 @@ test("withoutWork: her lists lose the deleted novel and count one fewer; anythin
   const chapters = [{ id: "c1" }];
   assert.equal(withoutWork(chapters, "2"), chapters);
   assert.equal(withoutWork(undefined, "2"), undefined);
+});
+
+test("withoutWork: the id in another case is the same novel", () => {
+  const data = { pages: [{ items: [{ id: ID }, { id: "2" }], totalItemsCount: 2 }] };
+  assert.deepEqual(withoutWork(data, ID.toUpperCase()).pages[0].items, [{ id: "2" }]);
+});
+
+test("sameWork: a GUID in either case; never for a missing id", () => {
+  assert.equal(sameWork(ID, ID), true);
+  assert.equal(sameWork(ID.toUpperCase(), ID), true);
+  assert.equal(sameWork(ID, "5a000000-0000-4000-8000-00000000000b"), false);
+  assert.equal(sameWork(undefined, undefined), false);
+  assert.equal(sameWork(null, ID), false);
+  assert.equal(sameWork({ id: ID }, ID), false);
+});
+
+test("isWorkQuery / isWorkPageQuery: the novel's own queries under «my-works», whatever the case of their id", () => {
+  const upper = ID.toUpperCase();
+  assert.equal(isWorkQuery(["my-works", upper], ID), true);
+  assert.equal(isWorkQuery(["my-works", ID, "chapters"], upper), true);
+  assert.equal(isWorkQuery(["my-works", ID, "chapters", "c1"], ID), true);
+  assert.equal(isWorkQuery(["my-works", "has-works"], ID), false);
+  assert.equal(isWorkQuery(["my-works", { pageSize: 10 }], ID), false);
+  assert.equal(isWorkQuery(["my-works"], ID), false);
+  assert.equal(isWorkQuery(["novel", ID], ID), false);
+  assert.equal(isWorkQuery(undefined, ID), false);
+  assert.equal(isWorkPageQuery(["my-works", upper], ID), true);
+  assert.equal(isWorkPageQuery(["my-works", ID, "chapters"], ID), false);
+});
+
+test("deletedAlready: only the API's own 404 (NovelNotFound); a bare 404 or another refusal is a failure", () => {
+  assert.equal(deletedAlready({ status: 404, code: "NovelNotFound" }), true);
+  assert.equal(deletedAlready({ status: 404, code: null }), false);
+  assert.equal(deletedAlready({ status: 404 }), false);
+  assert.equal(deletedAlready({ status: 400, code: "NovelNotFound" }), false);
+  assert.equal(deletedAlready({ status: 403, code: "NotOwner" }), false);
+  assert.equal(deletedAlready(undefined), false);
 });

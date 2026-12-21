@@ -19,8 +19,9 @@ import { isHidden, workStatus } from "../studio/works-filter.js";
  * The top of the work page (the app's workspace header): «استوديو الكتابة › {title}», the cover, the h1 (the novel's
  * saved title, as before), «مخفية» for a novel hidden from readers (#76) and its status, her numbers (published
  * chapters, views, rating once rated, words once counted, #77), «صفحة الرواية» (as readers see it), and «⋮»: what she
- * does to the whole novel (useWorkActions: «نشر الرواية» or «إخفاء الرواية», then «حذف الرواية»). A hidden novel says
- * what that means, with «نشر الرواية» right there.
+ * does to the whole novel (useWorkActions: «نشر الرواية» or «إخفاء الرواية», then «حذف الرواية»; `actions.menuTrigger`
+ * gets the «⋮»). A hidden novel says what that means, with «نشر الرواية» right there (under the words on a phone, in
+ * line with them, past the icon).
  */
 const WorkHeader = ({ work, title, actions }) => {
   const { t } = useTranslation();
@@ -86,6 +87,10 @@ const WorkHeader = ({ work, title, actions }) => {
                 label={t("studio.novelActions.menu", { title })}
                 data-testid="work-actions-trigger"
                 {...props}
+                ref={(element) => {
+                  props.ref.current = element;
+                  actions.menuTrigger.current = element;
+                }}
               />
             )}
           >
@@ -127,7 +132,7 @@ const WorkHeader = ({ work, title, actions }) => {
             onClick={actions.askPublish}
             loading={actions.changing}
             disabled={actions.busy}
-            className="shrink-0"
+            className="ms-7 shrink-0 sm:ms-0"
           >
             {t("studio.novelActions.publish")}
           </Button>

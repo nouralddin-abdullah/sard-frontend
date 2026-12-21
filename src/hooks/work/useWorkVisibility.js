@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import Cookies from "js-cookie";
 import { BASE_URL } from "../../constants/base-url";
 import { TOKEN_KEY } from "../../constants/token-key";
-import { withVisibility } from "../../pages/work/studio/work-actions.js";
+import { isWorkPageQuery, withVisibility } from "../../pages/work/studio/work-actions.js";
 import { apiError } from "../../utils/api-error";
 
 // PATCH /api/myworks/{id}/draft hides the novel from readers (it can't be opened, and leaves search, the rankings,
@@ -37,8 +37,11 @@ export const useWorkVisibility = () => {
     mutationKey: ["work-visibility"],
     mutationFn: setVisibility,
     onSuccess: (_data, { workId, hidden }) => {
-      // Her page says so at once; then it, her list and what readers see are read again.
-      queryClient.setQueryData(["my-works", workId], (work) => withVisibility(work, hidden));
+      // Her page says so at once (keyed on its address's id, in whatever case: isWorkPageQuery); then it, her list and
+      // what readers see are read again.
+      queryClient.setQueriesData({ predicate: (query) => isWorkPageQuery(query.queryKey, workId) }, (work) =>
+        withVisibility(work, hidden)
+      );
       queryClient.invalidateQueries({ queryKey: ["my-works"] });
       queryClient.invalidateQueries({ queryKey: ["novel"] });
       queryClient.invalidateQueries({ queryKey: ["author-novels"] });

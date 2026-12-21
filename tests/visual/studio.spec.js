@@ -661,7 +661,7 @@ test.describe("the novel's own actions against mocks (1440)", () => {
     expectClean(guard);
   });
 
-  test("publishing a hidden novel from its notice: what readers find, one request, the notice gone", async ({ page, context, baseURL }) => {
+  test("publishing a hidden novel from its notice: what readers find, one request, the notice gone, focus on «⋮»", async ({ page, context, baseURL }) => {
     await signIn(context, baseURL);
     const { guard, state } = await prepare(page, baseURL, { delay: 400 }, { tab: "early-access" });
     await open(page, EDIT(HIDDEN_ID));
@@ -677,6 +677,23 @@ test.describe("the novel's own actions against mocks (1440)", () => {
     expect(state.writes).toEqual([`PATCH /api/myworks/${HIDDEN_ID}/publish`]);
     await expect(header(page).getByText("مخفية", { exact: true })).toHaveCount(0);
     await expect(header(page).getByRole("button", { name: "نشر الرواية" })).toHaveCount(0);
+    // The button that opened the dialog went with the notice: focus goes to the «⋮», not to the page's <body>.
+    await expect.poll(focusName(page)).toBe("خيارات «أسرار القلعة»");
+    expectClean(guard);
+  });
+
+  test("publishing from the notice, then «إلغاء»: focus goes back to the notice's button", async ({ page, context, baseURL }) => {
+    await signIn(context, baseURL);
+    const { guard, state } = await prepare(page, baseURL, {}, { tab: "chapters" });
+    await open(page, EDIT(HIDDEN_ID));
+    const notice = header(page).getByRole("button", { name: "نشر الرواية" });
+    await notice.click();
+    const dialog = page.getByRole("alertdialog", { name: "نشر الرواية للقرّاء؟" });
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole("button", { name: "إلغاء" }).click();
+    await expect(dialog).toBeHidden();
+    await expect(notice).toBeFocused();
+    expect(state.writes).toEqual([]);
     expectClean(guard);
   });
 
@@ -722,6 +739,8 @@ test.describe("the novel's own actions against mocks (1440)", () => {
     const confirm = dialog.getByRole("button", { name: "حذف الرواية نهائيًا" });
     const field = dialog.getByLabel("عنوان الرواية");
     await expect(field).toBeFocused();
+    // The field says what to type: the prompt and the title.
+    await expect(field).toHaveAccessibleDescription("للتأكيد، اكتب عنوانها: ظل الأمير");
     await expect(confirm).toBeDisabled();
     await field.fill("ظل");
     await field.press("Enter");
@@ -763,6 +782,74 @@ test.describe("the novel's own actions against mocks (1440)", () => {
     await expect(dialog).toBeVisible();
     await expect(page).toHaveURL(new RegExp(`${EDIT(WORK_ID)}$`));
     expectClean(guard, [400]);
+  });
+
+  test("deleting, a 404 that isn't the API's (a route or the host): a failure, not «deleted already», nothing leaves", async ({ page, context, baseURL }) => {
+    await signIn(context, baseURL);
+    const { guard } = await prepare(page, baseURL, { refuse: new Set(["deleteWorkNoRoute"]) }, { tab: "chapters" });
+    await open(page, EDIT(WORK_ID));
+    await menu(page).click();
+    await page.getByRole("menuitem", { name: "حذف الرواية" }).click();
+    const dialog = page.getByRole("alertdialog");
+    await dialog.getByLabel("عنوان الرواية").fill("ظل الأمير");
+    await dialog.getByRole("button", { name: "حذف الرواية نهائيًا" }).click();
+    await expect(toast(page, "تعذّر حذف الرواية. حاول مرة أخرى.")).toBeVisible();
+    await expect(toast(page, "حُذفت هذه الرواية من قبل.")).toHaveCount(0);
+    await expect(dialog).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`${EDIT(WORK_ID)}$`));
+    expectClean(guard, [404]);
+  });
+
+  test("deleting, she leaves while it runs: it still goes, she stays on the page she went to, its address finds it gone", async ({ page, context, baseURL }) => {
+    await signIn(context, baseURL);
+    const { guard, state } = await prepare(page, baseURL, {}, { tab: "chapters" });
+    let answer;
+    state.gate = new Promise((resolve) => {
+      answer = resolve;
+    });
+    await open(page, "/dashboard/works");
+    await page.getByTestId(`work-card-${WORK_ID}`).getByRole("link", { name: "ظل الأمير" }).click();
+    await expect(page.locator("main h1")).toHaveText("ظل الأمير");
+    await menu(page).click();
+    await page.getByRole("menuitem", { name: "حذف الرواية" }).click();
+    const dialog = page.getByRole("alertdialog", { name: "حذف الرواية نهائيًا؟" });
+    await dialog.getByLabel("عنوان الرواية").fill("ظل الأمير");
+    await dialog.getByRole("button", { name: "حذف الرواية نهائيًا" }).click();
+    await expect.poll(() => writesOf(state, "DELETE")).toEqual([`DELETE /api/myworks/${WORK_ID}/delete`]);
+    // While the server works on it, she goes Back to her studio and opens another novel.
+    await page.goBack();
+    await expect(page).toHaveURL(/\/dashboard\/works$/);
+    await page.getByTestId(`work-card-${OFF_ID}`).getByRole("link", { name: "مدينة الضباب" }).click();
+    await expect(page.locator("main h1")).toHaveText("مدينة الضباب");
+    answer();
+    await expect(toast(page, "حُذفت الرواية")).toBeVisible();
+    // The deleted novel's page has gone already: it takes her nowhere.
+    expect(new URL(page.url()).pathname).toBe(EDIT(OFF_ID));
+    await expect(page.locator("main h1")).toHaveText("مدينة الضباب");
+    // Its address opened again in the same visit finds it gone, not its old copy.
+    await page.evaluate((path) => {
+      window.history.pushState({}, "", path);
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    }, EDIT(WORK_ID));
+    await expect(page.locator("main h1")).toHaveText("لم نعثر على هذا العمل");
+    expectClean(guard, [404]);
+  });
+
+  test("an address with the id in capitals: hiding says so at once, as on its own address", async ({ page, context, baseURL }) => {
+    await signIn(context, baseURL);
+    const { guard, state } = await prepare(page, baseURL, {}, { tab: "chapters" });
+    await open(page, EDIT(WORK_ID.toUpperCase()));
+    await expect(page.locator("main h1")).toHaveText("ظل الأمير");
+    // Reading the novel again takes long now: what the page shows at once comes from the hide itself.
+    state.slow = 4000;
+    await menu(page).click();
+    await page.getByRole("menuitem", { name: "إخفاء الرواية" }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "إخفاء الرواية" }).click();
+    await expect(toast(page, "أُخفيت الرواية عن القرّاء")).toBeVisible();
+    await expect(header(page).getByText("مخفية", { exact: true })).toBeVisible({ timeout: 2000 });
+    expect(state.writes).toEqual([`PATCH /api/myworks/${WORK_ID}/draft`]);
+    await page.waitForLoadState("networkidle");
+    expectClean(guard);
   });
 
   test("deleted already (in the app): it says so and takes her to her studio", async ({ page, context, baseURL }) => {

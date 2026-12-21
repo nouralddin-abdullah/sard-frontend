@@ -16,6 +16,25 @@ export const titleTyped = (typed, title) => {
   return key !== "" && matchKey(typed) === key;
 };
 
+/**
+ * Whether two ids name the same novel: GUIDs, which the API sends in lower case and an address can carry in capitals
+ * (the page's own queries key on the address's id; the mutations on the API's).
+ */
+export const sameWork = (a, b) => typeof a === "string" && typeof b === "string" && a.toLowerCase() === b.toLowerCase();
+
+/** A query of the novel's own in her studio (its page ["my-works", id], its chapters ["my-works", id, "chapters"]). */
+export const isWorkQuery = (queryKey, workId) =>
+  Array.isArray(queryKey) && queryKey[0] === "my-works" && sameWork(queryKey[1], workId);
+
+/** The novel's page itself (["my-works", id]), not its chapters. */
+export const isWorkPageQuery = (queryKey, workId) => isWorkQuery(queryKey, workId) && queryKey.length === 2;
+
+/**
+ * Whether a refused delete means the novel was deleted already (in the app, in another window): the API's own 404,
+ * NovelNotFound. A 404 without it (a route or the host that isn't there) is a failure like any other.
+ */
+export const deletedAlready = (error) => error?.status === 404 && error?.code === "NovelNotFound";
+
 const isPublished = (chapter) => String(chapter?.status ?? "").toLowerCase() === "published";
 
 /**
@@ -37,7 +56,7 @@ export const withoutWork = (data, workId) => {
   let removed = false;
   const pages = data.pages.map((page) => {
     if (!page || !Array.isArray(page.items)) return page;
-    const items = page.items.filter((item) => item?.id !== workId);
+    const items = page.items.filter((item) => !sameWork(item?.id, workId));
     if (items.length === page.items.length) return page;
     removed = true;
     return { ...page, items };

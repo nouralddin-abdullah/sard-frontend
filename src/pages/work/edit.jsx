@@ -418,7 +418,8 @@ const EditWork = ({ workId }) => {
   const workQuery = useGetWorkById(workId);
   const work = workQuery.data;
   // Deleted from this page: once it has gone, its queries go too, so opening its address again finds it gone rather
-  // than its old copy (read again, a 404 would keep that copy as the data).
+  // than its old copy (read again, a 404 would keep that copy as the data). Left while the delete ran, the page is gone
+  // before the answer: the delete drops them itself (useDeleteWork), and this page isn't told.
   const deleted = useRef(false);
   useEffect(
     () => () => {

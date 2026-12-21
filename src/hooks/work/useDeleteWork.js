@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import Cookies from "js-cookie";
 import { BASE_URL } from "../../constants/base-url";
 import { TOKEN_KEY } from "../../constants/token-key";
-import { withoutWork } from "../../pages/work/studio/work-actions.js";
+import { deletedAlready, isWorkQuery, withoutWork } from "../../pages/work/studio/work-actions.js";
 import { apiError } from "../../utils/api-error";
 
 // DELETE /api/myworks/{id}/delete: the novel is gone for everyone, its author included, with its chapters, comments and
@@ -31,19 +31,24 @@ const deleteWork = async ({ workId }) => {
 };
 
 // Her lists lose the novel at once and are read again; what readers see is read again. The novel's own queries (its
-// page in the studio, its chapters) are left alone, since the page showing them is still open: read again they would
-// only find it gone. The page drops them once it has left (`forgetWork`).
+// page in the studio, its chapters; matched by id in any case, isWorkQuery) are left alone while the page showing them
+// is still open: read again they would only find it gone, and the page drops them once it has left (`forgetWork`). Those
+// nothing shows any more (she left the page while the delete ran) go now.
 const dropWork = (queryClient, workId) => {
   queryClient.setQueriesData({ queryKey: ["my-works"] }, (data) => withoutWork(data, workId));
+  queryClient.removeQueries({ predicate: (query) => isWorkQuery(query.queryKey, workId), type: "inactive" });
   queryClient.invalidateQueries({
-    predicate: (query) => query.queryKey[0] === "my-works" && query.queryKey[1] !== workId,
+    predicate: (query) => query.queryKey[0] === "my-works" && !isWorkQuery(query.queryKey, workId),
   });
   queryClient.invalidateQueries({ queryKey: ["novel"] });
   queryClient.invalidateQueries({ queryKey: ["author-novels"] });
   queryClient.invalidateQueries({ queryKey: ["user-works"] });
 };
 
-/** Deletes one of her novels. A 404 means it was deleted already (in the app, in another window): gone just the same. */
+/**
+ * Deletes one of her novels. The API's 404 (NovelNotFound, deletedAlready) means it was deleted already (in the app, in
+ * another window): gone just the same. Any other 404 (a route or the host) is a failure: nothing is dropped.
+ */
 export const useDeleteWork = () => {
   const queryClient = useQueryClient();
 
@@ -52,10 +57,11 @@ export const useDeleteWork = () => {
     mutationFn: deleteWork,
     onSuccess: (_data, { workId }) => dropWork(queryClient, workId),
     onError: (error, { workId }) => {
-      if (error?.status === 404) dropWork(queryClient, workId);
+      if (deletedAlready(error)) dropWork(queryClient, workId);
     },
   });
 };
 
 /** Drops a deleted novel's own queries (its page and chapters in the studio), once nothing shows them. */
-export const forgetWork = (queryClient, workId) => queryClient.removeQueries({ queryKey: ["my-works", workId] });
+export const forgetWork = (queryClient, workId) =>
+  queryClient.removeQueries({ predicate: (query) => isWorkQuery(query.queryKey, workId) });
