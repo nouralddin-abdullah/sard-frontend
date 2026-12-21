@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { DEFAULT_SORTING, SORTINGS, completedFrom, genreParams, pageFrom, sameParams } from "./genre-params.js";
+import { DEFAULT_SORTING, RANKED_SORTINGS, SORTINGS, completedFrom, emptyView, genreParams, pageFrom, sameParams } from "./genre-params.js";
 
 test("pageFrom: a whole number from 1, anything else page 1", () => {
   assert.equal(pageFrom("2"), 2);
@@ -32,4 +32,21 @@ test("sameParams: the same parameters in any order", () => {
 test("the sortings are the API's, popular first", () => {
   assert.deepEqual(SORTINGS, ["popular", "rating", "most_reviewed", "newest", "new", "trending", "top_rated"]);
   assert.equal(SORTINGS[0], DEFAULT_SORTING);
+});
+
+test("emptyView: a ranking list offers the default sorting, a status every status, the genre nothing", () => {
+  assert.deepEqual(RANKED_SORTINGS, ["new", "trending", "top_rated"]);
+  for (const sorting of RANKED_SORTINGS) {
+    for (const completed of [true, false, null]) {
+      assert.deepEqual(emptyView({ sorting, completed }), { kind: "list", next: { sorting: DEFAULT_SORTING } }, `${sorting} ${completed}`);
+    }
+  }
+  for (const sorting of SORTINGS.filter((s) => !RANKED_SORTINGS.includes(s))) {
+    assert.deepEqual(emptyView({ sorting, completed: true }), { kind: "status", next: { completed: null } }, sorting);
+    assert.deepEqual(emptyView({ sorting, completed: false }), { kind: "status", next: { completed: null } }, sorting);
+    assert.deepEqual(emptyView({ sorting, completed: null }), { kind: "genre", next: null }, sorting);
+  }
+  // Every ranking list is one of the API's sortings, and the default isn't one.
+  assert.ok(RANKED_SORTINGS.every((s) => SORTINGS.includes(s)));
+  assert.equal(RANKED_SORTINGS.includes(DEFAULT_SORTING), false);
 });
