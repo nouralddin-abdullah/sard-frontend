@@ -149,12 +149,12 @@ to the old one (and browsers keep a 301). The app has fresh data and only needs 
 
 | What | Helper (`src/utils/seo.js`) | Today in the app |
 | --- | --- | --- |
-| `<title>` | `novelTitle(novel)`: «رواية {title}[ كاملة] - قراءة وتحميل \| سرد» («كاملة» when the status or the author's title says complete, `isCompleteNovel`; status noise stripped by `displayNovelTitle`; no writer; never «رواية رواية»; at most 60 characters) | «{title} - سرد \| منصة الروايات العربية» |
+| `<title>` | `novelTitle(novel)`: «رواية {title}[ كاملة] - قراءة وتحميل \| سرد» (the title as its writer typed it; «كاملة» when the novel is complete, `isCompleteNovel`, and its title doesn't say so already; no writer; never «رواية رواية»; past 60 characters our words go, never the title's) | «{title} - سرد \| منصة الروايات العربية» |
 | description, og/twitter description | `novelDescription(novel, { free })` (no writer), `free` = the chapter list is not empty and no chapter `isLocked` | `summary.substring(0, 160)` |
-| og:title | `displayNovelTitle(novel.title)` (no account name: it is often the uploader's) | the title |
+| og:title | `novel.title` (no account name: it is often the uploader's) | the title |
 | robots | `noindex, follow` when the novel has no published chapter (`chapterCount === 0` or an empty chapter list) | indexable |
 | visible text | a status line «الحالة: مكتملة / مستمرة» (`isCompleteNovel(novel)`), and the download question and answer from `novelDownloadFaq(novel, { free })`: `question` as a heading, `answer` as a paragraph with `appLinkText` linked to `/android` | none |
-| links to other novels | «روايات أخرى نشرها {account display name}» (the account's other novels with chapters, newest first, up to 12) and «روايات مشابهة» (6 novels with chapters sharing a genre, the main genre first, not the author's own), as real `<a href>` links with `displayNovelTitle` as text. The worker picks the similar ones from `/api/seo/sitemap` + `/api/novel`; the app can use the same lists, or `GET /api/novel/{id}/recommendations?count=6` (exists, not checked against the worker's choice) | none |
+| links to other novels | «روايات أخرى نشرها {account display name}» (the account's other novels with chapters, newest first, up to 12) and «روايات مشابهة» (6 novels with chapters sharing a genre, the main genre first, not the author's own), as real `<a href>` links with the title as text. The worker picks the similar ones from `/api/seo/sitemap` + `/api/novel`; the app can use the same lists, or `GET /api/novel/{id}/recommendations?count=6` (exists, not checked against the worker's choice) | none |
 
 No `FAQPage` JSON-LD: Google no longer shows FAQ rich results, and the visible text is what search and AI answers read.
 
@@ -212,8 +212,8 @@ indexable chapter (in the meta tag and in `X-Robots-Tag`), and since the Phase 1
   matters for consistency. When the app's pages move to the shared helpers, give it the same decision (a small backend
   field, or the worker's rule in `cloudflare-worker/near-duplicates.js` moved to `src/utils/`).
 - **Trailing slashes** need nothing in the app: the worker answers them with a 301 before the app is reached.
-- **Covers in lists**: the worker's alt text is «غلاف رواية {displayNovelTitle(title)}»; the app's cover component can use
-  the same.
+- **Covers in lists**: the worker's alt text and the app's cover component's are `novelCoverAlt(title)`
+  (`src/utils/novel-word.js`): «غلاف رواية {title}», without our «رواية» when the title begins with it.
 
 ### 5g. SEO S6 (2026-12-20): blocks shown to people and crawlers alike
 

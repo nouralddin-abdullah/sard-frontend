@@ -1271,7 +1271,7 @@ OS picker on phones, and `color-scheme` themes the desktop list.
   - the `coverSources` srcset (320/640/960),
   - lazy loading, with `priority` setting `fetchpriority="high"` and eager loading,
   - the failure placeholder,
-  - today's alt behaviour (`cover.alt` / `cover.altUntitled`).
+  - today's alt behaviour (`novelCoverAlt` / `cover.altUntitled`).
 - Shape: 2:3 (`aspect-[2/3]`), `rounded-cover` (`rounded-cover-sm` below 48), `relative overflow-hidden image-frame`,
   `bg-surface-container-highest`.
 - Loading: the box shows `skeleton`.

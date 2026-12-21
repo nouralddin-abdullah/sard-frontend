@@ -41,14 +41,15 @@ for bad slugs, `noindex` headers, self-canonicals, valid JSON-LD on every page t
 **Order:**
 
 - Ship **P1-2 before any novel is renamed**, including renames meant to clean titles for SEO.
-- Title cleanup is a display-level change (P1-3), never a change to the stored title or slug.
+- ~~Title cleanup is a display-level change (P1-3), never a change to the stored title or slug.~~ Dropped on
+  2026-12-21: names are shown as typed (`indexing-decisions.md`).
 
 ## Status (batch 2, 2026-12-13; live once the worker is deployed)
 
 | Item | Done | Still open |
 | --- | --- | --- |
 | P1-2 | Worker: an old slug (and its chapters) is one 301 to the current page for crawlers, found by the slug's id prefix (`worker-and-routes.md`) | People: the app's lookup (`spa-followups.md` §5a); optionally a backend prefix endpoint |
-| P1-3 | `novelTitle` / `novelDescription` / `displayNovelTitle` in `src/utils/seo.js`, used by the worker; «كاملة» when the status or the author's title says complete; «قراءة وتحميل» in the title; no writer in titles, descriptions or the answer (people search the novel's name, and the account shown is often the uploader); the download question and answer on the page, a status line | The app's novel page (§5b) |
+| P1-3 | `novelTitle` / `novelDescription` in `src/utils/seo.js`, used by the worker (the title clean-up that came with them was removed on 2026-12-21: names are shown as typed); «كاملة» when the status or the author's title says complete; «قراءة وتحميل» in the title; no writer in titles, descriptions or the answer (people search the novel's name, and the account shown is often the uploader); the download question and answer on the page, a status line | The app's novel page (§5b) |
 | P2-1 | AI search and answer crawlers in `CRAWLER`; `public/llms.txt` rewritten | The Cloudflare rule for PerplexityBot (`cloudflare-settings.md` §3, the lead applies it) |
 | P2-2 | `chapterDescription` (author's notes skipped) | Novel-first chapter titles (not changed); the app (§5c) |
 | P2-3 | `noindex, follow` for novels without chapters and chapters under 50 letters (`indexing-decisions.md`) | Thin chapters out of the sitemap (backend); the profile rule |
@@ -72,7 +73,7 @@ for bad slugs, `noindex` headers, self-canonicals, valid JSON-LD on every page t
 
 | Item | Done | Still open |
 | --- | --- | --- |
-| P2-2 | Chapter title tags name the novel through `displayNovelTitle` («الفصل التاسع عشر - ديجور الهوى \| سرد», no stored «/ كاملة» or «( جاري تعديل السرد )»), the worker and the app's reader alike. `chapterDescription` judges notes line by line (`chapterTexts` keeps a paragraph's `<br>` as a line break; a short paragraph that is a note as a whole stays one), with the prayer and Quran openers («صلوا على النبي», «الصلاة على النبي», «صل عليه», ﷺ, ۞, ﴿ ﴾), accounts and «انستگرام»/«انستجرام», hashtags, bylines, voting requests and a line repeating the chapter's title; an epigraph between two notes gives way to the story after them (`cloudflare-worker/tests/chapter-notes.mjs`, fixtures from seven live chapters) | Novel-first chapter titles (a separate test, so each CTR effect can be read) |
+| P2-2 | Chapter title tags «{chapter} - {novel} \| سرد», the worker and the app's reader alike (the novel's title as typed since 2026-12-21; cleaned before). `chapterDescription` judges notes line by line (`chapterTexts` keeps a paragraph's `<br>` as a line break; a short paragraph that is a note as a whole stays one), with the prayer and Quran openers («صلوا على النبي», «الصلاة على النبي», «صل عليه», ﷺ, ۞, ﴿ ﴾), accounts and «انستگرام»/«انستجرام», hashtags, bylines, voting requests and a line repeating the chapter's title; an epigraph between two notes gives way to the story after them (`cloudflare-worker/tests/chapter-notes.mjs`, fixtures from seven live chapters) | Novel-first chapter titles (a separate test, so each CTR effect can be read) |
 | P1-3 extra | Novel descriptions: `summaryText` strips Markdown headings, emphasis, list markers and hashtag tag lists from summaries | «آخر تحديث: …» on the novel page (UI; left for later) |
 | P2-5 | Worker genre pages, first page: «روايات {genre} مكتملة على سرد» (up to 8, most-read first: status Completed from `/api/genre/{slug}/novels?IsCompleted=true`, plus this page's novels that say «مكتملة» in the title) and a sentence naming the genre's three most-read novels with links (`genreMostReadSentence`), built at render time | The same blocks in the app's genre page (`spa-followups.md` §5d) |
 | P2-6 | «روايات أخرى نشرها {account}» lists every other novel of the account (up to 24); a deterministic fill adds a novel the usual picks leave under three links to the «روايات مشابهة» of pages of its genres (at most two more on a page), so every novel with chapters has at least three links from other novels' pages where novels of its genres exist; chapter pages link three of the account's novels and three similar ones (from the cached novel list, no extra API call) | The reader's block in the app; series links (the owner's series field) |
