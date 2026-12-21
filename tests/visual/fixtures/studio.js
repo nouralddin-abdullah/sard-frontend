@@ -8,7 +8,8 @@ import { HOME_NOVELS } from "./home.js";
 // ChapterController, PrivilegeController, MyWorksDTO/WorkDTO, ChaptersAuthorDTO, PrivilegeInfoDto, the README's #76,
 // #77, #80, #94 and #96 sections). Every write is answered here and recorded in state.writes; nothing reaches the API.
 // `refuse` names the refusals a test wants, `fail` the GETs that answer 503, `delay` holds the writes back (the double
-// presses and the loading states), `slow` holds the GETs back.
+// presses and the loading states), `gate` (a promise) holds them until the test lets them go, `slow` holds the GETs
+// back.
 
 export const API = "https://api-sareed.runasp.net";
 
@@ -52,6 +53,9 @@ export const MESSAGES = {
   notOwner: "هذا الإجراء متاح لكاتب الرواية فقط",
   novelNotFound: "الرواية غير موجودة",
   serverError: "حدث خطأ غير متوقع. حاول مرة أخرى بعد قليل.",
+  // The novel's own actions (DraftWork, PublishWork, DeleteWork): what the API says when they fail.
+  draftFailed: "تعذّر تحويل الرواية إلى مسودة. حاول مرة أخرى.",
+  novelDeleteFailed: "تعذّر حذف الرواية. حاول مرة أخرى.",
 };
 
 const work = (id, overrides) => ({
@@ -199,6 +203,7 @@ export const studioState = (overrides = {}) => {
     refuse: new Set(),
     fail: new Set(),
     delay: 0,
+    gate: null,
     slow: 0,
     writes: [],
     ...overrides,
@@ -262,7 +267,7 @@ export const studioApi = async (page, state = studioState()) => {
     const url = new URL(request.url());
     const path = decodeURIComponent(url.pathname);
     const write = (label) => state.writes.push(label);
-    const hold = () => (state.delay ? new Promise((resolve) => setTimeout(resolve, state.delay)) : null);
+    const hold = () => state.gate ?? (state.delay ? new Promise((resolve) => setTimeout(resolve, state.delay)) : null);
     const slow = () => (state.slow ? new Promise((resolve) => setTimeout(resolve, state.slow)) : null);
     const refuse = (name) => state.refuse.has(name);
     let m;
@@ -280,7 +285,8 @@ export const studioApi = async (page, state = studioState()) => {
 
     if (method === "GET" && (m = path.match(/^\/api\/myworks\/([^/]+)$/))) {
       await slow();
-      const id = m[1];
+      // A GUID in either case, as the server reads it; the answer carries the id in its own (lower) case.
+      const id = m[1].toLowerCase();
       if (id === NOT_MINE_ID) return json(route, { code: "NotOwner", message: MESSAGES.notOwner }, 403);
       if (state.fail.has("work")) return json(route, {}, 503);
       const found = state.details[id];
@@ -349,6 +355,33 @@ export const studioApi = async (page, state = studioState()) => {
       if (Array.isArray(body.genreIds)) next.genresList = body.genreIds.map((genreId) => GENRES.find((genre) => genre.id === genreId));
       state.details[id] = next;
       return json(route, { success: true, message: "تم تحديث الرواية" });
+    }
+
+    // Hiding and publishing the novel (no body; asking for the state it is in succeeds, as on the server).
+    if (method === "PATCH" && (m = path.match(/^\/api\/myworks\/([^/]+)\/(draft|publish)$/))) {
+      write(`PATCH ${path}`);
+      await hold();
+      if (m[1] === NOT_MINE_ID) return json(route, { code: "NotOwner", message: MESSAGES.notOwner }, 403);
+      if (refuse(m[2])) return json(route, { success: false, code: "OperationFailed", message: MESSAGES.draftFailed }, 400);
+      const isDraft = m[2] === "draft";
+      if (state.details[m[1]]) state.details[m[1]] = { ...state.details[m[1]], isDraft };
+      state.works = state.works.map((item) => (item.id === m[1] ? { ...item, isDraft } : item));
+      return json(route, { success: true, message: isDraft ? "أصبحت الرواية مسودة، ولن تظهر للقرّاء" : "نُشرت الرواية" });
+    }
+
+    // Deleting the novel: gone from her list and its page (a GET then answers 404, as the server's query filter does).
+    if (method === "DELETE" && (m = path.match(/^\/api\/myworks\/([^/]+)\/delete$/))) {
+      write(`DELETE ${path}`);
+      await hold();
+      if (refuse("deleteWork")) return json(route, { success: false, code: "OperationFailed", message: MESSAGES.novelDeleteFailed }, 400);
+      // A 404 that isn't the API's (a route or the host): no code, no JSON.
+      if (refuse("deleteWorkNoRoute")) return route.fulfill({ status: 404, contentType: "text/html", body: "<h1>Not Found</h1>" });
+      if (refuse("deleteWorkGone") || !state.details[m[1]]) {
+        return json(route, { code: "NovelNotFound", message: MESSAGES.novelNotFound }, 404);
+      }
+      delete state.details[m[1]];
+      state.works = state.works.filter((item) => item.id !== m[1]);
+      return json(route, { success: true, message: "حُذفت الرواية" });
     }
 
     if (method === "PATCH" && (m = path.match(/^\/api\/myworks\/([^/]+)\/chapters$/))) {

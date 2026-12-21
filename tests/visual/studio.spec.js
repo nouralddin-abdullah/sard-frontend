@@ -121,6 +121,52 @@ const STATES = [
   { name: "edit-hidden", path: EDIT(HIDDEN_ID), h1: "أسرار القلعة", tab: "early-access" },
   { name: "edit-no-chapters", path: EDIT(EMPTY_ID), h1: "بداية جديدة", tab: "chapters" },
   { name: "edit-missing", path: EDIT(MISSING_ID), h1: "لم نعثر على هذا العمل", statuses: [404] },
+  // The novel's own actions (the header's «⋮»): the menu, hiding, publishing a hidden one, deleting.
+  {
+    name: "edit-actions-menu",
+    path: EDIT(WORK_ID),
+    h1: "ظل الأمير",
+    tab: "chapters",
+    act: async (page) => {
+      await page.getByTestId("work-actions-trigger").click();
+      await expect(page.getByRole("menuitem", { name: "حذف الرواية" })).toBeVisible();
+    },
+  },
+  {
+    name: "edit-hide-confirm",
+    path: EDIT(WORK_ID),
+    h1: "ظل الأمير",
+    tab: "chapters",
+    act: async (page) => {
+      await page.getByTestId("work-actions-trigger").click();
+      await page.getByRole("menuitem", { name: "إخفاء الرواية" }).click();
+      await expect(page.getByRole("alertdialog", { name: "إخفاء الرواية عن القرّاء؟" })).toBeVisible();
+    },
+  },
+  {
+    name: "edit-publish-confirm",
+    path: EDIT(HIDDEN_ID),
+    h1: "أسرار القلعة",
+    tab: "chapters",
+    act: async (page) => {
+      await page.getByRole("button", { name: "نشر الرواية" }).click();
+      await expect(page.getByRole("alertdialog", { name: "نشر الرواية للقرّاء؟" })).toBeVisible();
+    },
+  },
+  {
+    name: "edit-delete-confirm",
+    path: EDIT(WORK_ID),
+    h1: "ظل الأمير",
+    tab: "chapters",
+    act: async (page) => {
+      await page.getByTestId("work-actions-trigger").click();
+      await page.getByRole("menuitem", { name: "حذف الرواية" }).click();
+      const dialog = page.getByRole("alertdialog", { name: "حذف الرواية نهائيًا؟" });
+      await expect(dialog).toBeVisible();
+      await dialog.getByLabel("عنوان الرواية").fill("ظل الأمير");
+      await expect(dialog.getByRole("button", { name: "حذف الرواية نهائيًا" })).toBeEnabled();
+    },
+  },
 ];
 
 for (const variant of VARIANTS) {
@@ -572,6 +618,273 @@ test.describe("chapters and early access against mocks (1440)", () => {
     expect(writesOf(state, `PATCH /api/novel/${WORK_ID}/privilege`)[1]).toBe(
       `PATCH /api/novel/${WORK_ID}/privilege {"newPrivilegeStartSequence":13}`
     );
+    expectClean(guard);
+  });
+});
+
+test.describe("the novel's own actions against mocks (1440)", () => {
+  test.use(contextOptions(VARIANTS[3]));
+
+  const menu = (page) => page.getByTestId("work-actions-trigger");
+  const header = (page) => page.locator("main header");
+
+  test("hiding: the menu, the confirm (focus on «إلغاء», given back), one request for a double press, then «مخفية»", async ({ page, context, baseURL }) => {
+    await signIn(context, baseURL);
+    const { guard, state } = await prepare(page, baseURL, { delay: 600 }, { tab: "chapters" });
+    await open(page, EDIT(WORK_ID));
+    await expect(menu(page)).toHaveAccessibleName("خيارات «ظل الأمير»");
+    await menu(page).click();
+    await expect(page.getByRole("menuitem", { name: "نشر الرواية" })).toHaveCount(0);
+    await page.getByRole("menuitem", { name: "إخفاء الرواية" }).click();
+    const dialog = page.getByRole("alertdialog", { name: "إخفاء الرواية عن القرّاء؟" });
+    await expect(dialog).toBeVisible();
+    await expect(dialog).toContainText("لن يستطيع أحد فتحها أو قراءة فصولها، حتى من رابط.");
+    await expect(dialog).toContainText("تبقى فصولها وتعليقاتها ومراجعاتها كما هي، وتعود كلها حين تنشرها.");
+    await expect.poll(focusName(page)).toBe("إلغاء");
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await expect.poll(focusName(page)).toBe("خيارات «ظل الأمير»");
+    expect(state.writes).toEqual([]);
+
+    await menu(page).click();
+    await page.getByRole("menuitem", { name: "إخفاء الرواية" }).click();
+    await dialog.getByRole("button", { name: "إخفاء الرواية" }).dblclick();
+    await expect(toast(page, "أُخفيت الرواية عن القرّاء")).toBeVisible();
+    expect(state.writes, "one request for a double press").toEqual([`PATCH /api/myworks/${WORK_ID}/draft`]);
+    await expect(dialog).toBeHidden();
+    await expect(header(page).getByText("مخفية", { exact: true })).toBeVisible();
+    await expect(header(page)).toContainText("الرواية مخفية عن القرّاء: لا يراها أحد غيرك حتى تنشرها.");
+    // Now the menu offers to publish it.
+    await menu(page).click();
+    await expect(page.getByRole("menuitem", { name: "نشر الرواية" })).toBeVisible();
+    await expect(page.getByRole("menuitem", { name: "إخفاء الرواية" })).toHaveCount(0);
+    expectClean(guard);
+  });
+
+  test("publishing a hidden novel from its notice: what readers find, one request, the notice gone, focus on «⋮»", async ({ page, context, baseURL }) => {
+    await signIn(context, baseURL);
+    const { guard, state } = await prepare(page, baseURL, { delay: 400 }, { tab: "early-access" });
+    await open(page, EDIT(HIDDEN_ID));
+    await expect(page.getByText("روايتك مخفية: لن يرى أحد الوصول المبكر حتى تنشرها.")).toBeVisible();
+    await expect(page.getByRole("link", { name: "تطبيق سرد" })).toHaveCount(1); // early access's «كلها في تطبيق سرد», not the notice
+    await header(page).getByRole("button", { name: "نشر الرواية" }).click();
+    const dialog = page.getByRole("alertdialog", { name: "نشر الرواية للقرّاء؟" });
+    await expect(dialog).toContainText("تظهر في البحث والتصنيفات، ويستطيع أي أحد فتحها.");
+    // Two of its three chapters are published.
+    await expect(dialog).toContainText("يقرأ القرّاء فصولها المنشورة، وتبقى المسودات لك وحدك.");
+    await dialog.getByRole("button", { name: "نشر الرواية" }).dblclick();
+    await expect(toast(page, "نُشرت الرواية")).toBeVisible();
+    expect(state.writes).toEqual([`PATCH /api/myworks/${HIDDEN_ID}/publish`]);
+    await expect(header(page).getByText("مخفية", { exact: true })).toHaveCount(0);
+    await expect(header(page).getByRole("button", { name: "نشر الرواية" })).toHaveCount(0);
+    // The button that opened the dialog went with the notice: focus goes to the «⋮», not to the page's <body>.
+    await expect.poll(focusName(page)).toBe("خيارات «أسرار القلعة»");
+    expectClean(guard);
+  });
+
+  test("publishing from the notice, then «إلغاء»: focus goes back to the notice's button", async ({ page, context, baseURL }) => {
+    await signIn(context, baseURL);
+    const { guard, state } = await prepare(page, baseURL, {}, { tab: "chapters" });
+    await open(page, EDIT(HIDDEN_ID));
+    const notice = header(page).getByRole("button", { name: "نشر الرواية" });
+    await notice.click();
+    const dialog = page.getByRole("alertdialog", { name: "نشر الرواية للقرّاء؟" });
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole("button", { name: "إلغاء" }).click();
+    await expect(dialog).toBeHidden();
+    await expect(notice).toBeFocused();
+    expect(state.writes).toEqual([]);
+    expectClean(guard);
+  });
+
+  test("publishing a hidden novel with no chapter out yet says its page will have none", async ({ page, context, baseURL }) => {
+    await signIn(context, baseURL);
+    const { guard, state } = await prepare(page, baseURL, {}, { tab: "chapters" });
+    state.details[EMPTY_ID] = { ...state.details[EMPTY_ID], isDraft: true };
+    await open(page, EDIT(EMPTY_ID));
+    await menu(page).click();
+    await page.getByRole("menuitem", { name: "نشر الرواية" }).click();
+    await expect(page.getByRole("alertdialog")).toContainText("ليس فيها فصل منشور بعد، فستظهر صفحتها بلا فصول.");
+    expectClean(guard);
+  });
+
+  test("hiding, refused: the site's words (not the API's «مسودة»), the dialog stays, the novel stays public", async ({ page, context, baseURL }) => {
+    await signIn(context, baseURL);
+    const { guard } = await prepare(page, baseURL, { refuse: new Set(["draft"]) }, { tab: "chapters" });
+    await open(page, EDIT(WORK_ID));
+    await menu(page).click();
+    await page.getByRole("menuitem", { name: "إخفاء الرواية" }).click();
+    const dialog = page.getByRole("alertdialog");
+    await dialog.getByRole("button", { name: "إخفاء الرواية" }).click();
+    await expect(toast(page, "تعذّر إخفاء الرواية. حاول مرة أخرى.")).toBeVisible();
+    await expect(dialog).toBeVisible();
+    await expect(header(page).getByText("مخفية", { exact: true })).toHaveCount(0);
+    expectClean(guard, [400]);
+  });
+
+  test("deleting: held until the title is typed (focus there), one request, her studio without it, unsaved edits not asked about, Back doesn't return", async ({ page, context, baseURL }) => {
+    await signIn(context, baseURL);
+    const { guard, state } = await prepare(page, baseURL, { delay: 600 }, { tab: "details" });
+    await open(page, "/dashboard/works");
+    await page.getByTestId(`work-card-${WORK_ID}`).getByRole("link", { name: "ظل الأمير" }).click();
+    await expect(page.locator("main h1")).toHaveText("ظل الأمير");
+    await page.getByLabel("العنوان").fill("عنوان لم يُحفظ");
+
+    await menu(page).click();
+    await page.getByRole("menuitem", { name: "حذف الرواية" }).click();
+    const dialog = page.getByRole("alertdialog", { name: "حذف الرواية نهائيًا؟" });
+    await expect(dialog).toContainText("تختفي الرواية عن الجميع، وعنك أيضًا، ولا يمكن استعادتها.");
+    await expect(dialog).toContainText("تذهب معها فصولها وتعليقاتها ومراجعاتها، وتخرج من مكتبات القرّاء وقوائمهم.");
+    await expect(dialog.getByRole("button", { name: "إخفاء بدلًا من ذلك" })).toBeVisible();
+    const confirm = dialog.getByRole("button", { name: "حذف الرواية نهائيًا" });
+    const field = dialog.getByLabel("عنوان الرواية");
+    await expect(field).toBeFocused();
+    // The field says what to type: the prompt and the title.
+    await expect(field).toHaveAccessibleDescription("للتأكيد، اكتب عنوانها: ظل الأمير");
+    await expect(confirm).toBeDisabled();
+    await field.fill("ظل");
+    await field.press("Enter");
+    await expect(confirm).toBeDisabled();
+    // Folded as titles are matched: tashkeel, alef forms and spaces don't count.
+    await field.fill("  ظلّ الامير ");
+    await expect(confirm).toBeEnabled();
+    expect(state.writes).toEqual([]);
+    await confirm.dblclick();
+    await expect(toast(page, "حُذفت الرواية")).toBeVisible();
+    expect(writesOf(state, "DELETE"), "one request for a double press").toEqual([`DELETE /api/myworks/${WORK_ID}/delete`]);
+    expect(state.writes.filter((write) => write.startsWith("PATCH")), "her unsaved edits weren't sent").toEqual([]);
+    await expect(page).toHaveURL(/\/dashboard\/works$/);
+    await expect(page.getByRole("alertdialog", { name: "تجاهل التعديلات؟" })).toHaveCount(0);
+    await expect(page.getByTestId(`work-card-${WORK_ID}`)).toHaveCount(0);
+    await expect(page.getByTestId(`work-card-${OFF_ID}`)).toBeVisible();
+    // Back doesn't open the deleted novel again: its page was replaced in the history.
+    await page.goBack();
+    await expect(page).toHaveURL(/\/dashboard\/works$/);
+    // Its address opened again in the same visit finds it gone, not its old copy.
+    await page.evaluate((path) => {
+      window.history.pushState({}, "", path);
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    }, EDIT(WORK_ID));
+    await expect(page.locator("main h1")).toHaveText("لم نعثر على هذا العمل");
+    expectClean(guard, [404]);
+  });
+
+  test("deleting, refused: the site's words, the dialog stays, nothing leaves", async ({ page, context, baseURL }) => {
+    await signIn(context, baseURL);
+    const { guard } = await prepare(page, baseURL, { refuse: new Set(["deleteWork"]) }, { tab: "chapters" });
+    await open(page, EDIT(WORK_ID));
+    await menu(page).click();
+    await page.getByRole("menuitem", { name: "حذف الرواية" }).click();
+    const dialog = page.getByRole("alertdialog");
+    await dialog.getByLabel("عنوان الرواية").fill("ظل الأمير");
+    await dialog.getByLabel("عنوان الرواية").press("Enter");
+    await expect(toast(page, "تعذّر حذف الرواية. حاول مرة أخرى.")).toBeVisible();
+    await expect(dialog).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`${EDIT(WORK_ID)}$`));
+    expectClean(guard, [400]);
+  });
+
+  test("deleting, a 404 that isn't the API's (a route or the host): a failure, not «deleted already», nothing leaves", async ({ page, context, baseURL }) => {
+    await signIn(context, baseURL);
+    const { guard } = await prepare(page, baseURL, { refuse: new Set(["deleteWorkNoRoute"]) }, { tab: "chapters" });
+    await open(page, EDIT(WORK_ID));
+    await menu(page).click();
+    await page.getByRole("menuitem", { name: "حذف الرواية" }).click();
+    const dialog = page.getByRole("alertdialog");
+    await dialog.getByLabel("عنوان الرواية").fill("ظل الأمير");
+    await dialog.getByRole("button", { name: "حذف الرواية نهائيًا" }).click();
+    await expect(toast(page, "تعذّر حذف الرواية. حاول مرة أخرى.")).toBeVisible();
+    await expect(toast(page, "حُذفت هذه الرواية من قبل.")).toHaveCount(0);
+    await expect(dialog).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`${EDIT(WORK_ID)}$`));
+    expectClean(guard, [404]);
+  });
+
+  test("deleting, she leaves while it runs: it still goes, she stays on the page she went to, its address finds it gone", async ({ page, context, baseURL }) => {
+    await signIn(context, baseURL);
+    const { guard, state } = await prepare(page, baseURL, {}, { tab: "chapters" });
+    let answer;
+    state.gate = new Promise((resolve) => {
+      answer = resolve;
+    });
+    await open(page, "/dashboard/works");
+    await page.getByTestId(`work-card-${WORK_ID}`).getByRole("link", { name: "ظل الأمير" }).click();
+    await expect(page.locator("main h1")).toHaveText("ظل الأمير");
+    await menu(page).click();
+    await page.getByRole("menuitem", { name: "حذف الرواية" }).click();
+    const dialog = page.getByRole("alertdialog", { name: "حذف الرواية نهائيًا؟" });
+    await dialog.getByLabel("عنوان الرواية").fill("ظل الأمير");
+    await dialog.getByRole("button", { name: "حذف الرواية نهائيًا" }).click();
+    await expect.poll(() => writesOf(state, "DELETE")).toEqual([`DELETE /api/myworks/${WORK_ID}/delete`]);
+    // While the server works on it, she goes Back to her studio and opens another novel.
+    await page.goBack();
+    await expect(page).toHaveURL(/\/dashboard\/works$/);
+    await page.getByTestId(`work-card-${OFF_ID}`).getByRole("link", { name: "مدينة الضباب" }).click();
+    await expect(page.locator("main h1")).toHaveText("مدينة الضباب");
+    answer();
+    await expect(toast(page, "حُذفت الرواية")).toBeVisible();
+    // The deleted novel's page has gone already: it takes her nowhere.
+    expect(new URL(page.url()).pathname).toBe(EDIT(OFF_ID));
+    await expect(page.locator("main h1")).toHaveText("مدينة الضباب");
+    // Its address opened again in the same visit finds it gone, not its old copy.
+    await page.evaluate((path) => {
+      window.history.pushState({}, "", path);
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    }, EDIT(WORK_ID));
+    await expect(page.locator("main h1")).toHaveText("لم نعثر على هذا العمل");
+    expectClean(guard, [404]);
+  });
+
+  test("an address with the id in capitals: hiding says so at once, as on its own address", async ({ page, context, baseURL }) => {
+    await signIn(context, baseURL);
+    const { guard, state } = await prepare(page, baseURL, {}, { tab: "chapters" });
+    await open(page, EDIT(WORK_ID.toUpperCase()));
+    await expect(page.locator("main h1")).toHaveText("ظل الأمير");
+    // Reading the novel again takes long now: what the page shows at once comes from the hide itself.
+    state.slow = 4000;
+    await menu(page).click();
+    await page.getByRole("menuitem", { name: "إخفاء الرواية" }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "إخفاء الرواية" }).click();
+    await expect(toast(page, "أُخفيت الرواية عن القرّاء")).toBeVisible();
+    await expect(header(page).getByText("مخفية", { exact: true })).toBeVisible({ timeout: 2000 });
+    expect(state.writes).toEqual([`PATCH /api/myworks/${WORK_ID}/draft`]);
+    await page.waitForLoadState("networkidle");
+    expectClean(guard);
+  });
+
+  test("deleted already (in the app): it says so and takes her to her studio", async ({ page, context, baseURL }) => {
+    await signIn(context, baseURL);
+    const { guard } = await prepare(page, baseURL, { refuse: new Set(["deleteWorkGone"]) }, { tab: "chapters" });
+    await open(page, EDIT(WORK_ID));
+    await menu(page).click();
+    await page.getByRole("menuitem", { name: "حذف الرواية" }).click();
+    const dialog = page.getByRole("alertdialog");
+    await dialog.getByLabel("عنوان الرواية").fill("ظل الأمير");
+    await dialog.getByRole("button", { name: "حذف الرواية نهائيًا" }).click();
+    await expect(toast(page, "حُذفت هذه الرواية من قبل.")).toBeVisible();
+    await expect(page).toHaveURL(/\/dashboard\/works$/);
+    expectClean(guard, [404]);
+  });
+
+  test("«إخفاء بدلًا من ذلك» hides it at once and deletes nothing; a hidden novel isn't offered it", async ({ page, context, baseURL }) => {
+    await signIn(context, baseURL);
+    const { guard, state } = await prepare(page, baseURL, {}, { tab: "chapters" });
+    await open(page, EDIT(WORK_ID));
+    await menu(page).click();
+    await page.getByRole("menuitem", { name: "حذف الرواية" }).click();
+    const dialog = page.getByRole("alertdialog", { name: "حذف الرواية نهائيًا؟" });
+    await dialog.getByRole("button", { name: "إخفاء بدلًا من ذلك" }).click();
+    await expect(dialog).toBeHidden();
+    await expect(toast(page, "أُخفيت الرواية عن القرّاء")).toBeVisible();
+    expect(state.writes).toEqual([`PATCH /api/myworks/${WORK_ID}/draft`]);
+    await expect(header(page).getByText("مخفية", { exact: true })).toBeVisible();
+    // Hidden now: deleting it no longer offers to hide it.
+    await menu(page).click();
+    await page.getByRole("menuitem", { name: "حذف الرواية" }).click();
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByRole("button", { name: "إخفاء بدلًا من ذلك" })).toHaveCount(0);
+    // A new dialog starts empty.
+    await expect(dialog.getByLabel("عنوان الرواية")).toHaveValue("");
     expectClean(guard);
   });
 });
