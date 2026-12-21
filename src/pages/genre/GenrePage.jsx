@@ -30,6 +30,7 @@ import {
   genrePageTitle,
 } from "../../utils/seo";
 import { novelPath } from "../novel/details/novel-page";
+import { GenreMostRead, GenreShelves } from "./GenreLinks";
 import { translateGenre } from "../../utils/translate-genre";
 import {
   DEFAULT_SORTING,
@@ -101,8 +102,10 @@ const GenreNotFound = () => {
 /**
  * A genre's novels (docs/design/page-inventory.md Phase 2A; the app's genre screen): breadcrumbs (سرد › روايات {genre},
  * as the SEO worker's BreadcrumbList), the h1 (the genre's name, as before), the genre's tagline and its intro
- * (src/content/genre-pages.js, the worker's text), the sort and status as chip rows, a CoverGrid of the page's novels
- * and real page links that keep `sorting` and `completed`.
+ * (src/content/genre-pages.js, the worker's text), on the first page the sentence naming its most read novels, the sort
+ * and status as chip rows, a CoverGrid of the page's novels, real page links that keep `sorting` and `completed`, then
+ * the shelves the worker lists after its pages: the genre's newest novels and, on the first page, its complete ones
+ * (GenreLinks.jsx).
  *
  * The state is the URL: ?page, ?sorting, ?completed (genre-params.js), written back without the defaults as before.
  * The title, description, canonical and robots are unchanged (tests/seo-meta.build.spec.js): page 2 onwards is its own
@@ -252,6 +255,7 @@ const GenrePage = () => {
             description={currentGenre?.description}
           />
           {intro && <p className="max-w-text text-body-md text-on-surface-variant">{intro}</p>}
+          {currentPage === 1 && <GenreMostRead genreSlug={genreSlug} genreLabel={genreLabel} />}
         </div>
 
         <div className="flex flex-col gap-4">
@@ -281,6 +285,15 @@ const GenrePage = () => {
         </div>
 
         <div>{body}</div>
+
+        {!isLoading && (
+          <GenreShelves
+            genreSlug={genreSlug}
+            genreLabel={genreLabel}
+            listed={novels}
+            showComplete={currentPage === 1 && isCompleted === null}
+          />
+        )}
       </Container>
     </>
   );

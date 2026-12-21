@@ -124,13 +124,25 @@ const API_ROUTES = [
     if (!GENRES.some((genre) => genre.slug === slug)) return { status: 404, body: {} };
     const pageNumber = queryNumber(url, ["PageNumber", "pageNumber"], 1);
     const size = queryNumber(url, ["PageSize", "pageSize"], 20);
+    // IsCompleted=true: the novels marked complete only (the genre page's «… مكتملة على سرد»), on one page.
+    const completed = url.searchParams.get("IsCompleted");
     const items = NOVELS.filter((novel) => novel.genresList.some((g) => g.slug === slug));
+    if (completed !== null) {
+      const status = items.filter((novel) => (novel.status === "Completed") === (completed === "true"));
+      return paged(status, 1, size, 1, status.length);
+    }
     if (pageNumber > GENRE_TOTAL_PAGES) return paged([], pageNumber, size, GENRE_TOTAL_PAGES, size * 2 + items.length);
     return paged(items, pageNumber, size, GENRE_TOTAL_PAGES, size * 2 + items.length);
   }],
   ["GET", /^\/api\/search\/novels$/, (_, url) => {
     const size = queryNumber(url, ["pageSize", "PageSize"], 20);
-    return paged(NOVELS.map(searchItem), 1, size);
+    // genres: by name or slug (the genre page's «أحدث روايات …» sends the slug); sortBy=Newest: by creation, newest first.
+    const genres = url.searchParams.getAll("genres").map((genre) => genre.toLowerCase());
+    let items = NOVELS.filter(
+      (novel) => !genres.length || novel.genresList.some((g) => genres.includes(g.slug) || genres.includes(g.name.toLowerCase()))
+    ).map(searchItem);
+    if (url.searchParams.get("sortBy") === "Newest") items = items.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    return paged(items, 1, size);
   }],
   ["GET", /^\/api\/gift\/leaderboard\/(AllTime|Weekly|Monthly)$/, () => GIFT_LEADERBOARD],
   ["GET", /^\/api\/gift\/novel\/([^/]+)$/, () => paged([], 1, 4, 0, 0)],

@@ -316,8 +316,9 @@ for (const variant of VARIANTS) {
       await expect(page.locator("main").getByRole("button", { name: "تابع", exact: true })).toBeVisible();
       await expect(page.getByRole("button", { name: "خيارات الحساب" })).toBeVisible();
       // Facebook is a web page; the X value isn't one and is left out.
-      await expect(page.getByRole("link", { name: "فيسبوك" })).toHaveAttribute("href", OTHER.facebookUrl);
-      await expect(page.getByRole("link", { name: "إكس" })).toHaveCount(0);
+      // (In the page: the footer links Sard's own accounts, «سرد على فيسبوك».)
+      await expect(page.locator("main").getByRole("link", { name: "فيسبوك" })).toHaveAttribute("href", OTHER.facebookUrl);
+      await expect(page.locator("main").getByRole("link", { name: "إكس" })).toHaveCount(0);
       // His reviews are hidden from others (#61): the count stays, with a lock.
       await expect(page.getByRole("group", { name: "أرقام الحساب" })).toContainText("القائمة خاصة");
       await expect(page.getByRole("group", { name: "أرقام الحساب" })).toContainText("1.25");

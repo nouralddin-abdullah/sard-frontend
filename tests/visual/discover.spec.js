@@ -17,7 +17,7 @@ import {
   settle,
   smallTargets,
 } from "./harness.js";
-import { genrePageIntro } from "../../src/utils/seo.js";
+import { completeNotListed, genreMostRead, genrePageIntro } from "../../src/utils/seo.js";
 import { COVER_SIZES } from "../../src/ui/novel/cover-sizes.js";
 
 // Phase 2A, the discover pages (docs/design/page-inventory.md §5.0 and "Phase 2A"): /search (the browse panel and the
@@ -137,7 +137,7 @@ for (const variant of VARIANTS) {
     });
 
     test("/genre/fantasy: breadcrumbs, the h1, the intro, sorts and statuses, the grid and page links", async ({ page, baseURL }) => {
-      const { guard } = await prepare(page, baseURL);
+      const { guard, state } = await prepare(page, baseURL);
       let images = [];
       await open(page, "/genre/fantasy", page.locator('main ul[aria-label="روايات فانتازيا"] li').first());
       images = await gridImages(page);
@@ -160,6 +160,25 @@ for (const variant of VARIANTS) {
       const pager = page.getByRole("navigation", { name: "التنقل بين الصفحات" });
       await expect(pager.getByRole("link", { name: "التالي" })).toHaveAttribute("href", "/genre/fantasy?page=2");
       await expect(pager.getByRole("link", { name: "التالي" })).toHaveAttribute("rel", "next");
+      // Under the intro, the sentence naming the genre's most read novels (from the grid's own list); under the page
+      // links, the genre's newest novels (less those listed) and its complete ones, as the SEO worker shows them.
+      const mostRead = genreMostRead("فانتازيا", DISCOVER_NOVELS.slice(0, 20));
+      const sentence = page.locator("main p").filter({ hasText: mostRead.lead.trim() });
+      await expect(sentence).toHaveText(`${mostRead.lead}${mostRead.novels.map((n) => `«${n.title}»`).join(" و")}.`);
+      expect(await hrefs(sentence.getByRole("link"))).toEqual(mostRead.novels.map((n) => `/novel/${encodeURIComponent(n.slug)}`));
+      const newest = page.getByRole("region", { name: "أحدث روايات فانتازيا" });
+      await expect(newest.getByRole("link")).toHaveCount(6);
+      const listed = await hrefs(tiles);
+      for (const href of await hrefs(newest.getByRole("link"))) expect(listed).not.toContain(href);
+      // The complete ones (the fixture's: every fourth from the second, and those complete already): the first eight of
+      // the 28 asked for that the grid doesn't list, here the eight past page 1 (completeNotListed, as the worker).
+      const completeShelf = page.getByRole("region", { name: "روايات فانتازيا مكتملة على سرد" });
+      const completeNovels = DISCOVER_NOVELS.filter((novel, index) => index % 4 === 1 || novel.status === "Completed");
+      const completeExpected = completeNotListed(completeNovels, DISCOVER_NOVELS.slice(0, 20));
+      expect(completeExpected).toHaveLength(8);
+      expect(await hrefs(completeShelf.getByRole("link"))).toEqual(completeExpected.map((n) => `/novel/${encodeURIComponent(n.slug)}`));
+      for (const href of await hrefs(completeShelf.getByRole("link"))) expect(listed).not.toContain(href);
+      expect(state.requests).toContain("/api/genre/fantasy/novels?PageNumber=1&PageSize=28&Sorting=popular&IsCompleted=true");
       expect(await badLinks(page)).toEqual([]);
       await expectNoHorizontalScroll(page);
       if (phone) expect(await smallTargets(page, { root: "main" })).toEqual([]);
@@ -179,6 +198,10 @@ for (const variant of VARIANTS) {
       const pager = page.getByRole("navigation", { name: "التنقل بين الصفحات" });
       await expect(pager.getByRole("link", { name: "السابق" })).toHaveAttribute("href", "/genre/fantasy?sorting=newest&completed=false");
       await expect(pager.getByRole("link", { name: "السابق" })).toHaveAttribute("rel", "prev");
+      // Page 2: no sentence and no complete novels (the first page's), the newest novels still.
+      await expect(page.getByText("أكثر روايات فانتازيا قراءة على سرد")).toHaveCount(0);
+      await expect(page.getByRole("region", { name: "روايات فانتازيا مكتملة على سرد" })).toHaveCount(0);
+      await expect(page.getByRole("region", { name: "أحدث روايات فانتازيا" }).getByRole("link").first()).toBeVisible();
       if (!phone) {
         await expect(pager.getByRole("link", { name: "الصفحة 1", exact: true })).toHaveAttribute("href", "/genre/fantasy?sorting=newest&completed=false");
         await expect(pager.getByRole("link", { name: "الصفحة 2", exact: true })).toHaveAttribute("aria-current", "page");
@@ -407,13 +430,14 @@ test.describe("genre behaviour", () => {
     await expect(page).toHaveURL(/\/genre\/fantasy$/);
     await page.getByRole("navigation", { name: "التنقل بين الصفحات" }).getByRole("link", { name: "التالي" }).click();
     await expect(page).toHaveURL(/\/genre\/fantasy\?page=2$/);
-    await expect.poll(() => state.requests.at(-1)).toBe("/api/genre/fantasy/novels?PageNumber=2&PageSize=20&Sorting=popular");
+    // (Not the last request: the shelves under the grid and the sentence under the intro ask for their own lists.)
+    await expect.poll(() => state.requests).toContain("/api/genre/fantasy/novels?PageNumber=2&PageSize=20&Sorting=popular");
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
     await page.getByRole("radio", { name: "رائج" }).click();
     await expect(page).toHaveURL(/\/genre\/fantasy\?sorting=trending$/);
     await page.getByRole("radio", { name: "مستمرة" }).click();
     await expect(page).toHaveURL(/\/genre\/fantasy\?sorting=trending&completed=false$/);
-    await expect.poll(() => state.requests.at(-1)).toBe("/api/genre/fantasy/novels?PageNumber=1&PageSize=20&Sorting=trending&IsCompleted=false");
+    await expect.poll(() => state.requests).toContain("/api/genre/fantasy/novels?PageNumber=1&PageSize=20&Sorting=trending&IsCompleted=false");
     const pager = page.getByRole("navigation", { name: "التنقل بين الصفحات" });
     await expect(pager.getByRole("link", { name: "الصفحة 2", exact: true })).toHaveAttribute("href", "/genre/fantasy?sorting=trending&completed=false&page=2");
     // The completed novels of the genre fit on one page: no page links.
@@ -511,6 +535,23 @@ test.describe("empty and failed states", () => {
     state.fail.clear();
     await page.getByRole("button", { name: "إعادة المحاولة" }).click();
     await expect(page.locator('main ul[aria-label="روايات فانتازيا"] > li')).toHaveCount(20);
+
+    // The shelves under the grid failing: they leave the page as it is (no error, no gap); the grid and its page links
+    // stay. Then the sentence's list failing too (the default view's): the sentence goes, nothing else.
+    state.fail.add("genreNewest");
+    state.fail.add("genreComplete");
+    await open(page, "/genre/fantasy", page.locator('main ul[aria-label="روايات فانتازيا"] > li').first());
+    await expect(page.getByRole("region", { name: "أحدث روايات فانتازيا" })).toHaveCount(0);
+    await expect(page.getByRole("region", { name: "روايات فانتازيا مكتملة على سرد" })).toHaveCount(0);
+    await expect(page.getByRole("alert")).toHaveCount(0);
+    await expect(page.getByText("أكثر روايات فانتازيا قراءة على سرد")).toBeVisible();
+    await expect(page.getByRole("navigation", { name: "التنقل بين الصفحات" })).toBeVisible();
+    await screenshot(page, "genre-shelves-failed-390");
+    state.fail.clear();
+    // An empty genre: no sentence (no novel), no shelves.
+    await open(page, "/genre/comedy", page.getByText("لا توجد روايات هنا بعد"));
+    await expect(page.getByText("قراءة على سرد")).toHaveCount(0);
+    await expect(page.getByRole("region", { name: /أحدث روايات|مكتملة على سرد/ })).toHaveCount(0);
 
     await open(page, "/genre/no-such-genre", page.getByRole("heading", { name: "النوع غير موجود" }));
     expect(await expectOneH1(page)).toBe("النوع غير موجود");

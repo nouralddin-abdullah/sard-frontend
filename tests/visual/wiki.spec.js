@@ -72,6 +72,8 @@ const shot = async (page, name) => {
 };
 
 const h1 = (page) => page.getByRole("heading", { level: 1 });
+// The wiki's h1 names the novel (wikiHeading, as the SEO worker's), whichever section is shown.
+const HEADING = `موسوعة رواية ${NOVEL.title}`;
 const trail = (page) => page.getByRole("navigation", { name: "مسار التنقل" });
 const chips = (page) => page.getByRole("radiogroup", { name: "أقسام الموسوعة" });
 const cards = (page, section) => page.getByRole("list", { name: `مداخل ${section}` }).getByRole("link");
@@ -115,10 +117,10 @@ for (const variant of VARIANTS) {
   test.describe(`wiki at ${variant.name}`, () => {
     test.use(contextOptions(variant));
 
-    test("guest: the trail, the first section as the h1, the sections as chips, the entries as linked cards", async ({ page, baseURL }) => {
+    test("guest: the trail, the novel's name as the h1, the sections as chips, the entries as linked cards", async ({ page, baseURL }) => {
       const { guard } = await prepare(page, baseURL);
       await open(page, WIKI, h1(page));
-      await expect(h1(page)).toHaveText("شخصيات");
+      await expect(h1(page)).toHaveText(HEADING);
       await expect(trail(page).getByRole("link")).toHaveText(["سرد", NOVEL.title]);
       expect(await hrefs(trail(page).getByRole("link"))).toEqual(["/", `/novel/${NOVEL.slug}`]);
       await expect(trail(page).locator('[aria-current="page"]')).toHaveText("موسوعة الرواية");
@@ -134,17 +136,17 @@ for (const variant of VARIANTS) {
 
       // A guest gets no author actions.
       for (const name of ["إضافة مدخل", "تعديل القسم", "قسم جديد"]) await expect(page.getByRole("button", { name })).toHaveCount(0);
-      await expectStructure(page, variant, "شخصيات");
+      await expectStructure(page, variant, HEADING);
       await shot(page, `wiki-${variant.name}`);
 
-      // Another section: the h1 follows it (as before the redesign); an empty one says so.
+      // Another section: its chip is pressed and the h1 stays the novel's (a section is often «غلاف»); an empty one says so.
       await chips(page).getByRole("radio", { name: "أماكن" }).click();
-      await expect(h1(page)).toHaveText("أماكن");
+      await expect(chips(page).getByRole("radio", { name: "أماكن" })).toHaveAttribute("aria-checked", "true");
       await expect(cards(page, "أماكن")).toHaveCount(3);
       await chips(page).getByRole("radio", { name: "الأشياء" }).click();
-      await expect(h1(page)).toHaveText("الأشياء");
+      await expect(h1(page)).toHaveText(HEADING);
       await expect(page.getByText("لا توجد مداخل في هذا القسم بعد")).toBeVisible();
-      await expectStructure(page, variant, "الأشياء");
+      await expectStructure(page, variant, HEADING);
       await shot(page, `wiki-empty-section-${variant.name}`);
       expectClean(guard);
     });
@@ -199,7 +201,7 @@ for (const variant of VARIANTS) {
       await open(page, WIKI, page.getByRole("button", { name: "إضافة مدخل" }));
       await expect(page.getByRole("button", { name: "تعديل القسم" })).toBeVisible();
       await expect(page.getByRole("button", { name: "قسم جديد" })).toBeVisible();
-      await expectStructure(page, variant, "شخصيات");
+      await expectStructure(page, variant, HEADING);
       await shot(page, `wiki-author-${variant.name}`);
 
       await open(page, ENTRY, h1(page));
@@ -214,7 +216,7 @@ for (const variant of VARIANTS) {
       await open(page, `/novel/${EMPTY_NOVEL.id}/wikipedia`, h1(page));
       await expect(page.getByText("لا توجد مداخل في هذه الموسوعة بعد")).toBeVisible();
       await expect(trail(page).getByRole("link")).toHaveText(["سرد", EMPTY_NOVEL.title]);
-      await expectStructure(page, variant, "موسوعة الرواية");
+      await expectStructure(page, variant, `موسوعة رواية ${EMPTY_NOVEL.title}`);
       await shot(page, `wiki-empty-${variant.name}`);
 
       await open(page, `/novel/${MISSING_NOVEL_ID}/wikipedia`, h1(page));
@@ -230,7 +232,7 @@ for (const variant of VARIANTS) {
       await shot(page, `wiki-error-${variant.name}`);
       state.fail.delete("sections");
       await page.getByRole("button", { name: "إعادة المحاولة" }).click();
-      await expect(h1(page)).toHaveText("شخصيات");
+      await expect(h1(page)).toHaveText(HEADING);
 
       // Loading: the skeleton where the page will be (held until checked).
       let release;
@@ -244,7 +246,7 @@ for (const variant of VARIANTS) {
       await expectNoHorizontalScroll(page);
       await screenshot(page, `wiki-loading-${variant.name}`, { fullPage: false });
       release();
-      await expect(h1(page)).toHaveText("شخصيات");
+      await expect(h1(page)).toHaveText(HEADING);
 
       // The author of an empty wiki is asked to make a section first.
       await signIn(context, baseURL, { author: true });
@@ -254,7 +256,7 @@ for (const variant of VARIANTS) {
       await expect(page.getByText("ابدأ موسوعة روايتك")).toBeVisible();
       await expect(page.getByRole("button", { name: "قسم جديد" })).toBeVisible();
       await expect(page.getByRole("button", { name: "إضافة مدخل" })).toHaveCount(0);
-      await expectStructure(page, variant, "موسوعة الرواية");
+      await expectStructure(page, variant, HEADING);
       await shot(page, `wiki-empty-author-${variant.name}`);
       expectCleanBut(guard, /status of (404|503)/);
     });
@@ -375,8 +377,8 @@ for (const variant of [VARIANTS[2], VARIANTS[1]]) {
       expect(state.writes).toEqual([
         `POST /api/novels/${NOVEL.id}/entities ${JSON.stringify({ Name: "_section_تعويذات", Section: "تعويذات", Icon: "sparkles" })}`,
       ]);
-      // The new section is shown (the h1 follows it), empty, with «إضافة مدخل».
-      await expect(h1(page)).toHaveText("تعويذات");
+      // The new section is shown (its chip pressed; the h1 stays the novel's), empty, with «إضافة مدخل».
+      await expect(h1(page)).toHaveText(HEADING);
       await expect(chips(page).getByRole("radio", { name: "تعويذات" })).toHaveAttribute("aria-checked", "true");
       await expect(page.getByText("لا توجد مداخل في هذا القسم بعد")).toBeVisible();
       // Only the wiki's own requests followed the write (before the redesign, every query on the page was refetched).
@@ -477,7 +479,7 @@ for (const variant of [VARIANTS[2], VARIANTS[1]]) {
       await expect(sheet).toBeHidden();
       // The icon alone: the API applies only the fields sent, so the name can't move.
       expect(state.writes).toEqual([`PATCH /api/novels/${NOVEL.id}/entities/${SECTIONS[0].id} ${JSON.stringify({ Icon: "flag" })}`]);
-      await expect(h1(page)).toHaveText("شخصيات");
+      await expect(h1(page)).toHaveText(HEADING);
 
       // «فصيل الظل» has no placeholder row (its id is an entry's): the sheet says why its name and delete are locked,
       // and the icon still changes (sent alone, it changes that first entry's icon only).
@@ -503,7 +505,7 @@ for (const variant of [VARIANTS[2], VARIANTS[1]]) {
       await sheet.getByRole("textbox", { name: "اسم القسم" }).fill("الأدوات");
       await sheet.getByRole("button", { name: "حفظ التغييرات" }).click();
       await expect(sheet).toBeHidden();
-      await expect(h1(page)).toHaveText("الأدوات");
+      await expect(chips(page).getByRole("radio", { name: "الأدوات" })).toHaveAttribute("aria-checked", "true");
       // Asked again first (the section's first entry), then only the name: Section and the placeholder's Name.
       expect(state.writes[2]).toBe(
         `PATCH /api/novels/${NOVEL.id}/entities/${SECTIONS[2].id} ${JSON.stringify({ Section: "الأدوات", Name: "_section_الأدوات" })}`
@@ -522,7 +524,7 @@ for (const variant of [VARIANTS[2], VARIANTS[1]]) {
       await expect(sheet).toBeHidden();
       expect(state.writes[3]).toBe(`DELETE /api/novels/${NOVEL.id}/entities/${SECTIONS[2].id}`);
       await expect(page.locator("[data-sonner-toast]").filter({ hasText: "حُذف القسم" })).toBeVisible();
-      await expect(h1(page)).toHaveText("شخصيات");
+      await expect(h1(page)).toHaveText(HEADING);
       await expect(chips(page).getByRole("radio")).toHaveText(["شخصيات", "أماكن", "فصيل الظل", "سكان المدينة"]);
       expectClean(guard);
     });
@@ -594,9 +596,9 @@ test.describe("keyboard, more entries and reduced motion", () => {
     await chips(page).getByRole("radio", { name: "شخصيات" }).focus();
     await page.keyboard.press("ArrowLeft");
     await expect(chips(page).getByRole("radio", { name: "أماكن" })).toBeFocused();
-    await expect(h1(page)).toHaveText("أماكن");
+    await expect(chips(page).getByRole("radio", { name: "أماكن" })).toHaveAttribute("aria-checked", "true");
     await page.keyboard.press("End");
-    await expect(h1(page)).toHaveText("سكان المدينة");
+    await expect(chips(page).getByRole("radio", { name: "سكان المدينة" })).toHaveAttribute("aria-checked", "true");
     await expect(cards(page, "سكان المدينة").first()).toBeVisible();
     await page.keyboard.press("Tab");
     expect((await focused(page)).name).toContain("ساكن 1");
@@ -659,7 +661,7 @@ for (const width of [768, 1024]) {
       const { guard } = await prepare(page, baseURL);
       await open(page, WIKI, cards(page, "شخصيات").first());
       await expectNoHorizontalScroll(page);
-      expect(await expectOneH1(page)).toBe("شخصيات");
+      expect(await expectOneH1(page)).toBe(HEADING);
       expect(await badLinks(page)).toEqual([]);
       await shot(page, `wiki-${width}`);
       await open(page, ENTRY, h1(page));
@@ -728,7 +730,7 @@ test.describe("the novel's name for the trail, never by a request of its own", (
     await expect(tabCard.locator(".text-title-sm")).toHaveCSS("text-decoration-line", "none");
     // In the app to the wiki and an entry: the novel's name from the cache.
     await page.getByRole("link", { name: /عرض الموسوعة كاملة/ }).click();
-    await expect(h1(page)).toHaveText("شخصيات");
+    await expect(h1(page)).toHaveText(HEADING);
     await expect(trail(page).getByRole("link")).toHaveText(["سرد", NOVEL.title]);
     const card = cards(page, "شخصيات").first();
     await card.hover();
@@ -760,7 +762,8 @@ test.describe("the novel's name for the trail, never by a request of its own", (
     await expect(h1(page)).toHaveText("موسوعة الرواية");
     await expect(page.getByText("لا توجد مداخل في هذه الموسوعة بعد")).toBeVisible();
     await open(page, `/novel/${DRAFT_NOVEL_ID}/wikipedia`, h1(page));
-    await expect(h1(page)).toHaveText("مسودة");
+    await expect(h1(page)).toHaveText("موسوعة الرواية");
+    await expect(chips(page).getByRole("radio", { name: "مسودة" })).toHaveAttribute("aria-checked", "true");
     expect(counted, "requests that count a novel view").toEqual([]);
     expectClean(guard);
   });

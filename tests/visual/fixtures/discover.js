@@ -142,16 +142,20 @@ const page = (all, pageNumber, pageSize) => {
 
 const searchNovels = (url) => {
   const query = (url.searchParams.get("query") || "").trim();
-  const genres = url.searchParams.getAll("genres");
+  // A genre by its name or its slug (the genre page's «أحدث روايات …» sends the slug), as the API matches it.
+  const genres = url.searchParams.getAll("genres").map((genre) => genre.toLowerCase());
   const status = url.searchParams.get("status");
   const ranges = url.searchParams.getAll("chapterRanges").map((range) => RANGES[range]).filter(Boolean);
   let items = SEARCH_ITEMS.filter(
     (item) =>
       (!query || item.title.includes(query)) &&
-      (!genres.length || item.genres.some((genre) => genres.includes(genre))) &&
+      (!genres.length || item.genres.some((genre) => genres.includes(genre.toLowerCase()))) &&
+      (url.searchParams.get("withChapters") !== "true" || item.chapterCount > 0) &&
       (!status || item.status === status) &&
       (!ranges.length || ranges.some(([from, to]) => item.chapterCount >= from && item.chapterCount <= to))
   );
+  // comedy is the empty genre (genreNovels): nothing in it to find either.
+  if (genres.includes("comedy")) items = [];
   items = (SORTED[url.searchParams.get("sortBy")] ?? ((list) => list))(items);
   return page(items, number(url, ["pageNumber"], 1), number(url, ["pageSize"], 20));
 };
@@ -210,9 +214,15 @@ export const discoverApi = async (page, state = discoverState()) => {
     let m;
     let body;
     let name;
-    if (path === "/api/search/novels") [name, body] = ["searchNovels", searchNovels(url)];
+    // The genre page's shelves have names of their own (state.fail): «أحدث روايات …» (genreNewest, the search with
+    // withChapters) and «… مكتملة على سرد» (genreComplete, the genre's complete novels: 28 asked for, 8 shown).
+    if (path === "/api/search/novels") {
+      [name, body] = [url.searchParams.get("withChapters") === "true" ? "genreNewest" : "searchNovels", searchNovels(url)];
+    }
     else if (path === "/api/search/users") [name, body] = ["searchUsers", searchUsers(url)];
-    else if ((m = path.match(/^\/api\/genre\/([^/]+)\/novels$/))) [name, body] = ["genreNovels", genreNovels(m[1], url)];
+    else if ((m = path.match(/^\/api\/genre\/([^/]+)\/novels$/))) {
+      [name, body] = [url.searchParams.get("PageSize") === "28" ? "genreComplete" : "genreNovels", genreNovels(m[1], url)];
+    }
     else if ((m = path.match(/^\/api\/gift\/leaderboard\/(AllTime|Weekly)$/))) {
       const supporters = m[1] === "Weekly" ? state.weekly : (state.leaders ?? LEADERS);
       [name, body] = [`leaderboard${m[1]}`, { supporters, totalCount: supporters.length, lastUpdated: new Date(Date.now() - 3 * 3600e3).toISOString() }];

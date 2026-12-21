@@ -11,7 +11,21 @@ const SECTION_PLACEHOLDER = "_section_";
 const LETTERS = /[\p{L}\p{Nd}]/gu;
 const NAMED_ENTITIES = { nbsp: " ", amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
 
-export const countLetters = (text) => (text == null ? 0 : String(text).match(LETTERS)?.length ?? 0);
+const LETTER = /[\p{L}\p{Nd}]/gu;
+
+/**
+ * Letters and digits in a text. With `stop`, counting ends there: min(count, stop), for a rule that only needs to know
+ * whether a text has that many (a long chapter needn't be counted to its end).
+ */
+export const countLetters = (text, stop = Infinity) => {
+  if (text == null) return 0;
+  if (stop === Infinity) return String(text).match(LETTERS)?.length ?? 0;
+  const value = String(text);
+  LETTER.lastIndex = 0;
+  let count = 0;
+  while (count < stop && LETTER.exec(value)) count += 1;
+  return count;
+};
 
 export const hasRealWikiName = (name) =>
   typeof name === "string" && !name.trimStart().startsWith(SECTION_PLACEHOLDER) && countLetters(name) > 0;

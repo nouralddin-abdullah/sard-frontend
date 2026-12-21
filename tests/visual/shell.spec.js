@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { SOCIAL_ACCOUNTS, socialLinkLabel } from "../../src/constants/social.js";
 import { setSession } from "./fixtures/api.js";
 import {
   VARIANTS,
@@ -604,6 +605,38 @@ test.describe("the sign-in pages", () => {
     });
   }
 });
+
+// ---------------------------------------------------------------------------------------------------------------------
+// The footer's «تابعنا» (SEO S6): Sard's official accounts as icon links named in Arabic, each in a new tab, rel=me.
+
+for (const variant of VARIANTS) {
+  test.describe(`footer «تابعنا» at ${variant.name}`, () => {
+    test.use(contextOptions(variant));
+
+    test("Facebook, Instagram and TikTok: named in Arabic, a new tab, rel=me, 44 px targets", async ({ page, baseURL }) => {
+      const guard = await preparePage(page, baseURL);
+      await page.goto("/about");
+      const footer = page.locator('[data-shell="footer"]');
+      await expect(footer).toBeVisible();
+      await expectDocument(page, variant.theme);
+      const row = footer.getByRole("list", { name: "تابعنا" });
+      await row.scrollIntoViewIfNeeded();
+      await expect(row.getByRole("link")).toHaveCount(SOCIAL_ACCOUNTS.length);
+      for (const account of SOCIAL_ACCOUNTS) {
+        const link = row.getByRole("link", { name: socialLinkLabel(account), exact: true });
+        await expect(link).toHaveAttribute("href", account.url);
+        await expect(link).toHaveAttribute("target", "_blank");
+        await expect(link).toHaveAttribute("rel", "me noopener");
+        await expect(link.locator("svg")).toBeVisible();
+      }
+      expect(await smallTargets(page, { root: '[data-shell="footer"] ul[aria-labelledby]' })).toEqual([]);
+      await expectNoHorizontalScroll(page);
+      await settle(page);
+      await screenshot(page, `footer-social-${variant.name}`, { locator: footer, fullPage: false });
+      expectClean(guard);
+    });
+  });
+}
 
 // ---------------------------------------------------------------------------------------------------------------------
 // C10: keyboard.

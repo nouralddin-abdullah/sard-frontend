@@ -17,7 +17,16 @@ import EmptyState from "../../ui/EmptyState";
 import ErrorState from "../../ui/ErrorState";
 import LoadMore from "../../ui/LoadMore";
 import PageHeader from "../../ui/PageHeader";
-import { SITE_URL, clip, namedWikiEntries, novelPagePath, wikiJsonLd, wikiPageDescription, wikiPageTitle } from "../../utils/seo";
+import {
+  SITE_URL,
+  clip,
+  namedWikiEntries,
+  novelPagePath,
+  wikiHeading,
+  wikiJsonLd,
+  wikiPageDescription,
+  wikiPageTitle,
+} from "../../utils/seo";
 import { hasRealWikiName, isIndexableWikiListEntry } from "../../utils/wiki-pages";
 import EntryPicture from "./wiki/EntryPicture";
 import { useWikiNovel } from "./wiki/useWikiNovel";
@@ -147,10 +156,11 @@ const SectionEntries = ({ novelId, section, query, isOwner, onAdd }) => {
 };
 
 /**
- * A novel's wiki (docs/design/page-inventory.md Phase 2B): the trail سرد › {novel} › موسوعة الرواية, the h1 (as before
- * the redesign: the section shown, the first by default, or «موسوعة الرواية» while there is none), a line about the
- * wiki, the sections as chips, and the section's entries as a grid of cards, each a link to its page. The novel's
- * author («isOwner» from the API) gets «إضافة مدخل», «تعديل القسم» and «قسم جديد», which open sheets.
+ * A novel's wiki (docs/design/page-inventory.md Phase 2B): the trail سرد › {novel} › موسوعة الرواية, the h1 «موسوعة
+ * رواية {novel}» (wikiHeading, as the SEO worker's; «موسوعة الرواية» while the novel isn't known), never the section
+ * shown (a section is often «غلاف»), a line about the wiki, the sections as chips (the one shown is the chip pressed),
+ * and the section's entries as a grid of cards, each a link to its page. The novel's author («isOwner» from the API)
+ * gets «إضافة مدخل», «تعديل القسم» and «قسم جديد», which open sheets.
  * The novel's name for the trail comes with the sections (or from a novel the app already holds; useWikiNovel), never
  * from a request of its own, which would count a novel view.
  * States: loading (a skeleton), the sections failing (an error with a retry), an empty wiki, an empty section, and a
@@ -210,7 +220,7 @@ const WikiContent = ({ novelId, novel, sectionsQuery }) => {
   const header = (
     <PageHeader
       breadcrumbs={wikiBreadcrumbs({ novel, novelId, home: t("wiki.home"), wiki: t("wiki.breadcrumb") })}
-      title={selected || t("wiki.title")}
+      title={novelTitle ? wikiHeading(novelTitle) : t("wiki.title")}
       description={novelTitle ? t("wiki.description", { title: novelTitle }) : t("wiki.descriptionNoNovel")}
       actions={
         // The author's actions on the section shown, then «قسم جديد»; under the h1 on a phone (wrapping), at the end of

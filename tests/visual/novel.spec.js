@@ -93,6 +93,12 @@ for (const variant of VARIANTS) {
       const others = await page.locator("main img").evaluateAll((images) => images.slice(1).map((img) => img.getAttribute("loading")));
       expect(others.every((loading) => loading === "lazy")).toBe(true);
 
+      // «آخر تحديث»: the newest chapter's day in the reader's time zone, as the chapter list dates it (here UTC; Tokyo is
+      // below), with the exact UTC instant in <time datetime> (SEO S6).
+      const updated = page.locator("main p").filter({ hasText: "آخر تحديث:" });
+      await expect(updated).toHaveText("آخر تحديث: 28 نوفمبر 2026");
+      await expect(updated.locator("time")).toHaveAttribute("datetime", "2026-11-28T19:42:10.551Z");
+
       // Breadcrumbs as the worker's trail; the author, the genres, every chapter and the shelves are real links.
       await expect(page.getByRole("navigation", { name: "مسار التنقل" }).getByRole("link")).toHaveText(["سرد", "روايات فانتازيا"]);
       await expect(page.locator('main a[href="/profile/layla-noor"]').first()).toBeVisible();
@@ -143,6 +149,7 @@ for (const variant of VARIANTS) {
 
       await openNovel(page, EMPTY);
       await expect(page.getByRole("tabpanel").getByText("لا توجد فصول منشورة بعد")).toBeVisible();
+      await expect(page.getByText("آخر تحديث:")).toHaveCount(0); // no chapter, no date
       await expect(page.getByRole("button", { name: "لا توجد فصول منشورة بعد" }).first()).toBeDisabled();
       await expect(page.getByRole("tab")).toHaveText([/الفصول/, /المراجعات/]);
       await expect(page.getByRole("heading", { name: "لا توجد مراجعات بعد" })).toHaveCount(0); // reviews: only on its tab
@@ -350,6 +357,23 @@ test.describe("novel page, signed in", () => {
     await expect(share).toBeHidden();
 
     expect(state.writes).toEqual(["POST /api/gift/send", "POST /api/reports"]);
+    expectClean(guard);
+  });
+});
+
+// «آخر تحديث» in the reader's own day, the same as the chapter list's dates: the newest chapter came out on 28 November
+// at 19:42 UTC, 29 November in Tokyo. The worker's page writes the UTC day (it dates nothing else).
+test.describe("novel page in another time zone", () => {
+  test.use({ ...contextOptions(VARIANTS[0]), timezoneId: "Asia/Tokyo" });
+
+  test("«آخر تحديث» and the newest chapter's row are the same local day; the instant stays UTC", async ({ page, baseURL }) => {
+    const guard = await preparePage(page, baseURL);
+    await novelApi(page, novelState());
+    await openNovel(page, NOVEL);
+    const updated = page.locator("main p").filter({ hasText: "آخر تحديث:" });
+    await expect(updated).toHaveText("آخر تحديث: 29 نوفمبر 2026");
+    await expect(updated.locator("time")).toHaveAttribute("datetime", "2026-11-28T19:42:10.551Z");
+    await expect(page.locator('main ol time[datetime="2026-11-28T19:42:10.551Z"]')).toHaveText("29 نوفمبر 2026");
     expectClean(guard);
   });
 });

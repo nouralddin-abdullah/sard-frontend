@@ -16,6 +16,7 @@ const {
   formatMonth,
   formatNumber,
   formatScore,
+  formatUtcDate,
 } = await import("./format.js");
 
 const NBSP = "\u00A0";
@@ -114,4 +115,12 @@ test("formatDateTime adds the time of day, in the reader's time zone", () => {
   assert.equal(formatDateTime("2026-12-03T22:30:00Z"), "4 ديسمبر 2026 في 1:30 ص");
   for (const value of [null, undefined, "", "not a date", "0001-01-01T00:00:00"]) assert.equal(formatDateTime(value), "", String(value));
   assert.equal(formatDateTimeInline("2026-12-03T12:05:00"), ["3", "ديسمبر", "2026", "في", "3:05", "م"].join(NBSP));
+});
+
+test("formatUtcDate: the UTC day, whatever the reader's zone (the SEO worker's «آخر تحديث» on a novel page)", () => {
+  // 23:30 UTC is already the next day in Riyadh; the UTC date is the one the worker writes.
+  assert.equal(formatUtcDate("2026-12-17T23:30:00Z"), "17 ديسمبر 2026");
+  assert.equal(formatUtcDate("2026-12-17T23:30:00.000Z"), formatDate("2026-12-17T12:00:00Z"));
+  assert.equal(formatUtcDate("2026-01-05T00:10:00Z"), "5 يناير 2026");
+  assert.equal(formatUtcDate(null), "");
 });

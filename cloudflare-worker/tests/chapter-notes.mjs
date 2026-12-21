@@ -5,7 +5,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { chapterDescription, chapterPageTitle, chapterTexts, displayNovelTitle } from "../../src/utils/seo.js";
+import { chapterDescription, chapterPageTitle, chapterTexts, displayNovelTitle, isThinChapter } from "../../src/utils/seo.js";
 
 const OPENINGS = JSON.parse(readFileSync(new URL("./fixtures/chapter-openings.json", import.meta.url), "utf8"));
 
@@ -157,4 +157,24 @@ test("a chapter of notes, or a few words left after them, is described by the no
   for (const text of [describeNovel(["رحمة نبيل"]), describeNovel([tale, "بقلم رحمة نبيل"], "الفصل الأول")]) {
     assert.equal(text.includes("رحمة نبيل"), false, text);
   }
+});
+
+test("a long line is read from its start: the same description as reading it whole, for a 92,000-character paragraph too", () => {
+  const novel = { title: "إعلام الموقعين", summary: "كتاب في أصول الفتوى.", author: { displayName: "ابن القيم" } };
+  const describeLong = (texts, title = "الفصل الأول") => chapterDescription({ novel, title, position: 1, texts });
+  const sentence = "الحمد لله الذي خلق خلقه أطوارا وصرفهم في أطوار التخليق كيف شاء عزة واقتدارا، ";
+  const whole = sentence.repeat(Math.ceil(92000 / sentence.length)).slice(0, 92000).trim();
+  // One paragraph, one line: its first words, cut at 160 characters (the line's start has more than any note rule).
+  const one = describeLong(chapterTexts([{ orderIndex: 0, contentType: "text", content: `<p>${whole}</p>` }]));
+  assert.equal(one, `الفصل الأول من رواية إعلام الموقعين: ${whole.slice(0, 200)}`.slice(0, 159).replace(/\s+\S*$/, "") + "…");
+  assert.equal(isThinChapter([whole]), false);
+  // A long line that starts with «#» (not a number) or is an account's alone is still a note, however long.
+  const tale = "كان الليل طويلاً في المدينة، والمطر لا يتوقف عن الطرق على النوافذ القديمة.";
+  assert.equal(describeLong([`#وسم ${whole.slice(0, 3000)}`, tale]), `الفصل الأول من رواية إعلام الموقعين: ${tale}`);
+  assert.ok(describeLong([`#12 ${whole.slice(0, 3000)}`, tale]).startsWith("الفصل الأول من رواية إعلام الموقعين: #12 الحمد لله"));
+  // A long line of few letters (a row of dots and one word) isn't a story to quote.
+  assert.equal(describeLong([`قراءة ممتعة ${".".repeat(5000)}`, tale]), `الفصل الأول من رواية إعلام الموقعين: ${tale}`);
+  // Whitespace runs at the line's start, collapsed as the description shows them.
+  const airy = `كان${"      ".repeat(200)}${whole}`;
+  assert.equal(describeLong([airy]), `الفصل الأول من رواية إعلام الموقعين: كان ${whole}`.slice(0, 159).replace(/\s+\S*$/, "") + "…");
 });

@@ -66,7 +66,8 @@ const bigGenre = () => Array.from({ length: 25 }, (_, i) => {
     id, slug: `ab${n}0-رعب-${n}`, title: `رعب ${n}`, status: "Ongoing", summary: "قصة رعب.",
     author: { userName: `horror_${n}`, displayName: `كاتب ${n}` }, genresList: [HORROR], createdAt: `2026-01-${String(i + 1).padStart(2, "0")}T00:00:00`,
     coverImageUrl: standard(id, 640),
-    // The first chapter came out on day i (novel 24 is the newest), except novel 05: created early, out last.
+    // Created on day i (novel 24 is the newest); novel 05's first chapter came out last, which doesn't make it newer:
+    // the newest are by creation date, as the app's search (sortBy=Newest) orders them.
     chapters: [{ id: `ab${n}cccc-0000-4000-8000-000000000001`, title: "فصل", publishedAt: `2026-11-${String(i === 5 ? 28 : i + 1).padStart(2, "0")}T00:00:00Z`, paragraphs: [{ orderIndex: 0, content: "نص" }] }],
   };
 });
@@ -82,17 +83,17 @@ test("a genre page links the genre's six newest novels that it doesn't list alre
     assert.ok(section, "the section is there");
     assert.equal(genreNewestHeading("رعب"), "أحدث روايات رعب");
     const linked = [...section.matchAll(/href="([^"]+)"/g)].map((m) => decodeURIComponent(m[1]));
-    // Newest by when they came out: 05, 24, 23, 22, 21, 20. Page 1 lists 00-19, so 05 is left out.
+    // Newest by when they were created: 24, 23, 22, 21, 20, 19. Page 1 lists 00-19, so 19 is left out.
     assert.deepEqual(linked, ["24", "23", "22", "21", "20"].map((n) => `/novel/ab${n}0-رعب-${n}`));
     assert.equal(linked.some((l) => l.includes("بلا-فصول")), false);
     const covers = images(section);
     assert.equal(covers.length, 5);
     assert.deepEqual(covers[0], { src: standard(horror[24].id, 320), alt: "غلاف رواية رعب 24", width: "160", height: "240", loading: "lazy" });
 
-    // Page 2 lists 20-24 itself: only 05 is left to link.
+    // Page 2 lists 20-24 itself: only 19 is left to link.
     const page2 = await (await call("/genre/horror?page=2")).text();
     const second = page2.match(/<h2>أحدث روايات رعب<\/h2>\s*<ul>([\s\S]*?)<\/ul>/)?.[1] ?? "";
-    assert.deepEqual([...second.matchAll(/href="([^"]+)"/g)].map((m) => decodeURIComponent(m[1])), ["/novel/ab050-رعب-05"]);
+    assert.deepEqual([...second.matchAll(/href="([^"]+)"/g)].map((m) => decodeURIComponent(m[1])), ["/novel/ab190-رعب-19"]);
 
     // A small genre lists all its novels on its page: no section.
     const small = await (await call("/genre/mystery")).text();

@@ -3,5 +3,6 @@
     { "id": "6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c01", "name": "شخصيات", "icon": "users" },
     { "id": "6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c02", "name": "أماكن", "icon": "map" }
   ],
-  "isOwner": false
+  "isOwner": false,
+  "novel": { "id": "3f9a2c71-8b4e-4d1a-9c6f-2e7b5a1d0c84", "slug": "3f9a2-ظل-الأمير-الأخير", "title": "ظل الأمير الأخير" }
 }

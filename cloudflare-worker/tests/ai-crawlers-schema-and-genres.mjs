@@ -68,7 +68,13 @@ test("the home page names the organization with its logo and only verified profi
     assert.equal(organization["@id"], `${SITE}/#organization`);
     assert.equal(blocks[0].publisher["@id"], organization["@id"]);
     assert.equal(organization.logo.url, `${SITE}/logo.png`);
-    assert.deepEqual(organization.sameAs, ["https://play.google.com/store/apps/details?id=com.sardnovels.app"]);
+    // The Play listing and the official accounts the site links (src/constants/social.js), nothing else.
+    assert.deepEqual(organization.sameAs, [
+      "https://play.google.com/store/apps/details?id=com.sardnovels.app",
+      "https://www.facebook.com/1481346861737803",
+      "https://www.instagram.com/sardnovels/",
+      "https://www.tiktok.com/@sardnovels",
+    ]);
   } finally { api.restore(); }
 });
 

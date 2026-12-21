@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
-import { ME, setSession } from "./fixtures/api.js";
+import { authorWorksPath, chapterSimilarShelf, recommendationsPath, RECOMMENDATIONS } from "../../src/utils/seo.js";
+import { API_HOST, ME, apiAnswer, setSession } from "./fixtures/api.js";
 import { BLOCKS, BOOK, BOOK_CHAPTERS, LOCKED, LONG, NOVEL, NOVEL_CHAPTER, NOVEL_CHAPTERS, readerApi, readerPath, readerState } from "./fixtures/reader.js";
 import {
   VARIANTS,
@@ -115,8 +116,32 @@ for (const variant of WIDTHS) {
       await expectNoHorizontalScroll(page);
       await screenshot(page, `reader-chapter-${variant.name}`, { fullPage: false });
 
+      // «روايات مشابهة» after the end card: three of the novel page's similar novels, real links (SEO S6). The worker's
+      // chapter page links the same three in the same order from the same answers (the guard in
+      // cloudflare-worker/tests/genre-chapter-and-novel-links.mjs): the recommendations less the account's own novels.
+      const similar = page.getByRole("region", { name: "روايات مشابهة" });
+      await similar.scrollIntoViewIfNeeded();
+      await expect(similar.getByRole("link")).toHaveCount(3);
+      const answer = (path) => apiAnswer("GET", new URL(`https://${API_HOST}${path}`)).body;
+      const picks = chapterSimilarShelf({
+        recommendations: answer(recommendationsPath(NOVEL.id, RECOMMENDATIONS)),
+        works: answer(authorWorksPath(NOVEL.author.id)).items,
+        novel: NOVEL,
+        chapterId: NOVEL_CHAPTER.id,
+      });
+      expect(picks.map((novel) => novel.title)).toEqual(["مدينة بلا ساعات", "بيت الأشباح في حارة الياسمين", "خيوط العنكبوت"]);
+      expect(await similar.getByRole("link").evaluateAll((links) => links.map((a) => decodeURIComponent(a.getAttribute("href"))))).toEqual(
+        picks.map((novel) => `/novel/${novel.slug}`)
+      );
+
+      // A long chapter asks for them only near its end, so they never compete with the text.
+      const asked = [];
+      page.on("request", (request) => {
+        if (/\/recommendations\?/.test(request.url())) asked.push(request.url());
+      });
       await openReader(page, baseURL, BOOK, LONG);
       await settle(page);
+      expect(asked, "similar novels asked for at the top of a long chapter").toEqual([]);
       await expectNoHorizontalScroll(page);
       await screenshot(page, `reader-long-${variant.name}`, { fullPage: false });
       if (phone) {
@@ -127,6 +152,11 @@ for (const variant of WIDTHS) {
       await page.waitForTimeout(400);
       await expect(topBar(page)).toHaveAttribute("data-visible", "");
       await screenshot(page, `reader-long-end-${variant.name}`, { fullPage: false });
+      await expect(similar.getByRole("link")).toHaveCount(3);
+      expect(asked).toHaveLength(1);
+      await similar.scrollIntoViewIfNeeded();
+      await settle(page);
+      await screenshot(page, `reader-similar-${variant.name}`, { fullPage: false });
       expectClean(guard);
     });
 
@@ -212,6 +242,13 @@ for (const width of [390, 1440]) {
           expect(await textContrast(page)).toBe(ratio);
           await settle(page);
           await screenshot(page, `reader-theme-${theme}-${width}-site-${site}`, { fullPage: false });
+          // The chapter's end on this page: the end card and «روايات مشابهة» (SEO S6) in the page's colours.
+          await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+          const similar = page.getByRole("region", { name: "روايات مشابهة" });
+          await expect(similar.getByRole("link")).toHaveCount(3);
+          await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+          await settle(page);
+          await screenshot(page, `reader-theme-${theme}-${width}-site-${site}-end`, { fullPage: false });
         }
         await openReader(page, baseURL, BOOK, LONG, { storage: { "sard-reader": JSON.stringify({ theme: "custom", custom: { page: "#1e2a38", ink: "#f2e8d5" } }) } });
         await expect(readerRoot(page)).toHaveCSS("background-color", "rgb(30, 42, 56)");

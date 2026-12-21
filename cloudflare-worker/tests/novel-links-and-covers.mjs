@@ -1,8 +1,8 @@
 // SEO S5: P2-6 links between novel pages (every other novel of the account up to 24, a deterministic fill so no novel
 // with chapters is left with fewer than three links from other novels' pages, planned once with the cached novel list:
 // novel-links.js) and P3-11 covers on the site's own domain (/cdn/covers/) in crawler <img>s, Book.image and the
-// sitemap's image entries. Genre pages and chapter pages show no link block the app doesn't show (no crawler-only
-// content): those come back together with the app's own blocks.
+// sitemap's image entries. The genre and chapter pages' own link blocks (SEO S6, shown by the app too) are in
+// genre-chapter-and-novel-links.mjs.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { COVER_BUCKET_ORIGIN } from "../../src/utils/cover-image.js";
@@ -104,25 +104,6 @@ test("a novel the usual picks leave without links is added to pages of its genre
     assert.equal(sources.length, 3, sources.join(", "));
     // Its own page links back to novels of its genre as before.
     assert.ok(hrefs(section(await (await call(novelUrl(horrorOnly))).text(), "روايات مشابهة")).length > 0);
-  } finally { api.restore(); }
-});
-
-test("no crawler-only link blocks: genre pages and chapter pages are as the app shows them", async () => {
-  const novels = genreNovels(25, { complete: (i) => i % 3 === 0 });
-  const api = fakeApi([...novels, ...Object.values(NOVELS)]);
-  const { revolution } = NOVELS;
-  try {
-    const genre = await (await call("/genre/fantasy")).text();
-    assert.equal(genre.includes("مكتملة على سرد"), false);
-    assert.equal(genre.includes("قراءةً على سرد"), false);
-    assert.equal(api.apiRequests().some((r) => r.includes("IsCompleted")), false);
-    const chapter = await (await call(novelUrl(revolution, revolution.chapters[0].id))).text();
-    assert.equal(chapter.includes("روايات مشابهة"), false);
-    assert.equal(chapter.includes("روايات أخرى نشرها"), false);
-    // The chapter page links its own novel and chapters only (and the shared header and footer).
-    const main = chapter.match(/<main>([\s\S]*?)<\/main>/)[1];
-    const otherNovels = hrefs(main).filter((h) => h.startsWith("/novel/") && !h.startsWith(`/novel/${revolution.slug}`));
-    assert.deepEqual(otherNovels, []);
   } finally { api.restore(); }
 });
 
