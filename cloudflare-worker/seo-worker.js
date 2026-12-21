@@ -1117,8 +1117,9 @@ async function renderGenre(rawSlug, params, env, ctx) {
   const description = genrePageDescription(label, page, totalPages);
   const offset = (page - 1) * GENRE_PAGE_SIZE;
   const newest = newestInGenre(catalog, slug, items);
-  // Page 1 only, as in the app: the sentence naming the most read novels (from this page's list).
-  const mostRead = page === 1 ? genreMostRead(label, items) : null;
+  // Page 1 only, as in the app: the sentence naming the most read novels (from this page's list, with the chapters the
+  // catalog knows of: a novel without any is noindex, so the sentence passes over it; the list below keeps it).
+  const mostRead = page === 1 ? genreMostRead(label, withChapterCounts(items, catalog)) : null;
   // Up to eight the list above doesn't show (completeNotListed, as the app).
   const complete = showComplete ? completeNotListed(completeRes?.data?.items, items) : [];
 
@@ -1161,6 +1162,20 @@ async function renderGenre(rawSlug, params, env, ctx) {
     ${novelCoverSection(genreCompleteHeading(label), complete)}
     ${genreSection(genres, slug)}
   </main>`,
+  });
+}
+
+/**
+ * A genre list's novels with their number of published chapters (`chapterCount`, which GET /api/genre/{slug}/novels
+ * doesn't send), from the catalog. As they are when the catalog's chapters couldn't be read, and a novel the catalog
+ * doesn't have yet.
+ */
+function withChapterCounts(items, catalog) {
+  if (!catalog?.complete) return items;
+  const chapters = new Map(catalog.novels.map((n) => [n.id, n.chapters]));
+  return items.map((n) => {
+    const chapterCount = chapters.get(String(n.id).toLowerCase());
+    return chapterCount === undefined ? n : { ...n, chapterCount };
   });
 }
 

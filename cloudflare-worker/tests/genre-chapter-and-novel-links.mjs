@@ -149,6 +149,26 @@ test("a genre's first page names its three most read novels after its intro, fro
     const page2 = await (await call("/genre/fantasy?page=2")).text();
     assert.equal(page2.includes("قراءة على سرد:"), false);
   } finally { api.restore(); }
+
+  // A much-read novel whose chapters are gone (noindex, nothing to read): the list keeps it, as the API orders it, and
+  // the sentence names the next one. The genre list doesn't send the count (as on production): the catalog knows it.
+  const unread = genreNovels(5).map((n, i) => ({ ...n, chapterCount: undefined, ...(i === 1 ? { chapters: [] } : {}) }));
+  const named = (html) => hrefs(html.match(/<p>أكثر روايات فانتازيا قراءة على سرد: (.*?)\.<\/p>/)[1]);
+  const listed = (html) => hrefs(html.match(/<ol start="1">([\s\S]*?)<\/ol>/)[1]).filter((href) => href.startsWith("/novel/"));
+  const all = unread.map((n) => `/novel/${n.slug}`);
+  const withCatalog = fakeApi(unread);
+  try {
+    const html = await (await call("/genre/fantasy")).text();
+    assert.deepEqual(named(html), [all[0], all[2], all[3]]);
+    assert.deepEqual(listed(html), all);
+  } finally { withCatalog.restore(); }
+  // The chapters can't be read: the page is made as before, and kept for five minutes only.
+  const without = fakeApi(unread, { fail: (path) => (path === "/api/seo/sitemap" ? 500 : undefined) });
+  try {
+    const response = await call("/genre/fantasy");
+    assert.deepEqual(named(await response.text()), all.slice(0, 3));
+    assert.equal(response.headers.get("Cache-Control"), "public, max-age=300");
+  } finally { without.restore(); }
   assert.equal(genreMostRead("فانتازيا", [{ slug: "a", title: "أ", totalViews: 0 }]), null);
   assert.deepEqual(genreMostRead("فانتازيا", [{ slug: "a", title: "أ", totalViews: 3 }]).novels, [{ slug: "a", title: "أ" }]);
 });

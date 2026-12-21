@@ -113,13 +113,16 @@ export const GENRE_MOST_READ = 3;
  * The sentence after a genre's intro on its first page, naming its most read novels with links: «أكثر روايات رومانسية
  * قراءة على سرد: «A» و«B» و«C».», made when the page is made from the genre's novels as the API orders them by reads
  * (`popular`: the first page of GET /api/genre/{slug}/novels?Sorting=popular, which the page lists anyway). The first
- * GENRE_MOST_READ with reads and a title, by their displayed titles; null when there is none. src/content/genre-pages.js
- * never names a novel: this sentence does, from live data. Returns { lead, novels: [{ slug, title }] }; the page writes
- * lead, then each title in «» as a link to the novel, joined with « و», then a full stop.
+ * GENRE_MOST_READ with reads, a title and a published chapter, by their displayed titles; null when there is none. A
+ * novel without chapters stays in the page's list, but it is noindex and there is nothing to read in it. The list
+ * doesn't send `chapterCount`: the worker adds it from its catalog, and a novel whose count isn't known counts as read
+ * (as in isIndexableProfile). src/content/genre-pages.js never names a novel: this sentence does, from live data.
+ * Returns { lead, novels: [{ slug, title }] }; the page writes lead, then each title in «» as a link to the novel,
+ * joined with « و», then a full stop.
  */
 export const genreMostRead = (genre, popular) => {
   const novels = (popular || [])
-    .filter((n) => Number(n?.totalViews) > 0 && n?.slug && displayNovelTitle(n.title))
+    .filter((n) => Number(n?.totalViews) > 0 && n?.slug && displayNovelTitle(n.title) && Number(n.chapterCount ?? 1) > 0)
     .slice(0, GENRE_MOST_READ)
     .map((n) => ({ slug: n.slug, title: displayNovelTitle(n.title) }));
   return novels.length ? { lead: `أكثر ${genrePhrase(genre)} قراءة على سرد: `, novels } : null;
