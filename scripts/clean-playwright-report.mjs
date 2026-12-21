@@ -12,7 +12,6 @@ async function removePlaywrightReport() {
     await rm(reportPath, { recursive: true, force: true });
     await mkdir(tracePath, { recursive: true });
     await writeFile(logoPath, logoSvg, "utf8");
-    // eslint-disable-next-line no-console
     console.log(`[clean-playwright-report] Reset playwright-report with logo placeholder`);
   } catch (error) {
     if (error?.code === "ENOENT") {
@@ -20,7 +19,6 @@ async function removePlaywrightReport() {
       await writeFile(logoPath, logoSvg, "utf8");
       return;
     }
-    // eslint-disable-next-line no-console
     console.error("[clean-playwright-report] Failed to remove report directory", error);
     process.exitCode = 1;
   }

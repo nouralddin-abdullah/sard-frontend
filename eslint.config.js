@@ -28,4 +28,9 @@ export default defineConfig([
       'no-unused-vars': ['error', { varsIgnorePattern: '^[A-Z_]', argsIgnorePattern: '^_' }],
     },
   },
+  {
+    // Tool configs run in Node, not the browser (Playwright's reads process.env.CI).
+    files: ['*.config.js'],
+    languageOptions: { globals: globals.node },
+  },
 ])
