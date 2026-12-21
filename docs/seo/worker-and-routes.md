@@ -37,8 +37,8 @@ same address. On those routes it does, in order:
    Storebot-Google, Bingbot, Yandex, DuckDuckBot, Applebot, and the link-preview bots of X/Twitter,
    Facebook, LinkedIn, Pinterest, Slack, WhatsApp, Telegram, Discord, Embedly, ...; since batch 2 also the AI search
    and answer crawlers that cite and link: OAI-SearchBot, ChatGPT-User, Claude-SearchBot, Claude-User, PerplexityBot,
-   Perplexity-User, DuckAssistBot; not the training crawlers such as GPTBot or ClaudeBot, and since batch 3 not PetalBot
-   or Baiduspider, which robots.txt keeps out: `indexing-decisions.md`) **and GET**: server-rendered HTML
+   Perplexity-User, DuckAssistBot, and since SEO S7 MistralAI-User; not the training crawlers such as GPTBot or
+   ClaudeBot, and since batch 3 not PetalBot or Baiduspider, which robots.txt keeps out: `indexing-decisions.md`) **and GET**: server-rendered HTML
    for the page types below, cached at the edge for an hour (five minutes when part of the API failed, marked
    `X-Sard-Partial: 1`). If the renderer can't get its main data (returns null) or throws, the request falls through
    to the app. A novel or chapter whose slug the API doesn't know (404 or 400) is checked against the novel list first
@@ -59,6 +59,7 @@ Routes (`wrangler.toml`; a pattern without `*` matches that exact URL with no qu
 | `www.sardnovels.com/sitemap*` | sitemap XML | same |
 | `www.sardnovels.com/privacy*`, `/terms*`, `/guidelines*` | the legal pages, full text | the app |
 | `www.sardnovels.com/android*` | the Android app page | the app |
+| `www.sardnovels.com/authorsbenefits*`, `/earnings*` | the writers' pages (since SEO S7) | the app |
 | `www.sardnovels.com/delete-account*` | what deleting an account does (since the 2026-12 fixes) | the app |
 
 Everything else (`/?any-query`, `/leaderboard`, `/search`, `/help`, `/register`, ...) is the app's `index.html` shell
@@ -82,8 +83,11 @@ description, meta robots (default `index, follow, max-image-preview:large`, mirr
 an absolute `rel=canonical` on `https://www.sardnovels.com`, `og:title/description/image (+type, width, height,
 alt)/url/type`, `og:locale ar_AR`, `og:site_name سرد`, `fb:app_id`, `twitter:card summary_large_image` with title,
 description and image, JSON-LD blocks, and the header `X-Rendered-By: Cloudflare-Worker`. The body has a site header
-(links to `/` and `/leaderboard`, plus a breadcrumb trail), the page's content, and a footer linking the 10 genres,
-`/android`, «عن سرد» (`/about`, since SEO S5), the three legal pages and `/`. No `hreflang` (the site is Arabic only).
+(links to `/` and, since SEO S7, four genre pages with their phrases, «روايات رومانسية» and so on: `HEADER_GENRES`, the
+genres with the most novels; before, `/` twice and the `noindex` `/leaderboard`; plus a breadcrumb trail), the page's
+content, and a footer linking the 10 genres, since SEO S7 the writers' pages («للكتّاب»: `/authorsbenefits`,
+`/earnings`), `/android`, «عن سرد» (`/about`, since SEO S5), the three legal pages and `/`. No `hreflang` (the site is
+Arabic only).
 Covers in crawler HTML (list thumbnails, the novel page's cover, `Book.image`) and in the sitemap's image entries come
 from `https://www.sardnovels.com/cdn/covers/…` for standard covers since SEO S5 (`proxiedCoverUrl`); legacy covers keep
 their bucket URL.
@@ -92,19 +96,20 @@ their bucket URL.
 | --- | --- | --- | --- | --- | --- |
 | Home | `/` | `HOME_TITLE` (`src/utils/seo.js`) | `https://www.sardnovels.com/` | `WebSite` with `SearchAction` -> `/search?q={search_term_string}`; `Organization` (`organizationJsonLd`: logo, `sameAs` the Google Play listing; since batch 2) | h1 «اكتشف الروايات العربية على سرد»; trending, newest and all-time lists (12 each) linking `/novel/{slug}` and `/genre/{slug}`, each novel with its cover (since batch 3: `<img>` of the 320 px file, alt «غلاف رواية {title}», 160×240, inside the novel's link); the genre list |
 | Landing | `/about` | `SITE_TITLE` | `/about` | `AboutPage` about the home page's `Organization` (`aboutPageJsonLd`, since SEO S5; the app writes the same) | trending and newest lists (with covers, since batch 3), genres |
-| Genre | `/genre/{slug}` and `?page=N` | `genrePageTitle` («روايات {genre} عربية - اقرأ أونلاين \| سرد», «... عربية - صفحة N \| سرد»; the phrase, description and a two- or three-sentence intro per genre from `src/content/genre-pages.js` since batch 2) | page 1: `/genre/{slug}`; page N: `/genre/{slug}?page=N`; with `sorting` (other than `popular`) or `completed`: page 1 | `CollectionPage` (`ItemList`), `BreadcrumbList` | slug must match `^[a-z0-9-]{1,64}$`; unknown genre or page past the last: 404; empty genre: `noindex, follow`; `rel=prev/next` and a numbered pager `?page=N`; since batch 3 the intro is three or four sentences, the list shows covers, and «أحدث روايات …» (`genreNewestHeading`) links the genre's six newest novels with chapters (by when their first chapter came out, from the novel list) that the page doesn't list already, with covers; since SEO S5, on the first page, a sentence naming the genre's three most-read novels with links (`genreMostReadSentence`, from the page's most-read list) and «روايات {genre} مكتملة على سرد» (`genreCompleteHeading`: up to 8, most-read first, status Completed from `?IsCompleted=true` plus the page's novels with «مكتملة» in the title; one more API call) |
+| Genre | `/genre/{slug}` and `?page=N` | `genrePageTitle` («روايات {genre} عربية - اقرأ أونلاين \| سرد», «... عربية - صفحة N \| سرد»; the phrase, description and a two- or three-sentence intro per genre from `src/content/genre-pages.js` since batch 2) | page 1: `/genre/{slug}`; page N: `/genre/{slug}?page=N`; with `sorting` (other than `popular`) or `completed`: page 1 | `CollectionPage` (`ItemList`), `BreadcrumbList` | slug must match `^[a-z0-9-]{1,64}$`; unknown genre or page past the last: 404; empty genre: `noindex, follow`; `rel=prev/next` and a numbered pager `?page=N`; since batch 3 the intro is three or four sentences, the list shows covers, and «أحدث روايات …» (`genreNewestHeading`) links the genre's six newest novels with chapters (by when their first chapter came out, from the novel list) that the page doesn't list already, with covers; since SEO S5, on the first page, a sentence naming the genre's three most-read novels with links (`genreMostRead`, from the page's most-read list; since SEO S7 less those without a published chapter, which the list keeps: the chapter counts come from the novel list, as the genre list doesn't send them) and «روايات {genre} مكتملة على سرد» (`genreCompleteHeading`: up to 8, most-read first, status Completed from `?IsCompleted=true` plus the page's novels with «مكتملة» in the title; one more API call) |
 | Profile | `/profile/{username}` | `profileTitle` («روايات {name} \| سرد» for authors, «{name} \| سرد») | `/profile/{current username}` | `ProfilePage` (`Person`), `BreadcrumbList` | an old user name 301s to the current one; members without a published novel, and since SEO S5 authors none of whose novels has a published chapter and whose bio says nothing: `noindex, follow` (`isIndexableProfile`); description: the bio from 20 letters on, else the novels' displayed titles; `sardnovels-official`: `ProfilePage` about the home page's `Organization`; og:type `profile` |
 | Novel | `/novel/{slug}` | `novelTitle` («رواية {title}[ كاملة] - قراءة وتحميل \| سرد», «كاملة» when the status or the author's title says complete (`isCompleteNovel`), status noise stripped by `displayNovelTitle`, no writer; since batch 2); og:title the displayed title only | `/novel/{API slug}` (encoded); a near-duplicate copy with the kept novel's chapters: the kept novel's | `Book` (with `AggregateRating` once rated; since batch 3 `publisher` = the home page's `Organization` by `@id`, and `isAccessibleForFree`: true when no published chapter is locked, false when one is, unsaid without chapters), `BreadcrumbList` (genre > novel) | description `novelDescription` (read on Sard or download in the app, then the summary; no writer); status line; the download question and answer (`novelDownloadFaq`, links `/android`); og:image `/api/og/novel/{slug}?v={cover version}`; links: author (`rel=author`), genres, wiki (`/novel/{novelId}/wikipedia`, up to 10 entries), every chapter, «روايات أخرى نشرها {account}» (up to 24 since SEO S5, 12 before; the account is often an uploader) and «روايات مشابهة» (6, plus up to 2 a page from the fill that gives every novel with chapters at least three links from other novels' pages); no published chapter: `noindex, follow`; a near-duplicate copy (since batch 3, `indexing-decisions.md`): `noindex, follow`; an old slug of a renamed novel: 301 |
-| Chapter | `/novel/{slug}/chapter/{uuid}` | «{chapter} - {novel} \| سرد», the novel through `displayNovelTitle` since SEO S5 | `/novel/{API slug}/chapter/{lower-case uuid}`; a near-duplicate copy's chapter that the kept novel has: that chapter's | `Chapter` (position, `isAccessibleForFree`, `isPartOf` Book; `dateModified` when the API gives `updatedAt`, since batch 3: it doesn't yet), `BreadcrumbList` | full text (locked chapters: the lock message); description `chapterDescription` («{chapter} من رواية {novel}: {story}», author's notes skipped, no writer; since batch 2; notes judged line by line since SEO S5); under 50 letters (`isThinChapter`), or a near-duplicate copy's chapter the kept novel has (since batch 3): `noindex, follow`; `article:published_time`; prev/next chapter links (`rel=prev/next`) and the novel; since SEO S5 three of the account's other novels and three similar ones (the novel page's first); under an old slug: 301 |
+| Chapter | `/novel/{slug}/chapter/{uuid}` | «{chapter} - {novel} \| سرد», the novel through `displayNovelTitle` since SEO S5 | `/novel/{API slug}/chapter/{lower-case uuid}`; a near-duplicate copy's chapter that the kept novel has: that chapter's | `Chapter` (position, `isAccessibleForFree`, `isPartOf` Book; `dateModified` when the API gives `updatedAt`, since batch 3: it doesn't yet), `BreadcrumbList` | full text (locked chapters: the lock message); description `chapterDescription` («{chapter} من رواية {novel}: {story}», author's notes skipped, no writer; since batch 2; notes judged line by line since SEO S5; since SEO S7 a locked chapter's says it is in early access, not the novel's summary); under 50 letters (`isThinChapter`), or a near-duplicate copy's chapter the kept novel has (since batch 3): `noindex, follow`; `article:published_time`; prev/next chapter links (`rel=prev/next`) and the novel; since SEO S5 three of the account's other novels and three similar ones (the novel page's first); under an old slug: 301 |
 | Novel wiki | `/novel/{novelId}/wikipedia` | «موسوعة رواية {novel} \| سرد» | same URL | `CollectionPage`, `BreadcrumbList` | novelId must be a GUID of a public novel (drafts, deleted, unknown: 404); `noindex, follow` until one entry is worth indexing (`src/utils/wiki-pages.js`) |
 | Wiki entry | `/novel/{novelId}/wikipedia/{entityId}` | «{name} - موسوعة رواية {novel} \| سرد» | same URL | `Article`, `BreadcrumbList` | the entry must belong to that novel; thin entries (under 150 letters of own text): `noindex, follow` |
 | Legal | `/privacy`, `/terms`, `/guidelines` | from `src/utils/legal-pages.js` | the path without slash | `BreadcrumbList` | the whole text, built from `src/content/legal/*.ar.md` by `build-legal-pages.mjs` |
 | Android app | `/android` | from `src/content/android-beta-page.js` | `/android` | `BreadcrumbList` (no `SoftwareApplication`: without a real rating Search Console reports it as an invalid app item) | Google Play links, screenshots, FAQ; its own share image |
+| Writers | `/authorsbenefits`, `/earnings` | `META.title` of `src/content/authors-benefits-page.js` / `earnings-page.js` | the path without slash | `FAQPage`, `BreadcrumbList` (`writerPageJsonLd`; the app writes the same) | since SEO S7; every section of the app's page in its order, from the same modules (also `src/content/writer-pages.js`, `src/pages/earnings/worked-example.js`, `src/constants/payout-rules.js`), with a guest's buttons (`/register`, `/login`); without the sample screens (illustrations). Static: no API call |
 | Account deletion | `/delete-account` | `deleteAccount.metaTitle` («حذف الحساب \| سرد») from `src/locale/ar/account.json` | `/delete-account` | `BreadcrumbList` | since the 2026-12 fixes; h1, what is deleted / kept without a name / lost, sign-in link (`nofollow`), support e-mail; the same strings the app shows |
 | Not found | (any 404 above) | «الصفحة غير موجودة - سرد» | none | none | status 404, `noindex` (meta and header). Since the 2026-12 fixes also for a slug or user name the API answers with 400 (blank, unreadable), a slug that isn't valid percent-encoding, and a chapter id that isn't a GUID |
 
 Trailing slashes: since batch 3, `/novel/{slug}/`, `/novel/.../chapter/{uuid}/`, `/genre/{slug}/`, `/profile/{name}/`,
-the wiki pages, `/privacy/` (and the other legal pages), `/android/` and `/delete-account/` are one 301 to the address
+the wiki pages, `/privacy/` (and the other legal pages), `/android/`, `/delete-account/` and the writers' pages are one 301 to the address
 without the slash (step 1 above). Before, they answered 200 with the canonical without the slash.
 
 Data comes from the public API (`API_URL`, GET only): `/api/novel/{slug}`, `/api/novel/{id}/chapter[/{chapterId}]`,
@@ -165,11 +170,13 @@ slug}` serves the current novel's share image the same way. Crawlers only: peopl
 
 `/sitemap.xml` lists, from `/api/seo/sitemap` and `/api/genre`: home (`lastmod` = newest novel change, priority 1.0),
 `/about`, the three legal pages, `/delete-account` (since the 2026-12 fixes; `/leaderboard` was dropped then: it is
-`noindex`), `/android`, the genres that have novels (`lastmod` = their newest
-novel), every public novel (since batch 3 with its cover as an `<image:image><image:loc>` entry, the URL the novel page's
+`noindex`), `/android`, since SEO S7 the writers' pages (`/authorsbenefits`, `/earnings`: priority 0.5, no `lastmod`),
+the genres that have novels (`lastmod` = their newest novel), every public novel (since batch 3 with its cover as an `<image:image><image:loc>` entry, the URL the novel page's
 `<img>` shows, namespace `http://www.google.com/schemas/sitemap-image/1.1`, after `<priority>` as sitemap.xsd orders
-it) and its chapters (since batch 3 without the near-duplicate copies and their chapters that point at the kept ones;
-without the novel list it lists them all, with no images, and is cached for five minutes), each novel's wiki and its entries (only those the API lists as having
+it) and its chapters (`lastmod`: when it came out, or since SEO S7 when it was edited after that, from `updatedAt`, a
+field `/api/seo/sitemap` sends only for those chapters; without it, as before. An edit moves nothing else: not the
+novel's `lastmod`, the genre's, the profile's or the home page's, nor when the novel came out in the novel list; since
+batch 3 without the near-duplicate copies and their chapters that point at the kept ones; without the novel list it lists them all, with no images, and is cached for five minutes), each novel's wiki and its entries (only those the API lists as having
 real content), and the profile of every author with a public novel. All URLs are absolute on
 `https://www.sardnovels.com`, slugs percent-encoded. Past 50,000 URLs it becomes a sitemap index of `/sitemap-N.xml`;
 below that `/sitemap-N.xml` is 404. If the API can't be read the sitemap answers 503 with `Retry-After: 600`. Cached for
@@ -209,9 +216,9 @@ GoogleOther, not Googlebot).
   link `/profile/{username}?post={postId}` (the app ignores `post` and opens the profile).
 - `/search?q=`: the `SearchAction` target in the home page's JSON-LD; the app marks search pages `noindex, follow`.
 - `/api/og/novel/{slug}?v={version}`: the version changes with the cover.
-- Internal links in crawler HTML (crawl of 2026-12-13): home links `/genre/{slug}`, `/novel/{slug}`, `/android`,
-  `/leaderboard`, the legal pages; novels link their chapters, genres, author and the shared header/footer; chapters
-  link the novel, prev/next chapters and the author; genre pages link novels and the other genres.
+- Internal links in crawler HTML (crawl of 2026-12-13; the header's `/leaderboard` link went and the footer's writers'
+  pages came in SEO S7): home links `/genre/{slug}`, `/novel/{slug}`, `/android`, the legal pages; novels link their
+  chapters, genres, author and the shared header/footer; chapters link the novel, prev/next chapters and the author; genre pages link novels and the other genres.
 
 ## What the app itself renders (react-helmet-async)
 
@@ -232,7 +239,7 @@ title, description, robots, canonical, og:*, twitter:*, JSON-LD) or their own `<
 | `/android` | PageMeta | yes | yes |
 | `/delete-account` | PageMeta | yes | yes (since the 2026-12 fixes) |
 | `/leaderboard`, `/help`, `/help/article/:id`, `/contests/*` | PageMeta | yes | no (shell); `noindex` header since the 2026-12 fixes |
-| `/authorsbenefits`, `/earnings` | Helmet | yes | no (shell; indexable, see `spa-followups.md`) |
+| `/authorsbenefits`, `/earnings` | PageMeta, `FAQPage` and `BreadcrumbList` JSON-LD | yes | yes (since SEO S7) |
 | `/metwekpeida` | Helmet | yes | no (shell); `noindex` header since the 2026-12 fixes |
 | `/search`, `/library`, `/reading-list/:id`, `/profile/:u/list/:id`, `/novel/:slug/supporters`, `*` (not found) | `noindex` | no | no (shell) |
 | `/login`, `/register`, `/forgot-password`, `/change-password`, `/auth/*`, `/settings`, `/notifications`, `/dashboard/*`, `/novel/:slug/leaderboard`, `/novel/create` | none (index.html defaults) | no | no (shell; `/novel/create` falls under the worker's novel route and is looked up as a slug); `X-Robots-Tag: noindex` from `public/_headers` since the 2026-12 fixes |
@@ -241,7 +248,10 @@ The worker imports the app's modules: `src/utils/seo.js` (which imports `arabic-
 `src/content/genre-pages.js`), `site-routes.js`, `legal-pages.js`, `android-beta.js`,
 `genreSections.js`, `translate-genre.js`, `wiki-pages.js`, `chapter-date.js`, `date.js`, and
 `src/content/android-beta-page.js`, `src/content/legal/*.ar.md` and `src/locale/ar/account.json` (the
-`deleteAccount` keys). Moving or renaming them breaks the worker's build.
+`deleteAccount` keys); since SEO S7 for the writers' pages `src/content/authors-benefits-page.js`, `earnings-page.js`,
+`writer-pages.js`, `src/pages/earnings/worked-example.js`, `src/pages/writers/faq.js`, `src/pages/writers/writer-cta.js`
+and `src/constants/payout-rules.js` (none of them imports a component, an icon or anything of the browser). Moving or
+renaming them breaks the worker's build.
 
 ## What the web redesign must not break
 
@@ -339,8 +349,8 @@ improvement phase.
    `/delete-account`, `/authorsbenefits`, `/earnings`, `/metwekpeida`, `/contests/*`. They depend on Google rendering
    JavaScript. Either render them in the worker or drop `/leaderboard` from the sitemap. **Decided per page**
    (`indexing-decisions.md`): `/delete-account` is now a worker page; `/leaderboard` (out of the sitemap), `/help`,
-   `/contests/*`, `/metwekpeida` are `noindex`; `/authorsbenefits` and `/earnings` stay indexable through the app until
-   their texts can be shared with the worker (`spa-followups.md`).
+   `/contests/*`, `/metwekpeida` are `noindex`; `/authorsbenefits` and `/earnings` are worker pages since SEO S7, once
+   their texts could be shared with the worker.
 4. **Home with any query string** (`/?utm_source=...`, `/?ref=...`) misses the worker's exact `/` route, so crawlers
    get the shell without a canonical. **Fixed with a header**: `public/_headers` sends `Link: <https://www.sardnovels.com/>;
    rel="canonical"` for `/` whatever the query (a route can't match it without the whole site; optional zone rule in

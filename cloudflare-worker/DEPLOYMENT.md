@@ -38,6 +38,8 @@ npx wrangler deploy
 | `www.sardnovels.com/terms*` | the terms of use |
 | `www.sardnovels.com/guidelines*` | the community guidelines |
 | `www.sardnovels.com/android*` | the Android app's production page |
+| `www.sardnovels.com/authorsbenefits*` | «مميزات الكتّاب» (texts from `src/content/authors-benefits-page.js`) |
+| `www.sardnovels.com/earnings*` | «نظام الأرباح» (texts from `src/content/earnings-page.js`) |
 | `www.sardnovels.com/delete-account*` | what deleting an account does (texts from `src/locale/ar/account.json`) |
 
 ### Order with the web app: the worker first (cover proxy)
@@ -75,6 +77,8 @@ curl -s -A "$UA" https://www.sardnovels.com/sitemap.xml | head
 curl -s -o /dev/null -D - https://www.sardnovels.com/sitemap.xml | grep -i '^x-sard'                   # X-Sard-Sitemap: api (the backend's copy) or worker
 curl -s -A "$UA" https://www.sardnovels.com/privacy | grep -E "<title>|canonical|<h1>"
 curl -s -A "$UA" https://www.sardnovels.com/android | grep -E "<title>|canonical|<h1>|og:image\""
+curl -s -A "$UA" https://www.sardnovels.com/authorsbenefits | grep -E "<title>|canonical|<h1>"
+curl -s -A "$UA" https://www.sardnovels.com/earnings | grep -E "<title>|canonical|<h1>"
 curl -s -A "$UA" https://www.sardnovels.com/delete-account | grep -E "<title>|canonical|<h1>"
 curl -s -A "$UA" -o /dev/null -w "%{http_code} %{redirect_url}\n" http://www.sardnovels.com/genre/fantasy   # 301 https://...
 curl -s -A "$UA" -o /dev/null -w "%{http_code}\n" "https://www.sardnovels.com/novel/%20"                  # 404
@@ -88,7 +92,7 @@ curl -s -o /dev/null -w "%{http_code}\n" https://www.sardnovels.com/cdn/covers/p
 ```
 
 Since SEO batch 2 the crawler pages also go to the AI search and answer crawlers (OAI-SearchBot, ChatGPT-User,
-Claude-SearchBot, Claude-User, PerplexityBot, Perplexity-User, DuckAssistBot), and a renamed novel's old slug is one
+Claude-SearchBot, Claude-User, PerplexityBot, Perplexity-User, DuckAssistBot, MistralAI-User), and a renamed novel's old slug is one
 301 to its current page (Cloudflare blocks PerplexityBot until the rule in `docs/seo/cloudflare-settings.md` §3 is
 added):
 
