@@ -71,6 +71,10 @@ anything up, so the http copies cached before the change are never served again.
 
 ## 3. Let PerplexityBot in (required for P2-1; the lead applies it)
 
+**Applied 2026-12-20** through the Cloudflare API: WAF custom rule `1ee664544eab44fb87062ae98d223a8f`, exactly as below.
+PerplexityBot then got 200 on /android, /about and a novel (it was 403); GPTBot and ClaudeBot still get 403. To undo
+it, delete that rule (Security, WAF, Custom rules).
+
 **Policy (lead's decision, 2026-12-13):** AI search and answer crawlers that cite and link their sources are welcome;
 AI training crawlers stay as they are (blocked).
 

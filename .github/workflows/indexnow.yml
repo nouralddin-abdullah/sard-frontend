@@ -1,0 +1,70 @@
+name: IndexNow
+
+# Every hour, tell Bing, Yandex and the other IndexNow engines which pages of the live sitemap were added, changed or
+# removed since the last run (scripts/indexnow/submit.mjs, docs/seo/indexnow.md). Cloudflare's Crawler Hints can't do
+# it for Sard: it sends no hint for a URL a Worker route serves, which is every page of the site.
+# The last sitemap seen is kept in the Actions cache (a few hundred KB); a run that fails sends and saves nothing, so
+# the next one compares against the same copy.
+
+on:
+  schedule:
+    - cron: '23 * * * *'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'submit; dry-run (print only); record-only (accept the sitemap as it is now, send nothing)'
+        type: choice
+        options: [submit, dry-run, record-only]
+        default: submit
+  pull_request:
+    paths:
+      - 'scripts/indexnow/**'
+      - '.github/workflows/indexnow.yml'
+      - 'public/*.txt'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: indexnow-${{ github.event_name == 'pull_request' && github.ref || 'live' }}
+  cancel-in-progress: false
+
+jobs:
+  indexnow:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            /scripts/indexnow/
+            /public/*.txt
+          sparse-checkout-cone-mode: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - run: node --test "scripts/indexnow/*.test.mjs"
+
+      - name: Last sitemap seen
+        if: github.event_name != 'pull_request'
+        uses: actions/cache/restore@v4
+        with:
+          path: .indexnow
+          key: indexnow-sitemap-${{ github.run_id }}
+          restore-keys: indexnow-sitemap-
+
+      # A pull request only shows what a run would send now (against no saved copy it sends nothing).
+      - name: Send what changed
+        id: submit
+        run: node scripts/indexnow/submit.mjs --state .indexnow/sitemap.json --mode "$MODE"
+        env:
+          MODE: ${{ github.event_name == 'pull_request' && 'dry-run' || inputs.mode || 'submit' }}
+
+      - name: Keep this sitemap for the next run
+        if: steps.submit.outputs.save == 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: .indexnow
+          key: indexnow-sitemap-${{ github.run_id }}
