@@ -7,10 +7,11 @@ import { normalizeArabic, stripDecoration } from "./arabic-text.js";
 import { proxiedCoverUrl } from "./cover-image.js";
 import { GENRES } from "./genreSections.js";
 import { translateGenre } from "./translate-genre.js";
+import { novelCoverAlt, novelWord } from "./novel-word.js";
 import { SITE_URL } from "./site-url.js";
 import { countLetters, hasRealWikiName } from "./wiki-pages.js";
 
-export { SITE_URL };
+export { SITE_URL, novelCoverAlt, novelWord };
 export const SITE_NAME = "سرد";
 export const SITE_TITLE = "سرد - منصة القراءة والكتابة العربية";
 export const DEFAULT_SHARE_IMAGE = `${SITE_URL}/og-default.jpg`;
@@ -113,8 +114,8 @@ export const GENRE_MOST_READ = 3;
  * The sentence after a genre's intro on its first page, naming its most read novels with links: «أكثر روايات رومانسية
  * قراءة على سرد: «A» و«B» و«C».», made when the page is made from the genre's novels as the API orders them by reads
  * (`popular`: the first page of GET /api/genre/{slug}/novels?Sorting=popular, which the page lists anyway). The first
- * GENRE_MOST_READ with reads, a title and a published chapter, by their displayed titles; null when there is none. A
- * novel without chapters stays in the page's list, but it is noindex and there is nothing to read in it. The list
+ * GENRE_MOST_READ with reads, a title and a published chapter, named as their writers typed them; null when there is
+ * none. A novel without chapters stays in the page's list, but it is noindex and there is nothing to read in it. The list
  * doesn't send `chapterCount`: the worker adds it from its catalog, and a novel whose count isn't known counts as read
  * (as in isIndexableProfile). src/content/genre-pages.js never names a novel: this sentence does, from live data.
  * Returns { lead, novels: [{ slug, title }] }; the page writes lead, then each title in «» as a link to the novel,
@@ -122,9 +123,9 @@ export const GENRE_MOST_READ = 3;
  */
 export const genreMostRead = (genre, popular) => {
   const novels = (popular || [])
-    .filter((n) => Number(n?.totalViews) > 0 && n?.slug && displayNovelTitle(n.title) && Number(n.chapterCount ?? 1) > 0)
+    .filter((n) => Number(n?.totalViews) > 0 && n?.slug && String(n.title ?? "").trim() && Number(n.chapterCount ?? 1) > 0)
     .slice(0, GENRE_MOST_READ)
-    .map((n) => ({ slug: n.slug, title: displayNovelTitle(n.title) }));
+    .map((n) => ({ slug: n.slug, title: n.title }));
   return novels.length ? { lead: `أكثر ${genrePhrase(genre)} قراءة على سرد: `, novels } : null;
 };
 
@@ -313,46 +314,19 @@ export const listSummary = (summary, max = 200) => {
 
 // ─── Novels ───
 
+// A novel's name is shown exactly as its writer typed it, everywhere: status notes, emoji, dots and spaces included
+// (docs/seo/indexing-decisions.md). Only our own words around it adapt («رواية», «كاملة»: novelWord, novelPhrase); what
+// follows reads a title to tell whether the novel is complete and never changes it.
+
 // A status that authors write into their titles: «(مكتملة)», «/ كاملة», «(قيد التعديل)», «( جاري تعديل السرد )».
 // Matched on normalized text (normalizeArabic: ة -> ه, ى -> ي) with dashes and dots as spaces.
 const STATUS_NOISE =
   /^(?:مكتمل|مكتمله|كامل|كامله|مستمر|مستمره|متوقف|متوقفه|(?:قيد|تحت|جاري|جار) (?:ال)?(?:تعديل|كتابه|تحرير|مراجعه|تدقيق|تنزيل|نشر)(?: (?:ال)?سرد)?)$/;
-const isStatusNoise = (text) => STATUS_NOISE.test(normalizeArabic(String(text ?? "").replace(/[-_–—.،,:؛!]+/g, " ")));
+/** True for words of a title that are only a status note. */
+export const isStatusNoise = (text) => STATUS_NOISE.test(normalizeArabic(String(text ?? "").replace(/[-_–—.،,:؛!]+/g, " ")));
 
-const SEPARATED_TAIL = /\s*[/|\\\-–—:،,]+\s*([^/|\\\-–—:،,]*)$/;
-
-/**
- * A novel's title as search results and link previews show it: without the status authors put in it («(مكتملة)»,
- * «/ كاملة», «(قيد التعديل)»), emoji, a leading «رواية» (the title tag adds its own) or stray dots, with tidy spaces
- * inside brackets and quotes. Display only: the stored title and the slug never change. Falls back to the title as
- * stored when nothing readable would be left.
- */
-export const displayNovelTitle = (title) => {
-  const stored = String(title ?? "").replace(/\s+/g, " ").trim();
-  let text = stripDecoration(stored).replace(/\(([^()]*)\)|\[([^[\]]*)\]/g, (group, round, square) =>
-    isStatusNoise(round ?? square) ? " " : group
-  );
-  for (let before = null; before !== text; ) {
-    before = text;
-    text = text.replace(SEPARATED_TAIL, (tail, words) => (isStatusNoise(words) ? "" : tail));
-  }
-  text = text
-    .trim()
-    .replace(/^رواي[ةه](?=[\s(:\-–—"«]|$)\s*[:\-–—]?\s*/u, "")
-    .replace(/^\(\s*([^()]+?)\s*\)$/, "$1")
-    .replace(/\(\s+/g, "(")
-    .replace(/\s+\)/g, ")")
-    .replace(/"\s*([^"]*?)\s*"/g, '"$1"')
-    .replace(/^[\s.…·•\-–—_~*]+/, "")
-    .replace(/[\s.…·•\-–—_~*،,:؛/|]+$/, "")
-    .replace(/\s+/g, " ")
-    .trim();
-  if (countLetters(text)) return text;
-  // Nothing but a status («( مكتملة )», «رواية (مكتملة)»): the stored title, tidied; novelPhrase then adds neither a
-  // second «رواية» nor a second «كاملة».
-  const tidy = stripDecoration(stored).replace(/\(\s+/g, "(").replace(/\s+\)/g, ")");
-  return countLetters(tidy) ? tidy : stored;
-};
+/** The end of a title from its last slash, bar, dash, colon or comma (1: the words after it). */
+export const SEPARATED_TAIL = /\s*[/|\\\-–—:،,]+\s*([^/|\\\-–—:،,]*)$/;
 
 /** True when the novel's status (the API's `status`) says it is complete. */
 export const isCompletedNovel = (status) => status === 1 || /^completed$/i.test(String(status ?? "").trim());
@@ -383,37 +357,33 @@ export const titleSaysComplete = (title) => {
  */
 export const isCompleteNovel = (novel) => isCompletedNovel(novel?.status) || titleSaysComplete(novel?.title);
 
-// «مكتملة»/«كاملة» as a word of the displayed title: what's left of a title that is only a status («( مكتملة )»).
-const COMPLETE_WORD = /(?:^|\s)(?:مكتمل|مكتمله|كامل|كامله)(?:\s|$)/;
+// «مكتملة» or «كاملة» as a word anywhere in a name («(مكتملة)», «/كاملة», «حياة كاملة»), on normalized text.
+const COMPLETE_WORD = /(?:^|[^\p{L}\p{N}])(?:مكتمل|مكتمله|كامل|كامله)(?![\p{L}\p{N}])/u;
 
 /**
- * «رواية {title}» and whether to add «كاملة», for titles, descriptions and the download answer: never «رواية رواية»
- * (a title that is only «رواية» and a status), never a second «كاملة» (a title that is only a status keeps it).
+ * A novel's name with our words around it, for titles, descriptions and the download answer. name: as the writer typed
+ * it; phrase: «رواية {name}» (see novelWord); complete: isCompleteNovel; full: the phrase with «كاملة» after it when
+ * the novel is complete, unless the name says «مكتملة» or «كاملة» itself.
  */
 const novelPhrase = (novel) => {
-  const name = displayNovelTitle(novel?.title);
-  const words = normalizeArabic(name.replace(/[()[\]"«»“”]/g, " "));
-  return {
-    name,
-    phrase: /^روايه(?:\s|$)/.test(words) ? name : `رواية ${name}`,
-    complete: isCompleteNovel(novel) && !COMPLETE_WORD.test(words),
-  };
+  const name = String(novel?.title ?? "");
+  const phrase = `${novelWord(name)}${name}`;
+  const complete = isCompleteNovel(novel);
+  return { name, phrase, complete, full: complete && !COMPLETE_WORD.test(normalizeArabic(name)) ? `${phrase} كاملة` : phrase };
 };
 
 /**
  * A novel page's title tag: «رواية {title}[ كاملة] - قراءة وتحميل | سرد», with «كاملة» only when the novel is
- * complete (its status, or «مكتملة» in its title). «قراءة وتحميل» is true: the novel is read on the site, and the Sard
- * app downloads its chapters for offline reading (never «pdf»: there are no PDF files). No writer: people search for
- * the novel's name, and the account shown is often the uploader's. Too long: without «قراءة وتحميل», then the title cut.
+ * complete (its status, or «مكتملة» in its title) and its name doesn't say so. «قراءة وتحميل» is true: the novel is read
+ * on the site, and the Sard app downloads its chapters for offline reading (never «pdf»: there are no PDF files). No
+ * writer: people search for the novel's name, and the account shown is often the uploader's. Longer than TITLE_MAX: our
+ * words go one by one («قراءة وتحميل», «كاملة», «رواية»); the name is never cut, so a very long one makes a long title.
  * novel: the API's novel ({ title, status }).
  */
 export const novelTitle = (novel) => {
-  const { phrase, complete } = novelPhrase(novel);
-  const core = `${phrase}${complete ? " كاملة" : ""}`;
-  for (const title of [`${core} - قراءة وتحميل | ${SITE_NAME}`, `${core} | ${SITE_NAME}`]) {
-    if (title.length <= TITLE_MAX) return title;
-  }
-  return `${clip(core, TITLE_MAX - ` | ${SITE_NAME}`.length)} | ${SITE_NAME}`;
+  const { name, phrase, full } = novelPhrase(novel);
+  const titles = [`${full} - قراءة وتحميل`, full, phrase, name].map((text) => `${text} | ${SITE_NAME}`);
+  return titles.find((title) => title.length <= TITLE_MAX) ?? titles.at(-1);
 };
 
 /**
@@ -431,14 +401,14 @@ const SUMMARY_LEAD_MIN_LETTERS = 60;
  * A summary too short to lead follows the full sentence instead.
  */
 export const novelDescription = (novel, { free = false } = {}) => {
-  const { phrase, complete } = novelPhrase(novel);
+  const { complete, full } = novelPhrase(novel);
   const summary = summaryText(novel?.summary);
-  const how = `${complete ? " كاملة" : ""}${free ? " مجاناً" : ""}`;
+  const price = free ? " مجاناً" : "";
   if (countLetters(summary) >= SUMMARY_LEAD_MIN_LETTERS) {
-    const tail = `اقرأها${how} على سرد أو حمّلها في التطبيق.`;
+    const tail = `اقرأها${complete ? " كاملة" : ""}${price} على سرد أو حمّلها في التطبيق.`;
     return `${clip(summary, DESCRIPTION_MAX - tail.length - 1)} ${tail}`;
   }
-  const lead = `اقرأ ${phrase}${how} على سرد، أو حمّلها في التطبيق لتقرأها بدون إنترنت.`;
+  const lead = `اقرأ ${full}${price} على سرد، أو حمّلها في التطبيق لتقرأها بدون إنترنت.`;
   return clip(summary ? `${lead} ${summary}` : lead, DESCRIPTION_MAX);
 };
 
@@ -451,10 +421,8 @@ export const ANDROID_APP_LINK_TEXT = "تطبيق سرد لأندرويد";
  * appLinkText: the words of the answer to link to /android.
  */
 export const novelDownloadFaq = (novel, { free = false } = {}) => {
-  const { phrase, complete } = novelPhrase(novel);
-  const read = complete
-    ? `قراءة ${phrase} كاملة${free ? " مجاناً" : ""}`
-    : `قراءة ${phrase}${free ? " مجاناً" : ""} ومتابعة فصولها الجديدة`;
+  const { phrase, complete, full } = novelPhrase(novel);
+  const read = `قراءة ${full}${free ? " مجاناً" : ""}${complete ? "" : " ومتابعة فصولها الجديدة"}`;
   return {
     question: `هل يمكن تحميل ${phrase} pdf؟`,
     answer: `لا يوفّر سرد ملفات pdf، لكن يمكنك ${read} على موقع سرد، وتحميلها في ${ANDROID_APP_LINK_TEXT} لتقرأها بدون إنترنت.`,
@@ -564,7 +532,7 @@ const titleWords = (text) =>
 
 /**
  * True when a line is an author's note, a heading or decoration rather than the story. context: the normalized words of
- * the novel's displayed name and the chapter's title (lines that repeat them), the account's name as a whole-word
+ * the novel's name (nameLines) and the chapter's title (lines that repeat them), the account's name as a whole-word
  * pattern (`writer`: a short line with it is a byline or a sign-off), whether the chapter is in Arabic, and `longest`:
  * the most letters a line can have and still be a note (NOTE_MAX_LETTERS, or a title's letters when more).
  */
@@ -658,15 +626,28 @@ const STORY_PIECE = 2 * DESCRIPTION_MAX;
 const STORY_PIECE_MIN = DESCRIPTION_MAX + 3;
 
 /**
+ * How a line before the story can repeat the novel's name, as titleWords gives lines: the name as typed, without what's
+ * in brackets, or up to its first slash, bar or dash («… ( مكتملة )», «… / كاملة», «… (الجزء الأول)»), with «رواية» and
+ * without it. Only compared with the chapter's lines, never shown.
+ */
+const nameLines = (title) => {
+  const typed = stripDecoration(title);
+  const bare = typed.replace(/\([^()]*\)|\[[^[\]]*\]/g, " ");
+  return [typed, bare, bare.split(/[/|]|\s[-–—]/)[0]]
+    .map((name) => titleWords(name).replace(/^روايه(?: |$)/, ""))
+    .filter(Boolean)
+    .flatMap((words) => [words, `روايه ${words}`]);
+};
+
+/**
  * The chapter's story: from its first line after the preface (afterPreface) that isn't a note, to its end, without a
  * short line that names the account (a byline or a sign-off: no writer in descriptions); "" when there is none, or when
  * it is under STORY_MIN_LETTERS letters. Only as much as the description can show (clip): its lines until it has
  * DESCRIPTION_MAX characters and STORY_MIN_LETTERS letters, and a long line's start.
  */
 const storyText = (texts, { novelName, chapterTitle, writer }) => {
-  const names = [novelName, novelName && `رواية ${novelName}`, chapterTitle];
   const writerWords = titleWords(writer ?? "");
-  const titles = names.map(titleWords).filter(Boolean);
+  const titles = [...nameLines(novelName), titleWords(chapterTitle)].filter(Boolean);
   const context = {
     titles,
     writer: countLetters(writerWords) >= 3 ? WHOLE(writerWords.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")) : null,
@@ -738,12 +719,11 @@ export const chapterDescription = ({ novel, title, position, texts = [], locked 
 };
 
 /**
- * A chapter page's title tag, as the SEO worker writes it: «{chapter} - {novel} | سرد», the chapter's title as stored
- * and the novel's as search results show it (displayNovelTitle: no «( مكتملة )» or «( جاري تعديل السرد )» in it).
- * chapter, novel: the API's ({ title }).
+ * A chapter page's title tag, as the SEO worker writes it: «{chapter} - {novel} | سرد», both titles as stored, whole at
+ * any length. chapter, novel: the API's ({ title }).
  */
 export const chapterPageTitle = ({ chapter, novel }) =>
-  `${chapter?.title ?? ""} - ${displayNovelTitle(novel?.title)} | ${SITE_NAME}`;
+  `${chapter?.title ?? ""} - ${novel?.title ?? ""} | ${SITE_NAME}`;
 
 /** How many novels a chapter's «روايات مشابهة» links, at its end. */
 export const CHAPTER_SIMILAR_LINKS = 3;
@@ -885,11 +865,14 @@ export const htmlToText = (html) =>
     .replace(/[ \t]{2,}|\t/g, " ")
     .trim();
 
-/** Plain text (from editor HTML or text) of at most max characters, cut with an ellipsis: the worker's descriptions. */
-export const truncate = (text, max) => {
-  const clean = htmlToText(text).replace(/\s+/g, " ");
+/** Plain text of at most max characters on one line, cut with an ellipsis. Unlike truncate, a «<» in a name stays. */
+const shorten = (text, max) => {
+  const clean = text.replace(/\s+/g, " ").trim();
   return clean.length <= max ? clean : `${clean.slice(0, max - 1).trimEnd()}…`;
 };
+
+/** Plain text (from editor HTML or text) of at most max characters, cut with an ellipsis: the worker's descriptions. */
+export const truncate = (text, max) => shorten(htmlToText(text), max);
 
 // The API's own time format ("2026-12-11T19:54:06.1345187", sometimes with Z), read without a Date: the worker's
 // sitemap formats about 2,000 of them per build on a 10 ms CPU budget. Anything else, or a day the month doesn't have,
@@ -968,13 +951,13 @@ export const isDescriptiveBio = (bio) => countLetters(stripDecoration(htmlToText
 
 /**
  * A member's profile description: a bio that says something (isDescriptiveBio), else for an author «{name} على سرد:
- * {their novels}» (the titles as search results show them), else the bio as it is, else «{name} (@{user}) على سرد، …».
+ * {their novels}» (the titles as stored), else the bio as it is, else «{name} (@{user}) على سرد، …».
  * novelTitles: the titles of their public novels (an author has at least one).
  */
 export const profileDescription = ({ name, userName, bio, novelTitles = [] }) =>
   (isDescriptiveBio(bio) && truncate(bio, DESCRIPTION_MAX)) ||
   (novelTitles.length
-    ? truncate(`${name} على سرد: ${novelTitles.map(displayNovelTitle).join("، ")}`, DESCRIPTION_MAX)
+    ? shorten(`${name} على سرد: ${novelTitles.join("، ")}`, DESCRIPTION_MAX)
     : truncate(bio, DESCRIPTION_MAX) || `${name} (@${userName}) على سرد، منصة القراءة والكتابة العربية.`);
 
 /**
@@ -1094,8 +1077,8 @@ export const novelBreadcrumbJsonLd = (novel, url) => {
 /** The entries a wiki page lists and names: those with a real name (src/utils/wiki-pages.js). */
 export const namedWikiEntries = (entries) => (entries || []).filter((e) => hasRealWikiName(e?.name));
 
-/** A novel wiki's h1: «موسوعة رواية {novel}» (the novel, never the section shown). novelTitle: as stored. */
-export const wikiHeading = (novelTitle) => `موسوعة رواية ${novelTitle}`;
+/** A novel wiki's h1: «موسوعة رواية {novel}» (see novelWord; the novel, never the section shown). novelTitle: as stored. */
+export const wikiHeading = (novelTitle) => `موسوعة ${novelWord(novelTitle)}${novelTitle}`;
 
 /** A novel wiki's title: «موسوعة رواية {novel} | سرد». novelTitle: the novel's title as stored. */
 export const wikiPageTitle = (novelTitle) => `${wikiHeading(novelTitle)} | ${SITE_NAME}`;
@@ -1107,10 +1090,10 @@ export const wikiPageTitle = (novelTitle) => `${wikiHeading(novelTitle)} | ${SIT
 export const wikiPageDescription = (novelTitle, entries) => {
   const names = entries.map((e) => e.name.trim());
   const firstLine = entries.map((e) => (e.shortDescription || "").trim()).find((line) => countLetters(line) >= 20);
-  return truncate(
+  return shorten(
     entries.length
-      ? `موسوعة رواية ${novelTitle} على سرد: ${names.join("، ")}.${firstLine ? ` ${firstLine}` : ""}`
-      : `موسوعة رواية ${novelTitle} على سرد.`,
+      ? `${wikiHeading(novelTitle)} على سرد: ${names.join("، ")}.${firstLine ? ` ${htmlToText(firstLine)}` : ""}`
+      : `${wikiHeading(novelTitle)} على سرد.`,
     DESCRIPTION_MAX
   );
 };
@@ -1123,7 +1106,7 @@ export const wikiJsonLd = ({ novelTitle, novelUrl, url, description, entries }) 
   {
     "@context": "https://schema.org",
     "@type": "CollectionPage",
-    name: `موسوعة رواية ${novelTitle}`,
+    name: wikiHeading(novelTitle),
     url,
     description,
     inLanguage: "ar",
@@ -1149,14 +1132,13 @@ export const wikiJsonLd = ({ novelTitle, novelUrl, url, description, entries }) 
 export const wikiEntryName = (entity) => (hasRealWikiName(entity?.name) ? entity.name.trim() : "مدخل بلا اسم");
 
 /** A wiki entry's title: «{name} - موسوعة رواية {novel} | سرد». */
-export const wikiEntryTitle = (name, novelTitle) => `${name} - موسوعة رواية ${novelTitle} | ${SITE_NAME}`;
+export const wikiEntryTitle = (name, novelTitle) => `${name} - ${wikiHeading(novelTitle)} | ${SITE_NAME}`;
 
 /** A wiki entry's description: its short description, else its text, else «{name} في موسوعة رواية {novel} على سرد.». */
-export const wikiEntryDescription = (entity, name, novelTitle) =>
-  truncate(
-    String(entity?.shortDescription || "").trim() || entity?.description || `${name} في موسوعة رواية ${novelTitle} على سرد.`,
-    DESCRIPTION_MAX
-  );
+export const wikiEntryDescription = (entity, name, novelTitle) => {
+  const own = String(entity?.shortDescription || "").trim() || entity?.description;
+  return own ? truncate(own, DESCRIPTION_MAX) : shorten(`${name} في ${wikiHeading(novelTitle)} على سرد.`, DESCRIPTION_MAX);
+};
 
 /**
  * A wiki entry's Article and trail (سرد › {novel} › موسوعة الرواية › {entry}). url: the entry's address; wikiUrl: the
@@ -1168,7 +1150,7 @@ export const wikiEntryJsonLd = ({ entity, name, novelTitle, novelUrl, wikiUrl, u
     {
       "@context": "https://schema.org",
       "@type": "Article",
-      headline: truncate(`${name} - موسوعة رواية ${novelTitle}`, 110),
+      headline: shorten(`${name} - ${wikiHeading(novelTitle)}`, 110),
       url,
       description: truncate(shortDescription || entity?.description, DESCRIPTION_MAX) || undefined,
       image: image || undefined,

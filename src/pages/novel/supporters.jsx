@@ -16,6 +16,7 @@ import Skeleton from "../../ui/Skeleton";
 import SkeletonRegion from "../../ui/SkeletonRegion";
 import SupporterRow from "../../ui/SupporterRow";
 import SupporterRowsSkeleton from "../../ui/SupporterRowsSkeleton";
+import { novelWord } from "../../utils/seo";
 
 const TOP = 100;
 const novelPath = (slug) => `/novel/${encodeURIComponent(slug)}`;
@@ -24,7 +25,7 @@ const novelPath = (slug) => `/novel/${encodeURIComponent(slug)}`;
 const SupportersMeta = ({ title }) => (
   <Helmet>
     <title>{`لوحة الداعمين - ${title || "رواية"} | سرد`}</title>
-    <meta name="description" content={`لوحة الداعمين لرواية ${title || ""}`} />
+    <meta name="description" content={`لوحة الداعمين ل${novelWord(title)}${title || ""}`} />
     <meta name="robots" content="noindex, follow" />
   </Helmet>
 );

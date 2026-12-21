@@ -111,7 +111,7 @@ the worker under `wrangler dev` on 2026-12-13); anything else is a real regressi
 
 | URL | Expected |
 | --- | --- |
-| Every novel page | title `novelTitle` («رواية …[ كاملة] - قراءة وتحميل \| سرد»), description `novelDescription` (no writer), og:description with it; og:title the displayed title only (no status the author put in the title, no account name) |
+| Every novel page | title `novelTitle` («رواية …[ كاملة] - قراءة وتحميل \| سرد»), description `novelDescription` (no writer), og:description with it; og:title the title only, as typed (no account name) |
 | Every chapter page | description `chapterDescription` («{chapter} من رواية …: …», no writer); og:description with it |
 | `/genre/*` (with `?page=N` and the trailing-slash variant) | title «روايات … عربية - اقرأ أونلاين \| سرد» («… عربية - صفحة N \| سرد»), description from `src/content/genre-pages.js` |
 | `/`, `/home`, `/home/` | JSON-LD type added: `Organization` |

@@ -81,8 +81,9 @@ import {
   organizationJsonLd,
   aboutPageJsonLd,
   ABOUT_PAGE_NAME,
-  displayNovelTitle,
   isCompleteNovel,
+  novelWord,
+  novelCoverAlt,
   novelTitle,
   novelDescription,
   novelDownloadFaq,
@@ -727,13 +728,13 @@ function relatedNovels(catalog, novel) {
   return { byAuthor: pick(own.byAuthor), similar: pick(own.similar) };
 }
 
-/** A list of links to novels under its heading (their displayed titles); '' for an empty list. */
+/** A list of links to novels under its heading; '' for an empty list. */
 function novelLinksSection(heading, novels) {
   return novels.length
     ? `<section>
       <h2>${escapeHtml(heading)}</h2>
       <ul>
-${novels.map((n) => `        <li><a href="${novelPath(n.slug)}">${escapeHtml(displayNovelTitle(n.title))}</a></li>`).join('\n')}
+${novels.map((n) => `        <li><a href="${novelPath(n.slug)}">${escapeHtml(n.title)}</a></li>`).join('\n')}
       </ul>
     </section>`
     : '';
@@ -826,15 +827,14 @@ function novelListItem(novel) {
 }
 
 /**
- * A novel's cover in a list, as an <img> with its size and the alt «غلاف رواية {title}» (the displayed title, so never
- * «رواية رواية»); '' without a cover. A standard cover shows its 320 px file (smaller than the one the novel page shows),
- * a legacy cover its only file.
+ * A novel's cover in a list, as an <img> with its size and the alt «غلاف رواية {title}» (novelCoverAlt); '' without a
+ * cover. A standard cover shows its 320 px file (smaller than the one the novel page shows), a legacy cover its only
+ * file.
  */
 function coverThumbnail(url, title) {
   const src = siteCoverUrl(coverThumbnailUrl(url));
   if (!src) return '';
-  const alt = `غلاف رواية ${displayNovelTitle(title)}`;
-  return `<img src="${escapeHtml(src)}" alt="${escapeHtml(alt)}" width="${COVER_THUMBNAIL.width}" height="${COVER_THUMBNAIL.height}" loading="lazy">`;
+  return `<img src="${escapeHtml(src)}" alt="${escapeHtml(novelCoverAlt(title))}" width="${COVER_THUMBNAIL.width}" height="${COVER_THUMBNAIL.height}" loading="lazy">`;
 }
 
 function genreSection(genres, current) {
@@ -1194,15 +1194,15 @@ function newestInGenre(catalog, slug, listed) {
 }
 
 /**
- * A list of novels with their covers under its heading, each one link (the cover and the displayed title); '' for an
- * empty list. novels: [{ slug, title, coverImageUrl? }].
+ * A list of novels with their covers under its heading, each one link (the cover and the title); '' for an empty
+ * list. novels: [{ slug, title, coverImageUrl? }].
  */
 function novelCoverSection(heading, novels) {
   return novels.length
     ? `<section>
       <h2>${escapeHtml(heading)}</h2>
       <ul>
-${novels.map((n) => `        <li><a href="${novelPath(n.slug)}">${coverThumbnail(n.coverImageUrl, n.title)}${escapeHtml(displayNovelTitle(n.title))}</a></li>`).join('\n')}
+${novels.map((n) => `        <li><a href="${novelPath(n.slug)}">${coverThumbnail(n.coverImageUrl, n.title)}${escapeHtml(n.title)}</a></li>`).join('\n')}
       </ul>
     </section>`
     : '';
@@ -1322,7 +1322,6 @@ async function renderNovel(slug, url, env, ctx) {
   const free = chapters.length > 0 && chapters.every((c) => !c.isLocked);
   const faq = novelDownloadFaq(novel, { free });
   const related = relatedNovels(catalog, novel);
-  const shownTitle = displayNovelTitle(novel.title);
   // A near-duplicate copy (near-duplicates.js): a canonical to the kept novel when it has its chapters, else noindex.
   const duplicate = duplicateOf(catalog, novel.id);
 
@@ -1343,11 +1342,11 @@ async function renderNovel(slug, url, env, ctx) {
     title: novelTitle(novel),
     // Link previews show og:title and og:description under the image, which carries no text. The novel's name only: the
     // account shown is often the uploader's, not the writer's.
-    ogTitle: shownTitle,
+    ogTitle: novel.title,
     description: novelDescription(novel, { free }),
     url: pageUrl,
     canonical: duplicate?.same ? `${SITE}${novelPath(duplicate.kept.slug)}` : undefined,
-    image: { url: image, type: 'image/jpeg', width: 1200, height: 630, alt: `غلاف رواية ${novel.title}` },
+    image: { url: image, type: 'image/jpeg', width: 1200, height: 630, alt: novelCoverAlt(novel.title) },
     ogType: 'book',
     // A true copy points at the kept novel with a canonical only (Google: don't combine it with noindex); a near-empty
     // namesake is noindex.
@@ -1363,7 +1362,7 @@ async function renderNovel(slug, url, env, ctx) {
     <p>الحالة: ${isCompleteNovel(novel) ? 'مكتملة' : 'مستمرة'}</p>
     ${updated ? `<p>آخر تحديث: <time datetime="${updated}">${escapeHtml(formatUtcDate(updated))}</time></p>` : ''}
     ${rating ? `<p>التقييم: ${rating} من 5 (${novel.reviewCount} ${novel.reviewCount === 1 ? 'تقييم' : 'تقييمات'})</p>` : ''}
-    ${cover ? `<img src="${escapeHtml(cover)}" alt="${escapeHtml(`غلاف رواية ${novel.title}`)}" width="320" height="480">` : ''}
+    ${cover ? `<img src="${escapeHtml(cover)}" alt="${escapeHtml(novelCoverAlt(novel.title))}" width="320" height="480">` : ''}
     <p>${escapeHtml(novel.summary || '')}</p>
     ${wikiEntries.length ? `<p><a href="/novel/${novel.id}/wikipedia">موسوعة الرواية</a>: ${wikiEntries.slice(0, 10).map((e) => `<a href="/novel/${novel.id}/wikipedia/${e.id}">${escapeHtml(e.name.trim())}</a>`).join('، ')}</p>` : ''}
     ${chapters.length ? `<h2>الفصول (${chapters.length})</h2>\n    <ol>\n${chapterLinks}\n    </ol>` : ''}
@@ -1518,7 +1517,7 @@ async function renderChapter(slug, chapterId, requestUrl, env, ctx) {
     canonical: keptChapter ? `${SITE}${novelPath(duplicate.kept.slug)}/chapter/${keptChapter}` : undefined,
     // A placeholder («.», a test post): the page stays for readers, out of search. A locked chapter keeps its page.
     robots: !chapter.isLocked && isThinChapter(texts) ? 'noindex, follow' : undefined,
-    image: { url: shareImageUrl(novel.slug, novel.coverImageUrl), type: 'image/jpeg', width: 1200, height: 630, alt: `غلاف رواية ${novel.title}` },
+    image: { url: shareImageUrl(novel.slug, novel.coverImageUrl), type: 'image/jpeg', width: 1200, height: 630, alt: novelCoverAlt(novel.title) },
     ogType: 'article',
     jsonLd: [jsonLd, breadcrumbs([{ name: novel.title, url: novelUrl }, { name: chapter.title, url }])],
     head: published ? `<meta property="article:published_time" content="${published}">` : '',
@@ -1528,7 +1527,7 @@ async function renderChapter(slug, chapterId, requestUrl, env, ctx) {
   <main>
     <article>
     <h1>${escapeHtml(chapter.title)}</h1>
-    <p>من رواية <a href="${novelPathname}">${escapeHtml(novel.title)}</a> بقلم ${authorPath ? `<a href="${authorPath}" rel="author">${escapeHtml(author)}</a>` : escapeHtml(author)}</p>
+    <p>من ${novelWord(novel.title)}<a href="${novelPathname}">${escapeHtml(novel.title)}</a> بقلم ${authorPath ? `<a href="${authorPath}" rel="author">${escapeHtml(author)}</a>` : escapeHtml(author)}</p>
     ${text}
     </article>
     <nav>${pager}</nav>
@@ -1590,7 +1589,7 @@ ${list.map((e) => `        <li><a href="/novel/${novelId}/wikipedia/${e.id}">${e
   ${siteHeader([{ name: novel.title, path: novelPath(novel.slug) }, { name: 'موسوعة الرواية' }])}
   <main>
     <h1>${escapeHtml(wikiHeading(novel.title))}</h1>
-    <p>شخصيات عالم رواية <a href="${novelPath(novel.slug)}">${escapeHtml(novel.title)}</a> وأماكنه وتفاصيله، كما كتبها مؤلفها.</p>
+    <p>شخصيات عالم ${novelWord(novel.title)}<a href="${novelPath(novel.slug)}">${escapeHtml(novel.title)}</a> وأماكنه وتفاصيله، كما كتبها مؤلفها.</p>
     ${sectionHtml || '<p>لا توجد مداخل في هذه الموسوعة بعد.</p>'}
   </main>`,
   });
@@ -1651,7 +1650,7 @@ async function renderWikiEntry(rawNovelId, rawEntityId, env) {
   <main>
     <article>
     <h1>${escapeHtml(name)}</h1>
-    <p>${section ? `${escapeHtml(section)} في ` : ''}موسوعة رواية <a href="${novelPathname}">${escapeHtml(novel.title)}</a></p>
+    <p>${section ? `${escapeHtml(section)} في ` : ''}موسوعة ${novelWord(novel.title)}<a href="${novelPathname}">${escapeHtml(novel.title)}</a></p>
     ${entity.role?.trim() ? `<p>الدور: ${escapeHtml(entity.role.trim())}</p>` : ''}
     ${image ? `<img src="${escapeHtml(image)}" alt="${escapeHtml(name)}">` : ''}
     ${shortDescription ? `<p><strong>${escapeHtml(shortDescription)}</strong></p>` : ''}
@@ -1661,7 +1660,7 @@ async function renderWikiEntry(rawNovelId, rawEntityId, env) {
     ${relationships.length ? `<h2>العلاقات</h2>\n    <ul>\n${relationships.map((r) => `      <li><a href="${wikiPath}/${String(r.targetEntityId).toLowerCase()}">${escapeHtml(r.targetEntityName.trim())}</a>${String(r.reverseLabel ?? '').trim() ? `: ${escapeHtml(String(r.reverseLabel).trim())}` : ''}</li>`).join('\n')}\n    </ul>` : ''}
     ${gallery.length ? `<h2>معرض الصور</h2>\n    ${gallery.map((g, i) => `<img src="${escapeHtml(httpUrl(g.imageUrl))}" alt="${escapeHtml(g.caption || `${name} - صورة ${i + 1}`)}" loading="lazy">`).join('\n    ')}` : ''}
     </article>
-    <p><a href="${wikiPath}">العودة إلى موسوعة رواية ${escapeHtml(novel.title)}</a></p>
+    <p><a href="${wikiPath}">العودة إلى ${escapeHtml(wikiHeading(novel.title))}</a></p>
   </main>`,
   });
 }

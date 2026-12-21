@@ -16,7 +16,7 @@ import Container from "../../ui/Container";
 import Tabs from "../../ui/Tabs";
 import NovelCover from "../../ui/novel/NovelCover";
 import { COVER_SIZES } from "../../ui/novel/cover-sizes";
-import { displayNovelTitle, SITE_URL } from "../../utils/seo";
+import { SITE_URL } from "../../utils/seo";
 import { latestChapterDate } from "../../utils/chapter-date";
 import { coverThumbnailUrl } from "../../utils/cover-image";
 import { hasRealWikiName } from "../../utils/wiki-pages";
@@ -157,7 +157,7 @@ const NovelDetails = ({ novel }) => {
   const share = async () => {
     if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
       try {
-        const title = displayNovelTitle(novel.title);
+        const { title } = novel;
         await navigator.share({ title, text: t("novel.shareText", { title }), url: shareUrl });
         return;
       } catch (error) {

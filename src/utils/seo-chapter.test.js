@@ -9,11 +9,13 @@ const chapter = { title: "الفصل الثاني: الصحراء الحمراء
 
 test("the title tag is the worker's: «{chapter} - {novel} | سرد»", () => {
   assert.equal(chapterPageTitle({ chapter, novel }), "الفصل الثاني: الصحراء الحمراء - ظل الأمير الأخير | سرد");
-  // The novel as search results show it: without the status its author stored in the title (SEO S5).
+  // The novel's name as its writer typed it, a status included, and whole at any length.
   assert.equal(
     chapterPageTitle({ chapter: { title: "البارت الحادي عشر" }, novel: { title: "روح ملاكي ( جاري تعديل السرد )" } }),
-    "البارت الحادي عشر - روح ملاكي | سرد"
+    "البارت الحادي عشر - روح ملاكي ( جاري تعديل السرد ) | سرد"
   );
+  const long = "حكاية طويلة جداً عن مدينة بعيدة وأناس كثيرين لا يعرفون بعضهم أبداً 💫 ...";
+  assert.equal(chapterPageTitle({ chapter, novel: { title: long } }), `${chapter.title} - ${long} | سرد`);
 });
 
 test("Chapter JSON-LD as the worker writes it", () => {

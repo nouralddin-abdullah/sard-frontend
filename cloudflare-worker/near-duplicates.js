@@ -4,7 +4,7 @@
 // chapters. The worker decides from its cached novel list (novelCatalog in seo-worker.js), when the list is built, so
 // a page costs no extra API call. The pairs found and what was decided: docs/seo/indexing-decisions.md.
 
-import { displayNovelTitle } from '../src/utils/seo.js';
+import { SEPARATED_TAIL, isStatusNoise } from '../src/utils/seo.js';
 import { matchKey, stripDecoration } from '../src/utils/arabic-text.js';
 import { countLetters } from '../src/utils/wiki-pages.js';
 import { toUtcIso } from '../src/utils/date.js';
@@ -12,8 +12,41 @@ import { toUtcIso } from '../src/utils/date.js';
 /** A copy with at most this many published chapters, and fewer than the kept one, is near-empty. */
 export const NEAR_EMPTY_CHAPTERS = 1;
 
-/** A novel's title as a key for finding copies: the displayed title (no status, emoji or leading «رواية»), letters only. */
-export const novelTitleKey = (title) => matchKey(displayNovelTitle(title));
+/**
+ * A novel's title reduced to what two uploads of one work share, for matching only: without the status authors write
+ * into it («(مكتملة)», «/ كاملة», «(قيد التعديل)»), emoji, a leading «رواية» or stray dots. Never shown: every page
+ * shows the title as its writer typed it (docs/seo/indexing-decisions.md), so this stays private to novelTitleKey. The
+ * backend's sitemap decides its duplicates with a port of novelTitleKey: change both together or neither. Falls back to
+ * the title as stored when nothing readable would be left.
+ */
+const titleForMatchingOnly = (title) => {
+  const stored = String(title ?? '').replace(/\s+/g, ' ').trim();
+  let text = stripDecoration(stored).replace(/\(([^()]*)\)|\[([^[\]]*)\]/g, (group, round, square) =>
+    isStatusNoise(round ?? square) ? ' ' : group
+  );
+  for (let before = null; before !== text; ) {
+    before = text;
+    text = text.replace(SEPARATED_TAIL, (tail, words) => (isStatusNoise(words) ? '' : tail));
+  }
+  text = text
+    .trim()
+    .replace(/^رواي[ةه](?=[\s(:\-–—"«]|$)\s*[:\-–—]?\s*/u, '')
+    .replace(/^\(\s*([^()]+?)\s*\)$/, '$1')
+    .replace(/\(\s+/g, '(')
+    .replace(/\s+\)/g, ')')
+    .replace(/"\s*([^"]*?)\s*"/g, '"$1"')
+    .replace(/^[\s.…·•\-–—_~*]+/, '')
+    .replace(/[\s.…·•\-–—_~*،,:؛/|]+$/, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (countLetters(text)) return text;
+  // Nothing but a status («( مكتملة )», «رواية (مكتملة)»): the stored title, tidied.
+  const tidy = stripDecoration(stored).replace(/\(\s+/g, '(').replace(/\s+\)/g, ')');
+  return countLetters(tidy) ? tidy : stored;
+};
+
+/** A novel's title as a key for finding copies (titleForMatchingOnly), letters and digits only. */
+export const novelTitleKey = (title) => matchKey(titleForMatchingOnly(title));
 
 /**
  * A chapter's title as a key for finding the same chapter in a copy: what follows the last colon when it has a few

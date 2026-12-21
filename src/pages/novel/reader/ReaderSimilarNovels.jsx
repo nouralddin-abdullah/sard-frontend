@@ -6,7 +6,7 @@ import { useGetNovelRecommendations } from "../../../hooks/novel/useGetNovelReco
 import SectionHeader from "../../../ui/SectionHeader";
 import { formatNumber } from "../../../ui/format";
 import NovelTile from "../../../ui/novel/NovelTile";
-import { RECOMMENDATIONS, chapterSimilarShelf, displayNovelTitle } from "../../../utils/seo";
+import { RECOMMENDATIONS, chapterSimilarShelf } from "../../../utils/seo";
 import { novelPath } from "../details/novel-page";
 
 // Three tiles across the reader's column: 30% of a phone's width, about 200 px from the column's full width.
@@ -40,7 +40,7 @@ const ReaderSimilarNovels = ({ novel, chapterId }) => {
             <li key={item.id} className="min-w-0">
               <NovelTile
                 href={novelPath(item.slug)}
-                title={displayNovelTitle(item.title)}
+                title={item.title}
                 coverUrl={item.coverImageUrl}
                 meta={t("novel.chapters.count", { count: chapters, formatted: formatNumber(chapters) })}
                 sizes={SIZES}

@@ -14,6 +14,7 @@ import {
   chapterPageTitle,
   chapterTexts,
   isThinChapter,
+  novelCoverAlt,
 } from "../../../utils/seo";
 import { novelCanonical } from "../details/novel-page";
 import { chapterCanonical } from "./reader";
@@ -62,7 +63,7 @@ const ReaderMeta = memo(({ novel, chapter, listed, position, preloadFont }) => {
       <meta property="og:image:type" content="image/jpeg" />
       <meta property="og:image:width" content="1200" />
       <meta property="og:image:height" content="630" />
-      <meta property="og:image:alt" content={`غلاف رواية ${novel.title}`} />
+      <meta property="og:image:alt" content={novelCoverAlt(novel.title)} />
       <meta property="og:url" content={url} />
       <meta property="og:locale" content="ar_AR" />
       <meta property="og:site_name" content="سرد" />

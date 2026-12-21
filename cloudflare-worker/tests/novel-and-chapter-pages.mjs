@@ -7,7 +7,6 @@ import {
   CHAPTER_MIN_LETTERS,
   chapterDescription,
   chapterTexts,
-  displayNovelTitle,
   isThinChapter,
   novelDescription,
   novelDownloadFaq,
@@ -15,67 +14,38 @@ import {
 } from "../../src/utils/seo.js";
 import { NOVELS, SITE, call, canonical, fakeApi, jsonLd, meta, novelUrl, title } from "./helpers/fake-api.mjs";
 
-test("displayed titles drop the status authors write into them, never anything else", () => {
-  const cases = [
-    ["شيخ في محراب قلبي ( مكتملة )", "شيخ في محراب قلبي"],
-    ["ديجور الهوى/ كاملة", "ديجور الهوى"],
-    ["لعنة الفراعنة  (قيد التعديل )", "لعنة الفراعنة"],
-    ["روح ملاكي ( جاري تعديل السرد )", "روح ملاكي"],
-    ["ما بين الألف وكوز الذرة (مكتملة )", "ما بين الألف وكوز الذرة"],
-    ["قصة - مكتمله", "قصة"],
-    ["قصة | قيد الكتابة - مكتملة", "قصة"],
-    ["قصة [قيد-التعديل]", "قصة"],
-    ["أحفاد اليخاندرو ( ابواب الجحيم التسعة)", "أحفاد اليخاندرو (ابواب الجحيم التسعة)"],
-    ["فراعنة الالفينات (لعنة الفراعنة ٣)", "فراعنة الالفينات (لعنة الفراعنة ٣)"],
-    ["عشقتك مجنونتي (بنت الشيطان 2)", "عشقتك مجنونتي (بنت الشيطان 2)"],
-    ['مملكة سفيد " أول الآثمين"', 'مملكة سفيد "أول الآثمين"'],
-    ['أسد مشكى "ما بعد الجلاء "', 'أسد مشكى "ما بعد الجلاء"'],
-    ["رواية مذكرات الكاتب الهارب", "مذكرات الكاتب الهارب"],
-    ["رواية( سراع على  المبادئ )", "سراع على المبادئ"],
-    ["رواية ( ثمن المبادئ )", "ثمن المبادئ"],
-    ["روايات الرعب", "روايات الرعب"], // not a leading «رواية»
-    ["حياة كاملة", "حياة كاملة"], // «كاملة» that is part of the title (no bracket, no separator)
-    ["الحقيقة الكاملة", "الحقيقة الكاملة"],
-    ["خطوة 💫", "خطوة"],
-    ["ملحمة سفينة الفكر وحرية فلسطين 🇵🇸", "ملحمة سفينة الفكر وحرية فلسطين"],
-    [" Ship of Thought Pirate ☠️ ", "Ship of Thought Pirate"],
-    [".. الياااا", "الياااا"],
-    ["المنزل الغريب ...", "المنزل الغريب"],
-    ["دارك:حكاية كيانين", "دارك:حكاية كيانين"],
-    ["لا توجد إشارة | NO SIGNAL", "لا توجد إشارة | NO SIGNAL"],
-    ["قلبي اختار الخطأ؟", "قلبي اختار الخطأ؟"],
-    ["الحقيقه (غموض)", "الحقيقه (غموض)"],
-    ["( مكتملة )", "(مكتملة)"], // nothing would be left: the stored title, tidied
-    ["💫", "💫"],
-  ];
-  for (const [stored, shown] of cases) assert.equal(displayNovelTitle(stored), shown, stored);
-});
-
-test("novel title tags: «رواية … كاملة» only when complete, «قراءة وتحميل» when it fits, never pdf, at most 60 characters", () => {
+test("novel title tags: the name as typed, «كاملة» only when complete, «قراءة وتحميل» when it fits, never pdf", () => {
   assert.equal(novelTitle({ title: "خارج ارادتى", status: "Completed" }), "رواية خارج ارادتى كاملة - قراءة وتحميل | سرد");
-  // The author wrote «مكتملة» into the title while the status is still Ongoing: complete (searches say «… كاملة»).
-  assert.equal(novelTitle({ title: "شيخ في محراب قلبي ( مكتملة )", status: "Ongoing" }), "رواية شيخ في محراب قلبي كاملة - قراءة وتحميل | سرد");
-  assert.equal(novelTitle({ title: "يوميات طبيب نفسي - مكتملة", status: "Ongoing" }), "رواية يوميات طبيب نفسي كاملة - قراءة وتحميل | سرد");
+  // The author wrote «مكتملة» into the title: the name says it already, no second «كاملة».
+  assert.equal(novelTitle({ title: "شيخ في محراب قلبي ( مكتملة )", status: "Ongoing" }), "رواية شيخ في محراب قلبي ( مكتملة ) - قراءة وتحميل | سرد");
+  assert.equal(novelTitle({ title: "يوميات طبيب نفسي - مكتملة", status: "Ongoing" }), "رواية يوميات طبيب نفسي - مكتملة - قراءة وتحميل | سرد");
   // Not a status: «كاملة» inside the name, an editing note.
   assert.equal(novelTitle({ title: "كاملة الأوصاف", status: "Ongoing" }), "رواية كاملة الأوصاف - قراءة وتحميل | سرد");
-  assert.equal(novelTitle({ title: "لعنة الفراعنة (قيد التعديل)", status: "Ongoing" }), "رواية لعنة الفراعنة - قراءة وتحميل | سرد");
+  assert.equal(novelTitle({ title: "لعنة الفراعنة (قيد التعديل)", status: "Ongoing" }), "رواية لعنة الفراعنة (قيد التعديل) - قراءة وتحميل | سرد");
   assert.equal(novelTitle({ title: "رواية خارج ارادتى", status: "completed" }), "رواية خارج ارادتى كاملة - قراءة وتحميل | سرد");
-  assert.equal(novelTitle({ title: "ديجور الهوى/ كاملة", status: 1 }), "رواية ديجور الهوى كاملة - قراءة وتحميل | سرد");
+  assert.equal(novelTitle({ title: "ديجور الهوى/ كاملة", status: 1 }), "رواية ديجور الهوى/ كاملة - قراءة وتحميل | سرد");
+  assert.equal(novelTitle({ title: "ديجور الهوى/كاملة", status: 1 }), "رواية ديجور الهوى/كاملة - قراءة وتحميل | سرد");
   // Too long for «قراءة وتحميل»: the title stays whole.
   assert.equal(
     novelTitle({ title: "أحفاد اليخاندرو ( ابواب الجحيم التسعة)", status: "Ongoing" }),
-    "رواية أحفاد اليخاندرو (ابواب الجحيم التسعة) | سرد"
+    "رواية أحفاد اليخاندرو ( ابواب الجحيم التسعة) | سرد"
   );
-  // Too long even then: cut at a word.
-  const long = novelTitle({ title: "حكاية طويلة جداً عن مدينة بعيدة وأناس كثيرين لا يعرفون بعضهم أبداً", status: "Completed" });
-  assert.ok(long.length <= 60 && long.endsWith("… | سرد"), long);
+  // Longer still: our words go one by one, never the name's.
+  const words = (count) => Array.from({ length: count }, () => "كلمة").join(" ");
+  assert.equal(novelTitle({ title: words(8), status: "Completed" }), `رواية ${words(8)} كاملة | سرد`);
+  assert.equal(novelTitle({ title: words(9), status: "Completed" }), `رواية ${words(9)} | سرد`);
+  assert.equal(novelTitle({ title: words(10), status: "Completed" }), `${words(10)} | سرد`);
+  const long = "حكاية طويلة جداً عن مدينة بعيدة وأناس كثيرين لا يعرفون بعضهم أبداً";
+  assert.equal(novelTitle({ title: long, status: "Completed" }), `${long} | سرد`);
   for (const novel of Object.values(NOVELS)) {
     const t = novelTitle(novel);
-    assert.ok(t.length <= 60 && !/pdf/i.test(t) && t.startsWith("رواية "), t);
+    assert.ok(t.length <= 60 && !/pdf/i.test(t) && t.startsWith(`رواية ${novel.title}`), t);
   }
-  // Never «رواية رواية» and never a second «كاملة»: a title that is only a status keeps the stored title.
+  // Never «رواية رواية» and never a second «كاملة», a title that is only a status included.
   assert.equal(novelTitle({ title: "رواية (مكتملة)", status: "Ongoing" }), "رواية (مكتملة) - قراءة وتحميل | سرد");
-  assert.equal(novelTitle({ title: "( مكتملة )", status: "Completed" }), "رواية (مكتملة) - قراءة وتحميل | سرد");
+  assert.equal(novelTitle({ title: "( مكتملة )", status: "Completed" }), "رواية ( مكتملة ) - قراءة وتحميل | سرد");
+  assert.equal(novelTitle({ title: "رواية( سراع على  المبادئ )", status: "Ongoing" }), "رواية( سراع على  المبادئ ) - قراءة وتحميل | سرد");
+  assert.equal(novelTitle({ title: "روايات الرعب", status: "Ongoing" }), "رواية روايات الرعب - قراءة وتحميل | سرد");
   assert.equal(novelTitle({ title: "رواية حب", status: "Completed" }), "رواية حب كاملة - قراءة وتحميل | سرد");
   assert.equal(novelDownloadFaq({ title: "رواية (مكتملة)", status: "Completed" }).question, "هل يمكن تحميل رواية (مكتملة) pdf؟");
   // No writer in any title, description or answer (the account shown is often the uploader's).
@@ -107,7 +77,7 @@ test("the download question has an honest answer that matches the novel's status
   assert.equal(ongoing.answer, "لا يوفّر سرد ملفات pdf، لكن يمكنك قراءة رواية ممالك النار مجاناً ومتابعة فصولها الجديدة على موقع سرد، وتحميلها في تطبيق سرد لأندرويد لتقرأها بدون إنترنت.");
   assert.ok(ongoing.answer.includes(ongoing.appLinkText));
   const complete = novelDownloadFaq({ title: "مدينة الضباب (مكتملة)", status: "Completed" });
-  assert.equal(complete.answer, "لا يوفّر سرد ملفات pdf، لكن يمكنك قراءة رواية مدينة الضباب كاملة على موقع سرد، وتحميلها في تطبيق سرد لأندرويد لتقرأها بدون إنترنت.");
+  assert.equal(complete.answer, "لا يوفّر سرد ملفات pdf، لكن يمكنك قراءة رواية مدينة الضباب (مكتملة) على موقع سرد، وتحميلها في تطبيق سرد لأندرويد لتقرأها بدون إنترنت.");
 });
 
 test("chapter descriptions skip the author's notes and start with the story", () => {
@@ -221,7 +191,7 @@ test("a novel page has the new title and description, the download answer, and l
   } finally { api.restore(); }
 });
 
-test("a novel without published chapters stays reachable but is noindex; a complete one says «كاملة»", async () => {
+test("a novel without published chapters stays reachable but is noindex; a complete one says so", async () => {
   const api = fakeApi(Object.values(NOVELS));
   try {
     const empty = await call(novelUrl(NOVELS.empty));
@@ -233,7 +203,7 @@ test("a novel without published chapters stays reachable but is noindex; a compl
     assert.equal(meta(html, "description").includes("مجاناً"), false);
 
     const complete = await (await call(novelUrl(NOVELS.sameAuthor))).text();
-    assert.equal(title(complete), "رواية مدينة الضباب كاملة - قراءة وتحميل | سرد");
+    assert.equal(title(complete), "رواية مدينة الضباب (مكتملة) - قراءة وتحميل | سرد");
     assert.ok(complete.includes("<p>الحالة: مكتملة</p>"));
     // The author's other novel links back.
     assert.ok(complete.includes(`<a href="${novelUrl(NOVELS.revolution)}">ثورة في العالم المظلم</a>`));

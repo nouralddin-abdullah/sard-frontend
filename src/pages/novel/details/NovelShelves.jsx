@@ -9,7 +9,6 @@ import NovelTile from "../../../ui/novel/NovelTile";
 import Shelf from "../../../ui/novel/Shelf";
 import ShelfSkeleton from "../../../ui/novel/ShelfSkeleton";
 import { COVER_SIZES } from "../../../ui/novel/cover-sizes";
-import { displayNovelTitle } from "../../../utils/seo";
 import { RECOMMENDATIONS, SIMILAR_SHELF_SIZE, authorShelf, novelPath, similarShelf } from "./novel-page";
 
 /** One shelf: its novels as tiles, a skeleton while loading, the error with a retry, nothing when it loaded empty. */
@@ -25,7 +24,7 @@ const NovelShelf = ({ title, items, loading, error, onRetry }) => {
             <NovelTile
               key={item.id}
               href={novelPath(item.slug)}
-              title={displayNovelTitle(item.title)}
+              title={item.title}
               coverUrl={item.coverImageUrl}
               meta={t("novel.chapters.count", { count: chapters, formatted: formatNumber(chapters) })}
               sizes={COVER_SIZES.shelf}
@@ -49,7 +48,7 @@ const NovelShelf = ({ title, items, loading, error, onRetry }) => {
  * The links to other novels, as the SEO worker shows them (docs/seo/spa-followups.md §5b): «روايات أخرى نشرها {account}»
  * (its other novels with chapters, newest first, up to 12; «نشرها» because the account is often an uploader) and
  * «روايات مشابهة» (six recommended novels with chapters, never the author's own). Each novel is a real link with its
- * displayed title. The similar shelf waits for the author's novels, so no cover moves when those are taken out.
+ * title. The similar shelf waits for the author's novels, so no cover moves when those are taken out.
  */
 const NovelShelves = ({ novel, className }) => {
   const { t } = useTranslation();

@@ -13,6 +13,7 @@ import {
   novelTitleKey,
   titleGroups,
 } from "../near-duplicates.js";
+import { matchKey } from "../../src/utils/arabic-text.js";
 import { SITE, call, canonical, fakeApi, meta, novelUrl } from "./helpers/fake-api.mjs";
 
 const text = (content) => [{ orderIndex: 0, content, contentType: "text" }];
@@ -46,7 +47,7 @@ const EMPTY_COPY = novel("dddd2000-0000-4000-8000-000000000000", "dddd2-ملحم
 const ALL = [SAGA_KEPT, SAGA_COPY, WORLD_KEPT, WORLD_COPY, TITLE_KEPT, TITLE_OTHER, EMPTY_COPY];
 const catalogEntry = (n) => ({ id: n.id, title: n.title, author: n.author.userName, chapters: n.chapters.length, created: n.createdAt });
 
-test("title keys: the displayed title, letters only; chapter keys: the words after the last colon", () => {
+test("title keys: letters only; chapter keys: the words after the last colon", () => {
   assert.equal(novelTitleKey("في عالم ٱخر "), novelTitleKey("في عالم آخر"));
   assert.equal(novelTitleKey("ملحمة البحر و حقيقة الأرض 🌊"), novelTitleKey("ملحمة البحر وحقيقة الأرض"));
   assert.equal(novelTitleKey("الرسالة الاخيرة (مكتملة)"), novelTitleKey("الرسالة الأخيرة"));
@@ -57,6 +58,42 @@ test("title keys: the displayed title, letters only; chapter keys: the words aft
   assert.equal(chapterTitleKey("الفصل الأول"), "الفصلالاول");
   assert.equal(chapterTitleKey("الفصل 2: ب"), "الفصل2ب"); // too little after the colon: the whole title
   assert.equal(chapterTitleKey("."), "");
+});
+
+test("title keys read a title without the status authors write into it, emoji or a leading «رواية», never anything else", () => {
+  const cases = [
+    ["شيخ في محراب قلبي ( مكتملة )", "شيخ في محراب قلبي"],
+    ["ديجور الهوى/ كاملة", "ديجور الهوى"],
+    ["لعنة الفراعنة  (قيد التعديل )", "لعنة الفراعنة"],
+    ["روح ملاكي ( جاري تعديل السرد )", "روح ملاكي"],
+    ["ما بين الألف وكوز الذرة (مكتملة )", "ما بين الألف وكوز الذرة"],
+    ["قصة - مكتمله", "قصة"],
+    ["قصة | قيد الكتابة - مكتملة", "قصة"],
+    ["قصة [قيد-التعديل]", "قصة"],
+    ["أحفاد اليخاندرو ( ابواب الجحيم التسعة)", "أحفاد اليخاندرو (ابواب الجحيم التسعة)"],
+    ["فراعنة الالفينات (لعنة الفراعنة ٣)", "فراعنة الالفينات (لعنة الفراعنة ٣)"],
+    ["عشقتك مجنونتي (بنت الشيطان 2)", "عشقتك مجنونتي (بنت الشيطان 2)"],
+    ['مملكة سفيد " أول الآثمين"', 'مملكة سفيد "أول الآثمين"'],
+    ['أسد مشكى "ما بعد الجلاء "', 'أسد مشكى "ما بعد الجلاء"'],
+    ["رواية مذكرات الكاتب الهارب", "مذكرات الكاتب الهارب"],
+    ["رواية( سراع على  المبادئ )", "سراع على المبادئ"],
+    ["رواية ( ثمن المبادئ )", "ثمن المبادئ"],
+    ["روايات الرعب", "روايات الرعب"], // not a leading «رواية»
+    ["حياة كاملة", "حياة كاملة"], // «كاملة» that is part of the title (no bracket, no separator)
+    ["الحقيقة الكاملة", "الحقيقة الكاملة"],
+    ["خطوة 💫", "خطوة"],
+    ["ملحمة سفينة الفكر وحرية فلسطين 🇵🇸", "ملحمة سفينة الفكر وحرية فلسطين"],
+    [" Ship of Thought Pirate ☠️ ", "Ship of Thought Pirate"],
+    [".. الياااا", "الياااا"],
+    ["المنزل الغريب ...", "المنزل الغريب"],
+    ["دارك:حكاية كيانين", "دارك:حكاية كيانين"],
+    ["لا توجد إشارة | NO SIGNAL", "لا توجد إشارة | NO SIGNAL"],
+    ["قلبي اختار الخطأ؟", "قلبي اختار الخطأ؟"],
+    ["الحقيقه (غموض)", "الحقيقه (غموض)"],
+    ["( مكتملة )", "(مكتملة)"], // nothing would be left: the stored title, tidied
+    ["💫", "💫"],
+  ];
+  for (const [stored, compared] of cases) assert.equal(novelTitleKey(stored), matchKey(compared), stored);
 });
 
 test("groups keep the copy with the most published chapters, then the oldest; decisions follow the rules", () => {

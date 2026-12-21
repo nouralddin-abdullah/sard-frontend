@@ -38,9 +38,27 @@ wikis, the legal pages, `/android` and, since SEO S7, the two writers' pages; no
 | Every other author's profile | indexable (unchanged) | |
 
 The description of a profile is its bio only when the bio says something (`isDescriptiveBio`: 20 letters or more,
-emoji and decoration not counted); otherwise an author's profile is described by their novels' displayed titles
+emoji and decoration not counted); otherwise an author's profile is described by their novels' titles
 («نورالدين على سرد: …» instead of «١٢ يوم وهختفي»). `/profile/sardnovels-official`, Sard's own account, is marked up as
 the home page's `Organization` (same `@id`), not a `Person`.
+
+## Names are shown as typed (decided 2026-12-21, the owner)
+
+A novel's name is its writer's. It is shown exactly as typed, in Google and on the site, for every novel there is and
+every one to come: title tags, headings, trails, lists, cover alt texts, share texts, descriptions, structured data. No
+filter, word list or clean-up: a status note, emoji, dots, brackets or a leading «رواية» in a name stay. (From SEO batch
+2 to 2026-12-21 `displayNovelTitle` took them out of what search engines and some lists showed; it is gone. Don't bring
+it back: there will always be a name it doesn't know, or one it breaks.)
+
+- Only our own words around the name adapt. «رواية» isn't added before a name that begins with that word (`novelWord`),
+  nor «كاملة» after one that has «مكتملة» or «كاملة» as a word (`novelPhrase`).
+- A name is never cut in a title tag. When a novel's doesn't fit in 60 characters, «قراءة وتحميل» goes first, then
+  «كاملة», then «رواية»; what is left is the whole name and « | سرد», however long. A chapter's is always whole.
+  Meta descriptions are cut at their own length, and a tile in a list shows two lines.
+- A title is read, never changed, to tell that a novel is complete (`titleSaysComplete`) and to find one uploaded twice
+  (next sections). `cloudflare-worker/tests/names-as-typed.mjs` fails when a file that renders could use the
+  comparison's version of a title, and checks awkward names on every kind of page; `tests/visual/names-as-typed.spec.js`
+  does in the app.
 
 ## Thin novels and chapters (decided 2026-12-13, batch 2)
 
@@ -79,9 +97,10 @@ that (moderation, or a 301 once the backend can retire a slug). The worker only 
 search (`cloudflare-worker/near-duplicates.js`, decided when its novel list is built, so a page costs no extra API
 call):
 
-- Two novels are copies when their displayed titles match once normalized (`displayNovelTitle`, then
-  `normalizeArabic`, letters and digits only: spaces, punctuation, emoji, a leading «رواية» and a status in the title
-  don't count).
+- Two novels are copies when their titles match once normalized (`novelTitleKey`: letters and digits only, by
+  `normalizeArabic`; spaces, punctuation, emoji, a leading «رواية» and a status in the title don't count). The
+  function that sets those aside, `titleForMatchingOnly`, is private to that file and never shown to anyone (below);
+  the backend compares titles the same way, so a change to it is made in both.
 - The copy with the most published chapters stays indexable; on a tie, the oldest.
 - Another copy gets **a canonical to the kept novel** (no `noindex`: Google advises against combining the two) only when it really is the same content:
   the same account, and every one of its published chapters matches a chapter of the kept novel by title (the words

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { cx } from "../../utils/cx";
 import { coverSources } from "../../utils/cover-image";
+import { novelCoverAlt } from "../../utils/novel-word";
 import LogoMark from "../brand/LogoMark";
 
 /**
@@ -13,7 +14,7 @@ import LogoMark from "../brand/LogoMark";
  * site's /cdn/covers/ route first tries the bucket's own URL: coverSources' `fallback`).
  *
  * Size the frame with `className` (a width such as "w-28"; the height follows from 2:3), or `fill` its box. The alt
- * text is «غلاف رواية {title}»; pass alt="" when the title is written next to the cover (tiles, rows).
+ * text is «غلاف رواية {title}» (novelCoverAlt); pass alt="" when the title is written next to the cover (tiles, rows).
  */
 const NovelCover = ({
   src,
@@ -30,7 +31,7 @@ const NovelCover = ({
 }) => {
   const { t } = useTranslation();
   const sources = coverSources(src);
-  const label = alt ?? (title ? t("cover.alt", { title }) : t("cover.altUntitled"));
+  const label = alt ?? (title ? novelCoverAlt(title) : t("cover.altUntitled"));
 
   return (
     <div
