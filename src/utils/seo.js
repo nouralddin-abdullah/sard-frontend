@@ -14,7 +14,7 @@ export { SITE_URL };
 export const SITE_NAME = "سرد";
 export const SITE_TITLE = "سرد - منصة القراءة والكتابة العربية";
 export const DEFAULT_SHARE_IMAGE = `${SITE_URL}/og-default.jpg`;
-export const SITE_LOGO = { url: `${SITE_URL}/logo.png`, width: 362, height: 202 };
+export const SITE_LOGO = { url: `${SITE_URL}/logo.png`, width: 512, height: 512 };
 
 /** The Android app's Google Play listing, without tracking parameters (structured data names it as the app). */
 export const ANDROID_APP_LISTING = "https://play.google.com/store/apps/details?id=com.sardnovels.app";
@@ -113,13 +113,16 @@ export const GENRE_MOST_READ = 3;
  * The sentence after a genre's intro on its first page, naming its most read novels with links: «أكثر روايات رومانسية
  * قراءة على سرد: «A» و«B» و«C».», made when the page is made from the genre's novels as the API orders them by reads
  * (`popular`: the first page of GET /api/genre/{slug}/novels?Sorting=popular, which the page lists anyway). The first
- * GENRE_MOST_READ with reads and a title, by their displayed titles; null when there is none. src/content/genre-pages.js
- * never names a novel: this sentence does, from live data. Returns { lead, novels: [{ slug, title }] }; the page writes
- * lead, then each title in «» as a link to the novel, joined with « و», then a full stop.
+ * GENRE_MOST_READ with reads, a title and a published chapter, by their displayed titles; null when there is none. A
+ * novel without chapters stays in the page's list, but it is noindex and there is nothing to read in it. The list
+ * doesn't send `chapterCount`: the worker adds it from its catalog, and a novel whose count isn't known counts as read
+ * (as in isIndexableProfile). src/content/genre-pages.js never names a novel: this sentence does, from live data.
+ * Returns { lead, novels: [{ slug, title }] }; the page writes lead, then each title in «» as a link to the novel,
+ * joined with « و», then a full stop.
  */
 export const genreMostRead = (genre, popular) => {
   const novels = (popular || [])
-    .filter((n) => Number(n?.totalViews) > 0 && n?.slug && displayNovelTitle(n.title))
+    .filter((n) => Number(n?.totalViews) > 0 && n?.slug && displayNovelTitle(n.title) && Number(n.chapterCount ?? 1) > 0)
     .slice(0, GENRE_MOST_READ)
     .map((n) => ({ slug: n.slug, title: displayNovelTitle(n.title) }));
   return novels.length ? { lead: `أكثر ${genrePhrase(genre)} قراءة على سرد: `, novels } : null;
@@ -697,20 +700,39 @@ const storyText = (texts, { novelName, chapterTitle, writer }) => {
   return letters >= STORY_MIN_LETTERS ? story.join(" ") : "";
 };
 
+// A locked chapter's page, in a sentence, and what a subscription does: one payment opens every locked chapter of the
+// novel (src/content/earnings-page.js has the sources). It never says this chapter needs one: most open for everyone
+// after some days, which moves no lastmod, so a search result may show the old text until the next crawl.
+const LOCKED_CHAPTER = "فصل ضمن الوصول المبكر على سرد.";
+const LOCKED_CHAPTER_MORE = "اشتراك واحد يفتح فصول الرواية المقفلة كلها.";
+
+/**
+ * A locked chapter's meta description: «{chapter} من رواية {novel}: فصل ضمن الوصول المبكر على سرد. اشتراك …», with
+ * the second sentence when there is room for all of it. The chapter and the novel (`lead`) are cut before the
+ * sentence is, so it always says what the page is.
+ */
+const lockedDescription = (lead) => {
+  const short = `${clip(lead, DESCRIPTION_MAX - LOCKED_CHAPTER.length - 2)}: ${LOCKED_CHAPTER}`;
+  const full = `${short} ${LOCKED_CHAPTER_MORE}`;
+  return full.length <= DESCRIPTION_MAX ? full : short;
+};
+
 /**
  * A chapter page's meta description: «{chapter} من رواية {novel}: {the story's first words}…», skipping the author's
  * notes before the story (storyText); no writer (see novelTitle): a line naming the account is left out too. A chapter
- * titled with no letters («.») is «الفصل {position}». Locked, or without a story to quote (only notes, or a few words):
- * «… على سرد.» and the novel's summary. novel: the API's novel; title, position (1-based): the chapter's; texts:
- * chapterTexts(chapter.paragraphs).
+ * titled with no letters («.») is «الفصل {position}». Without a story to quote (only notes, or a few words): «… على
+ * سرد.» and the novel's summary. Locked (early access): nothing of its text, and not the summary, which is the novel
+ * page's own description, but what the page is (lockedDescription). novel: the API's novel; title, position (1-based):
+ * the chapter's; texts: chapterTexts(chapter.paragraphs).
  */
 export const chapterDescription = ({ novel, title, position, texts = [], locked = false }) => {
   const { name, phrase } = novelPhrase(novel);
   const chapterName = stripDecoration(title);
   const label = countLetters(chapterName) ? chapterName : position ? `الفصل ${position}` : "فصل";
   const lead = `${label} من ${phrase}`;
+  if (locked) return lockedDescription(lead);
   const writer = stripDecoration(novel?.author?.displayName);
-  const story = locked ? "" : storyText(texts, { novelName: name, chapterTitle: chapterName, writer });
+  const story = storyText(texts, { novelName: name, chapterTitle: chapterName, writer });
   if (story) return clip(`${lead}: ${story}`, DESCRIPTION_MAX);
   return clip(`${lead} على سرد. ${summaryText(novel?.summary)}`, DESCRIPTION_MAX);
 };

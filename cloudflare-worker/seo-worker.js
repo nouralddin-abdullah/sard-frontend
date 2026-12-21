@@ -12,6 +12,8 @@
 //   /novel/:novelId/wikipedia[/:entityId]     -> the novel's wiki (موسوعة الرواية) and its entries
 //   /privacy, /terms, /guidelines             -> the legal pages: the owner's texts in src/content/legal, in full
 //   /android                                  -> the Android app's production page, from src/content/android-beta-page.js
+//   /authorsbenefits, /earnings               -> the writers' pages, from src/content (authors-benefits-page.js,
+//                                                earnings-page.js, writer-pages.js), which the app's pages show
 //   /delete-account                           -> what deleting an account does, the app's texts (src/locale/ar)
 // A page address with a trailing slash (/genre/fantasy/, /novel/:slug/, /android/, ...) permanently redirects to the
 // address without it, for everyone, in one hop (http included). http:// on www permanently redirects to https:// for
@@ -29,6 +31,13 @@ import { hasRealWikiName, isIndexableWikiEntity, isIndexableWikiListEntry } from
 import { LEGAL_PAGES, legalPageAt } from '../src/utils/legal-pages.js';
 import { ANDROID_BETA_NAME, ANDROID_BETA_PATH, ANDROID_PLAY_URL, isAndroidBetaPath } from '../src/utils/android-beta.js';
 import { ANDROID_BETA_PAGE } from '../src/content/android-beta-page.js';
+import * as AUTHORS_PAGE from '../src/content/authors-benefits-page.js';
+import * as EARNINGS_PAGE from '../src/content/earnings-page.js';
+import { WRITER_CTA, WRITER_HELP } from '../src/content/writer-pages.js';
+import { PAYOUT_RULES, WITHDRAWAL_REVIEW } from '../src/constants/payout-rules.js';
+import { exampleRows } from '../src/pages/earnings/worked-example.js';
+import { writerPageJsonLd } from '../src/pages/writers/faq.js';
+import { WRITER_LOGIN_PATH, writerCtaTarget } from '../src/pages/writers/writer-cta.js';
 import { ABOUT_PATH, HOME_PATH, canonicalRedirectTarget } from '../src/utils/site-routes.js';
 import { chapterDate, latestChapterDate } from '../src/utils/chapter-date.js';
 import { toUtcIso } from '../src/utils/date.js';
@@ -60,6 +69,7 @@ import {
   genrePageTitle,
   genrePageDescription,
   genrePageIntro,
+  genrePhrase,
   genreNewestHeading,
   newestNotListed,
   genreCompleteHeading,
@@ -109,11 +119,12 @@ import {
 } from '../src/utils/seo.js';
 
 // Search engines, Search Console's live test, link-preview bots, and the AI search and answer engines that cite and
-// link their sources (ChatGPT search, Claude, Perplexity, DuckDuckGo's DuckAssist), which don't run JavaScript either.
+// link their sources (ChatGPT search, Claude, Perplexity, DuckDuckGo's DuckAssist, Mistral), which don't run
+// JavaScript either.
 // AI training crawlers (GPTBot, ClaudeBot, ...) are not here: robots.txt and Cloudflare keep them out. Nor are PetalBot
 // and Baiduspider: the live robots.txt (Cloudflare's managed block, and public/robots.txt) tells them to keep out, so a
 // page for them would only be made for a crawler that ignores it (docs/seo/indexing-decisions.md).
-const CRAWLER = /googlebot|google-inspectiontool|googleother|storebot-google|bingbot|bingpreview|yandex|duckduckbot|applebot|twitterbot|facebookexternalhit|linkedinbot|embedly|quora link preview|showyoubot|outbrain|pinterest|slackbot|vkshare|whatsapp|telegrambot|discordbot|w3c_validator|oai-searchbot|chatgpt-user|claude-searchbot|claude-user|perplexitybot|perplexity-user|duckassistbot/i;
+const CRAWLER = /googlebot|google-inspectiontool|googleother|storebot-google|bingbot|bingpreview|yandex|duckduckbot|applebot|twitterbot|facebookexternalhit|linkedinbot|embedly|quora link preview|showyoubot|outbrain|pinterest|slackbot|vkshare|whatsapp|telegrambot|discordbot|w3c_validator|oai-searchbot|chatgpt-user|claude-searchbot|claude-user|perplexitybot|perplexity-user|duckassistbot|mistralai-user/i;
 
 // Identifies us to the API so these requests don't count as reader views.
 const API_HEADERS = { 'User-Agent': 'SardSeoWorker/1.0 (+https://www.sardnovels.com)', Accept: 'application/json' };
@@ -134,6 +145,8 @@ const SITEMAP_SOURCE = 'X-Sard-Sitemap';
 const SITEMAP_MAX_URLS = 50000;
 const GENRE_PAGE_SIZE = 20; // as on the web app's genre page
 const HOME_LIST_SIZE = 12;
+// The genre pages every page's header links (the footer links all ten): four that many novels are in, by slug.
+const HEADER_GENRES = ['romance', 'fantasy', 'mystery', 'drama'];
 const NOVEL_LIST_PAGE_SIZE = 1000; // the API's maximum for GET /api/novel
 const WIKI_LIST_SIZE = 100;
 const PROFILE_NOVELS = 50;
@@ -164,6 +177,8 @@ const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const SITE_HOST = new URL(SITE).host;
 const DELETE_ACCOUNT_PATH = '/delete-account'; // as in src/utils/routes.jsx; Google Play lists this URL
+// The writers' pages, in the footer's and the sitemap's order.
+const WRITER_PAGES = [AUTHORS_PAGE, EARNINGS_PAGE];
 
 export default {
   async fetch(request, env, ctx) {
@@ -224,16 +239,20 @@ const CHAPTER_PAGE = /^\/novel\/([^/]+)\/chapter\/([^/]+)$/;
 const NOVEL_PAGE = /^\/novel\/([^/]+)$/;
 const PARAMETER_PAGES = [GENRE_PAGE, PROFILE_PAGE, WIKI_PAGE, WIKI_ENTRY_PAGE, CHAPTER_PAGE, NOVEL_PAGE];
 
-/** A fixed page's own address (the legal pages, /android, /delete-account), for its path with or without the slash. */
+/**
+ * A fixed page's own address (the legal pages, /android, the writers' pages, /delete-account), for its path with or
+ * without the slash.
+ */
 function fixedPagePath(path) {
   if (isAndroidBetaPath(path)) return ANDROID_BETA_PATH;
-  if (path === DELETE_ACCOUNT_PATH || path === `${DELETE_ACCOUNT_PATH}/`) return DELETE_ACCOUNT_PATH;
+  const bare = path.replace(/\/$/, '');
+  if (bare === DELETE_ACCOUNT_PATH || WRITER_PAGES.some((page) => page.PATH === bare)) return bare;
   return legalPageAt(path)?.path ?? null;
 }
 
 /**
  * The address without its trailing slash(es) when a page the worker renders was asked for with one (/genre/fantasy/,
- * /novel/:slug/, /novel/:slug/chapter/:id/, /profile/:name/, the wikis, /android/, the legal pages, /delete-account/),
+ * /novel/:slug/, /novel/:slug/chapter/:id/, /profile/:name/, the wikis, the fixed pages: /android/, /earnings/, ...),
  * query kept, on the canonical https host; null for any other address. /home/ and /about/ are legacy redirects
  * (src/utils/site-routes.js), handled before this. Paths of app pages (/novel/:slug/leaderboard/, ...) are left alone.
  */
@@ -279,6 +298,8 @@ function crawlerPage(url, env, ctx) {
   const legal = legalPageAt(path);
   if (legal) return () => renderLegal(legal);
   if (isAndroidBetaPath(path)) return () => renderAndroidBeta();
+  if (path === AUTHORS_PAGE.PATH) return () => renderAuthorsBenefits();
+  if (path === EARNINGS_PAGE.PATH) return () => renderEarnings();
   if (path === DELETE_ACCOUNT_PATH) return () => renderDeleteAccount();
   if ((m = path.match(GENRE_PAGE))) return () => renderGenre(m[1], url.searchParams, env, ctx);
   if ((m = path.match(PROFILE_PAGE))) return () => renderProfile(m[1], env);
@@ -902,6 +923,109 @@ ${faq.items.map((item) => `        <h3>${escapeHtml(item.question)}</h3>\n      
   });
 }
 
+// ─── The writers' pages ───
+//
+// The app's /authorsbenefits and /earnings (src/pages), as a guest sees them: the same sections in the same order, every
+// text from the modules the app's pages show, and the same JSON-LD. Their sample screens (src/pages/writers/mocks: an
+// invented chapter, gifts, earnings) are illustrations and aren't here.
+
+/** «مميزات الكتّاب» (/authorsbenefits). */
+function renderAuthorsBenefits() {
+  const { FEATURES, STEPS, STUDIO, EARNING, RIGHTS } = AUTHORS_PAGE;
+  return writerPage(AUTHORS_PAGE, [
+    writerSection('why', FEATURES, titledList(FEATURES.items)),
+    writerSection('start', STEPS, titledList(STEPS.items, 'ol')),
+    writerSection('studio', STUDIO, [
+      ...STUDIO.places.map((place) => `<h3>${escapeHtml(place.title)}</h3>\n${plainList(place.items)}`),
+      `<p>${textLink(STUDIO.link)}</p>`,
+    ].join('\n')),
+    writerSection('earning', EARNING, `${titledList(EARNING.items)}\n<p>${textLink(EARNING.link)}</p>`),
+    writerSection('rights', RIGHTS, `${plainList(RIGHTS.items)}\n<p>${textLink(RIGHTS.link)}</p>`),
+  ]);
+}
+
+/** «نظام الأرباح» (/earnings): the worked example's rows and the withdrawal rules are the app's own too. */
+function renderEarnings() {
+  const { SOURCES, READER_POINTS, STEPS, EXAMPLE_SECTION, WITHDRAW } = EARNINGS_PAGE;
+  const facts = (rows) =>
+    `<dl>\n${rows.map((row) => `<dt>${escapeHtml(row.label)}</dt><dd>${escapeHtml(row.value)}</dd>`).join('\n')}\n</dl>`;
+  return writerPage(EARNINGS_PAGE, [
+    writerSection('sources', SOURCES, SOURCES.items
+      .map((source) => `<h3>${escapeHtml(source.title)}</h3>\n<p>${escapeHtml(source.text)}</p>\n${plainList(source.facts)}`)
+      .join('\n')),
+    writerSection('reader-points', READER_POINTS, titledList(READER_POINTS.ways)),
+    writerSection('path', STEPS, titledList(STEPS.items, 'ol')),
+    writerSection('example', EXAMPLE_SECTION, [
+      `<p>${escapeHtml(EXAMPLE_SECTION.text)}</p>`,
+      plainList(EXAMPLE_SECTION.rules),
+      `<p>${escapeHtml(EXAMPLE_SECTION.note)}</p>`,
+      facts(exampleRows()),
+    ].join('\n')),
+    writerSection('withdraw', WITHDRAW, [
+      facts(WITHDRAW.facts),
+      `<h3>${escapeHtml(WITHDRAW.methodsTitle)}</h3>`,
+      plainList(WITHDRAW.methods),
+      `<p>${escapeHtml(WITHDRAW.methodsNote)}</p>`,
+      `<h3>${escapeHtml(WITHDRAW.rulesTitle)}</h3>`,
+      plainList([...PAYOUT_RULES, WITHDRAWAL_REVIEW]),
+      `<p>${escapeHtml(WITHDRAW.where)}</p>`,
+    ].join('\n')),
+  ]);
+}
+
+/** A writers' page around its own sections: the promise and the call to action, then the questions and the call again. */
+function writerPage({ PATH, META, HERO, FAQ_TITLE, FAQ, CLOSING }, sections) {
+  const start = writerCtaTarget(); // a guest's: sign up
+  const callToAction = (secondary) => `<p>${textLink({ href: start.href, label: WRITER_CTA.label })} | ${textLink(secondary)}</p>
+<p>${escapeHtml(WRITER_CTA.guestNote)} ${textLink({ href: WRITER_LOGIN_PATH, label: WRITER_CTA.signIn })}</p>`;
+
+  return html({
+    title: META.title,
+    description: META.description,
+    url: `${SITE}${PATH}`,
+    jsonLd: writerPageJsonLd({ path: PATH, name: HERO.label, faq: FAQ }),
+    body: `
+  ${siteHeader([{ name: HERO.label }])}
+  <main>
+    <article>
+<h1>${escapeHtml(HERO.title)}</h1>
+<p>${escapeHtml(HERO.lead)}</p>
+${callToAction(HERO.secondary)}
+${sections.join('\n')}
+${writerSection('faq', { title: FAQ_TITLE }, `${FAQ.map((item) => `<h3>${escapeHtml(item.question)}</h3>\n<p>${escapeHtml(item.answer)}</p>`).join('\n')}
+<p>${escapeHtml(WRITER_HELP.question)} ${textLink(WRITER_HELP.link)} | ${textLink({ href: `mailto:${WRITER_HELP.email}`, label: WRITER_HELP.email })}</p>`)}
+<section>
+<h2>${escapeHtml(CLOSING.title)}</h2>
+<p>${escapeHtml(CLOSING.text)}</p>
+${callToAction(CLOSING.secondary)}
+</section>
+    </article>
+  </main>`,
+  });
+}
+
+/** One of their sections: its anchor (the app's), heading, lead and content. */
+function writerSection(id, { title, lead }, content) {
+  return `<section id="${id}">
+<h2>${escapeHtml(title)}</h2>${lead ? `\n<p>${escapeHtml(lead)}</p>` : ''}
+${content}
+</section>`;
+}
+
+/** [{ title, text }] as a list of headings with their line; tag 'ol' for steps. */
+function titledList(items, tag = 'ul') {
+  return `<${tag}>\n${items.map((item) => `<li><h3>${escapeHtml(item.title)}</h3><p>${escapeHtml(item.text)}</p></li>`).join('\n')}\n</${tag}>`;
+}
+
+function plainList(items) {
+  return `<ul>\n${items.map((item) => `<li>${escapeHtml(item)}</li>`).join('\n')}\n</ul>`;
+}
+
+/** { href, label } of a shared text module as a link. */
+function textLink({ href, label }) {
+  return `<a href="${escapeHtml(href)}">${escapeHtml(label)}</a>`;
+}
+
 // ─── Account deletion ───
 
 /** What deleting an account does, in the texts the app's /delete-account page shows (deleteAccount in src/locale/ar/account.json). */
@@ -993,8 +1117,9 @@ async function renderGenre(rawSlug, params, env, ctx) {
   const description = genrePageDescription(label, page, totalPages);
   const offset = (page - 1) * GENRE_PAGE_SIZE;
   const newest = newestInGenre(catalog, slug, items);
-  // Page 1 only, as in the app: the sentence naming the most read novels (from this page's list).
-  const mostRead = page === 1 ? genreMostRead(label, items) : null;
+  // Page 1 only, as in the app: the sentence naming the most read novels (from this page's list, with the chapters the
+  // catalog knows of: a novel without any is noindex, so the sentence passes over it; the list below keeps it).
+  const mostRead = page === 1 ? genreMostRead(label, withChapterCounts(items, catalog)) : null;
   // Up to eight the list above doesn't show (completeNotListed, as the app).
   const complete = showComplete ? completeNotListed(completeRes?.data?.items, items) : [];
 
@@ -1037,6 +1162,20 @@ async function renderGenre(rawSlug, params, env, ctx) {
     ${novelCoverSection(genreCompleteHeading(label), complete)}
     ${genreSection(genres, slug)}
   </main>`,
+  });
+}
+
+/**
+ * A genre list's novels with their number of published chapters (`chapterCount`, which GET /api/genre/{slug}/novels
+ * doesn't send), from the catalog. As they are when the catalog's chapters couldn't be read, and a novel the catalog
+ * doesn't have yet.
+ */
+function withChapterCounts(items, catalog) {
+  if (!catalog?.complete) return items;
+  const chapters = new Map(catalog.novels.map((n) => [n.id, n.chapters]));
+  return items.map((n) => {
+    const chapterCount = chapters.get(String(n.id).toLowerCase());
+    return chapterCount === undefined ? n : { ...n, chapterCount };
   });
 }
 
@@ -1604,13 +1743,13 @@ function html({ title, ogTitle, description, url, canonical = url, image = DEFAU
   return new Response(page, { headers });
 }
 
-/** Site links and the breadcrumb trail ({ name, path? }; the last item is the current page). */
+/** Site links (home, HEADER_GENRES) and the breadcrumb trail ({ name, path? }; the last item is the current page). */
 function siteHeader(trail = []) {
   const crumbs = trail
     .map((item) => (item.path ? `<a href="${escapeHtml(item.path)}">${escapeHtml(item.name)}</a>` : `<span>${escapeHtml(item.name)}</span>`))
     .join(' › ');
   return `<header>
-    <nav aria-label="سرد"><a href="/">سرد</a> | <a href="/">الرئيسية</a> | <a href="/leaderboard">المتصدرون</a></nav>
+    <nav aria-label="سرد"><a href="/">سرد</a> | ${HEADER_GENRES.map((slug) => `<a href="${genrePath(slug)}">${escapeHtml(genrePhrase(slug))}</a>`).join(' | ')}</nav>
     ${crumbs ? `<nav aria-label="مسار التصفح"><a href="/">سرد</a> › ${crumbs}</nav>` : ''}
   </header>`;
 }
@@ -1634,6 +1773,7 @@ function siteFooter() {
   return `<footer>
     <nav aria-label="الأنواع">تصفح الروايات حسب النوع: ${GENRES.map((g) => `<a href="${genrePath(g.slug)}">${escapeHtml(translateGenre(g.name))}</a>`).join(' | ')}</nav>
     <p><a href="${ANDROID_BETA_PATH}">${escapeHtml(ANDROID_BETA_NAME)}</a> | <a href="${ABOUT_PATH}">${escapeHtml(ABOUT_PAGE_NAME)}</a></p>
+    <nav aria-label="للكتّاب">للكتّاب: ${WRITER_PAGES.map((page) => `<a href="${page.PATH}">${escapeHtml(page.HERO.label)}</a>`).join(' | ')}</nav>
     ${socialRow()}
     <nav aria-label="الشروط والسياسات">${LEGAL_PAGES.map((p) => `<a href="${p.path}">${escapeHtml(p.name)}</a>`).join(' | ')}</nav>
     <p><a href="/">سرد - منصة القراءة والكتابة العربية</a></p>
@@ -1729,8 +1869,9 @@ async function apiSitemap(env, part) {
 }
 
 // Everything a search engine should index: home pages, genres, novels (with their covers as image entries) and their
-// chapters, the authors' profiles, the wiki pages with real content, the legal pages, the account deletion page and
-// the Android app's production page. An API from before the author/genre/wiki fields still gives novels and chapters,
+// chapters, the authors' profiles, the wiki pages with real content, the legal pages, the account deletion page, the
+// Android app's production page and the writers' pages. The backend builds the same file byte for byte (apiSitemap):
+// change both. An API from before the author/genre/wiki fields still gives novels and chapters,
 // with the genres from the genre list. Pages that are noindex stay out (the leaderboard, help, contests, novels
 // without chapters, near-duplicate copies and their chapters that point at the kept ones:
 // docs/seo/indexing-decisions.md). The near-duplicates come from the novel list (novelCatalog), the covers from
@@ -1784,6 +1925,7 @@ async function sitemapUrls(env, ctx) {
     ...LEGAL_PAGES.map((page) => ({ loc: `${SITE}${page.path}`, priority: '0.3' })),
     { loc: `${SITE}${DELETE_ACCOUNT_PATH}`, priority: '0.3' },
     { loc: `${SITE}${ANDROID_BETA_PATH}`, priority: '0.5' },
+    ...WRITER_PAGES.map((page) => ({ loc: `${SITE}${page.PATH}`, priority: '0.5' })),
   ];
 
   // Genres: the ones that have novels, when the API says which; otherwise every genre.
@@ -1814,7 +1956,9 @@ async function sitemapUrls(env, ctx) {
     }
     for (const chapter of novel.chapters || []) {
       if (duplicate?.chapters?.[String(chapter.id).toLowerCase()]) continue;
-      urls.push({ loc: `${novelLoc}/chapter/${chapter.id}`, lastmod: chapter.lastModified, priority: '0.6' });
+      // updatedAt: when it was edited after it came out (sent for those chapters only). The chapter's own page changed,
+      // nothing else did: the novel, its genres, its author and the home page keep going by lastModified.
+      urls.push({ loc: `${novelLoc}/chapter/${chapter.id}`, lastmod: latest([chapter.lastModified, chapter.updatedAt]), priority: '0.6' });
     }
     if (novel.id && novel.wiki?.length) {
       const wikiLoc = `${SITE}/novel/${String(novel.id).toLowerCase()}/wikipedia`;

@@ -24,11 +24,13 @@ const AI_SEARCH = {
   PerplexityBot: "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; PerplexityBot/1.0; +https://perplexity.ai/perplexitybot)",
   "Perplexity-User": "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Perplexity-User/1.0; +https://perplexity.ai/perplexity-user)",
   DuckAssistBot: "DuckAssistBot/1.2; (+http://duckduckgo.com/duckassistbot.html)",
+  "MistralAI-User": "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; MistralAI-User/1.0; +https://docs.mistral.ai/robots)",
 };
 const AI_TRAINING = {
   GPTBot: "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; GPTBot/1.2; +https://openai.com/gptbot)",
   ClaudeBot: "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; ClaudeBot/1.0; +claudebot@anthropic.com)",
   CCBot: "CCBot/2.0 (https://commoncrawl.org/faq/)",
+  "MistralAI-Training": "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; MistralAI-Training/1.0; +https://docs.mistral.ai/robots)",
   Bytespider: "Mozilla/5.0 (Linux; Android 5.0) AppleWebKit/537.36 (KHTML, like Gecko) Mobile Safari/537.36 (compatible; Bytespider; spider-feedback@bytedance.com)",
 };
 
@@ -68,6 +70,9 @@ test("the home page names the organization with its logo and only verified profi
     assert.equal(organization["@id"], `${SITE}/#organization`);
     assert.equal(blocks[0].publisher["@id"], organization["@id"]);
     assert.equal(organization.logo.url, `${SITE}/logo.png`);
+    // The size is the file's (a PNG's IHDR: width at byte 16, height at 20).
+    const logo = await readFile(new URL("../../public/logo.png", import.meta.url));
+    assert.deepEqual([organization.logo.width, organization.logo.height], [logo.readUInt32BE(16), logo.readUInt32BE(20)]);
     // The Play listing and the official accounts the site links (src/constants/social.js), nothing else.
     assert.deepEqual(organization.sameAs, [
       "https://play.google.com/store/apps/details?id=com.sardnovels.app",
@@ -123,13 +128,13 @@ test("a genre page has the new title, description and intro; ?page=N keeps its o
   } finally { api.restore(); }
 });
 
-test("llms.txt links only indexable pages: all ten genres, /android and /about, nothing noindex", async () => {
+test("llms.txt links only indexable pages: all ten genres, /android, /about and the writers' pages, nothing noindex", async () => {
   const llms = await readFile(new URL("../../public/llms.txt", import.meta.url), "utf8");
   const links = [...llms.matchAll(/\]\((https:\/\/www\.sardnovels\.com[^)]*)\)/g)].map((m) => m[1].slice(SITE.length) || "/");
   for (const genre of GENRES) assert.ok(links.includes(`/genre/${genre.slug}`), genre.slug);
-  for (const path of ["/", "/about", "/android", "/sitemap.xml"]) assert.ok(links.includes(path), path);
+  for (const path of ["/", "/about", "/android", "/authorsbenefits", "/earnings", "/sitemap.xml"]) assert.ok(links.includes(path), path);
   for (const path of links) {
-    assert.equal(/^\/(leaderboard|help|metwekpeida|search|contests|login|register|library|settings|explore|authorsbenefits|earnings)/.test(path), false, path);
+    assert.equal(/^\/(leaderboard|help|metwekpeida|search|contests|login|register|library|settings|explore)/.test(path), false, path);
   }
   assert.equal(/pdf/.test(llms.replace("لا يوفّر سرد ملفات pdf", "")), false);
 });

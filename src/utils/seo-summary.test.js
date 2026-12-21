@@ -43,9 +43,11 @@ test("novel and chapter descriptions read the cleaned summary", () => {
     novelDescription({ title: "قلب واحد", status: "Ongoing", summary: "#حب #دراما" }),
     "اقرأ رواية قلب واحد على سرد، أو حمّلها في التطبيق لتقرأها بدون إنترنت."
   );
-  // A locked chapter's description falls back to the summary, cleaned the same way.
+  // A chapter without a story to quote falls back to the summary, cleaned the same way; a locked one never does.
+  const chapter = { novel: { title: "قلب واحد", summary: "# البداية\n**حب** قديم." }, title: "الفصل 9", position: 9, texts: [] };
+  assert.equal(chapterDescription(chapter), "الفصل 9 من رواية قلب واحد على سرد. البداية حب قديم.");
   assert.equal(
-    chapterDescription({ novel: { title: "قلب واحد", summary: "# البداية\n**حب** قديم." }, title: "الفصل 9", position: 9, texts: [], locked: true }),
-    "الفصل 9 من رواية قلب واحد على سرد. البداية حب قديم."
+    chapterDescription({ ...chapter, locked: true }),
+    "الفصل 9 من رواية قلب واحد: فصل ضمن الوصول المبكر على سرد. اشتراك واحد يفتح فصول الرواية المقفلة كلها."
   );
 });

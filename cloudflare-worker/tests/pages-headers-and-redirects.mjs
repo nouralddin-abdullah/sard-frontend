@@ -277,7 +277,7 @@ test("people on the worker's routes reach Pages at the same address, and Pages r
     `/profile/writer/list/${GUID}`, "/novel/3f9a2-%D8%B1%D9%88%D8%A7%D9%8A%D8%A9", `/novel/3f9a2-x/chapter/${GUID}`,
     `/novel/${GUID}/wikipedia`, `/novel/${GUID}/wikipedia/${GUID}`, `/novel/${GUID}/wikipedia/${GUID}/edit`,
     "/novel/3f9a2-x/supporters", "/novel/3f9a2-x/leaderboard", "/novel/create", "/privacy", "/terms", "/guidelines",
-    "/android", "/delete-account",
+    "/android", "/authorsbenefits", "/earnings", "/delete-account",
   ];
   const routed = [...wrangler.matchAll(/pattern = "www\.sardnovels\.com(\/[^"]*)"/g)].map((m) => m[1]);
   for (const route of routed.filter((r) => !/^\/(home|api\/og|cdn\/covers|sitemap)/.test(r))) {

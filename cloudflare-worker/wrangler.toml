@@ -73,6 +73,15 @@ zone_name = "sardnovels.com"
 pattern = "www.sardnovels.com/android*"
 zone_name = "sardnovels.com"
 
+# The writers' pages: «مميزات الكتّاب» and «نظام الأرباح».
+[[routes]]
+pattern = "www.sardnovels.com/authorsbenefits*"
+zone_name = "sardnovels.com"
+
+[[routes]]
+pattern = "www.sardnovels.com/earnings*"
+zone_name = "sardnovels.com"
+
 # What deleting an account does (Google Play lists this URL).
 [[routes]]
 pattern = "www.sardnovels.com/delete-account*"
@@ -80,7 +89,7 @@ zone_name = "sardnovels.com"
 
 # Not routed here on purpose (docs/seo/indexing-decisions.md): "/" with a query string (only "www.sardnovels.com/*",
 # the whole site, would match it; public/_headers gives it a canonical instead), and the pages that are noindex
-# (public/_headers) or stay with the app for now (/authorsbenefits, /earnings).
+# (public/_headers).
 
 # Workers Logs (free up to 200,000 requests a day; this worker gets a few thousand): every request's path, outcome,
 # CPU and wall time, kept 7 days (Workers & Pages, Observability), so a page that comes near the Free plan's 10 ms of

@@ -99,13 +99,12 @@ load names the entries as before.
 
 ## 3. Pages to render for crawlers once their content can be shared
 
-- **`/authorsbenefits`, `/earnings`** (indexable, worth it): their texts live only in the JSX. Move them into
-  `src/content/authors-benefits-page.js` and `src/content/earnings-page.js` (plain data, like
-  `src/content/android-beta-page.js`; `src/constants/payout-rules.js` already is), and their titles and descriptions into
-  `src/utils/seo.js`. Then the worker gets a renderer for each and routes `www.sardnovels.com/authorsbenefits*` and
-  `/earnings*`, and both go into the sitemap. While moving them, fix the meta description of `/authorsbenefits`: «انضم
-  لأكثر من 400,000 كاتب عربي» is not true (the 2026-12-13 sitemap had 54 authors) and a description that overpromises
-  is a reason for Google to rewrite or distrust it.
+- **`/authorsbenefits`, `/earnings`: done in SEO S7.** Their texts, titles and descriptions are plain data in
+  `src/content/authors-benefits-page.js`, `earnings-page.js` and `writer-pages.js`, read by the app's pages and by the
+  worker's (`renderAuthorsBenefits`, `renderEarnings`); both are in the sitemap, the crawler footer and
+  `public/llms.txt`. An icon is a name there, which each page maps to its component. Change a text in those files only:
+  `cloudflare-worker/tests/writer-pages.mjs` fails on Arabic written into the components, and on a text the worker's page
+  doesn't show. The copy, the number of writers included, is as the owner approved it.
 - **Help centre** (now noindex): once reviewed (only list articles that exist, drop the invented view counts and
   "helpful" numbers, check each article against the product), move the article list (id, title, category, file) into
   `src/content/help-articles.js`. The worker can then render `/help` and `/help/article/:id` from `src/docs/*.md` with a
@@ -179,7 +178,8 @@ both JSON-LD blocks are equal, and so is robots: the worker sends `index, follow
 indexable chapter (in the meta tag and in `X-Robots-Tag`), and since the Phase 1C review the app writes the same string.
 
 - description and og/twitter description: `chapterDescription({ novel, title, position, texts: chapterTexts(chapter.paragraphs), locked })`
-  («{chapter} من رواية {novel}: {the story's first words}», author's notes before the story skipped, no writer);
+  («{chapter} من رواية {novel}: {the story's first words}», author's notes before the story skipped, no writer; since SEO
+  S7 a locked chapter's: that it is in early access, never the novel's summary);
   today «اقرأ {chapter} من رواية {novel} بقلم {author}. {content 120}...».
 - robots `noindex, follow` when `!chapter.isLocked && isThinChapter(chapterTexts(chapter.paragraphs))` (under
   `CHAPTER_MIN_LETTERS` = 50 letters in every paragraph kind: «.» with «..», empty test posts, title-only pages).
@@ -221,7 +221,10 @@ Every block below is in the worker's crawler HTML and in the app, picked by the 
 the same API answers, so both list the same novels in the same order (the dates excepted: see the novel page).
 
 - **Genre page, first page**: the sentence after the intro naming the three most read novels with links
-  (`genreMostRead`, from the popular list the page shows anyway; `src/content/genre-pages.js` still names no novel), and
+  (`genreMostRead`, from the popular list the page shows anyway; `src/content/genre-pages.js` still names no novel;
+  since SEO S7 it passes over a novel without a published chapter. The genre list doesn't send `chapterCount`: the worker
+  takes it from its novel list, and the app names the novel until `NovelInRankingDto`, the list's DTO in the backend,
+  carries the count, which it then needs no change to use), and
   «روايات … مكتملة على سرد» (`genreCompleteHeading`): one request, `GET /api/genre/{slug}/novels` with
   `genreCompleteQuery()` (28 asked for, `IsCompleted=true`, most read first), of which the first 8 the page's own list
   doesn't show (`completeNotListed`); fewer is fine and none hides the shelf. Only on the first page and when the list

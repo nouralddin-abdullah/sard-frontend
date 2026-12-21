@@ -81,7 +81,7 @@ test("the sitemap lists /delete-account and no longer lists /leaderboard", async
     const xml = await (await call("/sitemap.xml")).text();
     assert.equal(xml.split(`<loc>${SITE}/delete-account</loc>`).length - 1, 1);
     assert.equal(xml.includes(`<loc>${SITE}/leaderboard</loc>`), false);
-    for (const path of ["/", "/about", "/privacy", "/terms", "/guidelines", "/android"]) {
+    for (const path of ["/", "/about", "/privacy", "/terms", "/guidelines", "/android", "/authorsbenefits", "/earnings"]) {
       assert.ok(xml.includes(`<loc>${SITE}${path}</loc>`), path);
     }
   } finally { restore(); }

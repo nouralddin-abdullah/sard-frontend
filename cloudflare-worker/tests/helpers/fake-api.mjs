@@ -69,7 +69,10 @@ export function fakeApi(novels, { fail = () => undefined, recommendations, works
         lastModified: "2026-12-01T00:00:00",
         authorUserName: n.author?.userName,
         genres: (n.genresList || []).map((g) => g.slug),
-        chapters: n.chapters.map((c) => ({ id: c.id, lastModified: c.publishedAt ?? "2026-12-01T00:00:00" })),
+        // updatedAt only for a chapter edited after it came out, as the API sends it.
+        chapters: n.chapters.map((c) => ({
+          id: c.id, lastModified: c.publishedAt ?? "2026-12-01T00:00:00", ...(c.updatedAt ? { updatedAt: c.updatedAt } : {}),
+        })),
         wiki: [],
       })));
     }

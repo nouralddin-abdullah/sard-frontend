@@ -15,8 +15,8 @@ const { faqJsonLd } = await import("./faq.js");
 const { rememberReturnPath, takeReturnPath } = await import("../../utils/return-path.js");
 const { PAYOUT_RULES } = await import("../../constants/payout-rules.js");
 const { EXAMPLE, withdrawal, workedExample } = await import("../earnings/worked-example.js");
-const authors = await import("../authorsbenefits/content.js");
-const earnings = await import("../earnings/content.js");
+const authors = await import("../../content/authors-benefits-page.js");
+const earnings = await import("../../content/earnings-page.js");
 
 test("«ابدأ الكتابة الآن» opens the studio for a member, and while a stored token is being checked", () => {
   assert.equal(WRITER_START_PATH, "/dashboard/works");

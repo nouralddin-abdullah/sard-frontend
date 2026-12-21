@@ -78,6 +78,12 @@ test("the most-read sentence names the first three novels with reads, by their d
   });
   assert.equal(genreMostRead("رومانسية", [novel(1, { totalViews: 0 })]), null);
   assert.equal(genreMostRead("رومانسية", undefined), null);
+  // A novel known to have no published chapter is passed over; a count the list doesn't send counts as read.
+  assert.deepEqual(
+    genreMostRead("رعب", [novel(1, { chapterCount: 0 }), novel(2, { chapterCount: 4 }), novel(3, { chapterCount: null }), novel(4)]).novels.map((n) => n.title),
+    ["ظل 2", "ظل 3", "ظل 4"]
+  );
+  assert.equal(genreMostRead("رعب", [novel(1, { chapterCount: 0 })]), null);
   // One or two novels with reads: named alone.
   assert.equal(genreMostRead("رعب", [novel(1)]).novels.length, 1);
 });

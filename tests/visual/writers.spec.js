@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { ME, setSession } from "./fixtures/api.js";
-import { FAQ as AUTHORS_FAQ } from "../../src/pages/authorsbenefits/content.js";
-import { FAQ as EARNINGS_FAQ } from "../../src/pages/earnings/content.js";
+import { FAQ as AUTHORS_FAQ } from "../../src/content/authors-benefits-page.js";
+import { FAQ as EARNINGS_FAQ } from "../../src/content/earnings-page.js";
 import {
   VARIANTS,
   animationsDone,
