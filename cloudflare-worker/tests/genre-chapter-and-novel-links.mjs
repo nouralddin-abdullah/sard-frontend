@@ -64,10 +64,10 @@ test("a genre's first page lists eight complete novels it doesn't list already, 
     // None of them is in the page's list.
     const list = hrefs(html.match(/<ol start="1">([\s\S]*?)<\/ol>/)[1]);
     assert.equal(hrefs(section).some((href) => list.includes(href)), false);
-    // Covers from the site's own domain, and the displayed title (no «(مكتملة)» the author typed into it).
+    // Covers from the site's own domain, and the title as typed.
     assert.ok(section.includes(`<img src="${SITE}/cdn/covers/novel-covers/${novels[21].id}/0123456789abcdef0123456789abcdef/320.webp"`));
-    assert.ok(section.includes('alt="غلاف رواية حكاية رقم 21"'));
-    assert.ok(section.includes(">حكاية رقم 21</a>"));
+    assert.ok(section.includes('alt="غلاف رواية حكاية رقم 21 (مكتملة)"'));
+    assert.ok(section.includes(">حكاية رقم 21 (مكتملة)</a>"));
     assert.deepEqual(api.apiRequests().filter((r) => r.includes("IsCompleted")), [COMPLETE_REQUEST]);
 
     // Warm (the catalog and covers cached): the page's requests are its list, the genres and the complete novels. A view
@@ -135,7 +135,7 @@ test("a genre's first page names its three most read novels after its intro, fro
   const api = fakeApi(novels);
   try {
     const html = await (await call("/genre/fantasy")).text();
-    const sentence = `<p>أكثر روايات فانتازيا قراءة على سرد: «<a href="/novel/${encodeURIComponent(novels[0].slug)}">حكاية رقم 0</a>» و«<a href="/novel/${encodeURIComponent(novels[2].slug)}">حكاية رقم 2</a>» و«<a href="/novel/${encodeURIComponent(novels[3].slug)}">حكاية رقم 3</a>».</p>`;
+    const sentence = `<p>أكثر روايات فانتازيا قراءة على سرد: «<a href="/novel/${encodeURIComponent(novels[0].slug)}">حكاية رقم 0 ( مكتملة )</a>» و«<a href="/novel/${encodeURIComponent(novels[2].slug)}">حكاية رقم 2</a>» و«<a href="/novel/${encodeURIComponent(novels[3].slug)}">حكاية رقم 3</a>».</p>`;
     assert.ok(html.includes(sentence), "the sentence, with links");
     // Right after the intro.
     const intro = `<p>${genrePageIntro("فانتازيا")}</p>`;

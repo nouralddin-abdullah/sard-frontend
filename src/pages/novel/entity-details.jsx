@@ -23,6 +23,7 @@ import {
   wikiEntryJsonLd,
   wikiEntryName,
   wikiEntryTitle,
+  wikiHeading,
 } from "../../utils/seo";
 import { isIndexableWikiEntity } from "../../utils/wiki-pages";
 import ArticleBody, { ENTRY_PROSE } from "./wiki/ArticleBody";
@@ -198,7 +199,7 @@ const EntryView = ({ novelId, entityId, novel, entity, name }) => {
           )}
 
           <BackLink href={wikiPath(novelId)}>
-            {novelTitle ? t("wiki.back", { title: novelTitle }) : t("wiki.backNoNovel")}
+            {novelTitle ? t("wiki.back", { wiki: wikiHeading(novelTitle) }) : t("wiki.backNoNovel")}
           </BackLink>
         </div>
       </div>

@@ -12,7 +12,6 @@
     "suggestionsError": "تعذّر تحميل الاقتراحات. حاول مرة أخرى."
   },
   "cover": {
-    "alt": "غلاف رواية {{title}}",
     "altUntitled": "غلاف رواية",
     "brand": "سَرْد",
     "errors": {

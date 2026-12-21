@@ -129,7 +129,7 @@ test("head tags (SEO S5): an author whose novels have no chapter yet and who say
     publicNovels: [...unread, { title: "أسطورة الوادي المنسي ( مكتملة )", chapterCount: 4 }],
   });
   assert.equal(read.robots, undefined);
-  assert.equal(read.description, "ليلى نور على سرد: ظل الأمير الأخير، أسطورة الوادي المنسي");
+  assert.equal(read.description, "ليلى نور على سرد: ظل الأمير الأخير، أسطورة الوادي المنسي ( مكتملة )");
 });
 
 test("head tags (SEO S5): Sard's own account is the home page's Organization", () => {

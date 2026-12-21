@@ -11,7 +11,6 @@ import { COVER_SIZES } from "../../ui/novel/cover-sizes";
 import {
   GENRE_COMPLETE_ASKED,
   completeNotListed,
-  displayNovelTitle,
   genreCompleteHeading,
   genreMostRead,
   genreNewestHeading,
@@ -72,7 +71,7 @@ const GenreShelf = ({ title, query, items }) => {
         <NovelTile
           key={novel.id}
           href={novelPath(novel.slug)}
-          title={displayNovelTitle(novel.title)}
+          title={novel.title}
           coverUrl={novel.coverImageUrl}
           meta={novel.author?.displayName}
           sizes={COVER_SIZES.shelf}

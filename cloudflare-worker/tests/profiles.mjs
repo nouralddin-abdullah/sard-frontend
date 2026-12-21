@@ -23,7 +23,7 @@ test("the profile description: a bio that says something, else the author's nove
   const novelTitles = ['مملكة سفيد " أول الآثمين"', "روح ملاكي ( جاري تعديل السرد )"];
   assert.equal(
     profileDescription({ name: "نورالدين", userName: "Nouralddin", bio: "١٢ يوم وهختفي", novelTitles }),
-    'نورالدين على سرد: مملكة سفيد "أول الآثمين"، روح ملاكي'
+    'نورالدين على سرد: مملكة سفيد " أول الآثمين"، روح ملاكي ( جاري تعديل السرد )'
   );
   assert.equal(profileDescription({ name: "ليلى", userName: "layla", bio: LONG_BIO, novelTitles }), LONG_BIO);
   // Not an author: a short bio is still all there is; none at all: the sentence.

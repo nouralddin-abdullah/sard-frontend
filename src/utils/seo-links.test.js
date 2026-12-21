@@ -59,7 +59,7 @@ test("the complete shelf: the first 8 with a slug the page doesn't list (ids in 
   assert.equal(completeNotListed(complete, undefined).length, 8);
 });
 
-test("the most-read sentence names the first three novels with reads, by their displayed titles", () => {
+test("the most-read sentence names the first three novels with reads, as their writers typed the titles", () => {
   const popular = [
     novel(1, { title: "ظل الأمير ( مكتملة )" }),
     novel(2, { totalViews: 0 }),
@@ -71,7 +71,7 @@ test("the most-read sentence names the first three novels with reads, by their d
   assert.deepEqual(genreMostRead("رومانسية", popular), {
     lead: "أكثر روايات رومانسية قراءة على سرد: ",
     novels: [
-      { slug: "abc01-رواية-1", title: "ظل الأمير" },
+      { slug: "abc01-رواية-1", title: "ظل الأمير ( مكتملة )" },
       { slug: "abc04-رواية-4", title: "ظل 4" },
       { slug: "abc05-رواية-5", title: "ظل 5" },
     ],

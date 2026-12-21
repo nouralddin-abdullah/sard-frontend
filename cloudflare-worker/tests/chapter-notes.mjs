@@ -1,11 +1,11 @@
-// P2-2 (SEO S5): chapter title tags without the novel's stored status, and chapter descriptions that skip the author's
-// notes line by line. The fixtures are the openings of seven live chapters whose descriptions started with a note on
+// P2-2 (SEO S5): chapter title tags, with the novel's name as its writer typed it, and chapter descriptions that skip the
+// author's notes line by line. The fixtures are the openings of seven live chapters whose descriptions started with a note on
 // 2026-12-15 (fixtures/chapter-openings.json; writers' names and accounts replaced by placeholders): the description
-// must start with the story's first words, and the title with the chapter and the novel's displayed name.
+// must start with the story's first words after the chapter's and the novel's names.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { chapterDescription, chapterPageTitle, chapterTexts, displayNovelTitle, isThinChapter } from "../../src/utils/seo.js";
+import { chapterDescription, chapterPageTitle, chapterTexts, isThinChapter } from "../../src/utils/seo.js";
 
 const OPENINGS = JSON.parse(readFileSync(new URL("./fixtures/chapter-openings.json", import.meta.url), "utf8"));
 
@@ -25,25 +25,23 @@ test("the seven live chapters that opened with a note: the description starts wi
   for (const opening of OPENINGS) {
     const novel = { title: opening.novelTitle };
     const description = chapterDescription({ novel, title: opening.chapterTitle, position: 3, texts: chapterTexts(opening.paragraphs) });
-    const name = displayNovelTitle(opening.novelTitle);
-    const lead = `${opening.chapterTitle.replace(/\s+/g, " ").trim()} من رواية ${name}: `;
+    const lead = `${opening.chapterTitle} من رواية ${opening.novelTitle}: `.replace(/\s+/g, " ").trimStart();
     assert.ok(description.startsWith(lead), `${opening.chapter}: ${description}`);
     assert.ok(description.slice(lead.length).startsWith(STORY_STARTS[opening.chapter]), `${opening.chapter}: ${description}`);
     assert.ok(description.length <= 160, description);
   }
 });
 
-test("chapter title tags name the novel as search results show it: no stored status", () => {
+test("chapter title tags name the novel as its writer typed it", () => {
   const cases = [
-    ["الفصل التاسع عشر", "ديجور الهوى/ كاملة", "الفصل التاسع عشر - ديجور الهوى | سرد"],
-    ["البارت الحادي عشر", "روح ملاكي ( جاري تعديل السرد )", "البارت الحادي عشر - روح ملاكي | سرد"],
-    ["كوميك الفصل العاشر", "لعنة الفراعنة  (قيد التعديل )", "كوميك الفصل العاشر - لعنة الفراعنة | سرد"],
-    ["الخامس عشر", "ما بين الألف وكوز الذرة (مكتملة )", "الخامس عشر - ما بين الألف وكوز الذرة | سرد"],
-    ["(١١) أميرة مشكى حية ؟!", 'مملكة سفيد " أول الآثمين"', '(١١) أميرة مشكى حية ؟! - مملكة سفيد "أول الآثمين" | سرد'],
+    ["الفصل التاسع عشر", "ديجور الهوى/ كاملة", "الفصل التاسع عشر - ديجور الهوى/ كاملة | سرد"],
+    ["البارت الحادي عشر", "روح ملاكي ( جاري تعديل السرد )", "البارت الحادي عشر - روح ملاكي ( جاري تعديل السرد ) | سرد"],
+    ["كوميك الفصل العاشر", "لعنة الفراعنة  (قيد التعديل )", "كوميك الفصل العاشر - لعنة الفراعنة  (قيد التعديل ) | سرد"],
+    ["الخامس عشر", "ما بين الألف وكوز الذرة (مكتملة )", "الخامس عشر - ما بين الألف وكوز الذرة (مكتملة ) | سرد"],
+    ["(١١) أميرة مشكى حية ؟!", 'مملكة سفيد " أول الآثمين"', '(١١) أميرة مشكى حية ؟! - مملكة سفيد " أول الآثمين" | سرد'],
     // A series name in brackets is the title, not a status; the chapter's own title stays as written.
     ["Part 1", "فراعنة الالفينات (لعنة الفراعنة ٣)", "Part 1 - فراعنة الالفينات (لعنة الفراعنة ٣) | سرد"],
-    // A title that is only a status keeps it (displayNovelTitle's fallback).
-    ["فصل", "( مكتملة )", "فصل - (مكتملة) | سرد"],
+    ["فصل", "( مكتملة )", "فصل - ( مكتملة ) | سرد"],
   ];
   for (const [chapter, novel, expected] of cases) {
     assert.equal(chapterPageTitle({ chapter: { title: chapter }, novel: { title: novel } }), expected);

@@ -40,7 +40,7 @@ test("home and landing lists show each novel's cover: thumbnail, Arabic alt, wid
       assert.ok(covers.some((img) => img.src === LEGACY_ENCODED), `${path}: legacy cover as stored, encoded`);
       assert.ok(covers.some((img) => img.src === standard(NOVELS.mystery.id, 320)), path);
       assert.ok(covers.some((img) => img.src === standard(NOVELS.romance.id, 300)), `${path}: no 320 file for a 300 px cover`);
-      // A novel without a cover: no image, the link as before. The status the author put in a title stays out of the alt.
+      // A novel without a cover: no image, the link as before.
       assert.ok(html.includes(`<a href="${novelUrl(NOVELS.sameAuthor)}">مدينة الضباب (مكتملة)</a>`), path);
       for (const img of covers) assert.ok(img.alt.startsWith("غلاف رواية ") && !img.alt.includes("رواية رواية"), img.alt);
     }

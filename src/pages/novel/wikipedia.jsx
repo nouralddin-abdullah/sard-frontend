@@ -22,6 +22,7 @@ import {
   clip,
   namedWikiEntries,
   novelPagePath,
+  novelWord,
   wikiHeading,
   wikiJsonLd,
   wikiPageDescription,
@@ -221,7 +222,7 @@ const WikiContent = ({ novelId, novel, sectionsQuery }) => {
     <PageHeader
       breadcrumbs={wikiBreadcrumbs({ novel, novelId, home: t("wiki.home"), wiki: t("wiki.breadcrumb") })}
       title={novelTitle ? wikiHeading(novelTitle) : t("wiki.title")}
-      description={novelTitle ? t("wiki.description", { title: novelTitle }) : t("wiki.descriptionNoNovel")}
+      description={novelTitle ? t("wiki.description", { novel: `${novelWord(novelTitle)}${novelTitle}` }) : t("wiki.descriptionNoNovel")}
       actions={
         // The author's actions on the section shown, then «قسم جديد»; under the h1 on a phone (wrapping), at the end of
         // its row from lg. «تعديل القسم» waits (a spinner) while the section's entries load or refresh.
