@@ -83,8 +83,8 @@ description, meta robots (default `index, follow, max-image-preview:large`, mirr
 an absolute `rel=canonical` on `https://www.sardnovels.com`, `og:title/description/image (+type, width, height,
 alt)/url/type`, `og:locale ar_AR`, `og:site_name سرد`, `fb:app_id`, `twitter:card summary_large_image` with title,
 description and image, JSON-LD blocks, and the header `X-Rendered-By: Cloudflare-Worker`. The body has a site header
-(links to `/` and, since SEO S7, four genre pages with their phrases, «روايات رومانسية» and so on: `HEADER_GENRES`, the
-genres with the most novels; before, `/` twice and the `noindex` `/leaderboard`; plus a breadcrumb trail), the page's
+(links to `/` and, since SEO S7, four genre pages with their phrases, «روايات رومانسية» and so on: `HEADER_GENRES`,
+four genres with many novels; before, `/` twice and the `noindex` `/leaderboard`; plus a breadcrumb trail), the page's
 content, and a footer linking the 10 genres, since SEO S7 the writers' pages («للكتّاب»: `/authorsbenefits`,
 `/earnings`), `/android`, «عن سرد» (`/about`, since SEO S5), the three legal pages and `/`. No `hreflang` (the site is
 Arabic only).

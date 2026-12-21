@@ -48,6 +48,6 @@ test("novel and chapter descriptions read the cleaned summary", () => {
   assert.equal(chapterDescription(chapter), "الفصل 9 من رواية قلب واحد على سرد. البداية حب قديم.");
   assert.equal(
     chapterDescription({ ...chapter, locked: true }),
-    "الفصل 9 من رواية قلب واحد: فصل ضمن الوصول المبكر على سرد. اشترك مرة واحدة لتقرأه مع بقية الفصول المقفلة، والفصول الأولى مجانية."
+    "الفصل 9 من رواية قلب واحد: فصل ضمن الوصول المبكر على سرد. اشتراك واحد يفتح فصول الرواية المقفلة كلها."
   );
 });

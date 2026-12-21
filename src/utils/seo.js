@@ -700,14 +700,14 @@ const storyText = (texts, { novelName, chapterTitle, writer }) => {
   return letters >= STORY_MIN_LETTERS ? story.join(" ") : "";
 };
 
-// A locked chapter's page, in a sentence, and how it is read. Early access as it works (src/content/earnings-page.js has
-// the sources): one payment opens every locked chapter of the novel, and the first chapters are free for everyone. Not
-// when the chapter opens for all: its author may keep it for subscribers.
+// A locked chapter's page, in a sentence, and what a subscription does: one payment opens every locked chapter of the
+// novel (src/content/earnings-page.js has the sources). It never says this chapter needs one: most open for everyone
+// after some days, which moves no lastmod, so a search result may show the old text until the next crawl.
 const LOCKED_CHAPTER = "فصل ضمن الوصول المبكر على سرد.";
-const LOCKED_CHAPTER_MORE = "اشترك مرة واحدة لتقرأه مع بقية الفصول المقفلة، والفصول الأولى مجانية.";
+const LOCKED_CHAPTER_MORE = "اشتراك واحد يفتح فصول الرواية المقفلة كلها.";
 
 /**
- * A locked chapter's meta description: «{chapter} من رواية {novel}: فصل ضمن الوصول المبكر على سرد. اشترك …», with
+ * A locked chapter's meta description: «{chapter} من رواية {novel}: فصل ضمن الوصول المبكر على سرد. اشتراك …», with
  * the second sentence when there is room for all of it. The chapter and the novel (`lead`) are cut before the
  * sentence is, so it always says what the page is.
  */

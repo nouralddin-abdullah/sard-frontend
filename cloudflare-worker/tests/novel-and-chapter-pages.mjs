@@ -134,13 +134,13 @@ test("a locked chapter's description is its own: the novel, the chapter and earl
   const locked = (title, position, extra) => chapterDescription({ novel: { ...novel, ...extra }, title, position, texts: ["سر"], locked: true });
   assert.equal(
     locked("الفصل 9", 9),
-    "الفصل 9 من رواية جنون العقلاء: فصل ضمن الوصول المبكر على سرد. اشترك مرة واحدة لتقرأه مع بقية الفصول المقفلة، والفصول الأولى مجانية."
+    "الفصل 9 من رواية جنون العقلاء: فصل ضمن الوصول المبكر على سرد. اشتراك واحد يفتح فصول الرواية المقفلة كلها."
   );
   // A title without letters: the chapter's position, so two of them differ.
   assert.ok(locked(".", 43).startsWith("الفصل 43 من رواية جنون العقلاء: فصل ضمن الوصول المبكر"));
   assert.notEqual(locked(".", 43), locked(".", 44));
   // Too long for both sentences: the first alone, whole. Longer still: the names are cut, not what the page is.
-  const long = "عنوان فصل طويل يحكي ما سيحدث في هذا الفصل من أوله إلى آخره";
+  const long = "عنوان فصل طويل يحكي ما سيحدث في هذا الفصل من أوله إلى آخره وما بعده";
   assert.equal(locked(long, 12), `${long} من رواية جنون العقلاء: فصل ضمن الوصول المبكر على سرد.`);
   const longer = locked(`${long} ${long}`, 12, { title: "ملحمة سفينة الفكر" });
   assert.ok(longer.length <= 160 && longer.endsWith("…: فصل ضمن الوصول المبكر على سرد."), longer);
