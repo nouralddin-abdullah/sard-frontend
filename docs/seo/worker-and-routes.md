@@ -153,6 +153,20 @@ below that `/sitemap-N.xml` is 404. If the API can't be read the sitemap answers
 an hour. On 2026-12-13 it had 1,996 URLs: 1,794 chapters, 129 novels, 54 profiles, 10 genres, 2 wiki pages and the 7
 fixed pages.
 
+**Who builds it (since 2026-12, the owner's choice):** the backend builds the same XML, byte for byte, from the same
+rules (`Sareed-novels-backend` PR #100: `GET /api/seo/sitemap.xml` and `/api/seo/sitemap-{n}.xml`, built at most once an
+hour and kept in its memory, served stale while it rebuilds: `Controllers/SeoController.cs`, `Seo/SitemapCache.cs`,
+`Application/Seo/Sitemap`). The worker asks the backend
+first (10 s timeout) and passes its copy on as it is when it is a whole sitemap of this site: the XML declaration, a
+urlset (or for `/sitemap.xml` a sitemap index) that is closed at the end, at least one page and no page on another
+host. `X-Sard-Partial: 1` and a shorter `max-age` from the backend carry over (five minutes for a partial copy or one
+served while rebuilding). Anything else (a 404 from an API before PR #100, the backend's 503 while it has no sitemap,
+an error, a timeout, an answer that fails those checks) and the worker builds the sitemap itself as described above,
+and logs why (a warning, or an error for a 200 that isn't a whole sitemap). The response says who made it:
+`X-Sard-Sitemap: api` or `worker`. A change to what the sitemap lists goes into both builders (the worker's in
+`seo-worker.js`, the backend's in `Application/Seo/Sitemap`), or the worker's copy stops being the same as the backend's.
+Passing the live sitemap (595 KB) on costs about 2 ms of CPU warm, less than building it.
+
 robots.txt (`public/robots.txt`) allows everything except `/api/` (but allows `/api/og/`) and `/admin/`, and declares
 the sitemap. Live, Cloudflare's managed robots.txt is put in front of it: a `Content-Signal` line in an extra
 `User-agent: *` group and `Disallow: /` groups for AI and some other crawlers (including Google-Extended and

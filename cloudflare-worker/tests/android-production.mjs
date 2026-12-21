@@ -82,6 +82,7 @@ test("sitemap keeps the Android production page", async () => {
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async (input) => {
     const url = new URL(String(input));
+    if (/^\/api\/seo\/sitemap.*\.xml$/.test(url.pathname)) return new Response("Not found", { status: 404 });
     if (url.pathname === "/api/seo/sitemap") return Response.json([]);
     if (url.pathname === "/api/genre") return Response.json([]);
     // The novel list behind the sitemap's images and near-duplicates (none here).
