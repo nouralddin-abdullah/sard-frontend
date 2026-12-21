@@ -124,10 +124,50 @@ test("chapter descriptions skip the author's notes and start with the story", ()
   assert.ok(chapterDescription({ novel, title: "الفصل الأول", position: 1, texts: [greeting] }).startsWith("الفصل الأول من رواية جنون العقلاء: مرحبا يا سارة"));
   // A title without letters: the chapter's position.
   assert.ok(chapterDescription({ novel, title: ".", position: 43, texts: [".."] }).startsWith("الفصل 43 من رواية جنون العقلاء على سرد. ملخص الرواية."));
-  // Only notes, or locked: the novel's summary, nothing of the chapter (SEO S5: notes and sign-offs can name the writer).
+  // Only notes: the novel's summary, nothing of the chapter (SEO S5: notes and sign-offs can name the writer).
   assert.equal(chapterDescription({ novel, title: "إعلان", position: 1, texts: ["لا تنسوا التصويت"] }), "إعلان من رواية جنون العقلاء على سرد. ملخص الرواية.");
-  assert.equal(chapterDescription({ novel, title: "الفصل 9", position: 9, texts: ["سر"], locked: true }), "الفصل 9 من رواية جنون العقلاء على سرد. ملخص الرواية.");
   assert.ok(chapterDescription({ novel, title: "طويل", position: 1, texts: ["كلمة ".repeat(100)] }).length <= 160);
+});
+
+test("a locked chapter's description is its own: the novel, the chapter and early access, never the novel's summary or its text", async () => {
+  const novel = { title: "جنون العقلاء", author: { displayName: "نورالدين" }, summary: "ملخص الرواية." };
+  const locked = (title, position, extra) => chapterDescription({ novel: { ...novel, ...extra }, title, position, texts: ["سر"], locked: true });
+  assert.equal(
+    locked("الفصل 9", 9),
+    "الفصل 9 من رواية جنون العقلاء: فصل ضمن الوصول المبكر على سرد. اشترك مرة واحدة لتقرأه مع بقية الفصول المقفلة، والفصول الأولى مجانية."
+  );
+  // A title without letters: the chapter's position, so two of them differ.
+  assert.ok(locked(".", 43).startsWith("الفصل 43 من رواية جنون العقلاء: فصل ضمن الوصول المبكر"));
+  assert.notEqual(locked(".", 43), locked(".", 44));
+  // Too long for both sentences: the first alone, whole. Longer still: the names are cut, not what the page is.
+  const long = "عنوان فصل طويل يحكي ما سيحدث في هذا الفصل من أوله إلى آخره";
+  assert.equal(locked(long, 12), `${long} من رواية جنون العقلاء: فصل ضمن الوصول المبكر على سرد.`);
+  const longer = locked(`${long} ${long}`, 12, { title: "ملحمة سفينة الفكر" });
+  assert.ok(longer.length <= 160 && longer.endsWith("…: فصل ضمن الوصول المبكر على سرد."), longer);
+
+  // On the worker's page: every locked chapter its own, none the novel's, still indexable and in the sitemap.
+  const ids = [1, 2, 3].map((n) => `10ced000-0000-4000-8000-00000000000${n}`);
+  const site = {
+    ...NOVELS.fantasy,
+    chapters: ids.map((id, i) => ({ id, title: `الفصل ${i + 1}`, isLocked: i > 0, paragraphs: i ? [] : [{ orderIndex: 0, content: "كان المطر يهطل على المدينة القديمة حين فتح سالم الباب للمرة الأخيرة." }] })),
+  };
+  const api = fakeApi([site]);
+  try {
+    const novelText = meta(await (await call(novelUrl(site))).text(), "description");
+    const sitemap = await (await call("/sitemap.xml")).text();
+    const seen = new Set([novelText]);
+    for (const [i, id] of ids.entries()) {
+      const response = await call(novelUrl(site, id));
+      const html = await response.text();
+      const description = meta(html, "description");
+      assert.equal(seen.has(description), false, description);
+      seen.add(description);
+      assert.equal(meta(html, "og:description"), description);
+      if (i > 0) assert.equal(description, chapterDescription({ novel: site, title: `الفصل ${i + 1}`, position: i + 1, locked: true }));
+      assert.equal(response.headers.get("X-Robots-Tag"), "index, follow, max-image-preview:large");
+      assert.ok(sitemap.includes(`/chapter/${id}</loc>`));
+    }
+  } finally { api.restore(); }
 });
 
 test("chapter text counts every paragraph kind a reader sees; under 50 letters is thin", () => {

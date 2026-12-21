@@ -697,20 +697,39 @@ const storyText = (texts, { novelName, chapterTitle, writer }) => {
   return letters >= STORY_MIN_LETTERS ? story.join(" ") : "";
 };
 
+// A locked chapter's page, in a sentence, and how it is read. Early access as it works (src/content/earnings-page.js has
+// the sources): one payment opens every locked chapter of the novel, and the first chapters are free for everyone. Not
+// when the chapter opens for all: its author may keep it for subscribers.
+const LOCKED_CHAPTER = "فصل ضمن الوصول المبكر على سرد.";
+const LOCKED_CHAPTER_MORE = "اشترك مرة واحدة لتقرأه مع بقية الفصول المقفلة، والفصول الأولى مجانية.";
+
+/**
+ * A locked chapter's meta description: «{chapter} من رواية {novel}: فصل ضمن الوصول المبكر على سرد. اشترك …», with
+ * the second sentence when there is room for all of it. The chapter and the novel (`lead`) are cut before the
+ * sentence is, so it always says what the page is.
+ */
+const lockedDescription = (lead) => {
+  const short = `${clip(lead, DESCRIPTION_MAX - LOCKED_CHAPTER.length - 2)}: ${LOCKED_CHAPTER}`;
+  const full = `${short} ${LOCKED_CHAPTER_MORE}`;
+  return full.length <= DESCRIPTION_MAX ? full : short;
+};
+
 /**
  * A chapter page's meta description: «{chapter} من رواية {novel}: {the story's first words}…», skipping the author's
  * notes before the story (storyText); no writer (see novelTitle): a line naming the account is left out too. A chapter
- * titled with no letters («.») is «الفصل {position}». Locked, or without a story to quote (only notes, or a few words):
- * «… على سرد.» and the novel's summary. novel: the API's novel; title, position (1-based): the chapter's; texts:
- * chapterTexts(chapter.paragraphs).
+ * titled with no letters («.») is «الفصل {position}». Without a story to quote (only notes, or a few words): «… على
+ * سرد.» and the novel's summary. Locked (early access): nothing of its text, and not the summary, which is the novel
+ * page's own description, but what the page is (lockedDescription). novel: the API's novel; title, position (1-based):
+ * the chapter's; texts: chapterTexts(chapter.paragraphs).
  */
 export const chapterDescription = ({ novel, title, position, texts = [], locked = false }) => {
   const { name, phrase } = novelPhrase(novel);
   const chapterName = stripDecoration(title);
   const label = countLetters(chapterName) ? chapterName : position ? `الفصل ${position}` : "فصل";
   const lead = `${label} من ${phrase}`;
+  if (locked) return lockedDescription(lead);
   const writer = stripDecoration(novel?.author?.displayName);
-  const story = locked ? "" : storyText(texts, { novelName: name, chapterTitle: chapterName, writer });
+  const story = storyText(texts, { novelName: name, chapterTitle: chapterName, writer });
   if (story) return clip(`${lead}: ${story}`, DESCRIPTION_MAX);
   return clip(`${lead} على سرد. ${summaryText(novel?.summary)}`, DESCRIPTION_MAX);
 };
