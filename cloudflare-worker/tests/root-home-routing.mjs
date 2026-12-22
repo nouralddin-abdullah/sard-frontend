@@ -2,7 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import worker from "../seo-worker.js";
-import { ABOUT_HEADING, HOME_TITLE, HOME_DESCRIPTION, SITE_TITLE, LANDING_DESCRIPTION } from "../../src/utils/seo.js";
+import { ABOUT_META } from "../../src/content/about-page.js";
+import { ABOUT_HEADING, HOME_TITLE, HOME_DESCRIPTION } from "../../src/utils/seo.js";
 
 const SITE = "https://www.sardnovels.com";
 const GOOGLEBOT = "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)";
@@ -66,8 +67,8 @@ test("root crawler HTML is Home and About crawler HTML is Landing", async () => 
     const aboutResponse = await call("/about");
     const about = await aboutResponse.text();
     assert.equal(aboutResponse.status, 200);
-    assert.ok(about.includes(`<title>${SITE_TITLE}</title>`));
-    assert.ok(about.includes(`<meta name="description" content="${LANDING_DESCRIPTION}">`));
+    assert.ok(about.includes(`<title>${ABOUT_META.title}</title>`));
+    assert.ok(about.includes(`<meta name="description" content="${ABOUT_META.description}">`));
     assert.ok(about.includes(`<link rel="canonical" href="${SITE}/about">`));
     assert.ok(about.includes(`<meta property="og:url" content="${SITE}/about">`));
     // One block: the AboutPage (SEO S5), about the home page's Organization.

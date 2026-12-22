@@ -190,15 +190,17 @@ export const ABOUT_PAGE_NAME = "عن سرد";
 
 /**
  * /about as an AboutPage of the site, about the organization behind it: the home page's Organization (same @id), in
- * full, so the page says on its own who runs Sard. The app's /about and the worker's write the same block.
+ * full, so the page says on its own who runs Sard. The app's /about and the worker's write the same block. description:
+ * the page's own meta description (ABOUT_META in src/content/about-page.js), passed in so that the page's texts don't
+ * load with every page that uses this module.
  */
-export const aboutPageJsonLd = () => ({
+export const aboutPageJsonLd = (description) => ({
   "@context": "https://schema.org",
   "@type": "AboutPage",
   "@id": `${SITE_URL}/about#webpage`,
   url: `${SITE_URL}/about`,
   name: ABOUT_PAGE_NAME,
-  description: LANDING_DESCRIPTION,
+  description,
   inLanguage: "ar",
   isPartOf: { "@type": "WebSite", "@id": `${SITE_URL}/#website`, name: SITE_NAME, url: `${SITE_URL}/` },
   mainEntity: { ...organizationJsonLd(), "@context": undefined },

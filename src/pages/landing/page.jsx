@@ -2,6 +2,7 @@ import { Fragment } from "react";
 import { BookOpen, UserPlus } from "lucide-react";
 import Cookies from "js-cookie";
 import PageMeta from "../../components/common/PageMeta";
+import { ABOUT_META, ABOUT_SARD } from "../../content/about-page";
 import { SOCIAL_LINK_REL, SOCIAL_LINK_TARGET, socialFollowLine } from "../../constants/social";
 import { TOKEN_KEY } from "../../constants/token-key";
 import { useGetRankings } from "../../hooks/novel/useGetRankings";
@@ -10,7 +11,7 @@ import Anchor from "../../ui/Anchor";
 import Button from "../../ui/Button";
 import Container from "../../ui/Container";
 import SectionHeader from "../../ui/SectionHeader";
-import { LANDING_DESCRIPTION, SITE_TITLE, aboutPageJsonLd } from "../../utils/seo";
+import { aboutPageJsonLd } from "../../utils/seo";
 import { ABOUT_PATH, HOME_PATH } from "../../utils/site-routes";
 import HomeShelf from "../home/HomeShelf";
 import { novelTile } from "../home/tiles";
@@ -42,6 +43,36 @@ const HeroCta = () => {
 };
 
 /**
+ * «ما هو سرد؟»: what Sard is and who runs it, the owner's words (src/content/about-page.js), which the SEO worker's
+ * /about shows too. The e-mail reads left to right on its own, whatever is around it.
+ */
+const WhatIsSard = () => (
+  <section aria-labelledby="about-sard">
+    <SectionHeader id="about-sard" title={ABOUT_SARD.title} />
+    <div className="flex max-w-text flex-col gap-4 text-body-lg text-on-surface">
+      {ABOUT_SARD.paragraphs.map((parts, index) => (
+        <p key={index}>
+          {parts.map((part) =>
+            typeof part === "string" ? (
+              <Fragment key={part}>{part}</Fragment>
+            ) : (
+              <Anchor
+                key={part.href}
+                href={part.href}
+                dir={part.href.startsWith("mailto:") ? "ltr" : undefined}
+                className="relative text-accent-text hit-target hover:underline"
+              >
+                {part.label}
+              </Anchor>
+            )
+          )}
+        </p>
+      ))}
+    </div>
+  </section>
+);
+
+/**
  * «تابع سرد على فيسبوك وإنستغرام وتيك توك.»: Sard's accounts (src/constants/social.js), each network a body-text link
  * that opens in a new tab, as the SEO worker's /about has it.
  */
@@ -68,18 +99,23 @@ const FollowLine = () => (
 /**
  * «عن سرد» (/about and /about/, and the old landing page; docs/design/page-inventory.md Phase 6B): an identity rebuild
  * on the marketing template of the writer pages. In order: the hero (the h1 «اكتشف عالماً من الإبداع» as before, the
- * line under it, «ابدأ القراءة الآن», and the readers' comments on a paragraph as its illustration), the trending
- * novels (a shelf of real links, «عرض المزيد» to the home page), the genres (links to their pages) and search, why
- * Sard with the line that links its accounts, and the call to write. The head tags are the page's own (SITE_TITLE,
- * LANDING_DESCRIPTION, /about) as before, with the worker's AboutPage JSON-LD (aboutPageJsonLd); routes.jsx keeps its
- * CanonicalRedirect.
+ * line under it, «ابدأ القراءة الآن», and the readers' comments on a paragraph as its illustration), what Sard is and
+ * who runs it, the trending novels (a shelf of real links, «عرض المزيد» to the home page), the genres (links to their
+ * pages) and search, why Sard with the line that links its accounts, and the call to write. The head tags are the
+ * page's own (ABOUT_META, /about), the same as the worker's, with its AboutPage JSON-LD (aboutPageJsonLd); routes.jsx
+ * keeps its CanonicalRedirect.
  */
 const LandingPage = () => {
   const trending = useGetRankings("Trending", TRENDING_COUNT);
   const novels = trending.data?.items?.slice(0, TRENDING_COUNT) ?? [];
   return (
     <>
-      <PageMeta title={SITE_TITLE} description={LANDING_DESCRIPTION} path={ABOUT_PATH} jsonLd={aboutPageJsonLd()} />
+      <PageMeta
+        title={ABOUT_META.title}
+        description={ABOUT_META.description}
+        path={ABOUT_PATH}
+        jsonLd={aboutPageJsonLd(ABOUT_META.description)}
+      />
       <div className="flex flex-col gap-12 lg:gap-16">
         <WriterHero
           id="about-title"
@@ -91,6 +127,7 @@ const LandingPage = () => {
           illustration={<AboutMock />}
         />
         <Container className="flex flex-col gap-12 lg:gap-16">
+          <WhatIsSard />
           <HomeShelf
             title={TRENDING.title}
             href={HOME_PATH}
