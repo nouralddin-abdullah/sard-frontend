@@ -61,7 +61,10 @@ for (const legal of LEGAL_PAGES) {
     const shown = normalize(await article.textContent());
     const missing = textLines(publishedText(legal)).filter((line) => !shown.includes(line));
     expect(missing).toEqual([]);
-    expect(shown).toContain("آخر تحديث: 28 سبتمبر 2026");
+    // Each page shows its own date, from its text.
+    const updated = publishedText(legal).match(/آخر تحديث: \d{1,2} \S+ \d{4}/)?.[0];
+    expect(updated).toBeTruthy();
+    expect(shown).toContain(updated);
     expect(shown).not.toContain("أسئلة للمالك");
 
     // The footer links the three pages and marks this one.
