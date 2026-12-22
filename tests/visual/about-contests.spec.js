@@ -92,7 +92,10 @@ const expectStructure = async (page, variant, title) => {
 // ---------------------------------------------------------------------------------------------------------------------
 // The texts, typed.
 
-const ABOUT_SECTIONS = ["الأكثر رواجاً الآن", "استكشف حسب النوع", "لماذا تختار منصتنا؟", "عالم من خيالك"];
+// «ما هو سرد؟»: the owner's text; the SEO worker's /about shows the same (src/content/about-page.js).
+const ABOUT_SARD_TEXT =
+  "سرد (Sard Novels) منصة عربية لقراءة الروايات وكتابتها، يديرها مطوّر مستقل من مصر. ينشر الكتّاب رواياتهم فصلًا بعد فصل، ويقرؤها القرّاء على الموقع أو في تطبيق أندرويد، مع إمكانية تحميل الفصول وقراءتها بدون إنترنت. النشر مجاني، ويربح الكاتب من هدايا القرّاء واشتراكات الوصول المبكر. للتواصل: support@sardnovels.com";
+const ABOUT_SECTIONS = ["ما هو سرد؟", "الأكثر رواجاً الآن", "استكشف حسب النوع", "لماذا تختار منصتنا؟", "عالم من خيالك"];
 const GUIDE_SECTIONS = ["ما هي ويكبيديا سرد؟", "أنشئ فئات وعناصر", "خصص وأضف التفاصيل", "هكذا يرى القراء عالمك", "أنت جاهز الآن"];
 const RULES = [
   {
@@ -169,6 +172,13 @@ for (const variant of VARIANTS) {
       await expect(main.getByText("اقرأ واكتب وشارك قصصك المفضلة مع ملايين القراء حول العالم", { exact: true })).toBeVisible();
       await expect(main.getByRole("link", { name: "ابدأ القراءة الآن" })).toHaveAttribute("href", "/");
       await expect(main.getByRole("link", { name: "إنشاء حساب مجاني" })).toHaveAttribute("href", "/register");
+      // What Sard is, word for word, with its two links.
+      const sard = page.getByRole("region", { name: "ما هو سرد؟" });
+      expect((await sard.locator("p").allTextContents()).join(" ")).toBe(ABOUT_SARD_TEXT);
+      await expect(sard.getByRole("link", { name: "تطبيق أندرويد", exact: true })).toHaveAttribute("href", "/android");
+      const mail = sard.getByRole("link", { name: "support@sardnovels.com", exact: true });
+      await expect(mail).toHaveAttribute("href", "mailto:support@sardnovels.com");
+      await expect(mail).toHaveAttribute("dir", "ltr");
       // The trending shelf: novels as real links, «عرض المزيد» to the home page.
       const trending = page.getByRole("region", { name: "الأكثر رواجاً الآن" });
       const novels = await hrefs(trending.locator('a[href^="/novel/"]'));

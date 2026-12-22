@@ -5,7 +5,8 @@
 //   /cdn/covers/novel-covers/…/{width}.webp   -> a novel's standard cover from the bucket, edge-cached (for the web app)
 //   Search engines and link-preview bots get server-rendered HTML of the public pages; everyone else gets the React app:
 //   /                                         -> Home; /home permanently redirects here
-//   /about                                    -> the landing page; /about/ permanently redirects here
+//   /about                                    -> the landing page, with what Sard is from src/content/about-page.js;
+//                                                /about/ permanently redirects here
 //   /genre/:slug[?page=N]                     -> a genre's novels
 //   /profile/:username                        -> a member's profile (and novels, for authors); 301 from an old name
 //   /novel/:slug, /novel/:slug/chapter/:id    -> a novel and its chapters
@@ -30,6 +31,7 @@ import { GENRES } from '../src/utils/genreSections.js';
 import { hasRealWikiName, isIndexableWikiEntity, isIndexableWikiListEntry } from '../src/utils/wiki-pages.js';
 import { LEGAL_PAGES, legalPageAt } from '../src/utils/legal-pages.js';
 import { ANDROID_BETA_NAME, ANDROID_BETA_PATH, ANDROID_PLAY_URL, isAndroidBetaPath } from '../src/utils/android-beta.js';
+import { ABOUT_META, ABOUT_SARD } from '../src/content/about-page.js';
 import { ANDROID_BETA_PAGE } from '../src/content/android-beta-page.js';
 import * as AUTHORS_PAGE from '../src/content/authors-benefits-page.js';
 import * as EARNINGS_PAGE from '../src/content/earnings-page.js';
@@ -61,7 +63,6 @@ import {
   SITE_NAME,
   SITE_TITLE,
   DEFAULT_SHARE_IMAGE,
-  LANDING_DESCRIPTION,
   ABOUT_HEADING,
   DELETE_ACCOUNT_NAME,
   HOME_TITLE,
@@ -754,16 +755,16 @@ async function renderLanding(env) {
 
   const genreList = genresOrDefault(genres.data);
   return html({
-    title: SITE_TITLE,
-    description: LANDING_DESCRIPTION,
+    title: ABOUT_META.title,
+    description: ABOUT_META.description,
     url: `${SITE}${ABOUT_PATH}`,
-    jsonLd: [aboutPageJsonLd()],
+    jsonLd: [aboutPageJsonLd(ABOUT_META.description)],
     partial: !trending.data || !newest.data || !genres.data,
     body: `
   ${siteHeader()}
   <main>
     <h1>${escapeHtml(ABOUT_HEADING)}</h1>
-    <p>سرد منصة عربية لقراءة الروايات وكتابتها. يكتب فيها كتّاب عرب رواياتهم الأصلية في الفانتازيا والرومانسية والغموض والأكشن والخيال العلمي والرعب والمغامرة، وينشرونها فصلاً بعد فصل، ويتابعها القرّاء ويقيّمونها ويناقشونها في التعليقات.</p>
+    ${aboutSardSection()}
     <p>ولكل رواية موسوعة يبني فيها كاتبها عالمها: شخصياتها وأماكنها وفصائلها وأسرارها. ابدأ من <a href="/">الصفحة الرئيسية</a> أو اختر نوعك المفضل.</p>
     ${socialFollowParagraph()}
     ${novelSection('الروايات الأكثر رواجاً', trending.data?.items)}
@@ -771,6 +772,16 @@ async function renderLanding(env) {
     ${genreSection(genreList)}
   </main>`,
   });
+}
+
+/** «ما هو سرد؟»: the heading, words and links the app's /about shows (src/content/about-page.js). */
+function aboutSardSection() {
+  const paragraph = (parts) =>
+    `      <p>${parts.map((part) => (typeof part === 'string' ? escapeHtml(part) : textLink(part))).join('')}</p>`;
+  return `<section>
+      <h2>${escapeHtml(ABOUT_SARD.title)}</h2>
+${ABOUT_SARD.paragraphs.map(paragraph).join('\n')}
+    </section>`;
 }
 
 async function renderHome(env) {

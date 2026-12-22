@@ -7,8 +7,8 @@ const SITE = "https://www.sardnovels.com";
 const TOKEN = "sard-auth-token";
 const HOME_TITLE = "سرد - منصة الروايات العربية | اكتشف وشارك قصصك المفضلة";
 const HOME_DESCRIPTION = "تابع أحدث الروايات العربية وأكثرها رواجاً على سرد، وتصفح الفانتازيا والرومانسية والغموض والأكشن والخيال العلمي وغيرها، واقرأ الفصول الجديدة فور نشرها.";
-const ABOUT_TITLE = "سرد - منصة القراءة والكتابة العربية";
-const ABOUT_DESCRIPTION = "سرد منصة عربية لقراءة الروايات وكتابتها: روايات أصلية يكتبها كتّاب عرب في الفانتازيا والرومانسية والغموض والأكشن والخيال العلمي، تُنشر فصلاً بعد فصل.";
+const ABOUT_TITLE = "عن سرد | منصة عربية لقراءة الروايات وكتابتها";
+const ABOUT_DESCRIPTION = "سرد (Sard Novels) منصة عربية لقراءة الروايات وكتابتها، يديرها مطوّر مستقل من مصر. النشر مجاني، ويربح الكاتب من هدايا القرّاء واشتراكات الوصول المبكر.";
 
 const mockApi = async (page) => {
   await page.route(`${API}/**`, (route) => {
@@ -66,6 +66,7 @@ test("About is the unchanged Landing and never redirects signed-in readers", asy
   await expect(page.locator('script[type="application/ld+json"]')).toHaveCount(1);
   const about = JSON.parse(await page.locator('script[type="application/ld+json"]').textContent());
   expect(about["@type"]).toBe("AboutPage");
+  expect(about.description).toBe(ABOUT_DESCRIPTION);
   expect(about.mainEntity["@id"]).toBe(`${SITE}/#organization`);
   await expect(page.getByRole("link", { name: "ابدأ القراءة الآن" })).toHaveAttribute("href", "/");
   await page.waitForLoadState("networkidle");
