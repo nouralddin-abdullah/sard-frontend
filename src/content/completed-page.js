@@ -33,26 +33,6 @@ export const INTRO =
 export const COMPLETED_NOVELS_PATH =
   "/api/search/novels?status=Completed&withChapters=true&sortBy=MostPopular&pageNumber=1&pageSize=100";
 
-// Novels this page doesn't list for now, by id: whether to feature them is still the owner's to decide. Their own pages
-// and the other lists are not affected.
-const NOT_LISTED = new Set([
-  "9802913c-9f04-49ce-a4b5-cea405241182",
-  "3a8e0868-6f00-4bab-9e71-fe3800659a5a",
-  "0e7fa5ca-52da-4776-8f8f-eb9653822527",
-  "3560a64c-ec19-4dfb-82d3-a33b9eb73803",
-  "d2e010ad-43bb-4b5a-a4c5-337de50d8db5",
-  "29ba9561-8e29-4547-8cca-fe9ae287832a",
-  "37aebffa-ba83-44ff-9386-b7948dc4cb9e",
-  "063d4d2e-7d85-45dd-9744-995a500ced3d",
-  "d2216a8d-75c5-4df1-aa5f-09cf1ea6ba12",
-  "4a8fc87f-ada8-4b6c-b7f4-5f455c322fc7",
-  "98753715-223d-48ad-85a8-06ddcf5059ab",
-  "1464bdf0-7fa8-4ab2-aa3d-d95e73292363",
-  "4bc2b2e6-1201-4978-92fc-e2eab766a18e",
-  "62241531-d417-4c0b-b196-519dbc2c0bee",
-  "befc3f51-6b11-4098-84c7-070bde98de00",
-]);
-
 /**
  * The page's sections: [{ slug, heading, novels }], one per genre that has any, the genre with the most first (GENRES'
  * order on a tie). items: the answer's novels, in its order. Each novel is listed once, under the first of its genres
@@ -68,7 +48,7 @@ export const completedSections = (items) => {
   const seen = new Set();
   for (const novel of items || []) {
     const id = String(novel?.id ?? "").toLowerCase();
-    if (!novel?.slug || !novel.title?.trim() || seen.has(id) || NOT_LISTED.has(id)) continue;
+    if (!novel?.slug || !novel.title?.trim() || seen.has(id)) continue;
     const section = (novel.genres || []).map((name) => sections.find((s) => s.name === name)).find(Boolean);
     if (!section) continue;
     seen.add(id);
