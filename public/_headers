@@ -61,3 +61,10 @@
   X-Robots-Tag: noindex
 /404*
   X-Robots-Tag: noindex
+
+# What the mobile app fetches once and keeps: Sardawi's movements (app-files/sardawi/<version>/, made in the app's repository,
+# tool/brand/sardawi/model/). The app knows each file's length, so a file never changes under its name: a new take goes into
+# the next version's folder, and the old folders stay for the phones that ask for them.
+/app-files/*
+  Cache-Control: public, max-age=31536000, immutable
+  X-Robots-Tag: noindex
