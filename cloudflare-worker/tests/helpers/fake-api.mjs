@@ -143,6 +143,12 @@ export function fakeApi(novels, { fail = () => undefined, recommendations, works
       const items = all.slice((page - 1) * size, page * size).map(dto);
       return Response.json({ items, totalItemsCount: all.length, totalPages: Math.ceil(all.length / size) });
     }
+    // The complete novels of /completed (status=Completed&withChapters=true), with the genres' names, as the search sends them.
+    if (path === "/api/search/novels" && new URLSearchParams(url.search).get("status") === "Completed") {
+      const items = pub.filter((n) => n.status === "Completed" && n.chapters?.length)
+        .map((n) => ({ ...dto(n), genres: (n.genresList || []).map((g) => g.name) }));
+      return Response.json({ items, totalItemsCount: items.length, totalPages: 1 });
+    }
     // Every site-wide list: the public novels with chapters, as given.
     if (path.startsWith("/api/rankings/")) return Response.json({ items: pub.filter((n) => n.chapters?.length).map(dto) });
     throw new Error(`Unexpected request: ${url}`);

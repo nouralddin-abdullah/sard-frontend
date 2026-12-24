@@ -8,6 +8,7 @@
 //   /about                                    -> the landing page, with what Sard is from src/content/about-page.js;
 //                                                /about/ permanently redirects here
 //   /genre/:slug[?page=N]                     -> a genre's novels
+//   /completed                                -> every complete novel by genre, from src/content/completed-page.js
 //   /profile/:username                        -> a member's profile (and novels, for authors); 301 from an old name
 //   /novel/:slug, /novel/:slug/chapter/:id    -> a novel and its chapters
 //   /novel/:novelId/wikipedia[/:entityId]     -> the novel's wiki (موسوعة الرواية) and its entries
@@ -35,6 +36,7 @@ import { ABOUT_META, ABOUT_SARD } from '../src/content/about-page.js';
 import { ANDROID_BETA_PAGE } from '../src/content/android-beta-page.js';
 import * as AUTHORS_PAGE from '../src/content/authors-benefits-page.js';
 import * as EARNINGS_PAGE from '../src/content/earnings-page.js';
+import * as COMPLETED_PAGE from '../src/content/completed-page.js';
 import { WRITER_CTA, WRITER_HELP } from '../src/content/writer-pages.js';
 import { PAYOUT_RULES, WITHDRAWAL_REVIEW } from '../src/constants/payout-rules.js';
 import { exampleRows } from '../src/pages/earnings/worked-example.js';
@@ -248,7 +250,7 @@ const PARAMETER_PAGES = [GENRE_PAGE, PROFILE_PAGE, WIKI_PAGE, WIKI_ENTRY_PAGE, C
 function fixedPagePath(path) {
   if (isAndroidBetaPath(path)) return ANDROID_BETA_PATH;
   const bare = path.replace(/\/$/, '');
-  if (bare === DELETE_ACCOUNT_PATH || WRITER_PAGES.some((page) => page.PATH === bare)) return bare;
+  if (bare === DELETE_ACCOUNT_PATH || bare === COMPLETED_PAGE.PATH || WRITER_PAGES.some((page) => page.PATH === bare)) return bare;
   return legalPageAt(path)?.path ?? null;
 }
 
@@ -303,6 +305,7 @@ function crawlerPage(url, env, ctx) {
   if (path === AUTHORS_PAGE.PATH) return () => renderAuthorsBenefits();
   if (path === EARNINGS_PAGE.PATH) return () => renderEarnings();
   if (path === DELETE_ACCOUNT_PATH) return () => renderDeleteAccount();
+  if (path === COMPLETED_PAGE.PATH) return () => renderCompleted(env);
   if ((m = path.match(GENRE_PAGE))) return () => renderGenre(m[1], url.searchParams, env, ctx);
   if ((m = path.match(PROFILE_PAGE))) return () => renderProfile(m[1], env);
   if ((m = path.match(WIKI_PAGE))) return () => renderWiki(m[1], env);
@@ -1219,6 +1222,30 @@ ${novels.map((n) => `        <li><a href="${novelPath(n.slug)}">${coverThumbnail
     : '';
 }
 
+// ─── Complete novels ───
+
+/** «روايات مكتملة» (/completed): the app page's texts, sections and structured data. null (the app) without the list. */
+async function renderCompleted(env) {
+  const { data } = await getJson(env, COMPLETED_PAGE.COMPLETED_NOVELS_PATH);
+  if (!data) {
+    return null;
+  }
+  const sections = COMPLETED_PAGE.completedSections(data.items);
+  return html({
+    ...COMPLETED_PAGE.META,
+    url: `${SITE}${COMPLETED_PAGE.PATH}`,
+    robots: sections.length ? undefined : 'noindex, follow',
+    jsonLd: COMPLETED_PAGE.completedJsonLd(sections),
+    body: `
+  ${siteHeader([{ name: COMPLETED_PAGE.NAME }])}
+  <main>
+    <h1>${escapeHtml(COMPLETED_PAGE.NAME)}</h1>
+    <p>${escapeHtml(COMPLETED_PAGE.INTRO)}</p>
+    ${sections.map((section) => novelCoverSection(section.heading, section.novels)).join('\n    ')}
+  </main>`,
+  });
+}
+
 // ─── Profile page ───
 
 async function renderProfile(rawUserName, env) {
@@ -1782,7 +1809,7 @@ function socialFollowParagraph() {
 function siteFooter() {
   return `<footer>
     <nav aria-label="الأنواع">تصفح الروايات حسب النوع: ${GENRES.map((g) => `<a href="${genrePath(g.slug)}">${escapeHtml(translateGenre(g.name))}</a>`).join(' | ')}</nav>
-    <p><a href="${ANDROID_BETA_PATH}">${escapeHtml(ANDROID_BETA_NAME)}</a> | <a href="${ABOUT_PATH}">${escapeHtml(ABOUT_PAGE_NAME)}</a></p>
+    <p><a href="${COMPLETED_PAGE.PATH}">${escapeHtml(COMPLETED_PAGE.NAME)}</a> | <a href="${ANDROID_BETA_PATH}">${escapeHtml(ANDROID_BETA_NAME)}</a> | <a href="${ABOUT_PATH}">${escapeHtml(ABOUT_PAGE_NAME)}</a></p>
     <nav aria-label="للكتّاب">للكتّاب: ${WRITER_PAGES.map((page) => `<a href="${page.PATH}">${escapeHtml(page.HERO.label)}</a>`).join(' | ')}</nav>
     ${socialRow()}
     <nav aria-label="الشروط والسياسات">${LEGAL_PAGES.map((p) => `<a href="${p.path}">${escapeHtml(p.name)}</a>`).join(' | ')}</nav>

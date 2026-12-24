@@ -12,6 +12,7 @@ Sard is an Arabic-only platform for reading and writing web novels, published ch
 ## تصفح الروايات
 
 - [الصفحة الرئيسية](https://www.sardnovels.com/): الروايات الأكثر رواجاً هذا الأسبوع، والجديدة، والأكثر قراءة
+- [روايات مكتملة](https://www.sardnovels.com/completed): الروايات التي أنهاها كتّابها، مرتبة حسب النوع
 - [عن سرد](https://www.sardnovels.com/about): ما هي منصة سرد
 
 ## التصنيفات

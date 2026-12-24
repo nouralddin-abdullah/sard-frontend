@@ -27,7 +27,7 @@ const HERO_ALT = "شاشات من تطبيق سرد لأندرويد: الرئي
 export const ANDROID_BETA_PAGE = {
   path: ANDROID_BETA_PATH,
   name: ANDROID_BETA_NAME,
-  title: "تطبيق سرد لأندرويد — متاح الآن على Google Play",
+  title: "تطبيق سرد لقراءة الروايات العربية — حمّله لأندرويد",
   description:
     "حمّل تطبيق سرد لأندرويد من Google Play: قراءة مريحة وبلا إنترنت، ومشاركة الاقتباسات كصور، وإشعارات الفصول الجديدة، مع مكتبتك وحسابك نفسهما على الموقع.",
   shareImage: {

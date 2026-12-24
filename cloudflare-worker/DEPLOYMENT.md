@@ -38,6 +38,7 @@ npx wrangler deploy
 | `www.sardnovels.com/terms*` | the terms of use |
 | `www.sardnovels.com/guidelines*` | the community guidelines |
 | `www.sardnovels.com/android*` | the Android app's production page |
+| `www.sardnovels.com/completed*` | the complete novels by genre («روايات مكتملة») |
 | `www.sardnovels.com/authorsbenefits*` | «مميزات الكتّاب» (texts from `src/content/authors-benefits-page.js`) |
 | `www.sardnovels.com/earnings*` | «نظام الأرباح» (texts from `src/content/earnings-page.js`) |
 | `www.sardnovels.com/delete-account*` | what deleting an account does (texts from `src/locale/ar/account.json`) |

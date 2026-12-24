@@ -239,6 +239,7 @@ const ROUTES = [
   [`/novel/${NOVEL_ID}/wikipedia/${WIKI_ENTRY_ID}/edit`, "studio", true],
   ["/authorsbenefits", "standard"],
   ["/earnings", "standard"],
+  ["/completed", "standard"],
   // The wiki guide moved from the bare layout to the standard one in Phase 6B.
   ["/metwekpeida", "standard"],
 ];

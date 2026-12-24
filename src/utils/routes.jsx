@@ -57,6 +57,7 @@ const EditWorkPage = lazy(() => import("../pages/work/edit"));
 const WorkDashboardPage = lazy(() => import("../pages/work/dashboard"));
 const ChapterEditorPage = lazy(() => import("../pages/work/chapter-editor"));
 const GenrePage = lazy(() => import("../pages/genre/GenrePage"));
+const CompletedPage = lazy(() => import("../pages/completed/page"));
 const HelpCenterPage = lazy(() => import("../pages/help/page"));
 const HelpArticlePage = lazy(() => import("../pages/help/article"));
 const EarningsPage = lazy(() => import("../pages/earnings/page"));
@@ -250,6 +251,12 @@ const routes = [
     url: "/genre/:genreSlug",
     layout: "standard",
     component: <GenrePage />,
+  },
+  // «روايات مكتملة»: src/content/completed-page.js (its PATH)
+  {
+    url: "/completed",
+    layout: "standard",
+    component: <CompletedPage />,
   },
   {
     url: "/dashboard/works",

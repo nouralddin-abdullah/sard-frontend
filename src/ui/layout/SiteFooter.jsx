@@ -13,7 +13,7 @@ import { useCompetitionLinks } from "./useCompetitionLinks";
 
 /**
  * The site footer of the standard layout, on phones too (docs/design/web-design-system.md §12, D13): crawlable links to
- * every genre, the about and Android pages, the leaderboard and help, the writers' pages, the competitions and their
+ * every genre, the complete novels («روايات مكتملة»), the about and Android pages, the leaderboard and help, the writers' pages, the competitions and their
  * rules, Sard's accounts («تابعنا», under the logo on a phone, across from it from sm), and the legal pages («الشروط
  * والسياسات»); the theme control (hidden while switching is off, so guests can choose too); the copyright line. On
  * surface-container-low, 64 below the page.
@@ -24,6 +24,7 @@ const SiteFooter = () => {
 
   const genres = GENRES.map((genre) => ({ key: genre.slug, href: `/genre/${genre.slug}`, name: translateGenre(genre.name) }));
   const sard = [
+    { key: "completed", href: "/completed", name: t("ui.shell.footer.completed") },
     { key: "about", href: "/about", name: t("ui.shell.footer.about") },
     { key: "android", href: ANDROID_BETA_PATH, name: ANDROID_BETA_NAME },
     { key: "leaderboard", href: "/leaderboard", name: t("ui.shell.nav.leaderboard") },
