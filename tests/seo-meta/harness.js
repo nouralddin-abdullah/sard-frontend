@@ -45,6 +45,7 @@ export const ROUTES = [
   { name: "help-article", path: "/help/article/recharge-points" },
   { name: "genre", path: "/genre/fantasy" },
   { name: "genre-page-2", path: "/genre/fantasy?page=2" },
+  { name: "completed", path: "/completed" },
   { name: "novel", path: `/novel/${encodeURIComponent(NOVEL.slug)}` },
   { name: "chapter", path: `/novel/${encodeURIComponent(NOVEL.slug)}/chapter/${CHAPTER.id}` },
   // The novel's old leaderboard address: it opens the supporters page (Phase 6B keeps the redirect), whose tags these are.
@@ -141,6 +142,7 @@ const API_ROUTES = [
     let items = NOVELS.filter(
       (novel) => !genres.length || novel.genresList.some((g) => genres.includes(g.slug) || genres.includes(g.name.toLowerCase()))
     ).map(searchItem);
+    if (url.searchParams.get("status")) items = items.filter((novel) => novel.status === url.searchParams.get("status"));
     if (url.searchParams.get("sortBy") === "Newest") items = items.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
     return paged(items, 1, size);
   }],

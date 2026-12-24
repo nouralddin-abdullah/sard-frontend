@@ -82,6 +82,11 @@ zone_name = "sardnovels.com"
 pattern = "www.sardnovels.com/earnings*"
 zone_name = "sardnovels.com"
 
+# «روايات مكتملة»: every complete novel (texts and list from src/content/completed-page.js).
+[[routes]]
+pattern = "www.sardnovels.com/completed*"
+zone_name = "sardnovels.com"
+
 # What deleting an account does (Google Play lists this URL).
 [[routes]]
 pattern = "www.sardnovels.com/delete-account*"

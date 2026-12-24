@@ -12,7 +12,7 @@ const PLAY_URL =
 const PLAY_LINK_LABEL =
   "حمّل تطبيق سرد لأندرويد من Google Play (يفتح في تبويب جديد)";
 const ANDROID_NAME = "حمّل تطبيق سرد لأندرويد";
-const PAGE_TITLE = "تطبيق سرد لأندرويد — متاح الآن على Google Play";
+const PAGE_TITLE = "تطبيق سرد لقراءة الروايات العربية — حمّله لأندرويد";
 const HERO_TEXT =
   "اقرأ رواياتك المفضلة في تطبيق سرد لأندرويد — متاح الآن للجميع على Google Play.";
 const DOWNLOAD_TEXT =

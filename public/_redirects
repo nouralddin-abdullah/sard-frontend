@@ -34,6 +34,8 @@
 /authorsbenefits/ /app-shell 200
 /library /app-shell 200
 /library/ /app-shell 200
+/completed /app-shell 200
+/completed/ /app-shell 200
 /leaderboard /app-shell 200
 /leaderboard/ /app-shell 200
 /notifications /app-shell 200

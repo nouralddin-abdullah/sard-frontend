@@ -1,6 +1,6 @@
 {
   "_about": "Head tags of each route in tests/seo-meta/harness.js as react-helmet-async leaves them, with the API mocked by tests/seo-meta/fixtures. Compared by tests/seo-meta.build.spec.js; rewritten only by UPDATE_SEO_GOLDEN=1.",
-  "_capturedFrom": "commit 1bdbad0 (the design docs commit, before the redesign changed any page), vite build + vite preview; then genre, genre-page-2 from the working tree of claude/beautiful-goodall-m3r4zp (SEO batch 2026-12-13: genre titles and descriptions from src/content/genre-pages.js); then authorsbenefits, earnings from Phase 6B writer pages (working tree); then authorsbenefits, earnings from the working tree; then novel from Phase 1B novel page (working tree of claude/beautiful-goodall-m3r4zp): novelTitle/novelDescription, og:title displayNovelTitle, canonical = encoded API slug, no keywords; then leaderboard from Phase 2A (working tree): robots noindex, follow, as public/_headers sends it (docs/seo/spa-followups.md §1a); then help, help-article from Phase 6A: /help and its articles say noindex, follow (docs/seo/spa-followups.md §1a); then chapter from Phase 1C chapter reader (working tree of claude/beautiful-goodall-m3r4zp): title and description from chapterPageTitle/chapterDescription as the worker, og:title the title, og:image:alt, canonical and og:url the encoded API slug and lower-case id, the worker's Chapter + BreadcrumbList JSON-LD, no keywords or article:author; then chapter from Phase 1C review fixes (working tree of claude/beautiful-goodall-m3r4zp): chapter robots = the worker's index, follow, max-image-preview:large; then wiki-empty from c806443 (before Phase 2B); then novel-leaderboard from ae63ac6 (main, before Phase 6B); then home, privacy, terms, guidelines, android, delete-account, genre, genre-page-2, novel, profile, metwekpeida, contest-im-special, contest-judging-criteria, contest-winning-rules, contest-important-notes from SEO S4b (worker-aligned JSON-LD, noindex on contests and /metwekpeida); then about, novel from SEO S5 (worktree of claude/seo-s5): /about's AboutPage JSON-LD, Book.image from /cdn/covers on the site's domain; then home, about, wiki from SEO S6 (worktree of claude/seo-s6): the Organization's sameAs with Sard's three social accounts; the wiki's sections fixture carries `novel` as the API does (backend #98), so its h1, title, description and JSON-LD name the novel; then home, about, authorsbenefits, earnings from SEO S7 (worktree of claude/seo-s7): the Organization logo's real size (512x512); BreadcrumbList on the writers' pages; then about from «ما هو سرد؟» on /about (worktree of claude/about-sard): /about's own title and description (src/content/about-page.js)",
+  "_capturedFrom": "commit 1bdbad0 (the design docs commit, before the redesign changed any page), vite build + vite preview; then genre, genre-page-2 from the working tree of claude/beautiful-goodall-m3r4zp (SEO batch 2026-12-13: genre titles and descriptions from src/content/genre-pages.js); then authorsbenefits, earnings from Phase 6B writer pages (working tree); then authorsbenefits, earnings from the working tree; then novel from Phase 1B novel page (working tree of claude/beautiful-goodall-m3r4zp): novelTitle/novelDescription, og:title displayNovelTitle, canonical = encoded API slug, no keywords; then leaderboard from Phase 2A (working tree): robots noindex, follow, as public/_headers sends it (docs/seo/spa-followups.md §1a); then help, help-article from Phase 6A: /help and its articles say noindex, follow (docs/seo/spa-followups.md §1a); then chapter from Phase 1C chapter reader (working tree of claude/beautiful-goodall-m3r4zp): title and description from chapterPageTitle/chapterDescription as the worker, og:title the title, og:image:alt, canonical and og:url the encoded API slug and lower-case id, the worker's Chapter + BreadcrumbList JSON-LD, no keywords or article:author; then chapter from Phase 1C review fixes (working tree of claude/beautiful-goodall-m3r4zp): chapter robots = the worker's index, follow, max-image-preview:large; then wiki-empty from c806443 (before Phase 2B); then novel-leaderboard from ae63ac6 (main, before Phase 6B); then home, privacy, terms, guidelines, android, delete-account, genre, genre-page-2, novel, profile, metwekpeida, contest-im-special, contest-judging-criteria, contest-winning-rules, contest-important-notes from SEO S4b (worker-aligned JSON-LD, noindex on contests and /metwekpeida); then about, novel from SEO S5 (worktree of claude/seo-s5): /about's AboutPage JSON-LD, Book.image from /cdn/covers on the site's domain; then home, about, wiki from SEO S6 (worktree of claude/seo-s6): the Organization's sameAs with Sard's three social accounts; the wiki's sections fixture carries `novel` as the API does (backend #98), so its h1, title, description and JSON-LD name the novel; then home, about, authorsbenefits, earnings from SEO S7 (worktree of claude/seo-s7): the Organization logo's real size (512x512); BreadcrumbList on the writers' pages; then about from «ما هو سرد؟» on /about (worktree of claude/about-sard): /about's own title and description (src/content/about-page.js); then completed, android from /completed («روايات مكتملة») and /android's title (claude/seo-completed-page)",
   "about": {
     "canonical": "https://www.sardnovels.com/about",
     "description": "سرد (Sard Novels) منصة عربية لقراءة الروايات وكتابتها، يديرها مطوّر مستقل من مصر. النشر مجاني، ويربح الكاتب من هدايا القرّاء واشتراكات الوصول المبكر.",
@@ -113,19 +113,19 @@
       "og:image": "https://www.sardnovels.com/og-android.jpg",
       "og:locale": "ar_AR",
       "og:site_name": "سرد",
-      "og:title": "تطبيق سرد لأندرويد — متاح الآن على Google Play",
+      "og:title": "تطبيق سرد لقراءة الروايات العربية — حمّله لأندرويد",
       "og:type": "website",
       "og:url": "https://www.sardnovels.com/android"
     },
     "otherHelmetTags": {},
     "path": "/android",
     "robots": null,
-    "title": "تطبيق سرد لأندرويد — متاح الآن على Google Play",
+    "title": "تطبيق سرد لقراءة الروايات العربية — حمّله لأندرويد",
     "twitter": {
       "twitter:card": "summary_large_image",
       "twitter:description": "حمّل تطبيق سرد لأندرويد من Google Play: قراءة مريحة وبلا إنترنت، ومشاركة الاقتباسات كصور، وإشعارات الفصول الجديدة، مع مكتبتك وحسابك نفسهما على الموقع.",
       "twitter:image": "https://www.sardnovels.com/og-android.jpg",
-      "twitter:title": "تطبيق سرد لأندرويد — متاح الآن على Google Play"
+      "twitter:title": "تطبيق سرد لقراءة الروايات العربية — حمّله لأندرويد"
     }
   },
   "authorsbenefits": {
@@ -326,6 +326,84 @@
       "twitter:description": "الفصل الثاني: الصحراء الحمراء من رواية ظل الأمير الأخير: كانت الرمال تحت قدمي سيف تلمع كالجمر، والريح تحمل معها همساتٍ لم يفهم منها شيئاً. ثلاثة أيامٍ مضت منذ…",
       "twitter:image": "https://www.sardnovels.com/api/og/novel/3f9a2-%D8%B8%D9%84-%D8%A7%D9%84%D8%A3%D9%85%D9%8A%D8%B1-%D8%A7%D9%84%D8%A3%D8%AE%D9%8A%D8%B1?v=4c1d8e2f9a7b4c3d8e1f2a3b4c5d6e7f",
       "twitter:title": "الفصل الثاني: الصحراء الحمراء - ظل الأمير الأخير | سرد"
+    }
+  },
+  "completed": {
+    "canonical": "https://www.sardnovels.com/completed",
+    "description": "روايات عربية مكتملة على سرد، من الفصل الأول إلى النهاية: رومانسية وغموض ورعب وفانتازيا وغيرها. اختر روايتك واقرأها كاملة أونلاين على الموقع أو في تطبيق سرد.",
+    "h1": {
+      "logo": [],
+      "page": [
+        "روايات مكتملة"
+      ]
+    },
+    "html": {
+      "dir": "rtl",
+      "lang": "ar"
+    },
+    "jsonLd": [
+      {
+        "@context": "https://schema.org",
+        "@type": "CollectionPage",
+        "description": "روايات عربية مكتملة على سرد، من الفصل الأول إلى النهاية: رومانسية وغموض ورعب وفانتازيا وغيرها. اختر روايتك واقرأها كاملة أونلاين على الموقع أو في تطبيق سرد.",
+        "inLanguage": "ar",
+        "isPartOf": {
+          "@type": "WebSite",
+          "name": "سرد",
+          "url": "https://www.sardnovels.com/"
+        },
+        "mainEntity": {
+          "@type": "ItemList",
+          "itemListElement": [
+            {
+              "@type": "ListItem",
+              "name": "رسائل من البحر",
+              "position": 1,
+              "url": "https://www.sardnovels.com/novel/a7c3e-%D8%B1%D8%B3%D8%A7%D8%A6%D9%84-%D9%85%D9%86-%D8%A7%D9%84%D8%A8%D8%AD%D8%B1"
+            }
+          ],
+          "numberOfItems": 1
+        },
+        "name": "روايات مكتملة",
+        "url": "https://www.sardnovels.com/completed"
+      },
+      {
+        "@context": "https://schema.org",
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          {
+            "@type": "ListItem",
+            "item": "https://www.sardnovels.com/",
+            "name": "سرد",
+            "position": 1
+          },
+          {
+            "@type": "ListItem",
+            "item": "https://www.sardnovels.com/completed",
+            "name": "روايات مكتملة",
+            "position": 2
+          }
+        ]
+      }
+    ],
+    "og": {
+      "og:description": "روايات عربية مكتملة على سرد، من الفصل الأول إلى النهاية: رومانسية وغموض ورعب وفانتازيا وغيرها. اختر روايتك واقرأها كاملة أونلاين على الموقع أو في تطبيق سرد.",
+      "og:image": "https://www.sardnovels.com/og-default.jpg",
+      "og:locale": "ar_AR",
+      "og:site_name": "سرد",
+      "og:title": "روايات عربية مكتملة - اقرأها كاملة أونلاين | سرد",
+      "og:type": "website",
+      "og:url": "https://www.sardnovels.com/completed"
+    },
+    "otherHelmetTags": {},
+    "path": "/completed",
+    "robots": "index, follow",
+    "title": "روايات عربية مكتملة - اقرأها كاملة أونلاين | سرد",
+    "twitter": {
+      "twitter:card": "summary_large_image",
+      "twitter:description": "روايات عربية مكتملة على سرد، من الفصل الأول إلى النهاية: رومانسية وغموض ورعب وفانتازيا وغيرها. اختر روايتك واقرأها كاملة أونلاين على الموقع أو في تطبيق سرد.",
+      "twitter:image": "https://www.sardnovels.com/og-default.jpg",
+      "twitter:title": "روايات عربية مكتملة - اقرأها كاملة أونلاين | سرد"
     }
   },
   "contest-im-special": {

@@ -6,7 +6,7 @@ import { test, expect } from "@playwright/test";
 
 const API = "https://api-sareed.runasp.net";
 const SITE = "https://www.sardnovels.com";
-const TITLE = "تطبيق سرد لأندرويد — متاح الآن على Google Play";
+const TITLE = "تطبيق سرد لقراءة الروايات العربية — حمّله لأندرويد";
 const DESCRIPTION =
   "حمّل تطبيق سرد لأندرويد من Google Play: قراءة مريحة وبلا إنترنت، ومشاركة الاقتباسات كصور، وإشعارات الفصول الجديدة، مع مكتبتك وحسابك نفسهما على الموقع.";
 

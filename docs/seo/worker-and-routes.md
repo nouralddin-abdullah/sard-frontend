@@ -61,6 +61,7 @@ Routes (`wrangler.toml`; a pattern without `*` matches that exact URL with no qu
 | `www.sardnovels.com/android*` | the Android app page | the app |
 | `www.sardnovels.com/authorsbenefits*`, `/earnings*` | the writers' pages (since SEO S7) | the app |
 | `www.sardnovels.com/delete-account*` | what deleting an account does (since the 2026-12 fixes) | the app |
+| `www.sardnovels.com/completed*` | the complete novels by genre (since 2026-12-24) | the app |
 
 Everything else (`/?any-query`, `/leaderboard`, `/search`, `/help`, `/register`, ...) is the app's `index.html` shell
 for crawlers too: title `سرد - منصة القراءة والكتابة العربية`, the default description, `robots index, follow`, no

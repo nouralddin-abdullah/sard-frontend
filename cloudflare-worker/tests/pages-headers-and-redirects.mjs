@@ -65,7 +65,7 @@ const PUBLIC = [
   "/", "/?utm_source=x", "/about", "/android", "/privacy", "/terms", "/guidelines", "/delete-account",
   "/novel/abcde-%D8%B1%D9%88%D8%A7%D9%8A%D8%A9", "/novel/abcde-x/", "/novel/abcde-x/chapter/aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee",
   "/novel/11111111-2222-4333-8444-555555555555/wikipedia", "/novel/11111111-2222-4333-8444-555555555555/wikipedia/aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee",
-  "/genre/fantasy", "/genre/fantasy?page=2", "/login", "/login?redirect=/library", "/register", "/profile/writer", "/profile/writer?tab=my-works", "/authorsbenefits", "/earnings",
+  "/genre/fantasy", "/genre/fantasy?page=2", "/login", "/login?redirect=/library", "/register", "/profile/writer", "/profile/writer?tab=my-works", "/authorsbenefits", "/earnings", "/completed",
   "/sitemap.xml", "/robots.txt", "/llms.txt", "/api/og/novel/abcde-x", "/og-default.jpg", "/app-screens/hero-1600.webp", "/assets/index.js",
 ];
 
@@ -115,7 +115,7 @@ test("every app route has a decision: indexable, redirected, or noindex in publi
   const INDEXABLE = new Set([
     "HOME_PATH", "ABOUT_PATH", "/authorsbenefits", "/profile/:username", "/delete-account", "/privacy", "/terms", "/guidelines",
     "/android", "/login", "/register", "/novel/:novelSlug", "/novel/:novelId/wikipedia", "/novel/:novelId/wikipedia/:entityId",
-    "/novel/:novelSlug/chapter/:chapterId", "/genre/:genreSlug", "/earnings",
+    "/novel/:novelSlug/chapter/:chapterId", "/genre/:genreSlug", "/earnings", "/completed",
   ]);
   const REDIRECTED = new Set(["/home", "/home/", "/about/"]);
   const NOT_FOUND = new Set(["*", ...ANSWERED_404]);
@@ -285,7 +285,7 @@ test("people on the worker's routes reach Pages at the same address, and Pages r
     `/profile/writer/list/${GUID}`, "/novel/3f9a2-%D8%B1%D9%88%D8%A7%D9%8A%D8%A9", `/novel/3f9a2-x/chapter/${GUID}`,
     `/novel/${GUID}/wikipedia`, `/novel/${GUID}/wikipedia/${GUID}`, `/novel/${GUID}/wikipedia/${GUID}/edit`,
     "/novel/3f9a2-x/supporters", "/novel/3f9a2-x/leaderboard", "/novel/create", "/privacy", "/terms", "/guidelines",
-    "/android", "/authorsbenefits", "/earnings", "/delete-account",
+    "/android", "/authorsbenefits", "/earnings", "/completed", "/delete-account",
   ];
   const routed = [...wrangler.matchAll(/pattern = "www\.sardnovels\.com(\/[^"]*)"/g)].map((m) => m[1]);
   for (const route of routed.filter((r) => !/^\/(home|api\/og|cdn\/covers|sitemap)/.test(r))) {
