@@ -1,0 +1,15 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.sardnovels.app",
+      "sha256_cert_fingerprints": [
+        "0E:2C:C5:46:28:ED:3E:2A:A3:44:3D:24:27:AC:7A:99:57:52:63:0A:FE:7E:F3:CB:11:AD:91:4A:69:4E:36:03",
+        "AF:32:A4:CC:D9:A4:87:2D:E6:D5:49:55:F3:27:6F:00:D6:90:73:69:04:DE:71:37:59:2C:CE:21:9C:68:B3:77"
+      ]
+    }
+  }
+]
