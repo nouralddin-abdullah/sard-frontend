@@ -313,7 +313,7 @@ The app's own tags (what people, and Google's JavaScript rendering, get)
       client-side navigation).
 - [ ] Not-found pages keep `noindex` (the global one, and add it where missing); unknown paths are 404 from the shell
       since SEO S4b, and a new route needs its `/app-shell 200` rewrite in `public/_redirects` (the worker test fails
-      without it). Before that they were 200, and the `noindex` tag was all that kept them out of the index.
+      without it; `/admin/reports` has none on purpose and answers 404). Before that they were 200, and the `noindex` tag was all that kept them out of the index.
 - [ ] `lang="ar" dir="rtl"` on `<html>`.
 
 How to check

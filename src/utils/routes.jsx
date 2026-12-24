@@ -61,6 +61,7 @@ const HelpCenterPage = lazy(() => import("../pages/help/page"));
 const HelpArticlePage = lazy(() => import("../pages/help/article"));
 const EarningsPage = lazy(() => import("../pages/earnings/page"));
 const WekipeidaTutorial = lazy(() => import("../pages/wekipeida/page"));
+const ReportsPage = lazy(() => import("../pages/admin/reports/page"));
 const GlobalNotFoundPage = lazy(() => import("../pages/not-found/page"));
 const ImSpecialContestPage = lazy(() => import("../pages/contests/im-special"));
 const JudgingCriteriaPage = lazy(() => import("../pages/contests/judging-criteria"));
@@ -311,6 +312,13 @@ const routes = [
     url: "/contests/important-notes",
     layout: "standard",
     component: <ImportantNotesPage />,
+  },
+  // For the site's admins; whoever the API refuses gets the page below. Pages answers it 404, as any address that isn't
+  // there (scripts/app-shell.mjs).
+  {
+    url: "/admin/reports",
+    layout: "standard",
+    component: <ReportsPage />,
   },
   // 404 catch-all route - must be last
   {

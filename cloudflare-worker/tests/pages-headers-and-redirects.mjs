@@ -106,6 +106,9 @@ test("no _headers rule is a prefix that also catches a public page (e.g. /auth* 
   }
 });
 
+// Routes without a rewrite on purpose: Pages answers them 404 with the shell, as any address that isn't there.
+const ANSWERED_404 = ["/admin/reports"];
+
 test("every app route has a decision: indexable, redirected, or noindex in public/_headers", () => {
   // The app's routes (src/utils/routes.jsx). A new route fails this test until it is added to one of these lists (and,
   // when it is indexable, to the worker if crawlers need its HTML): docs/seo/indexing-decisions.md.
@@ -115,7 +118,7 @@ test("every app route has a decision: indexable, redirected, or noindex in publi
     "/novel/:novelSlug/chapter/:chapterId", "/genre/:genreSlug", "/earnings",
   ]);
   const REDIRECTED = new Set(["/home", "/home/", "/about/"]);
-  const NOT_FOUND = new Set(["*"]);
+  const NOT_FOUND = new Set(["*", ...ANSWERED_404]);
   // Dev-only routes (inside `if (import.meta.env.DEV)`) are not in production builds and need no decision.
   const routes = [...productionRoutes.matchAll(/url:\s*(?:"([^"]+)"|([A-Z_]+))/g)].map((m) => m[1] ?? m[2]);
   assert.ok(routes.length > 40, "routes.jsx was read");
@@ -201,6 +204,11 @@ test("every app route in routes.jsx is rewritten to the app's shell with 200, wi
   for (const route of routes) {
     if (route === "*" || route === "/") continue; // the not-found page; index.html itself
     const path = samplePath(route);
+    if (ANSWERED_404.includes(route)) {
+      for (const variant of [path, `${path}/`]) assert.equal(redirectFor(variant), undefined, `${variant} answers 404`);
+      assert.deepEqual(headersFor(path), headersFor("/no-such-page"), `${route} has the headers of any unknown address`);
+      continue;
+    }
     if (LEGACY_301.has(route)) {
       assert.equal(redirectFor(path)?.status, 301, `${route} stays a 301`);
       continue;
