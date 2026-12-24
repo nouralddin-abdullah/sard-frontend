@@ -1,9 +1,10 @@
 import "../../../locale/reports";
-import { lazy, useEffect, useRef, useState } from "react";
+import { lazy, useEffect, useId, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Flag, RotateCw } from "lucide-react";
 import Cookies from "js-cookie";
 import { useTranslation } from "react-i18next";
 import { Navigate, useLocation, useSearchParams } from "react-router-dom";
+import { toast } from "sonner";
 import PageMeta from "../../../components/common/PageMeta";
 import { TOKEN_KEY } from "../../../constants/token-key";
 import { useAdminReports, useUpdateReports } from "../../../hooks/moderation/useAdminReports";
@@ -23,7 +24,7 @@ import { formatNumber } from "../../../ui/format";
 import { scrollBehavior } from "../../../ui/useMediaQuery";
 import ActionDialog from "./ActionDialog";
 import ReportCard from "./ReportCard";
-import { FILTERS, afterAction, apiStatus, isOpen, viewHref, viewOf } from "./report-model";
+import { FILTERS, LIST_ID, afterAction, apiStatus, isOpen, viewHref, viewOf } from "./report-model";
 
 // The page of an address that isn't there, the very one (utils/routes).
 const NotFound = lazy(() => import("../../not-found/page"));
@@ -92,6 +93,7 @@ const Pages = ({ pathname, status, page, total }) => {
 
 const ReportsPage = () => {
   const { t } = useTranslation();
+  const titleId = useId();
   const { pathname } = useLocation();
   const [searchParams] = useSearchParams();
   const { status: filter, page } = viewOf(searchParams);
@@ -112,8 +114,16 @@ const ReportsPage = () => {
     top.current = shown;
   }, [filter, page]);
 
+  // The card that had the focus went away when the list was read again after its question closed.
+  useEffect(() => {
+    if (asking.report && !asking.open && document.activeElement === document.body) {
+      document.getElementById(LIST_ID)?.focus({ preventScroll: true });
+    }
+  }, [asking, query.data]);
+
   // Whoever the server refuses gets what any unknown address shows; so does a guest, whom it would refuse.
-  const isRefused = query.error?.status === 401 || query.error?.status === 403;
+  const isRefusal = (error) => error?.status === 401 || error?.status === 403;
+  const isRefused = isRefusal(query.error);
   if (!Cookies.get(TOKEN_KEY) || isRefused) return <NotFound />;
   if (!isAllowed) {
     if (!query.isError) return <Waiting />;
@@ -140,11 +150,18 @@ const ReportsPage = () => {
     window.scrollTo({ top: 0, behavior: scrollBehavior() });
   };
 
+  // After an action the list may not be what it shows. If it can't be read, the panel that says so is at the top of the
+  // page, out of sight from the card she was at: so it is said where she is, too.
+  const readAfterAction = async () => {
+    const { isError, error } = await query.refetch();
+    if (isError && !isRefusal(error)) toast.error(t("reports.notRefreshed"));
+  };
+
   const onDone = async (result) => {
     const { report, action } = asking;
     // Closed meanwhile by somebody else: how is for the server to say.
     if (isOpen(report) && !(result.resolvedReports > 0)) {
-      await query.refetch();
+      await readAfterAction();
       return;
     }
     const now = new Date().toISOString();
@@ -197,7 +214,7 @@ const ReportsPage = () => {
       <PageMeta title="البلاغات | سرد" robots="noindex" />
       <div className="flex flex-col gap-4">
         <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-          <h1 className="text-headline-sm text-on-surface lg:text-headline-md">{t("reports.title")}</h1>
+          <h1 id={titleId} className="text-headline-sm text-on-surface lg:text-headline-md">{t("reports.title")}</h1>
           <Button
             variant="text"
             size="compact"
@@ -225,7 +242,9 @@ const ReportsPage = () => {
         </ChipRow>
       </div>
       {data && query.isError && <ErrorRetryPanel error={query.error} onRetry={() => query.refetch()} retrying={query.isFetching} />}
-      {body}
+      <section id={LIST_ID} tabIndex={-1} aria-labelledby={titleId} className="flex flex-col gap-6 outline-hidden">
+        {body}
+      </section>
       {asking.report && (
         <ActionDialog
           key={asking.opening}
@@ -234,7 +253,7 @@ const ReportsPage = () => {
           open={asking.open}
           onClose={() => setAsking((last) => ({ ...last, open: false }))}
           onDone={onDone}
-          onStale={() => query.refetch()}
+          onStale={readAfterAction}
         />
       )}
     </Container>

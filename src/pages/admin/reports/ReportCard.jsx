@@ -77,9 +77,11 @@ const Said = ({ type, text }) => {
           <ol className="mt-1 flex flex-col gap-3">
             {novels.map((novel, index) => (
               <li key={index}>
-                <h3 dir="auto" className="text-title-sm break-words text-on-surface">
-                  {novel.title || t("reports.said.deletedNovel")}
-                </h3>
+                {novel.title !== null && (
+                  <h3 dir="auto" className="text-title-sm break-words text-on-surface">
+                    {novel.title || t("reports.said.deletedNovel")}
+                  </h3>
+                )}
                 {novel.why && <Words>{novel.why}</Words>}
               </li>
             ))}
@@ -92,7 +94,8 @@ const Said = ({ type, text }) => {
 
 const Text = ({ type, text }) => {
   const { t } = useTranslation();
-  if (!text) return <p className="text-body-md text-on-surface-variant">{t("reports.noText")}</p>;
+  // The API doesn't say that a post has a picture or a novel: one without words has nothing else.
+  if (!text) return <p className="text-body-md text-on-surface-variant">{t(type === "Post" ? "reports.noTextPost" : "reports.noText")}</p>;
   return isSaid(type) ? <Said type={type} text={text} /> : <Words className="text-body-lg">{text}</Words>;
 };
 

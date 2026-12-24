@@ -80,13 +80,18 @@ test("what Sardawi said is shown whole as long as it is there, though the report
 
 test("an answer is its question and all that follows; suggestions are the wish, then each novel with its reason", () => {
   assert.deepEqual(saidParts("SardawiAnswer", "ليه؟\nلأنه: خاف.\n\nثم رجع."), { asked: "ليه؟", told: "لأنه: خاف.\n\nثم رجع." });
-  assert.deepEqual(saidParts("SardawiFind", "عايزة بحر\nبيت التل: فيها بحر: أزرق.\nوميناء.\n: بلا اسم.\nالمرسى:"), {
+  assert.deepEqual(saidParts("SardawiFind", "عايزة بحر\nبيت التل: فيها بحر أزرق.\nوميناء.\n: بلا اسم.\nالمرسى:"), {
     asked: "عايزة بحر",
     novels: [
-      { title: "بيت التل", why: "فيها بحر: أزرق.\nوميناء." },
+      { title: "بيت التل", why: "فيها بحر أزرق.\nوميناء." },
       { title: "", why: "بلا اسم." },
       { title: "المرسى", why: "" },
     ],
+  });
+  // A second «: » may be the title's or the reason's: it isn't cut, rather than in the wrong place.
+  assert.deepEqual(saidParts("SardawiFind", "عايزة بحر\nالموج: الجزء الأول: فيها بحر.\nوميناء."), {
+    asked: "عايزة بحر",
+    novels: [{ title: null, why: "الموج: الجزء الأول: فيها بحر.\nوميناء." }],
   });
   assert.deepEqual(saidParts("SardawiFind", "عايزة بحر"), { asked: "عايزة بحر", novels: [] });
 });

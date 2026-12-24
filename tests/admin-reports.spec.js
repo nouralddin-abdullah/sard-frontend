@@ -102,6 +102,18 @@ test.describe("The list", () => {
     await expect(cards(page).nth(7)).toContainText("بلاغ من حساب لم يعد موجودًا");
   });
 
+  test("a title with «: » of its own isn't cut in two, and a post without words may be a picture", async ({ page, context, baseURL }) => {
+    const reports = reportsOf();
+    const [find, post] = [reports.find((one) => one.target.type === "SardawiFind"), reports.find((one) => one.target.type === "Post")];
+    find.target.excerpt = find.target.currentExcerpt = "عايزة بحر\nدفتر الموج: الجزء الأول: فيها بحر.\nبلا ضوء: منارة.";
+    Object.assign(post.target, { excerpt: "", currentExcerpt: "", isDeleted: false });
+    await openPage({ page, context, baseURL }, { reports });
+    const suggestions = cards(page).filter({ hasText: "عايزة بحر" }).getByRole("listitem");
+    await expect(suggestions).toHaveText(["دفتر الموج: الجزء الأول: فيها بحر.", "بلا ضوءمنارة."]);
+    await expect(suggestions.nth(0).getByRole("heading")).toHaveCount(0);
+    await expect(cards(page).filter({ hasText: "قد يكون صورة أو رواية" })).toHaveCount(1);
+  });
+
   test("offers only what the server allows for the kind", async ({ page, context, baseURL }) => {
     await openPage({ page, context, baseURL });
     const offered = (index) => cards(page).nth(index).getByRole("button").allInnerTexts();
@@ -301,5 +313,43 @@ test.describe("When the server refuses", () => {
     await act(dialogOf(page), "إغلاق البلاغ");
     await expect(page.getByText("كان هذا البلاغ مغلقًا من قبل")).toBeVisible();
     await expect(cards(page)).toHaveCount(6);
+  });
+
+  test("the card gone from under the focus: it goes to the list, and the page doesn't jump", async ({ page, context, baseURL }) => {
+    const state = await openPage({ page, context, baseURL });
+    const last = page.getByRole("article").filter({ hasText: "ما قاله الملح" }).last();
+    const settle = () => state.reports.filter((one) => one.status === "Open").slice(-1).forEach((one) => Object.assign(one, { status: "Dismissed" }));
+    const isAtList = () => page.evaluate(() => document.activeElement?.id === "reports-list" && window.scrollY > 300);
+
+    // Closed by somebody else, which the action finds out.
+    await act(last, "إغلاق بلا إجراء");
+    settle();
+    await act(dialogOf(page), "إغلاق البلاغ");
+    await expect(dialogOf(page)).toBeHidden();
+    await expect(cards(page)).toHaveCount(7);
+    await expect.poll(isAtList).toBe(true);
+
+    // And without an answer, when the list is read again after the question has closed.
+    await act(cards(page).nth(6), "إغلاق بلا إجراء");
+    settle();
+    state.refuse = "abort";
+    await act(dialogOf(page), "إغلاق البلاغ");
+    await expect(dialogOf(page).getByRole("alert")).toBeVisible();
+    await act(dialogOf(page), "إلغاء");
+    await expect(cards(page)).toHaveCount(6);
+    await expect.poll(isAtList).toBe(true);
+  });
+
+  test("no answer, and then no list either: says that what she sees may be old", async ({ page, context, baseURL }) => {
+    const state = await openPage({ page, context, baseURL });
+    await act(cards(page).last(), "إغلاق بلا إجراء");
+    state.refuse = "abort";
+    await act(dialogOf(page), "إغلاق البلاغ");
+    await expect(dialogOf(page).getByRole("alert")).toContainText("وقد يكون الإجراء تمّ");
+    // Twice: the page tries once more by itself first.
+    state.failReads = 2;
+    await act(dialogOf(page), "إلغاء");
+    await expect(page.getByText("تعذّر تحديث القائمة")).toBeInViewport();
+    await expect(cards(page)).toHaveCount(8);
   });
 });

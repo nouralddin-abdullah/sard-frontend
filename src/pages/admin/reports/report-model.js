@@ -72,12 +72,17 @@ const splitSaid = (text) => {
   return end === -1 ? { asked: text, told: "" } : { asked: text.slice(0, end).trim(), told: text.slice(end + 1).trim() };
 };
 
-/** The novels he suggested: a line each, «title: why». A line without a title goes on with the reason before it. */
+/**
+ * The novels he suggested: a line each, «title: why». A line without a title goes on with the reason before it. A title
+ * may have «: » of its own («الموج: الجزء الأول»), and so may a reason: where there is more than one, nothing tells where
+ * the title ends, so it is left whole as the reason, and the title is null.
+ */
 const novelsOf = (told) => {
   const novels = [];
   for (const line of told.split("\n")) {
     const colon = `${line} `.indexOf(": ");
-    if (colon !== -1) novels.push({ title: line.slice(0, colon).trim(), why: line.slice(colon + 1).trim() });
+    if (colon !== `${line} `.lastIndexOf(": ")) novels.push({ title: null, why: line.trim() });
+    else if (colon !== -1) novels.push({ title: line.slice(0, colon).trim(), why: line.slice(colon + 1).trim() });
     else if (novels.length > 0) novels.at(-1).why += `\n${line}`;
     else if (line.trim()) novels.push({ title: "", why: line.trim() });
   }
@@ -141,6 +146,9 @@ const sameTarget = (a, b) => a.type === b.type && sameId(a.id, b.id);
 
 /** The id of a card's last part, its buttons or how it was closed: focus goes there when an action takes the buttons away. */
 export const footerId = (report) => `report-${report.id}`;
+
+/** The id of what holds the list: focus goes there when the whole card is gone, and the page stays where it was. */
+export const LIST_ID = "reports-list";
 
 export const isOpen = (report) => report.status === "Open";
 

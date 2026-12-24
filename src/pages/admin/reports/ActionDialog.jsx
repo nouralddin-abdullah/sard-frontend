@@ -8,6 +8,7 @@ import TextField from "../../../ui/TextField";
 import { formatDayTime } from "../../../ui/format";
 import { toUtcIso } from "../../../utils/date";
 import {
+  LIST_ID,
   MAX_DAYS,
   daysTyped,
   footerId,
@@ -33,7 +34,7 @@ const gist = (target) => {
   const { text } = wordsOf(target);
   if (!isSaid(target.type)) return text;
   const { asked, told, novels } = saidParts(target.type, text);
-  return told || novels?.map((novel) => novel.title).filter(Boolean).join("، ") || asked;
+  return told || novels?.map((novel) => novel.title ?? novel.why).filter(Boolean).join("، ") || asked;
 };
 
 /** How long: a few lengths, one of her own in days, or for good. Nothing is chosen until it is pressed. */
@@ -171,6 +172,13 @@ const ActionDialog = ({ report, action, open, onClose, onDone, onStale }) => {
     setLength(next);
   };
 
+  /** The card's last part once its buttons may be gone, the list when the card is; else the button pressed. */
+  const focusAfter = () => {
+    const footer = document.getElementById(footerId(report));
+    if (!footer) return document.getElementById(LIST_ID);
+    return done.current ? footer : null;
+  };
+
   // A novel and a list are named in the sentence, and a member in all of them.
   const about = ["Novel", "ReadingList", "User"].includes(target.type) ? "" : gist(target);
   return (
@@ -181,7 +189,7 @@ const ActionDialog = ({ report, action, open, onClose, onDone, onStale }) => {
       loading={resolve.isPending}
       destructive={removes || suspends}
       confirmDisabled={(suspends && !isLengthChosen) || (removesNovel && word.trim() !== t("reports.remove.word"))}
-      returnFocusTo={() => (done.current ? document.getElementById(footerId(report)) : null)}
+      returnFocusTo={focusAfter}
       title={question}
       confirmLabel={confirmLabel}
       message={
