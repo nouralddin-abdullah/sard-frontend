@@ -11,7 +11,8 @@
 # (docs/seo/spa-followups.md §1b). dist/app-shell.html and dist/404.html are copies of dist/index.html, made by
 # scripts/app-shell.mjs in npm run build: any other path answers 404 with the same shell, so people still see the
 # app's own not-found page and crawlers get the status. "/" is index.html itself. A route missing here becomes a 404
-# for everyone: cloudflare-worker/tests/pages-headers-and-redirects.mjs requires a rewrite for each.
+# for everyone: cloudflare-worker/tests/pages-headers-and-redirects.mjs requires a rewrite for each. The one left out on
+# purpose is /admin/reports: it answers as any address that isn't there (scripts/app-shell.mjs).
 # Pages matches a rule's path exactly (case included; a query string is ignored and kept): "/login" doesn't take
 # "/login/", which answered 200 before, so each fixed route has both (/about/ is the 301 above). "*" takes the rest
 # of the path, "/novel/x/" included. The SEO worker answers some of these first (crawlers, trailing slashes on its

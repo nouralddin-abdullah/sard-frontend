@@ -41,6 +41,9 @@ const withoutDevOnlyBlocks = (source) => {
 };
 const ROUTE_CONSTANTS = { HOME_PATH: "/", ABOUT_PATH: "/about" };
 const LEGACY_301 = new Set(["/home", "/home/", "/about/"]);
+// Routes without a rewrite on purpose: Pages answers them 404 with the same shell, as any address that isn't there, and
+// the app opens there all the same.
+const ANSWERED_404 = new Set(["/admin/reports"]);
 const routesSource = withoutDevOnlyBlocks(readFileSync(new URL("../src/utils/routes.jsx", import.meta.url), "utf8"));
 const routes = [...routesSource.matchAll(/url:\s*(?:"([^"]+)"|([A-Z_]+))/g)].map((m) => m[1] ?? ROUTE_CONSTANTS[m[2]] ?? m[2]);
 const rules = redirects
@@ -55,6 +58,7 @@ const rules = redirects
     return { to, status: Number(status), regex };
   });
 const missing = [];
+const unwanted = [];
 for (const route of routes) {
   if (route === "*" || route === "/" || LEGACY_301.has(route)) continue;
   if (!route.startsWith("/")) {
@@ -65,7 +69,9 @@ for (const route of routes) {
   for (const variant of [path, `${path}/`]) {
     if (variant === "/about/") continue;
     const rule = rules.find((candidate) => candidate.regex.test(variant));
-    if (!(rule?.to === "/app-shell" && rule.status === 200)) missing.push(variant);
+    if (ANSWERED_404.has(route)) {
+      if (rule) unwanted.push(variant);
+    } else if (!(rule?.to === "/app-shell" && rule.status === 200)) missing.push(variant);
   }
 }
 if (routes.length < 40 || missing.length) {
@@ -77,7 +83,12 @@ if (routes.length < 40 || missing.length) {
   process.exit(1);
 }
 
+if (unwanted.length) {
+  console.error(`app-shell: public/_redirects has a rule for addresses that must answer 404:\n  ${unwanted.join("\n  ")}`);
+  process.exit(1);
+}
+
 for (const name of APP_SHELL_COPIES) copyFileSync(index, new URL(name, dist));
 console.log(
-  `app-shell: ${routes.length} routes have their rewrite; dist/index.html copied to ${APP_SHELL_COPIES.map((name) => `dist/${name}`).join(" and ")}.`,
+  `app-shell: ${routes.length} routes are answered as they should be; dist/index.html copied to ${APP_SHELL_COPIES.map((name) => `dist/${name}`).join(" and ")}.`,
 );
