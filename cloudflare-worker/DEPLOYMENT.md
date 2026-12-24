@@ -14,6 +14,11 @@ the legacy redirects as a fallback). Zone settings for the owner: `docs/seo/clou
 
 ## Deploy
 
+Since 2026-12-24 a merge to `main` deploys the worker by itself (Workers Builds: root directory `cloudflare-worker`,
+build command `cd .. && npm ci`, deploy command `npx wrangler deploy`; settings and logs in the Cloudflare dashboard,
+Workers & Pages > `sard-seo-worker`). The app deploys on its own through Pages, so the two can go live a minute or two
+apart. By hand, when needed:
+
 ```bash
 npm ci                      # at the repo root: the worker's build step uses its node_modules
 cd cloudflare-worker

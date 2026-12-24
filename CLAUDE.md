@@ -17,7 +17,7 @@ npm run dev
 npm run build
 npm run lint
 npm run test:e2e        # Playwright
-cd cloudflare-worker && npx wrangler deploy     # SEO worker (see cloudflare-worker/DEPLOYMENT.md)
+cd cloudflare-worker && npx wrangler deploy     # SEO worker by hand; a merge to main deploys it (cloudflare-worker/DEPLOYMENT.md)
 ```
 
 ## Rules
