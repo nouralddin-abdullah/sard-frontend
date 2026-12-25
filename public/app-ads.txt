@@ -1,0 +1,2 @@
+# Who may sell the ads shown in Sard's app (com.sardnovels.app): Google AdMob, account of the app's owner.
+google.com, pub-8256428818854161, DIRECT, f08c47fec0942fa0
