@@ -186,7 +186,7 @@ const Sheet = ({
             id={titleId}
             tabIndex={-1}
             className={cx(
-              "min-w-0 flex-1 text-on-surface outline-hidden",
+              "min-w-0 flex-1 break-words text-on-surface outline-hidden",
               centered ? "text-title-lg" : "py-3 text-title-md md:text-title-lg"
             )}
           >

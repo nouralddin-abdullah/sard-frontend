@@ -158,7 +158,7 @@ const useWorkActions = ({ work, title, publishedCount, onDeleted }) => {
           <div className="text-body-md text-on-surface">
             <p id={PROMPT_ID}>{t("studio.novelActions.deleteTypePrompt")}</p>
             {/* Its own line: a title mixing Arabic and English keeps its own order. */}
-            <p id={NAME_ID} dir="auto" className="font-bold">
+            <p id={NAME_ID} dir="auto" className="font-bold break-words">
               {title}
             </p>
           </div>

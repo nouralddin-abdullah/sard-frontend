@@ -55,7 +55,7 @@ const FeaturedCard = ({ novel, reason, eager }) => {
         <Pill variant={reason === "new" ? "new" : "neutral"} icon={REASON_ICONS[reason]}>
           <span id={reasonId}>{t(`home.featured.reason.${reason}`)}</span>
         </Pill>
-        <span id={titleId} className="mt-2 line-clamp-2 min-h-[2lh] text-title-md text-on-surface">
+        <span id={titleId} className="mt-2 line-clamp-2 min-h-[2lh] max-w-full break-words text-title-md text-on-surface">
           {novel.title}
         </span>
         <span id={authorId} className="mt-1 min-h-[1lh] max-w-full truncate text-body-sm text-on-surface-variant">

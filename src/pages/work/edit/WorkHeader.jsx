@@ -44,7 +44,7 @@ const WorkHeader = ({ work, title, actions }) => {
           className="w-18 shrink-0 lg:w-24"
         />
         <div className="flex min-w-0 flex-1 flex-col gap-2">
-          <h1 className="text-headline-sm text-on-surface lg:text-headline-md">{title}</h1>
+          <h1 className="text-headline-sm break-words text-on-surface lg:text-headline-md">{title}</h1>
           {(hidden || workStatus(work)) && (
             <div className="flex flex-wrap gap-1">
               {hidden && (
