@@ -54,7 +54,7 @@ test("toggleGenre: adds, removes, and never a fifth", () => {
   assert.deepEqual(toggleGenre(full, 3), [1, 2, 4]);
 });
 
-test("novelIssues: the API's rules (4–40, 4–2000, 1–4 genres, a cover on create)", () => {
+test("novelIssues: the API's rules (4–70, 4–2000, 1–4 genres, a cover on create)", () => {
   assert.deepEqual(novelIssues(emptyValues(), { coverRequired: true }), {
     title: "required",
     summary: "required",
@@ -66,8 +66,8 @@ test("novelIssues: the API's rules (4–40, 4–2000, 1–4 genres, a cover on c
   assert.equal(novelIssues({ ...valuesOf(WORK), title: "   " }).title, "required");
   assert.equal(novelIssues({ ...valuesOf(WORK), title: "أبج" }).title, "short");
   assert.equal(novelIssues({ ...valuesOf(WORK), title: " أبجد " }).title, undefined);
-  assert.equal(novelIssues({ ...valuesOf(WORK), title: "ا".repeat(41) }).title, "long");
-  assert.equal(novelIssues({ ...valuesOf(WORK), title: "ا".repeat(40) }).title, undefined);
+  assert.equal(novelIssues({ ...valuesOf(WORK), title: "ا".repeat(71) }).title, "long");
+  assert.equal(novelIssues({ ...valuesOf(WORK), title: "ا".repeat(70) }).title, undefined);
   assert.equal(novelIssues({ ...valuesOf(WORK), summary: "ا".repeat(2001) }).summary, "long");
   assert.equal(novelIssues({ ...valuesOf(WORK), summary: "abc" }).summary, "short");
   assert.equal(novelIssues({ ...valuesOf(WORK), genreIds: [1, 2, 3, 4, 5] }).genres, "tooMany");
@@ -125,14 +125,14 @@ test("createFields: Title, Summary and GenreIds[i] as the web has always sent th
 test("serverFieldErrors: the validation problem's fields mapped to the form's", () => {
   assert.deepEqual(
     serverFieldErrors({
-      Title: ["يجب أن يكون عنوان الرواية من 4 إلى 40 حرفًا"],
+      Title: ["يجب أن يكون عنوان الرواية من 4 إلى 70 حرفًا"],
       GenreIds: ["اختر من 1 إلى 4 تصنيفات"],
       CoverImageUrl: ["صورة الغلاف مطلوبة"],
       "$.summary": ["تعذّرت قراءة البيانات المرسلة."],
       Unknown: ["?"],
     }),
     {
-      title: "يجب أن يكون عنوان الرواية من 4 إلى 40 حرفًا",
+      title: "يجب أن يكون عنوان الرواية من 4 إلى 70 حرفًا",
       genres: "اختر من 1 إلى 4 تصنيفات",
       cover: "صورة الغلاف مطلوبة",
       summary: "تعذّرت قراءة البيانات المرسلة.",

@@ -2,7 +2,7 @@
 // functions, no React and no DOM (chapter-draft.test.js).
 //
 // - Chapter format v1 (backend #74): the editor sends its HTML; the server keeps the paragraph kinds (text, center,
-//   quote, break, image) and drops empty paragraphs. The limits are ChapterTextRules: a title of at most 50 characters,
+//   quote, break, image) and drops empty paragraphs. The limits are ChapterTextRules: a title of at most 70 characters,
 //   100,000 characters of text a reader sees (formatting doesn't count), 400,000 as sent with its formatting.
 // - Words (#77, Application/Chapters/Paragraphs/ChapterWords.cs): a run between whitespace with at least one letter or
 //   digit, in any script; tatweel alone isn't one. The visible text (ParagraphText.VisibleText): a paragraph's text with
@@ -13,7 +13,7 @@
 //   author changes it (a save without one leaves a chapter its schedule has just published as it is), a schedule only
 //   when she sets or removes one.
 
-export const TITLE_MAX = 50;
+export const TITLE_MAX = 70;
 export const TEXT_MAX = 100000;
 /** From here on the counts say how much room is left (the app's visibleTextWarning). */
 export const TEXT_WARNING = 90000;
@@ -69,7 +69,7 @@ const EMPTY_PARAGRAPH = /<p(?:\s+data-kind="(?:text|center|quote)")?>(?:\s|&nbsp
 export const cleanContent = (html) => String(html ?? "").replace(EMPTY_PARAGRAPH, "").trim();
 
 /**
- * Why the chapter can't be sent as it is, or null: "titleTooLong" (over 50 characters), "empty" (nothing a reader would
+ * Why the chapter can't be sent as it is, or null: "titleTooLong" (over 70 characters), "empty" (nothing a reader would
  * see), "textTooLong" (over 100,000 visible characters), "contentTooLarge" (over 400,000 with its formatting).
  */
 export const draftProblem = ({ title = "", blocks = [], content = "" }) => {

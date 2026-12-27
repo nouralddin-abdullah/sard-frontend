@@ -80,8 +80,8 @@ test("cleanContent: empty paragraphs of any kind go; pictures, breaks and text s
 test("draftProblem: the title, an empty chapter, the visible limit and the size with formatting", () => {
   const words = [{ kind: "text", text: "نص" }];
   assert.equal(draftProblem({ title: "عنوان", blocks: words, content: "<p>نص</p>" }), null);
-  assert.equal(draftProblem({ title: "ع".repeat(51), blocks: words }), "titleTooLong");
-  assert.equal(draftProblem({ title: `  ${"ع".repeat(50)}  `, blocks: words }), null, "the title is counted trimmed");
+  assert.equal(draftProblem({ title: "ع".repeat(71), blocks: words }), "titleTooLong");
+  assert.equal(draftProblem({ title: `  ${"ع".repeat(70)}  `, blocks: words }), null, "the title is counted trimmed");
   assert.equal(draftProblem({ title: "", blocks: [{ kind: "break" }] }), "empty");
   assert.equal(draftProblem({ title: "", blocks: [{ kind: "text", text: "ب".repeat(TEXT_MAX + 1) }] }), "textTooLong");
   assert.equal(draftProblem({ title: "", blocks: [{ kind: "text", text: "ب".repeat(TEXT_MAX) }] }), null);
