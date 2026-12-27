@@ -99,6 +99,29 @@ test("chapter descriptions skip the author's notes and start with the story", ()
   assert.ok(chapterDescription({ novel, title: "طويل", position: 1, texts: ["كلمة ".repeat(100)] }).length <= 160);
 });
 
+test("the longest names allowed (70 characters) in the worker's pages: whole in the title tags, no words of ours but the site's name", async () => {
+  const name = "حكاية الأميرة التي عبرت صحراء الظلال السبع بحثا عن مدينة لا يذكرها أحد";
+  const chapter = "الفصل الثالث والعشرون: حين انطفأت مصابيح المدينة وعاد الغريب إلى بيتها";
+  assert.deepEqual([name.length, chapter.length], [70, 70]);
+  const id = "70c4a000-0000-4000-8000-000000000001";
+  const paragraphs = [{ orderIndex: 0, content: "كان المطر يهطل على المدينة القديمة حين فتح سالم الباب للمرة الأخيرة، ولم يكن يعرف ما ينتظره." }];
+  for (const status of ["Ongoing", "Completed"]) {
+    const novel = { ...NOVELS.fantasy, title: name, status, chapters: [{ id, title: chapter, paragraphs }] };
+    const api = fakeApi([novel]);
+    try {
+      const page = await (await call(novelUrl(novel))).text();
+      assert.equal(title(page), `${name} | سرد`);
+      assert.equal(title(page), novelTitle(novel));
+      assert.equal(meta(page, "og:title"), name);
+      const read = await (await call(novelUrl(novel, id))).text();
+      assert.equal(title(read), `${chapter} - ${name} | سرد`);
+      // Both names still fit in the description, so every chapter's is its own.
+      const description = meta(read, "description");
+      assert.ok(description.startsWith(`${chapter} من رواية ${name}:`) && description.length <= 160, description);
+    } finally { api.restore(); }
+  }
+});
+
 test("a locked chapter's description is its own: the novel, the chapter and early access, never the novel's summary or its text", async () => {
   const novel = { title: "جنون العقلاء", author: { displayName: "نورالدين" }, summary: "ملخص الرواية." };
   const locked = (title, position, extra) => chapterDescription({ novel: { ...novel, ...extra }, title, position, texts: ["سر"], locked: true });
