@@ -13,7 +13,7 @@ const DownloadFaq = ({ novel, free }) => {
   const faq = novelDownloadFaq(novel, { free });
   const [before, link, after] = splitAnswer(faq);
   return (
-    <section aria-labelledby="novel-download" className="rounded-card bg-surface-container p-4 lg:p-5">
+    <section aria-labelledby="novel-download" className="rounded-card bg-surface-container p-4 break-words lg:p-5">
       <h2 id="novel-download" className="text-title-md text-on-surface lg:text-title-lg">
         {faq.question}
       </h2>

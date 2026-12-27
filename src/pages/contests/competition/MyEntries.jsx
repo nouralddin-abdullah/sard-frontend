@@ -33,7 +33,7 @@ const MyEntries = ({ entries }) => {
           return (
             <li
               key={entry.novelId}
-              className="relative flex flex-col gap-4 rounded-card bg-surface-container p-4 state-layer sm:flex-row sm:items-center lg:p-5"
+              className="relative flex min-w-0 flex-col gap-4 rounded-card bg-surface-container p-4 state-layer sm:flex-row sm:items-center lg:p-5"
             >
               <div className="flex min-w-0 flex-1 items-center gap-3">
                 <NovelCover src={entry.novelCoverImageUrl} title={entry.novelTitle} alt="" sizes={COVER_SIZES.ranked} className="w-12 shrink-0" />

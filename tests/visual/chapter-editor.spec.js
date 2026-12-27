@@ -269,18 +269,18 @@ test.describe("the editor against mocks (1440)", () => {
     expectClean(guard);
   });
 
-  test("validation: a title over 50, an empty chapter and a text over 100,000 are refused here, in Arabic, nothing sent", async ({ page, context, baseURL }) => {
+  test("validation: a title over 70, an empty chapter and a text over 100,000 are refused here, in Arabic, nothing sent", async ({ page, context, baseURL }) => {
     await signIn(context, baseURL);
     const { guard, state } = await prepare(page, baseURL);
     await open(page, NEW(), text(page));
     const title = page.getByLabel("عنوان الفصل");
-    await title.fill("ع".repeat(51));
-    await expect(page.getByText("يجب ألا يتجاوز عنوان الفصل 50 حرفًا")).toBeVisible();
+    await title.fill("ع".repeat(71));
+    await expect(page.getByText("يجب ألا يتجاوز عنوان الفصل 70 حرفًا")).toBeVisible();
     await expect(title).toHaveAttribute("aria-invalid", "true");
     await text(page).click();
     await page.keyboard.type("نص قصير.");
     await page.getByRole("button", { name: "حفظ المسودة" }).click();
-    const alert = page.getByRole("alert").filter({ hasText: "عنوان الفصل أطول من 50 حرفًا" });
+    const alert = page.getByRole("alert").filter({ hasText: "عنوان الفصل أطول من 70 حرفًا" });
     await expect(alert).toBeVisible();
     await expect(alert).toContainText("نصّك باقٍ هنا كما هو.");
     await expect(title).toBeFocused();

@@ -41,7 +41,7 @@ export const GENRES = [
 ];
 
 export const MESSAGES = {
-  titleLength: "يجب أن يكون عنوان الرواية من 4 إلى 40 حرفًا",
+  titleLength: "يجب أن يكون عنوان الرواية من 4 إلى 70 حرفًا",
   invalidGenres: "أحد التصنيفات المختارة غير موجود",
   createFailed: "تعذّر إنشاء الرواية. حاول مرة أخرى.",
   coverTooSmall: "الصورة صغيرة جداً. يلزم أن يكون الغلاف 300×450 بكسل على الأقل.",

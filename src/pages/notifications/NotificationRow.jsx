@@ -74,7 +74,7 @@ const NotificationRow = ({ notification, onOpen, onReport }) => {
       </span>
 
       <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <p className={cx("line-clamp-3 text-body-md", unread ? "font-medium text-on-surface" : "text-on-surface-variant")}>
+        <p className={cx("line-clamp-3 text-body-md break-words", unread ? "font-medium text-on-surface" : "text-on-surface-variant")}>
           <Anchor
             href={notificationHref(notification)}
             onClick={() => onOpen(notification)}

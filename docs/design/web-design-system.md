@@ -722,6 +722,8 @@ Rules:
 - Weight changes the role, colour does not. Emphasis inside UI text uses 700. Secondary text is `on-surface-variant`
   at 400. Never use grey plus bold.
 - Truncate titles with `line-clamp-2` (tiles, rows) or `truncate` (bars). Use `title` only where text is cut in a bar.
+- A novel's and a chapter's name have up to 70 characters, and one word can be nearly all of them: where a name isn't cut,
+  `break-words` (and `min-w-0` on its flex or grid item), so it never widens the page (`tests/visual/long-names.spec.js`).
 - **Numbers:** Western digits, as the app uses them. Add `src/ui/format.js` with these functions, and unit-test each output:
 
 | Function | Implementation | Output |

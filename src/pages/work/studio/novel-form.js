@@ -1,11 +1,11 @@
 // A novel's details form (create /novel/create, edit /dashboard/works/:workId/edit): its values, its rules and what is
 // sent. The rules are the API's (backend Application/Novels/NovelRules.cs, checked alike on create and edit since #76):
-// a title of 4 to 40 characters, a summary of 4 to 2000, one to four genres, each once; a status of Ongoing or
+// a title of 4 to 70 characters, a summary of 4 to 2000, one to four genres, each once; a status of Ongoing or
 // Completed (UpdateNovelCommandValidator); a cover on create (CreateNovelCommandValidator). Plain functions, no React:
 // unit-tested in novel-form.test.js.
 
 export const TITLE_MIN = 4;
-export const TITLE_MAX = 40;
+export const TITLE_MAX = 70;
 export const SUMMARY_MIN = 4;
 export const SUMMARY_MAX = 2000;
 export const GENRES_MAX = 4;
