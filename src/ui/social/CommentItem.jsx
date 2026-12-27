@@ -8,6 +8,7 @@ import Avatar from "../Avatar";
 import Button from "../Button";
 import Icon from "../Icon";
 import IconButton from "../IconButton";
+import MemberName from "../MemberName";
 import Menu from "../Menu";
 import MenuItem from "../MenuItem";
 import Pill from "../Pill";
@@ -15,7 +16,7 @@ import { formatNumber } from "../format";
 
 /**
  * A comment or a reply (docs/design/web-design-system.md §11.15, CommentItem): the avatar (40; 32 for a reply) at the
- * start, then the name (a link to the profile, title-sm), «الكاتب» on the novel's author's, the time, the words
+ * start, then the name (a link to the profile, title-sm) with the badge beside it, «الكاتب» on the novel's author's, the time, the words
  * (body-md, dir="auto", line breaks kept) and an attached picture, then the actions: the like (a heart with the
  * count; filled once liked, in on-surface, never red; her own comment shows the count only), «رد» and «⋮» (report
  * someone else's, delete her own: the owner confirms). An attached picture that can't load is left out. The same piece
@@ -57,11 +58,11 @@ const CommentItem = ({
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           {profile ? (
             <Anchor href={profile} className="relative min-w-0 truncate text-title-sm text-on-surface hit-target hover:underline">
-              <bdi>{name}</bdi>
+              <MemberName name={name} badge={user.badge} />
             </Anchor>
           ) : (
             <span className="min-w-0 truncate text-title-sm text-on-surface">
-              <bdi>{name}</bdi>
+              <MemberName name={name} badge={user.badge} />
             </span>
           )}
           {byAuthor && <Pill>{t("comments.author")}</Pill>}

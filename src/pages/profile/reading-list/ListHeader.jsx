@@ -3,8 +3,10 @@ import { useTranslation } from "react-i18next";
 import Anchor from "../../../ui/Anchor";
 import Avatar from "../../../ui/Avatar";
 import Button from "../../../ui/Button";
+import MemberName from "../../../ui/MemberName";
 import Pill from "../../../ui/Pill";
 import { formatNumber } from "../../../ui/format";
+import { badgeLabel } from "../../../ui/name-badge";
 import ListCover from "./ListCover";
 
 /**
@@ -39,13 +41,13 @@ const ListHeader = ({ list, coverUrl, onEdit, onDelete, onFollow, following, fol
         {list.ownerUserName && (
           <Anchor
             href={`/profile/${encodeURIComponent(list.ownerUserName)}`}
-            aria-label={`${t("readingLists.owner")}: ${ownerName}`}
+            aria-label={[`${t("readingLists.owner")}: ${ownerName}`, badgeLabel(t, list.badge)].filter(Boolean).join("، ")}
             className="group relative -ms-1 flex w-fit max-w-full items-center gap-3 rounded-full py-1 ps-1 pe-3"
           >
             <Avatar src={list.ownerProfilePhoto} name={ownerName} size={40} decorative />
-            <span className="flex min-w-0 flex-col">
-              <bdi className="truncate text-title-sm text-on-surface group-hover:underline">{ownerName}</bdi>
-              <span className="truncate text-body-sm text-on-surface-variant">
+            <span className="flex min-w-0 flex-col items-start">
+              <MemberName name={ownerName} badge={list.badge} className="max-w-full text-title-sm text-on-surface group-hover:underline" />
+              <span className="max-w-full truncate text-body-sm text-on-surface-variant">
                 <bdi>@{list.ownerUserName}</bdi>
               </span>
             </span>

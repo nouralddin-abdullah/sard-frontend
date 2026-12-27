@@ -6,6 +6,7 @@ import Avatar from "../../ui/Avatar";
 import EmptyState from "../../ui/EmptyState";
 import ErrorState from "../../ui/ErrorState";
 import LoadMore from "../../ui/LoadMore";
+import MemberName from "../../ui/MemberName";
 import Pill from "../../ui/Pill";
 import Skeleton from "../../ui/Skeleton";
 import SkeletonRegion from "../../ui/SkeletonRegion";
@@ -46,7 +47,7 @@ const PersonRow = ({ person, me }) => {
       >
         <Avatar src={person.profilePhoto} name={name} size={48} decorative />
         <span className="flex min-w-0 flex-1 flex-col items-start">
-          <bdi className="max-w-full truncate text-title-sm text-on-surface">{name}</bdi>
+          <MemberName name={name} badge={person.badge} className="max-w-full text-title-sm text-on-surface" />
           <bdi dir="ltr" className="max-w-full truncate text-body-sm text-on-surface-variant">
             @{person.userName}
           </bdi>

@@ -145,6 +145,7 @@ const AboutMe = ({ userData, isOwnProfile = false, name, blocked = false, onUnbl
                   userName: post.user?.userName || userData?.userName,
                   displayName: post.user?.displayName || userData?.displayName,
                   profilePhoto: post.user?.profilePhoto || userData?.profilePhoto,
+                  badge: post.user?.badge,
                 }}
                 createdAt={post.createdAt}
                 attachedImage={post.imageUrl}

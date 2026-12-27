@@ -9,6 +9,7 @@ import Button from "../../ui/Button";
 import EmptyState from "../../ui/EmptyState";
 import ErrorState from "../../ui/ErrorState";
 import LoadMore from "../../ui/LoadMore";
+import MemberName from "../../ui/MemberName";
 import Skeleton from "../../ui/Skeleton";
 import SkeletonRegion from "../../ui/SkeletonRegion";
 import { errorMessage } from "../../ui/error-message";
@@ -103,9 +104,9 @@ const BlockedUsers = () => {
                     className="-my-1 flex min-w-0 flex-1 items-center gap-3 rounded-input py-1 state-layer"
                   >
                     <Avatar src={user.profilePhoto} name={name} size={48} decorative />
-                    <span className="flex min-w-0 flex-col">
-                      <span className="truncate text-title-sm text-on-surface">{name}</span>
-                      <span className="truncate text-body-sm text-on-surface-variant">
+                    <span className="flex min-w-0 flex-col items-start">
+                      <MemberName name={name} badge={user.badge} className="max-w-full text-title-sm text-on-surface" />
+                      <span className="max-w-full truncate text-body-sm text-on-surface-variant">
                         <bdi dir="ltr">@{user.userName}</bdi>
                       </span>
                     </span>

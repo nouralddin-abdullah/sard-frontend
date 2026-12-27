@@ -10,6 +10,7 @@ import Avatar from "../../ui/Avatar";
 import ConfirmDialog from "../../ui/ConfirmDialog";
 import Icon from "../../ui/Icon";
 import IconButton from "../../ui/IconButton";
+import MemberName from "../../ui/MemberName";
 import Menu from "../../ui/Menu";
 import MenuItem from "../../ui/MenuItem";
 import MenuSeparator from "../../ui/MenuSeparator";
@@ -187,11 +188,11 @@ const AboutMePost = ({
           <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2">
             {profile ? (
               <Anchor href={profile} className="relative min-w-0 truncate text-title-sm text-on-surface hit-target hover:underline">
-                <bdi>{name}</bdi>
+                <MemberName name={name} badge={author.badge} />
               </Anchor>
             ) : (
               <span className="min-w-0 truncate text-title-sm text-on-surface">
-                <bdi>{name}</bdi>
+                <MemberName name={name} badge={author?.badge} />
               </span>
             )}
             <span className="text-body-sm text-on-surface-variant">{getTimeAgo(createdAt)}</span>

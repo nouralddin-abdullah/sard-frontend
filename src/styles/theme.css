@@ -41,6 +41,7 @@
   --scrim: rgb(0 0 0 / 0.6);
   --floating-shadow: 0 8px 24px rgb(0 0 0 / 0.45);
   --cover-wash: 0.12;                   /* web: a cover's blurred wash behind text (on-surface-variant >= 4.5:1) */
+  --unearned: contrast(0.566) brightness(0.53);  /* web: a badge she hasn't: dark greys, 11% to 42% light */
 }
 
 [data-theme="light"] {
@@ -73,6 +74,7 @@
   --scrim: rgb(0 0 0 / 0.4);
   --floating-shadow: 0 4px 16px rgb(0 0 0 / 0.08), 0 1px 3px rgb(0 0 0 / 0.06);
   --cover-wash: 0.1;                    /* web: 0.12 would leave 4.41:1 over a black cover */
+  --unearned: contrast(0.23) brightness(1.56);   /* web: the same in light greys, 60% to 96% light */
 }
 
 /* 3. Reader page themes: on the reader root only (§6). Tones are the app's
@@ -331,6 +333,12 @@
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--on-surface) 6%, transparent);
     pointer-events: none;
   }
+}
+
+/* A badge that isn't earned: its own picture in greys that leave the relief to be seen, dark on a dark page and light
+   on a light one (docs/design/web-design-system.md §11.17). */
+@utility unearned {
+  filter: grayscale(1) var(--unearned);
 }
 
 /* The only shadow: floating surfaces without a scrim (menus, popovers,

@@ -51,6 +51,7 @@ const NovelHeading = ({ novel, chapterCount, lastUpdate = null, updatePending = 
           name={novel.author.displayName}
           username={novel.author.userName}
           avatarUrl={novel.author.profilePhoto}
+          worn={novel.author.badge}
           className="max-w-full"
         />
       )}

@@ -9,6 +9,7 @@ import Avatar from "../../ui/Avatar";
 import EmptyState from "../../ui/EmptyState";
 import ErrorState from "../../ui/ErrorState";
 import LoadMore from "../../ui/LoadMore";
+import MemberName from "../../ui/MemberName";
 import Sheet from "../../ui/Sheet";
 import Skeleton from "../../ui/Skeleton";
 import SkeletonRegion from "../../ui/SkeletonRegion";
@@ -27,9 +28,9 @@ const MemberRow = ({ user, self }) => {
         className="relative flex min-w-0 flex-1 items-center gap-3 rounded-input py-1 state-layer"
       >
         <Avatar src={user.profilePhoto} name={name} size={48} decorative />
-        <span className="flex min-w-0 flex-col">
-          <bdi className="truncate text-title-sm text-on-surface">{name}</bdi>
-          <span className="truncate text-body-sm text-on-surface-variant">
+        <span className="flex min-w-0 flex-col items-start">
+          <MemberName name={name} badge={user.badge} className="max-w-full text-title-sm text-on-surface" />
+          <span className="max-w-full truncate text-body-sm text-on-surface-variant">
             <bdi dir="ltr">@{user.userName}</bdi>
           </span>
         </span>

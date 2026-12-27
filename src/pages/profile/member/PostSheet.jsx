@@ -102,6 +102,7 @@ const PostSheet = ({ postId, open, onClose }) => {
             userName: post.user?.userName,
             displayName: post.user?.displayName,
             profilePhoto: post.user?.profilePhoto,
+            badge: post.user?.badge,
           }}
           createdAt={post.createdAt}
           attachedImage={post.imageUrl}

@@ -5,6 +5,7 @@ import Anchor from "../../../ui/Anchor";
 import Avatar from "../../../ui/Avatar";
 import Icon from "../../../ui/Icon";
 import IconButton from "../../../ui/IconButton";
+import MemberName from "../../../ui/MemberName";
 import Menu from "../../../ui/Menu";
 import MenuItem from "../../../ui/MenuItem";
 import Pill from "../../../ui/Pill";
@@ -43,11 +44,11 @@ const ReviewItem = ({ review, reviewer, own = false, liked, canLike, onLike, onD
               href={`/profile/${encodeURIComponent(reviewer.userName)}`}
               className="relative min-w-0 truncate text-title-sm text-on-surface hit-target hover:underline"
             >
-              <bdi>{name}</bdi>
+              <MemberName name={name} badge={reviewer.badge} />
             </Anchor>
           ) : (
             <span className="min-w-0 truncate text-title-sm text-on-surface">
-              <bdi>{name}</bdi>
+              <MemberName name={name} badge={reviewer?.badge} />
             </span>
           )}
           {own && <Pill>{t("novel.reviews.yours")}</Pill>}

@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
 import Anchor from "../../../ui/Anchor";
+import MemberName from "../../../ui/MemberName";
 import { formatNumber } from "../../../ui/format";
 import NovelCover from "../../../ui/novel/NovelCover";
 import { COVER_SIZES } from "../../../ui/novel/cover-sizes";
@@ -41,11 +42,11 @@ const EntryRow = ({ rank, href, title, coverUrl, author, stats, className }) => 
               href={`/profile/${encodeURIComponent(author.userName)}`}
               className="relative z-10 max-w-full truncate text-body-sm text-on-surface-variant hit-target hover:text-on-surface hover:underline"
             >
-              <bdi>{name}</bdi>
+              <MemberName name={name} badge={author.badge} />
             </Anchor>
           ) : (
             <span className="max-w-full truncate text-body-sm text-on-surface-variant">
-              <bdi>{name}</bdi>
+              <MemberName name={name} badge={author?.badge} />
             </span>
           ))}
         {stats && <span className="flex flex-wrap items-center gap-x-4 gap-y-1">{stats}</span>}

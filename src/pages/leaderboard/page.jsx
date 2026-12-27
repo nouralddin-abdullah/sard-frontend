@@ -42,6 +42,7 @@ const Board = ({ period, query, me }) => {
             userName={leader.userName}
             displayName={leader.displayName}
             photo={leader.profilePhoto}
+            badge={leader.badge}
             points={leader.totalPointsGifted}
             gifts={leader.totalGiftsCount}
             isMe={Boolean(me?.id) && me.id === leader.userId}

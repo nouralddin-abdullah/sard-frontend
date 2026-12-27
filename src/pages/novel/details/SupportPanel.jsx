@@ -6,6 +6,7 @@ import Anchor from "../../../ui/Anchor";
 import Avatar from "../../../ui/Avatar";
 import Button from "../../../ui/Button";
 import ErrorRetryPanel from "../../../ui/ErrorRetryPanel";
+import MemberName from "../../../ui/MemberName";
 import SectionHeader from "../../../ui/SectionHeader";
 import Skeleton from "../../../ui/Skeleton";
 import SkeletonRegion from "../../../ui/SkeletonRegion";
@@ -30,18 +31,18 @@ const RowsSkeleton = ({ rows }) => (
   </SkeletonRegion>
 );
 
-/** A member's name as a link to the profile (or plain text without a user name). */
-const MemberName = ({ userName, name, className }) =>
+/** A member's name and badge as a link to the profile (or plain text without a user name). */
+const MemberLink = ({ userName, name, badge, className }) =>
   userName ? (
     <Anchor
       href={`/profile/${encodeURIComponent(userName)}`}
       className={cx("relative min-w-0 truncate text-title-sm text-on-surface hit-target hover:underline", className)}
     >
-      <bdi>{name}</bdi>
+      <MemberName name={name} badge={badge} />
     </Anchor>
   ) : (
     <span className={cx("min-w-0 truncate text-title-sm text-on-surface", className)}>
-      <bdi>{name}</bdi>
+      <MemberName name={name} badge={badge} />
     </span>
   );
 
@@ -76,7 +77,7 @@ const Supporters = ({ novel, canGift, onGift }) => {
                 <span aria-hidden="true">{formatNumber(rank)}</span>
               </span>
               <Avatar src={supporter.profilePhoto} name={supporter.displayName} size={32} decorative />
-              <MemberName userName={supporter.userName} name={supporter.displayName} className="flex-1" />
+              <MemberLink userName={supporter.userName} name={supporter.displayName} badge={supporter.badge} className="flex-1" />
               <span className="shrink-0 text-label-md text-on-surface-variant tabular-nums">
                 {t("novel.support.points", { count: points, formatted: formatCompact(points) })}
               </span>
@@ -132,7 +133,7 @@ const RecentGifts = ({ novel, member, onReport }) => {
               <div className="flex items-center gap-3">
                 <Avatar src={gift.senderProfilePhoto} name={gift.senderDisplayName} size={32} decorative />
                 <span className="flex min-w-0 flex-1 flex-col items-start">
-                  <MemberName userName={gift.senderUserName} name={gift.senderDisplayName} className="max-w-full" />
+                  <MemberLink userName={gift.senderUserName} name={gift.senderDisplayName} badge={gift.badge} className="max-w-full" />
                   <span className="text-body-sm text-on-surface-variant">
                     {t("novel.support.gave", {
                       gift: count > 1 ? t("novel.support.giftTimes", { gift: giftName, count }) : giftName,

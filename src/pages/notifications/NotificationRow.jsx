@@ -1,4 +1,5 @@
 import {
+  Award,
   Bell,
   BookOpen,
   BookmarkCheck,
@@ -14,9 +15,11 @@ import {
 import { useTranslation } from "react-i18next";
 import Anchor from "../../ui/Anchor";
 import Avatar from "../../ui/Avatar";
+import BadgePicture from "../../ui/BadgePicture";
 import Button from "../../ui/Button";
 import Dot from "../../ui/Dot";
 import Icon from "../../ui/Icon";
+import NameBadge from "../../ui/NameBadge";
 import NovelCover from "../../ui/novel/NovelCover";
 import { cx } from "../../utils/cx";
 import { getTimeAgo, toUtcIso } from "../../utils/date";
@@ -36,16 +39,17 @@ const KINDS = {
   CommentOnPost: { icon: MessageCircle },
   GiftReceived: { icon: Gift },
   PrivilegeSubscribed: { icon: Zap },
+  BadgeEarned: { icon: Award },
 };
 
 /**
  * One notification (docs/design/web-design-system.md §11.15): a 48 picture (the actor's avatar; a new chapter's novel
- * cover) with a 20 kind badge at its bottom-inline-end, the sentence (the actor's name in 700; on-surface 500 while
- * unread, on-surface-variant once read; three lines at most), the time, and the accent dot at the end while unread
- * (the link's name ends with «غير مقروء» then). The whole row is one link to where the notification leads
- * (notificationHref): its ::before covers the row, so the row is its touch target and its focus ring. Opening it marks
- * it read. A gift's message from its sender shows under the sentence (#31) with «إبلاغ عن الرسالة», which sits above
- * the link and reports the message by the gift's id.
+ * cover; an earned badge's own picture) with a 20 kind badge at its bottom-inline-end, the sentence (the actor's name in
+ * 700, with the badge they wear; on-surface 500 while unread, on-surface-variant once read; three lines at most), the
+ * time, and the accent dot at the end while unread (the link's name ends with «غير مقروء» then). The whole row is one
+ * link to where the notification leads (notificationHref): its ::before covers the row, so the row is its touch target
+ * and its focus ring. Opening it marks it read. A gift's message from its sender shows under the sentence (#31) with
+ * «إبلاغ عن الرسالة», which sits above the link and reports the message by the gift's id.
  */
 const NotificationRow = ({ notification, onOpen, onReport }) => {
   const { t } = useTranslation();
@@ -53,6 +57,8 @@ const NotificationRow = ({ notification, onOpen, onReport }) => {
   const kind = KINDS[notification.type] ?? { icon: Bell };
   const { name, rest } = splitActor(notification);
   const novelCover = notification.type === "NewChapterInLibrary";
+  // Sard tells her of a badge she earned: the picture is the badge's small one, whole, not a face in a circle.
+  const badgePicture = notification.type === "BadgeEarned" && notification.actorProfilePhoto;
   const giftMessage = notification.type === "GiftReceived" ? notification.giftMessage : null;
   const canReport = Boolean(giftMessage) && Boolean(notification.giftTransactionId);
   const iso = toUtcIso(notification.createdAt);
@@ -62,6 +68,8 @@ const NotificationRow = ({ notification, onOpen, onReport }) => {
       <span className="relative shrink-0">
         {novelCover ? (
           <NovelCover src={notification.actorProfilePhoto} title={notification.actorDisplayName} alt="" sizes="48px" className="w-12" />
+        ) : badgePicture ? (
+          <BadgePicture src={badgePicture} className="size-12" />
         ) : (
           <Avatar src={notification.actorProfilePhoto} name={notification.actorDisplayName} size={48} decorative />
         )}
@@ -81,6 +89,7 @@ const NotificationRow = ({ notification, onOpen, onReport }) => {
             className="outline-hidden before:absolute before:inset-0 before:rounded-input focus-visible:before:outline-2 focus-visible:before:-outline-offset-2 focus-visible:before:outline-accent"
           >
             {name && <bdi className="font-bold text-on-surface">{name}</bdi>}
+            {name && <NameBadge badge={notification.badge} inline />}
             {rest}
             {unread && <span className="sr-only">{`، ${t("ui.unread")}`}</span>}
           </Anchor>

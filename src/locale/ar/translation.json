@@ -39,6 +39,10 @@
       "gifts_many": "{{formatted}} هدية",
       "gifts_other": "{{formatted}} هدية"
     },
+    "badge": {
+      "label": "شارة {{name}}",
+      "withLevel": "شارة {{name}}، المستوى {{level}}"
+    },
     "close": "إغلاق",
     "cancel": "إلغاء",
     "loading": "جارٍ التحميل…",

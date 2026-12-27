@@ -52,7 +52,7 @@ const AccountMenu = () => {
           </button>
         )}
       >
-        <AccountMenuHeader userName={user.userName} name={name} photo={photo} />
+        <AccountMenuHeader userName={user.userName} name={name} photo={photo} badge={user.badge} />
         <MenuSeparator />
         <MenuItem icon={ListVideo} href={readingListsPath(user.userName)}>
           {t("ui.shell.account.lists")}
