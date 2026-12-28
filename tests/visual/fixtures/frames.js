@@ -57,6 +57,9 @@ export const framesState = (overrides = {}) => ({
   delay: {},
   reads: [],
   writes: [],
+  /** Whose token each call of the members' part came with (null: none), and those whose session has ended. */
+  tokens: [],
+  ended: [],
   /** The frames' files that were asked for, by name. */
   files: [],
   uploads: 0,
@@ -174,6 +177,11 @@ export const framesApi = async (page, state = framesState()) => {
     const name = `${method} ${path}`;
     if (method === "GET") state.reads.push(path);
     else state.writes.push({ name, body: request.headers()["content-type"]?.startsWith("multipart/") ? "multipart" : request.postDataJSON() });
+    const token = request.headers().authorization?.replace("Bearer ", "") ?? null;
+    if (isMembers) state.tokens.push(token);
+    const isMember = Boolean(token) && !state.ended.includes(token);
+    // What a slow answer says is what was so when it was asked for.
+    const asked = method === "GET" && isMembers ? structuredClone(shop(isMember)) : null;
     if (state.delay[name]) await new Promise((resolve) => setTimeout(resolve, state.delay[name]));
     const refuse = state.refuse[name];
     if (refuse) {
@@ -184,8 +192,7 @@ export const framesApi = async (page, state = framesState()) => {
     }
     if (isAdmins) return admin(route, method, path);
     if (!state.enabled) return refusal(route, 404, "FramesOff", "الإطارات غير متاحة الآن");
-    const isMember = Boolean(request.headers().authorization);
-    if (method === "GET") return json(route, shop(isMember));
+    if (method === "GET") return json(route, asked);
     if (!isMember) return route.fulfill({ status: 401 });
     if (path === "/api/frames/me/worn") {
       const { key } = request.postDataJSON();

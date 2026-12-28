@@ -55,6 +55,13 @@ const stage = (page) => page.getByRole("region").filter({ has: page.locator("#fr
 const frameReads = (state) => state.reads.filter((path) => path !== "/api/app/config");
 const moving = (key) => `img[src="${FILES}${key}.webp"]`;
 const still = (key) => `img[src="${FILES}${key}-still.webp"]`;
+/** Presses the button of the open question, once she can have read it: a press before that is ignored. */
+const pay = async (page, points = 600, action = "click") => {
+  const button = dialog(page).getByRole("button", { name: `اشترِه مقابل ${points} نقطة` });
+  await expect(button).toBeVisible();
+  await page.waitForTimeout(700);
+  await button[action]();
+};
 const buying = (state) => state.writes.filter((write) => write.name.endsWith("/buy"));
 
 test.describe("Off", () => {
@@ -165,9 +172,9 @@ test.describe("The shop", () => {
     await expect(sheet.getByRole("heading")).toHaveText("شراء «الورد والشوك»");
     await expect(sheet.getByText("رصيدك بعد الشراء").locator("..")).toContainText("640 نقطة");
     await expect(sheet).toContainText("لا تُستردّ، والإطار لا يُهدى ولا يُباع");
-    const buy = sheet.getByRole("button", { name: "اشترِه مقابل 600 نقطة" });
-    await expect(buy).toBeFocused();
-    await buy.dblclick();
+    // Focus is on the question, never on what pays.
+    await expect(sheet.getByRole("heading")).toBeFocused();
+    await pay(page, 600, "dblclick");
     await page.keyboard.press("Enter");
     await expect(sheet.getByText("صار لك")).toBeFocused();
     expect(buying(state)).toEqual([{ name: "POST /api/frames/rose/buy", body: { price: 600 } }]);
@@ -189,7 +196,7 @@ test.describe("The shop", () => {
   test("later is later; putting on and taking off by the one button, which keeps the focus", async ({ page, context, baseURL }) => {
     const { state } = await open({ page, context, baseURL }, "/frames?frame=rose");
     await page.getByRole("button", { name: "اشترِه مقابل 600 نقطة" }).click();
-    await dialog(page).getByRole("button", { name: "اشترِه مقابل 600 نقطة" }).click();
+    await pay(page);
     await dialog(page).getByRole("button", { name: "لاحقًا" }).click();
     const putOn = page.getByRole("button", { name: "ارتدِه", exact: true });
     await expect(putOn).toBeFocused();
@@ -214,7 +221,7 @@ test.describe("The shop", () => {
     const { state } = await open({ page, context, baseURL }, "/frames?frame=moon");
     await page.getByRole("button", { name: "اشترِه مقابل 900 نقطة" }).click();
     state.balance = 100;
-    await dialog(page).getByRole("button", { name: "اشترِه مقابل 900 نقطة" }).click();
+    await pay(page, 900);
     await expect(dialog(page).getByRole("alert")).toHaveText("رصيدك من النقاط غير كافٍ");
     await expect(dialog(page)).toContainText("ينقصك 800 نقطة.");
     await expect(dialog(page).getByRole("button", { name: "اشترِه مقابل 900 نقطة" })).toBeDisabled();
@@ -224,7 +231,7 @@ test.describe("The shop", () => {
     state.refuse["POST /api/frames/moon/buy"] = { status: 400, body: { code: "InsufficientBalance", message } };
     await page.reload();
     await page.getByRole("button", { name: "اشترِه مقابل 900 نقطة" }).click();
-    await dialog(page).getByRole("button", { name: "اشترِه مقابل 900 نقطة" }).click();
+    await pay(page, 900);
     await expect(dialog(page).getByRole("alert")).toHaveText(message);
   });
 
@@ -232,11 +239,11 @@ test.describe("The shop", () => {
     const { state } = await open({ page, context, baseURL }, "/frames?frame=rose");
     await page.getByRole("button", { name: "اشترِه مقابل 600 نقطة" }).click();
     state.rows = state.rows.map((row) => (row.key === "rose" ? { ...row, price: 700 } : row));
-    await dialog(page).getByRole("button", { name: "اشترِه مقابل 600 نقطة" }).click();
+    await pay(page);
     await expect(dialog(page).getByRole("alert")).toContainText("تغيّر سعر الإطار");
     await expect(dialog(page).getByText("السعر", { exact: true }).locator("..")).toContainText("700 نقطة");
     expect(state.owned).toEqual([]);
-    await dialog(page).getByRole("button", { name: "اشترِه مقابل 700 نقطة" }).click();
+    await pay(page, 700);
     await expect(dialog(page).getByText("صار لك")).toBeVisible();
     expect(buying(state).map((write) => write.body.price)).toEqual([600, 700]);
   });
@@ -248,7 +255,7 @@ test.describe("The shop", () => {
     };
     const { state } = await open({ page, context, baseURL }, "/frames?frame=rose", { state: { refuse: { "POST /api/frames/rose/buy": { once: true, lost: true, done } } } });
     await page.getByRole("button", { name: "اشترِه مقابل 600 نقطة" }).click();
-    await dialog(page).getByRole("button", { name: "اشترِه مقابل 600 نقطة" }).click();
+    await pay(page);
     await expect(dialog(page).getByText("صار لك")).toBeVisible();
     expect(buying(state)).toHaveLength(1);
     await dialog(page).getByRole("button", { name: "لاحقًا" }).click();
@@ -259,12 +266,12 @@ test.describe("The shop", () => {
     const { state } = await open({ page, context, baseURL }, "/frames?frame=rose");
     await page.getByRole("button", { name: "اشترِه مقابل 600 نقطة" }).click();
     state.refuse = { "POST /api/frames/rose/buy": { once: true, status: 503, body: {} }, "GET /api/frames": { status: 503, body: {} } };
-    await dialog(page).getByRole("button", { name: "اشترِه مقابل 600 نقطة" }).click();
+    await pay(page);
     await expect(dialog(page).getByRole("alert")).toContainText("لا يُشترى الإطار مرتين", { timeout: 15_000 });
     state.refuse = {};
     state.owned.push("rose");
     state.balance = 640;
-    await dialog(page).getByRole("button", { name: "اشترِه مقابل 600 نقطة" }).click();
+    await pay(page);
     await expect(dialog(page).getByText("صار لك")).toBeVisible();
     await dialog(page).getByRole("button", { name: "لاحقًا" }).click();
     await expect(main(page).getByRole("link", { name: /^رصيدك: 640 نقطة/ })).toBeVisible();
@@ -274,7 +281,7 @@ test.describe("The shop", () => {
     const { state } = await open({ page, context, baseURL }, "/frames?frame=rose");
     await page.getByRole("button", { name: "اشترِه مقابل 600 نقطة" }).click();
     state.rows = state.rows.map((row) => (row.key === "rose" ? { ...row, isOn: false } : row));
-    await dialog(page).getByRole("button", { name: "اشترِه مقابل 600 نقطة" }).click();
+    await pay(page);
     await expect(dialog(page).getByRole("alert")).toHaveText("الإطار غير موجود");
     await expect(dialog(page).getByRole("heading")).toHaveText("شراء «الورد والشوك»");
     await expect(dialog(page).getByRole("button", { name: "اشترِه مقابل 600 نقطة" })).toBeDisabled();
@@ -325,6 +332,205 @@ test.describe("The shop", () => {
   });
 });
 
+test.describe("Paying only by a press that was meant for it", () => {
+  test("Enter held down on «اشترِه» opens the question and pays nothing, wherever focus goes", async ({ page, context, baseURL }) => {
+    const { state } = await open({ page, context, baseURL }, "/frames?frame=rose", { state: { balance: 3000 } });
+    await page.getByRole("button", { name: "اشترِه مقابل 600 نقطة" }).focus();
+    const hold = async (times) => {
+      for (let index = 0; index < times; index += 1) {
+        await page.keyboard.down("Enter");
+        await page.waitForTimeout(40);
+      }
+    };
+    await hold(25);
+    await expect(dialog(page).getByRole("heading")).toBeFocused();
+    await dialog(page).getByRole("button", { name: "اشترِه مقابل 600 نقطة" }).focus();
+    await hold(10);
+    await page.keyboard.up("Enter");
+    expect(state.writes).toEqual([]);
+    // Pressed anew, it is meant.
+    await page.keyboard.press("Enter");
+    await expect(dialog(page).getByText("صار لك")).toBeVisible();
+    expect(buying(state)).toHaveLength(1);
+  });
+
+  test("the second tap of a double tap pays nothing, though the button came up under the finger", async ({ page, context, baseURL }) => {
+    await page.setViewportSize({ width: 360, height: 560 });
+    const { state } = await open({ page, context, baseURL }, "/frames?frame=rose", { state: { balance: 3000 } });
+    await page.getByRole("button", { name: "اشترِه مقابل 600 نقطة" }).click();
+    const button = dialog(page).getByRole("button", { name: "اشترِه مقابل 600 نقطة" });
+    // The press the browser gives the second tap: on what is there now, 300 ms after the first.
+    await button.evaluate(async (element) => {
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      element.click();
+    });
+    await page.waitForTimeout(300);
+    expect(state.writes).toEqual([]);
+    await expect(button).toBeEnabled();
+    await pay(page);
+    await expect(dialog(page).getByText("صار لك")).toBeVisible();
+  });
+
+  // The last two are screens of 1440 by 900 and 1600 by 900 at twice the size.
+  for (const [width, height] of [[390, 844], [360, 560], [320, 568], [720, 450], [800, 450]]) {
+    test(`what it leaves her and that it is for ever are seen with the button, ${width} by ${height}`, async ({ page, context, baseURL }) => {
+      await page.setViewportSize({ width, height });
+      await open({ page, context, baseURL }, "/frames?frame=rose");
+      await page.getByRole("button", { name: "اشترِه مقابل 600 نقطة" }).click();
+      await animationsDone(dialog(page));
+      const button = await dialog(page).getByRole("button", { name: "اشترِه مقابل 600 نقطة" }).boundingBox();
+      const body = await dialog(page).locator("[data-sheet-body]").boundingBox();
+      for (const words of ["رصيدك بعد الشراء", "لا تُستردّ"]) {
+        const box = await dialog(page).getByText(words).boundingBox();
+        expect(box.y, words).toBeGreaterThanOrEqual(body.y);
+        expect(box.y + box.height, words).toBeLessThanOrEqual(body.y + body.height + 0.5);
+      }
+      expect(button.y + button.height).toBeLessThanOrEqual(height);
+    });
+  }
+});
+
+test.describe("Whose shop it is", () => {
+  const signedInElsewhere = (context, baseURL, value = "token-b") => context.addCookies([{ name: "sard-auth-token", value, url: baseURL }]);
+  const words = "تغيّر الحساب في تبويب آخر. راجع المتجر ثم حاول من جديد.";
+
+  test("another member signed in in another tab pays nothing here, and it is said", async ({ page, context, baseURL }) => {
+    const { state } = await open({ page, context, baseURL }, "/frames?frame=rose");
+    await page.getByRole("button", { name: "اشترِه مقابل 600 نقطة" }).click();
+    await signedInElsewhere(context, baseURL);
+    await pay(page);
+    await expect(main(page).getByRole("alert")).toHaveText(words);
+    await expect(dialog(page)).toHaveCount(0);
+    expect(state.writes).toEqual([]);
+    // The shop is the other's from here on.
+    await expect.poll(() => state.tokens).toEqual(["test-token", "token-b"]);
+    await page.getByRole("button", { name: "اشترِه مقابل 600 نقطة" }).click();
+    await expect(dialog(page)).toBeVisible();
+    await expect(main(page).getByRole("alert")).toHaveCount(0);
+    await pay(page);
+    await expect(dialog(page).getByText("صار لك")).toBeVisible();
+    expect(state.tokens.at(-1)).toBe("token-b");
+  });
+
+  test("nor is anything put on her", async ({ page, context, baseURL }) => {
+    const { state } = await open({ page, context, baseURL }, "/frames?frame=rose", { state: { owned: ["rose"] } });
+    await expect(page.getByRole("button", { name: "ارتدِه", exact: true })).toBeVisible();
+    await signedInElsewhere(context, baseURL);
+    await page.getByRole("button", { name: "ارتدِه", exact: true }).click();
+    await expect(main(page).getByRole("alert")).toHaveText(words);
+    expect(state.writes).toEqual([]);
+  });
+
+  test("a profile kept from before the other signed in isn't shown with the other's shop", async ({ page, context, baseURL }) => {
+    const people = {
+      a: { ...OWNER, id: "aaaaaaaa-0000-4000-8000-000000000001", userName: "salma-a" },
+      b: { ...OWNER, id: "bbbbbbbb-0000-4000-8000-000000000002", userName: "hana-b" },
+    };
+    const tokenOf = (one) => tokenIssued(60, { sub: people[one].id });
+    await open({ page, context, baseURL }, null, { token: tokenOf("a") });
+    await page.route("**/api/User/my-profile", (route) => {
+      const { sub } = JSON.parse(Buffer.from(route.request().headers().authorization.split(".")[1], "base64url"));
+      return route.fulfill({ contentType: "application/json", body: JSON.stringify(Object.values(people).find((one) => one.id === sub)) });
+    });
+    await page.goto("/profile/salma-a");
+    await expect(main(page).getByRole("link", { name: "اختر إطارًا لصورتك" })).toBeVisible();
+    await signedInElsewhere(context, baseURL, tokenOf("b"));
+    await main(page).getByRole("link", { name: "اختر إطارًا لصورتك" }).click();
+    await expect(main(page).getByRole("link", { name: /^رصيدك/ })).toHaveAttribute("href", "/profile/hana-b?tab=points");
+  });
+
+  test("a session that ends under the question: it stays and says so, and signed in again the shop is hers at once", async ({ page, context, baseURL }) => {
+    const { state } = await open({ page, context, baseURL }, "/frames?frame=rose");
+    await page.getByRole("button", { name: "اشترِه مقابل 600 نقطة" }).click();
+    state.ended.push("test-token");
+    await pay(page);
+    await expect(dialog(page).getByRole("alert")).toContainText("انتهت جلستك. سجّل الدخول من جديد ثم أعد المحاولة.");
+    await expect(dialog(page).getByRole("heading")).toHaveText("شراء «الورد والشوك»");
+    await expect(dialog(page).getByRole("button", { name: "اشترِه مقابل 600 نقطة" })).toBeDisabled();
+    await dialog(page).getByRole("link", { name: "تسجيل الدخول" }).click();
+    await expect(page).toHaveURL("/login");
+    expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem("sard-return-path")).path)).toBe("/frames?frame=rose");
+    await expect(page.getByLabel("كلمة المرور").first()).toBeVisible();
+    // Well within the half minute a shop is kept.
+    await signedInElsewhere(context, baseURL, "test-token-2");
+    await page.goBack();
+    await expect(stage(page).getByRole("button", { name: "اشترِه مقابل 600 نقطة" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "سجّل الدخول لشرائه" })).toHaveCount(0);
+  });
+
+  test("no answer, and then a session that has ended: the same, and the guest's shop isn't what she comes back to", async ({ page, context, baseURL }) => {
+    const done = (state) => state.ended.push("test-token");
+    await open({ page, context, baseURL }, "/frames?frame=rose", { state: { refuse: { "POST /api/frames/rose/buy": { once: true, lost: true, done } } } });
+    await page.getByRole("button", { name: "اشترِه مقابل 600 نقطة" }).click();
+    await pay(page);
+    await expect(dialog(page).getByRole("alert")).toContainText("انتهت جلستك.");
+    await dialog(page).getByRole("link", { name: "تسجيل الدخول" }).click();
+    await expect(page.getByLabel("كلمة المرور").first()).toBeVisible();
+    await signedInElsewhere(context, baseURL, "test-token-2");
+    await page.goBack();
+    await expect(stage(page).getByRole("button", { name: "اشترِه مقابل 600 نقطة" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "سجّل الدخول لشرائه" })).toHaveCount(0);
+  });
+});
+
+test.describe("A purchase on its way", () => {
+  /** Closes the question though it is busy, as the browser does at a second Escape or Android's back gesture. */
+  const leave = async (page) => {
+    for (let index = 0; index < 3; index += 1) await page.keyboard.press("Escape");
+    await page.evaluate(() => document.querySelector("dialog[open]")?.close());
+    await expect(dialog(page)).toHaveCount(0);
+  };
+
+  test("closed meanwhile, it goes on, and what came of it is said", async ({ page, context, baseURL }) => {
+    const { state } = await open({ page, context, baseURL }, "/frames?frame=rose", { state: { delay: { "POST /api/frames/rose/buy": 1500 } } });
+    await page.getByRole("button", { name: "اشترِه مقابل 600 نقطة" }).click();
+    await pay(page);
+    await leave(page);
+    await expect(page.locator("[data-sonner-toast]")).toContainText("صار لك إطار «الورد والشوك»");
+    await expect(page.getByRole("button", { name: "ارتدِه", exact: true })).toBeVisible();
+    expect(buying(state)).toHaveLength(1);
+  });
+
+  test("refused meanwhile, that is said too, and it can be bought after all", async ({ page, context, baseURL }) => {
+    const { state } = await open({ page, context, baseURL }, "/frames?frame=rose", {
+      state: { delay: { "POST /api/frames/rose/buy": 1500 }, refuse: { "POST /api/frames/rose/buy": { once: true, status: 400, body: { code: "InsufficientBalance", message: "رصيدك من النقاط غير كافٍ" } } } },
+    });
+    await page.getByRole("button", { name: "اشترِه مقابل 600 نقطة" }).click();
+    await pay(page);
+    await leave(page);
+    // Opened again while it is on its way, it still is, and isn't sent twice.
+    await stage(page).getByRole("button", { name: "اشترِه مقابل 600 نقطة" }).click();
+    await expect(dialog(page).locator("[aria-busy=true]")).toBeVisible();
+    await leave(page);
+    await expect(page.locator("[data-sonner-toast]")).toContainText("رصيدك من النقاط غير كافٍ");
+    expect(buying(state)).toHaveLength(1);
+    state.delay = {};
+    await stage(page).getByRole("button", { name: "اشترِه مقابل 600 نقطة" }).click();
+    await pay(page);
+    await expect(dialog(page).getByText("صار لك")).toBeVisible();
+    expect(buying(state)).toHaveLength(2);
+  });
+
+  test("a reading of the shop that began before it doesn't undo it when it lands", async ({ page, context, baseURL }) => {
+    const { state } = await open({ page, context, baseURL }, "/frames?frame=cat", { state: { owned: ["cat"] } });
+    await expect(page.getByRole("button", { name: "ارتدِه", exact: true })).toBeVisible();
+    // What makes the page read the shop again, slowly.
+    state.refuse = { "PUT /api/frames/me/worn": { once: true, status: 400, body: { code: "FrameNotOwned", message: "يمكنك ارتداء الإطارات التي تملكها فقط" } } };
+    state.delay = { "GET /api/frames": 3000 };
+    const landed = page.waitForResponse((response) => response.url().endsWith("/api/frames") && response.request().method() === "GET").catch(() => null);
+    await page.getByRole("button", { name: "ارتدِه", exact: true }).click();
+    await expect.poll(() => frameReads(state)).toHaveLength(2);
+    await item(page, "rose").click();
+    await page.getByRole("button", { name: "اشترِه مقابل 600 نقطة" }).click();
+    await pay(page);
+    await expect(dialog(page).getByText("صار لك")).toBeVisible();
+    await landed;
+    await page.waitForTimeout(300);
+    await expect(dialog(page).getByText("صار لك")).toBeVisible();
+    await expect(main(page).getByRole("link", { name: /^رصيدك: 640 نقطة/, includeHidden: true })).toBeAttached();
+  });
+});
+
 test.describe("The one that moves", () => {
   test("on the large picture alone: the still one first, then the moving one in its place, and the still one again under a sheet", async ({ page, context, baseURL }) => {
     const { state } = await open({ page, context, baseURL }, "/frames?frame=cat");
@@ -367,6 +573,32 @@ test.describe("The one that moves", () => {
   });
 });
 
+test("in a tab behind another the moving one waits until it is seen", async ({ page, context, baseURL }) => {
+  await page.addInitScript(() => {
+    window.isBehind = true;
+    Object.defineProperty(document, "visibilityState", { get: () => (window.isBehind ? "hidden" : "visible"), configurable: true });
+  });
+  const { state } = await open({ page, context, baseURL }, "/frames?frame=cat");
+  await expect(stage(page).locator(still("cat"))).toBeVisible();
+  await page.waitForTimeout(2500);
+  expect(state.files).not.toContain("cat.webp");
+  await page.evaluate(() => {
+    window.isBehind = false;
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await expect(stage(page).locator(moving("cat"))).toHaveCSS("opacity", "1");
+});
+
+test("what deleting an account loses names the frames, while there are any", async ({ page, context, baseURL }) => {
+  const { state } = await open({ page, context, baseURL }, "/delete-account", { signedIn: false });
+  const lost = page.getByRole("region", { name: "ما تخسره" }).getByRole("listitem");
+  await expect(lost).toHaveCount(4);
+  await expect(lost.last()).toHaveText("إطارات صورتك، ما اشتريته منها أيضًا، ولا تُستردّ نقاطها.");
+  state.enabled = false;
+  await page.reload();
+  await expect(lost).toHaveCount(3);
+});
+
 test.describe("On a profile", () => {
   const theirs = { users: { [OTHER.userName]: { ...OTHER, profilePhoto: PHOTO, frame: wornFrame("cat") } } };
 
@@ -387,6 +619,8 @@ test.describe("On a profile", () => {
       const img = head.locator(moving("cat"));
       await expect(img).toHaveCSS("opacity", "1");
       await expect(img).toHaveCount(1);
+      // Its still one is seen at once: not lazy, as in the lists.
+      await expect(head.locator(`${still("cat")}:visible`)).toHaveAttribute("loading", "eager");
       const [frame, face] = await Promise.all([img.boundingBox(), head.locator(`img[src^="${PHOTO}"]:visible`).boundingBox()]);
       expect(face.width).toBe(picture);
       expect(frame.width).toBeCloseTo(picture * 1.2, 0);
@@ -721,6 +955,19 @@ test.describe("The admins' page", () => {
     expect(badges.writes.at(-1).body.levels.map((level) => level.giftFrame)).toEqual(["cat", null, null]);
   });
 
+  test("frames that can't be read are said to be, at levels that give none too, and what is stored stays", async ({ page, context, baseURL }) => {
+    const rules = rulesOf().map((rule) => ({ ...rule, levels: rule.levels.map((level) => ({ ...level, giftFrame: rule.key === "to-the-end" && level.level === 3 ? "dragon" : null })) }));
+    const { badges } = await open({ page, context, baseURL }, "/admin/badges?edit=to-the-end", {
+      badges: { rules }, state: { refuse: { "GET /api/admin/frames": { status: 503, body: {} } } },
+    });
+    await expect(page.getByText(/^تعذّر تحميل الإطارات/)).toHaveCount(3, { timeout: 15_000 });
+    await expect(page.getByLabel("الإطار الذي يُمنح مع المستوى").last()).toHaveValue("dragon");
+    await fill(page, "الاسم", "إلى النهاية");
+    await save(page).click();
+    await expect(page).toHaveURL("/admin/badges");
+    expect(badges.writes.at(-1).body.levels.map((level) => level.giftFrame)).toEqual([null, null, "dragon"]);
+  });
+
   test("to a server without frames the badges' form says nothing of them", async ({ page, context, baseURL }) => {
     const { badges } = await open({ page, context, baseURL }, "/admin/badges?edit=pen", { state: { refuse: { "GET /api/admin/frames": { status: 404, body: {} } } } });
     await fill(page, "الاسم", "القلم الذهبي");
@@ -764,7 +1011,7 @@ for (const variant of VARIANTS) {
       await page.getByRole("button", { name: "اشترِه مقابل 600 نقطة" }).click();
       await animationsDone(dialog(page));
       await check(page, "buy", { root: "dialog[open]", fullPage: false });
-      await dialog(page).getByRole("button", { name: "اشترِه مقابل 600 نقطة" }).click();
+      await pay(page);
       await expect(dialog(page).getByText("صار لك")).toBeVisible();
       await check(page, "done", { root: "dialog[open]", fullPage: false });
       state.balance = 480;
