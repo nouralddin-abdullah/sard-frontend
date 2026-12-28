@@ -14,9 +14,9 @@ export const counterName = (t, counter) => {
 /** «12 عضوًا». */
 export const membersWords = (t, count) => t("admin.badges.members", { count, formatted: formatNumber(count) });
 
-/** What a stored level asks for: «50 فصلًا», «كل الأنواع», or null for a badge that is only given. */
+/** What a stored level asks for: «50 فصلًا», «كل الأنواع», or null where no number says it: only given, or for a day. */
 export const levelAsks = (t, badge, level) => {
-  if (!badge.counter) return null;
+  if (!badge.counter || badge.counter === "joined-before") return null;
   if (!level.needed) return t("admin.badges.allGenres");
   return [formatNumber(level.needed), level.unit ?? badge.unit].filter(Boolean).join("\u00A0");
 };
