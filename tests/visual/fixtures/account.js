@@ -9,11 +9,14 @@ import { ME } from "./api.js";
 
 export const API = "https://api-sareed.runasp.net";
 
-/** A JWT whose sign-in was `secondsAgo` ago (its iat), for the 10-minute rules; unsigned, as nothing checks it here. */
-export const tokenIssued = (secondsAgo) => {
+/**
+ * A JWT whose sign-in was `secondsAgo` ago (its iat), for the 10-minute rules; unsigned, as nothing checks it here.
+ * `claims` go into it too, such as a role.
+ */
+export const tokenIssued = (secondsAgo, claims = {}) => {
   const part = (object) => Buffer.from(JSON.stringify(object)).toString("base64url");
   const iat = Math.floor(Date.now() / 1000) - secondsAgo;
-  return `${part({ alg: "HS256", typ: "JWT" })}.${part({ sub: ME.id, iat })}.visual`;
+  return `${part({ alg: "HS256", typ: "JWT" })}.${part({ sub: ME.id, iat, ...claims })}.visual`;
 };
 
 /** A real 1×1 PNG (a picture the browser can open), for the profile's picture pickers. */

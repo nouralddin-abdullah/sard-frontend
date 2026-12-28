@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import { setSession } from "./visual/fixtures/api.js";
-import { MY_NAME, badgesApi, badgesState, wearBadges, worn } from "./visual/fixtures/badges.js";
+import { MY_NAME, badgesApi, badgesState, rulesOf, wearBadges, worn } from "./visual/fixtures/badges.js";
 import { contestApi, contestState } from "./visual/fixtures/contests.js";
 import { discoverApi, discoverState } from "./visual/fixtures/discover.js";
 import { NOTIFICATIONS, OTHER_LIST_ID, memberApi, memberState } from "./visual/fixtures/member.js";
@@ -35,9 +35,12 @@ const signIn = (context, baseURL, value = "test-token") => {
   return context.addCookies([{ name: "sard-auth-token", value, url: baseURL }]);
 };
 
+/** An admin's token, as the server makes it. */
+const adminToken = () => tokenIssued(60, { "http://schemas.microsoft.com/ws/2008/06/identity/claims/role": "Admin" });
+
 /** Opens a page over the profile's fixtures, signed in unless told otherwise; returns { state, guards, profile }. */
-const open = async ({ page, context, baseURL }, path, { state = {}, profile = {}, signedIn = true, names } = {}) => {
-  if (signedIn) await signIn(context, baseURL);
+const open = async ({ page, context, baseURL }, path, { state = {}, profile = {}, signedIn = true, token, names } = {}) => {
+  if (signedIn) await signIn(context, baseURL, token);
   const guards = await preparePage(page, baseURL);
   if (names) await wearBadges(page, names);
   const profiles = await profileApi(page, profileState(profile));
@@ -123,6 +126,29 @@ test.describe("Her page", () => {
     await expect(page.getByText("جديدة", { exact: true })).toHaveCount(0);
   });
 
+  test("what she earned since the page was read is on it before it is marked new and told as seen", async ({ page, context, baseURL }) => {
+    const { state } = await open({ page, context, baseURL }, "/badges", { state: { fresh: [] } });
+    await expect(cell(page, "voice")).toContainText("3 من 5 تعليقات");
+    // She goes to another page and back within the half minute this one is kept, and has earned one meanwhile.
+    await page.getByRole("banner").getByRole("link").first().click();
+    await expect(cell(page, "voice")).toHaveCount(0);
+    state.has.voice = { earned: ["2026-12-28T10:00:00Z"], value: 5 };
+    state.fresh = [{ key: "voice", level: 1 }];
+    const reads = badgeReads(state).filter((path) => path === "/api/badges/me").length;
+    await page.goBack();
+    await expect(cell(page, "voice")).toContainText("جديدة");
+    await expect(cell(page, "voice")).toContainText("المستوى 1 من 4");
+    expect(badgeReads(state).filter((path) => path === "/api/badges/me").length).toBe(reads + 1);
+    await expect.poll(() => state.writes).toEqual([{ name: "POST /api/badges/me/seen", body: { badges: [{ key: "voice", level: 1 }] } }]);
+  });
+
+  test("news of what the page doesn't show as hers is neither marked nor told as seen", async ({ page, context, baseURL }) => {
+    const { state } = await open({ page, context, baseURL }, "/badges", { state: { fresh: [{ key: "reader", level: 2 }, { key: "voice", level: 1 }] } });
+    await expect(cell(page, "reader")).toContainText("جديدة");
+    await expect.poll(() => state.writes).toEqual([{ name: "POST /api/badges/me/seen", body: { badges: [{ key: "reader", level: 2 }] } }]);
+    await expect(page.getByText("جديدة", { exact: true })).toHaveCount(1);
+  });
+
   test("the chips show a part at a time", async ({ page, context, baseURL }) => {
     await open({ page, context, baseURL }, "/badges");
     await expect(page.locator("[data-badge]")).toHaveCount(11);
@@ -156,6 +182,21 @@ test.describe("Her page", () => {
     const reader = page.getByRole("dialog", { name: "القارئ" });
     await expect(reader.getByRole("progressbar")).toHaveAttribute("aria-valuetext", /^137 من/);
     await expect(reader.getByRole("listitem").nth(2)).toContainText("اقرأ 200 فصل، لم تُكتسب بعد");
+  });
+
+  test("a refusal is gone when the badge is opened again", async ({ page, context, baseURL }) => {
+    await open({ page, context, baseURL }, "/badges", {
+      state: { refuse: { "PUT /api/badges/me/worn": { once: true, status: 400, body: { code: "BadgeNotEarned", message: "لم تحصل على هذه الشارة بعد" } } } },
+    });
+    await cell(page, "daily").click();
+    const sheet = page.getByRole("dialog", { name: "الرفيق اليومي" });
+    await sheet.getByRole("button", { name: "اعرضها بجانب اسمي" }).click();
+    await expect(sheet.getByRole("alert")).toHaveText("لم تحصل على هذه الشارة بعد");
+    await page.keyboard.press("Escape");
+    await expect(sheet).toBeHidden();
+    await cell(page, "daily").click();
+    await expect(sheet.getByRole("button", { name: "اعرضها بجانب اسمي" })).toBeVisible();
+    await expect(sheet.getByRole("alert")).toHaveCount(0);
   });
 
   test("a badge of one level has no level, no chain; one she hasn't has no button", async ({ page, context, baseURL }) => {
@@ -242,6 +283,24 @@ test.describe("On a profile, and another member's page", () => {
     await expect(dialog(page).getByText("2 ديسمبر 2026")).toBeVisible();
     await expect(dialog(page).getByRole("button", { name: "اعرضها بجانب اسمي" })).toHaveCount(0);
     expect(badgeReads(state).every((path) => path === `/api/User/${OTHER.userName}/badges`)).toBe(true);
+  });
+
+  test("the strip's place is kept while it is awaited: the tabs stay where they are", async ({ page, context, baseURL }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const { state } = await open({ page, context, baseURL }, "/nothing-here");
+    const strip = main(page).locator("section").filter({ has: page.getByRole("heading", { name: /^الشارات/ }) });
+    // Hers has two badges, the other's six.
+    for (const [name, call] of [[OTHER.userName, `GET /api/User/${OTHER.userName}/badges`], [OWNER.userName, "GET /api/badges/me"]]) {
+      state.delay = { [call]: 2500 };
+      await page.goto(`/profile/${name}`);
+      const place = main(page).locator(".skeleton.absolute.rounded-card"); // Not a cover's in a post.
+      await expect(place).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      const kept = await place.boundingBox();
+      await expect(strip).toBeVisible();
+      await expect(place).toHaveCount(0);
+      expect(await strip.boundingBox(), name).toEqual(kept);
+    }
   });
 
   test("another who has none, or keeps them to herself, has no strip; their page says there are none", async ({ page, context, baseURL }) => {
@@ -408,6 +467,16 @@ for (const size of [VARIANTS[0], VARIANTS[2]]) {
   });
 }
 
+test.describe("Far from Greenwich", () => {
+  test.use({ timezoneId: "America/New_York" });
+
+  test("another member's badge has the day the server says", async ({ page, context, baseURL }) => {
+    await open({ page, context, baseURL }, `/profile/${OTHER.userName}/badges`);
+    await cell(page, "pen").click();
+    await expect(dialog(page).getByText("2 ديسمبر 2026")).toBeVisible();
+  });
+});
+
 test("the profile's name has it at 28, after the last word of a name that wraps", async ({ page, context, baseURL }) => {
   const user = { ...OTHER, displayName: LONG_NAME, badge: worn("pen", 4) };
   await open({ page, context, baseURL }, `/profile/${OTHER.userName}`, { profile: { users: { [OTHER.userName]: user } } });
@@ -450,12 +519,40 @@ test.describe("The admins' page: who may see it", () => {
     await expect.poll(seen).toEqual(unknown);
     expect(badgeReads(state)).toEqual([]);
 
-    await signIn(context, baseURL);
+    await signIn(context, baseURL, tokenIssued(60));
     for (const access of ["guest", "member"]) {
       state.access = access;
       await page.goto("/admin/badges");
       await expect.poll(seen).toEqual(unknown);
     }
+    // A server that doesn't know badges yet says the same to everybody: nothing is said of it to who isn't an admin.
+    state.access = "admin";
+    state.refuse["GET /api/admin/badges"] = { status: 404, body: {} };
+    await page.goto("/admin/badges");
+    await expect.poll(seen).toEqual(unknown);
+    // Who was an admin when she signed in and is none now is refused as any other.
+    await signIn(context, baseURL, adminToken());
+    state.refuse = {};
+    state.access = "member";
+    await page.goto("/admin/badges");
+    await expect.poll(seen).toEqual(unknown);
+  });
+
+  test("an admin is told that the server doesn't know badges yet, and that a session has ended", async ({ page, context, baseURL }) => {
+    const refuse = { "GET /api/admin/badges": { status: 404, body: {} } };
+    const { state } = await open({ page, context, baseURL }, "/admin/badges", { token: adminToken(), state: { refuse } });
+    await expect(main(page)).toContainText("لم يُحدَّث الخادم بعد");
+    await expect(main(page).locator("h1")).toHaveText("الشارات");
+    state.refuse = {};
+    await main(page).getByRole("button", { name: "تحديث" }).click();
+    await expect(page.getByRole("article")).toHaveCount(12);
+
+    state.access = "guest";
+    await page.goto("/admin/badges?edit=pen");
+    await expect(main(page)).toContainText("انتهت جلستك");
+    await main(page).getByRole("link", { name: "تسجيل الدخول" }).click();
+    await expect(page).toHaveURL("/login");
+    expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem("sard-return-path")).path)).toBe("/admin/badges?edit=pen");
   });
 
   test("it is reached from the reports' page's place, and works while badges are off", async ({ page, context, baseURL }) => {
@@ -491,9 +588,50 @@ test.describe("The admins' page: badges", () => {
     const { name, body } = state.writes.at(-1);
     expect([name, body.isOn, body.levels.length, body.name]).toEqual(["PUT /api/admin/badges/pen", false, 4, "القلم"]);
 
-    await card(page, "من الأوائل").getByRole("button", { name: "تشغيل «من الأوائل»" }).click();
+    state.refuse["PUT /api/admin/badges/pen"] = { once: true, status: 400, body: { code: "ValidationFailed", message: "وصف الشارة مطلوب" } };
+    await card(page, "القلم").getByRole("button", { name: "تشغيل «القلم»" }).click();
+    await expect(question(page)).toContainText("تُحسب للجميع عمّا مضى أيضًا");
     await question(page).getByRole("button", { name: "تشغيل" }).click();
-    await expect(question(page).getByRole("alert")).toContainText("حدّد وقت الانتهاء");
+    await expect(question(page).getByRole("alert")).toHaveText("وصف الشارة مطلوب");
+  });
+
+  test("the question before switching on says when it starts, and for who joined early up to which day", async ({ page, context, baseURL }) => {
+    const rules = (extra) => rulesOf().map((rule) => (extra[rule.key] ? { ...rule, isOn: false, ...extra[rule.key] } : rule));
+    const midnight = (year, month, date) => new Date(year, month - 1, date).toISOString();
+    const nextYear = new Date().getFullYear() + 1;
+    const { state } = await open({ page, context, baseURL }, "/admin/badges", {
+      state: { rules: rules({ pen: { startsAt: midnight(nextYear, 3, 1) }, "first-ones": { endsAt: midnight(2026, 1, 1) } }) },
+    });
+    const ask = async (name) => {
+      await card(page, name).getByRole("button", { name: `تشغيل «${name}»` }).click();
+      return question(page);
+    };
+    await expect(card(page, "القلم")).toContainText(`تبدأ 1\u00A0مارس\u00A0${nextYear}`);
+    await expect(await ask("القلم")).toContainText(`تبدأ 1\u00A0مارس\u00A0${nextYear}: قبل ذلك لا تظهر ولا يحصل عليها أحد.`);
+    await expect(question(page)).toContainText("عندها تُحسب للجميع عمّا مضى أيضًا");
+    await expect(question(page)).not.toContainText("خلال دقائق");
+    await page.keyboard.press("Escape");
+
+    // The first moment of the year is the end of the day before.
+    await expect(await ask("من الأوائل")).toContainText("تُمنح لكل من أنشأ حسابه حتى نهاية 31\u00A0ديسمبر\u00A02025");
+    await expect(question(page)).not.toContainText("انتبه");
+    // Somebody else moved the day meanwhile: it is asked again, of the day that holds now.
+    state.rules = state.rules.map((rule) => (rule.key === "first-ones" ? { ...rule, endsAt: midnight(nextYear, 7, 1) } : rule));
+    await question(page).getByRole("button", { name: "تشغيل" }).click();
+    await expect(question(page).getByRole("alert")).toContainText("تغيّرت هذه الشارة");
+    await expect(question(page)).toContainText(`حتى نهاية 30\u00A0يونيو\u00A0${nextYear}`);
+    await expect(question(page)).toContainText("انتبه: هذا اليوم لم ينتهِ بعد");
+    expect(state.writes).toEqual([]);
+    await question(page).getByRole("button", { name: "تشغيل" }).click();
+    await expect(card(page, "من الأوائل")).toContainText("تعمل");
+    expect(state.writes.at(-1).body).toMatchObject({ isOn: true, endsAt: midnight(nextYear, 7, 1) });
+
+    // Without a day it can't be switched on: the question leads to where the day is said.
+    state.rules = rules({ "first-ones": {} });
+    await page.goto("/admin/badges");
+    await expect(await ask("من الأوائل")).toContainText("لم يُحدَّد هذا اليوم بعد");
+    await question(page).getByRole("button", { name: "تحديد اليوم" }).click();
+    await expect(page).toHaveURL("/admin/badges?edit=first-ones");
   });
 
   test("a new one: what is missing is said at its field, pictures are checked and seen, and it is saved off", async ({ page, context, baseURL }) => {
@@ -562,6 +700,147 @@ test.describe("The admins' page: badges", () => {
     await expect(page.getByText("حصل عليه أعضاء، فلا يمكن حذفه.")).toBeVisible();
   });
 
+  test("a day alone is enough, one half typed is refused at its field, and a start brought forward asks first", async ({ page, context, baseURL }) => {
+    const { state } = await open({ page, context, baseURL }, "/admin/badges?edit=pen");
+    const save = page.getByRole("button", { name: "حفظ", exact: true });
+    const [starts, ends] = ["تبدأ في", "تنتهي في"].map((name) => page.getByRole("group", { name, exact: true }));
+    const day = (group) => group.locator('input[type="date"]');
+    const hour = (group) => group.locator('input[type="time"]');
+    const pen = () => state.rules.find((rule) => rule.key === "pen");
+    const year = new Date().getFullYear() + 1;
+
+    // The day and the month, and no year: the browser gives an empty field, which isn't one.
+    await day(ends).focus();
+    await page.keyboard.type("0131");
+    expect(await day(ends).inputValue()).toBe("");
+    await save.click();
+    await expect(ends).toContainText("التاريخ غير مكتمل");
+    await expect(day(ends)).toBeFocused();
+    await day(ends).fill(`${year}-01-31`);
+    await expect(ends).not.toContainText("التاريخ غير مكتمل");
+    await expect(ends).toContainText(`تنتهي نهاية 31\u00A0يناير\u00A0${year}`);
+    await hour(ends).focus();
+    await page.keyboard.type("06");
+    await save.click();
+    await expect(ends).toContainText("الساعة غير مكتملة");
+    await expect(hour(ends)).toBeFocused();
+    await page.keyboard.press("Backspace");
+    await expect(ends).not.toContainText("الساعة غير مكتملة");
+    await hour(starts).fill("10:00");
+    await save.click();
+    await expect(starts).toContainText("اختر اليوم أيضًا");
+    expect(state.writes).toEqual([]);
+
+    // From the start of its first day to the end of its last.
+    await hour(starts).fill("");
+    await day(starts).fill(`${year}-01-02`);
+    await save.click();
+    await expect(page).toHaveURL("/admin/badges");
+    expect([pen().startsAt, pen().endsAt]).toEqual([new Date(year, 0, 2).toISOString(), new Date(year, 1, 1).toISOString()]);
+    await page.goto("/admin/badges?edit=pen");
+    await expect(day(ends)).toHaveValue(`${year}-01-31`);
+    await expect(hour(ends)).toHaveValue("");
+
+    // It was to start next year, and is on: without that day everybody is counted now.
+    await day(starts).fill("");
+    await save.click();
+    await expect(question(page)).toContainText("يحصل عليها خلال دقائق كل من صار يستحقها");
+    await question(page).getByRole("button", { name: "إلغاء" }).click();
+    await expect(question(page)).toBeHidden();
+    expect(pen().startsAt).not.toBeNull();
+    await save.click();
+    await question(page).getByRole("button", { name: "حفظ" }).click();
+    await expect(page).toHaveURL("/admin/badges");
+    expect([pen().startsAt, pen().endsAt]).toEqual([null, new Date(year, 1, 1).toISOString()]);
+  });
+
+  test("what somebody else saved meanwhile is never undone without a word", async ({ page, context, baseURL }) => {
+    const { state } = await open({ page, context, baseURL }, "/admin/badges?edit=pen");
+    const save = page.getByRole("button", { name: "حفظ", exact: true });
+    const elsewhere = (extra) => {
+      state.rules = state.rules.map((rule) => (rule.key === "pen" ? { ...rule, ...extra } : rule));
+    };
+    const pen = () => state.rules.find((rule) => rule.key === "pen");
+
+    // Switched off on the phone: it stays off, and there is nothing to ask.
+    await fill(page, "الاسم", "القلم الذهبي");
+    elsewhere({ isOn: false });
+    await save.click();
+    await expect(page).toHaveURL("/admin/badges");
+    expect([pen().name, pen().isOn]).toEqual(["القلم الذهبي", false]);
+
+    // Its description too: which stays is hers to say. First the newer one.
+    await page.goto("/admin/badges?edit=pen");
+    await fill(page, "الاسم", "اسم ثالث");
+    elsewhere({ description: "وصف من الهاتف", isOn: true });
+    const writes = state.writes.length;
+    await save.click();
+    await expect(question(page)).toContainText("حُفظ فيها تعديل من مكان آخر: الوصف.");
+    await question(page).getByRole("button", { name: "رجوع" }).click();
+    await expect(page.getByLabel("الاسم", { exact: true })).toHaveValue("اسم ثالث");
+    await save.click();
+    await question(page).getByRole("button", { name: "خذ الأحدث" }).click();
+    await expect(page.getByLabel("الاسم", { exact: true })).toHaveValue("القلم الذهبي");
+    await expect(page.getByLabel("الوصف", { exact: true })).toHaveValue("وصف من الهاتف");
+    expect(state.writes.length).toBe(writes);
+
+    // Then hers over it: said yes to, it is saved, but what it gives by itself is still asked.
+    await fill(page.getByRole("group", { name: "المستوى 2" }), "العدد المطلوب", "5");
+    elsewhere({ name: "اسم من الهاتف" });
+    await save.click();
+    await expect(question(page)).toContainText("من مكان آخر: الاسم.");
+    await question(page).getByRole("button", { name: "احفظ ما كتبته" }).click();
+    await expect(question(page).filter({ hasText: "ما يُمنح هكذا لا يُسحب" })).toBeVisible();
+    await question(page).filter({ hasText: "ما يُمنح هكذا لا يُسحب" }).getByRole("button", { name: "حفظ", exact: true }).click();
+    await expect(page).toHaveURL("/admin/badges");
+    expect([pen().name, pen().description, pen().levels[1].needed, pen().isOn]).toEqual(["القلم الذهبي", "وصف من الهاتف", 5, true]);
+
+    // What was typed before a reload is still over the badge it was typed over.
+    await page.goto("/admin/badges?edit=pen");
+    await fill(page, "الاسم", "اسم رابع");
+    elsewhere({ order: 7 });
+    await page.reload();
+    await expect(page.getByLabel("الاسم", { exact: true })).toHaveValue("اسم رابع");
+    await save.click();
+    await expect(question(page)).toContainText("من مكان آخر: الترتيب.");
+  });
+
+  test("a save whose answer never came was maybe done: pressed again, it isn't taken for somebody else's", async ({ page, context, baseURL }) => {
+    const { state } = await open({ page, context, baseURL }, "/admin/badges?edit=pen", { state: { refuse: { "PUT /api/admin/badges/pen": { once: true, status: 503, body: {} } } } });
+    await fill(page, "الاسم", "القلم الذهبي");
+    await page.getByRole("button", { name: "حفظ", exact: true }).click();
+    await expect(main(page).getByRole("alert")).toContainText("ربما نُفّذ الطلب وربما لا");
+    state.rules = state.rules.map((rule) => (rule.key === "pen" ? { ...rule, name: "القلم الذهبي" } : rule));
+    await page.getByRole("button", { name: "حفظ", exact: true }).click();
+    await expect(page).toHaveURL("/admin/badges");
+    await expect(card(page, "القلم الذهبي")).toBeVisible();
+    expect(state.writes.length).toBe(1);
+  });
+
+  test("a session that ended says so and keeps what was typed, with the way to sign in and back", async ({ page, context, baseURL }) => {
+    const { state } = await open({ page, context, baseURL }, "/admin/badges?edit=pen", { token: adminToken() });
+    await fill(page, "الاسم", "القلم الذهبي");
+    state.access = "guest";
+    await page.getByRole("button", { name: "حفظ", exact: true }).click();
+    const alert = main(page).getByRole("alert");
+    await expect(alert).toContainText("انتهت جلستك. لم يُحفظ شيء بعد، وما كتبته باقٍ هنا");
+    await expect(page.getByLabel("الاسم", { exact: true })).toHaveValue("القلم الذهبي");
+    await alert.getByRole("link", { name: "تسجيل الدخول" }).click();
+    await expect(page).toHaveURL("/login");
+    expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem("sard-return-path")).path)).toBe("/admin/badges?edit=pen");
+    state.access = "admin";
+    await page.goto("/admin/badges?edit=pen");
+    await expect(page.getByLabel("الاسم", { exact: true })).toHaveValue("القلم الذهبي");
+    await page.getByRole("button", { name: "حفظ", exact: true }).click();
+    await expect(page).toHaveURL("/admin/badges");
+
+    // The same while the page only shows: it stays, and says that it can't be worked with.
+    state.access = "guest";
+    await main(page).getByRole("button", { name: "تحديث" }).click();
+    await expect(main(page).getByRole("alert")).toContainText("انتهت جلستك.");
+    await expect(page.getByRole("article")).toHaveCount(12);
+  });
+
   test("what was typed is there again after leaving, until it is thrown away", async ({ page, context, baseURL }) => {
     await open({ page, context, baseURL }, "/admin/badges?edit=pen");
     await fill(page, "الاسم", "القلم الذهبي");
@@ -609,7 +888,7 @@ test.describe("The admins' page: members", () => {
     await expect(question(page)).toContainText("@hana.test");
     await expect(question(page)).toContainText("لا يمكن سحبه");
     await question(page).getByRole("button", { name: "منح" }).click();
-    expect(state.writes.at(-1)).toEqual({
+    await expect.poll(() => state.writes.at(-1)).toEqual({
       name: "POST /api/admin/badges/pen/give",
       body: { userNames: ["hana.test", "nobody-has-this"], level: 2, note: "الفائزة بمسابقة الشتاء" },
     });
@@ -643,7 +922,36 @@ test.describe("The admins' page: members", () => {
 
     await page.getByRole("link", { name: "سُحبت منهم" }).click();
     await page.getByRole("button", { name: "إعادة الشارة إلى سلمى التجريبية" }).click();
-    await expect(dialog(page).getByLabel("اسم المستخدم")).toHaveValue("salma_test");
+    // At the level she had, and the question says which.
+    const sheet = dialog(page).filter({ hasText: "اسم المستخدم" });
+    await expect(sheet.getByLabel("اسم المستخدم")).toHaveValue("salma_test");
+    await expect(sheet.getByRole("radio", { name: "المستوى 2" })).toBeChecked();
+    await sheet.getByRole("button", { name: "متابعة" }).click();
+    await expect(question(page)).toContainText(/إعادة «.?القلم.?» إلى .?سلمى التجريبية.? \(.?@salma_test/);
+    await expect(question(page)).toContainText("عند المستوى 2، ومعه ما قبله من مستويات");
+    await question(page).getByRole("button", { name: "إعادة" }).click();
+    await expect(page.locator("[data-sonner-toast]").first()).toContainText("عادت الشارة إلى");
+    await expect(page.getByRole("region").getByRole("listitem")).toHaveCount(0);
+    expect(state.writes.at(-1)).toEqual({ name: "POST /api/admin/badges/pen/give", body: { userNames: ["salma_test"], level: 2 } });
+    await page.getByRole("link", { name: "بلغ المستوى 2" }).click();
+    await expect(page.getByRole("region").getByRole("listitem")).toContainText("سلمى التجريبية");
+  });
+
+  test("given to many, the word of it is a count, and names only up to three", async ({ page, context, baseURL }) => {
+    await open({ page, context, baseURL }, "/admin/badges?members=pen");
+    const give = async (names) => {
+      await page.getByRole("button", { name: "منح الشارة" }).click();
+      const sheet = dialog(page).filter({ hasText: "اسم المستخدم" });
+      await sheet.getByLabel("اسم المستخدم").fill(names.join(" "));
+      await sheet.getByRole("button", { name: "متابعة" }).click();
+      await question(page).getByRole("button", { name: "منح" }).click();
+      await expect(question(page)).toBeHidden();
+    };
+    const toasts = page.locator("[data-sonner-toast]");
+    await give(Array.from({ length: 12 }, (_, index) => `member${index + 5}`));
+    await expect(toasts.first()).toHaveText("مُنحت الشارة إلى 12 عضوًا");
+    await give(["member20", "member21", "member22"]);
+    await expect(toasts.first()).toContainText(/@member20.*@member21.*@member22/);
   });
 });
 

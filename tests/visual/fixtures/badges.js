@@ -182,16 +182,19 @@ export const PEOPLE = [
   ...Array.from({ length: 26 }, (_, index) => person(index + 5, `member${index + 5}`, `عضو تجريبي ${index + 5}`)),
 ];
 
-/** Who has what, for the admins' lists: [badge, member, level, given, note, takenAt]. */
+/** A member's rows of a badge as the server keeps them, one for each level up to `level`, each taken back on its own. */
+const rowsOf = ({ level, ...row }) => Array.from({ length: level }, (_, index) => ({ given: false, note: null, takenAt: null, ...row, level: index + 1 }));
+
+/** Who has what, for the admins' endpoints: a row for each level of each member. */
 const holdersOf = () => [
   ...PEOPLE.slice(0, 28).map((member, index) => ({
     badge: "reader", member, level: index % 7 === 0 ? 3 : index % 3 === 0 ? 2 : 1,
-    earnedAt: new Date(Date.UTC(2026, 11, 27) - index * 9 * 3600e3).toISOString(), given: false, note: null, takenAt: null,
+    earnedAt: new Date(Date.UTC(2026, 11, 27) - index * 9 * 3600e3).toISOString(),
   })),
-  { badge: "reader", member: PEOPLE[28], level: 1, earnedAt: day(11, 2), given: false, note: "قراءة آلية", takenAt: day(12, 20) },
-  { badge: "pen", member: PEOPLE[0], level: 2, earnedAt: day(12, 1), given: true, note: "الفائزة بمسابقة الشتاء", takenAt: null },
-  { badge: "pen", member: PEOPLE[2], level: 1, earnedAt: day(11, 12), given: false, note: null, takenAt: null },
-];
+  { badge: "reader", member: PEOPLE[28], level: 1, earnedAt: day(11, 2), note: "قراءة آلية", takenAt: day(12, 20) },
+  { badge: "pen", member: PEOPLE[0], level: 2, earnedAt: day(12, 1), given: true, note: "الفائزة بمسابقة الشتاء" },
+  { badge: "pen", member: PEOPLE[2], level: 1, earnedAt: day(11, 12) },
+].flatMap(rowsOf);
 
 /** What a run serves and what it saw. `access`: admin, member or guest, for the admins' endpoints. */
 export const badgesState = (overrides = {}) => ({
@@ -264,9 +267,9 @@ export const badgesApi = async (page, state = badgesState()) => {
       const held = state.holders.filter((one) => one.badge === rule.key && !one.takenAt);
       return {
         ...rule,
-        members: held.length,
+        members: new Set(held.map((one) => one.member)).size,
         levels: rule.levels.map((level) => ({
-          ...level, imageUrl: urlOf(level.image), smallImageUrl: urlOf(level.smallImage), members: held.filter((one) => one.level >= level.level).length,
+          ...level, imageUrl: urlOf(level.image), smallImageUrl: urlOf(level.smallImage), members: held.filter((one) => one.level === level.level).length,
         })),
       };
     };
@@ -285,8 +288,12 @@ export const badgesApi = async (page, state = badgesState()) => {
     if (method === "GET" && what === "members") {
       if (!rule) return refusal(route, 404, "BadgeNotFound", "الشارة غير موجودة");
       const [number, size] = [Number(url.searchParams.get("pageNumber")) || 1, Number(url.searchParams.get("pageSize")) || 20];
-      const [level, taken] = [Number(url.searchParams.get("level")) || 1, url.searchParams.get("taken") === "true"];
-      const found = state.holders.filter((one) => one.badge === key && Boolean(one.takenAt) === taken && one.level >= level);
+      const [level, taken] = [Number(url.searchParams.get("level")) || null, url.searchParams.get("taken") === "true"];
+      const rows = state.holders.filter((one) => one.badge === key && Boolean(one.takenAt) === taken);
+      // One row for each member: the level asked for, or the highest.
+      const found = rows
+        .filter((one) => (level ? one.level === level : !rows.some((other) => other.member === one.member && other.level > one.level)))
+        .sort((a, b) => Date.parse(taken ? b.takenAt : b.earnedAt) - Date.parse(taken ? a.takenAt : a.earnedAt));
       return json(route, {
         items: found.slice((number - 1) * size, number * size).map(({ member, badge: _, ...one }) => ({ ...member, ...one })),
         totalPages: Math.ceil(found.length / size), totalItemsCount: found.length,
@@ -299,19 +306,29 @@ export const badgesApi = async (page, state = badgesState()) => {
       const answer = what === "give" ? { given: [], already: [], notFound: [] } : { taken: [], hadNot: [], notFound: [] };
       for (const name of body.userNames) {
         const member = PEOPLE.find((one) => one.userName === name);
-        const held = state.holders.find((one) => one.badge === key && one.member === member);
-        const level = body.level ?? 1;
-        if (!member) answer.notFound.push(name);
-        else if (what === "give") {
-          if (held && !held.takenAt && held.level >= level) answer.already.push(name);
-          else {
-            state.holders = [{ badge: key, member, level, earnedAt: new Date().toISOString(), given: true, note: body.note ?? null, takenAt: null }, ...state.holders.filter((one) => one !== held)];
-            answer.given.push(name);
+        if (!member) {
+          answer.notFound.push(name);
+          continue;
+        }
+        const rows = state.holders.filter((one) => one.badge === key && one.member === member);
+        const [level, note, now] = [body.level ?? 1, body.note ?? null, new Date().toISOString()];
+        let changed = 0;
+        if (what === "give") {
+          // Up to the level: what is missing is added, what was taken comes back, what is there stays.
+          for (const { level: number } of rule.levels.filter((one) => one.level <= level)) {
+            const row = rows.find((one) => one.level === number);
+            if (row && !row.takenAt) continue;
+            if (row) Object.assign(row, { takenAt: null, given: true, note });
+            else state.holders.push({ badge: key, member, level: number, earnedAt: now, given: true, note, takenAt: null });
+            changed += 1;
           }
-        } else if (held && !held.takenAt && held.level >= level) {
-          Object.assign(held, level === 1 ? { takenAt: new Date().toISOString(), note: body.note ?? null } : { level: level - 1 });
-          answer.taken.push(name);
-        } else answer.hadNot.push(name);
+        } else {
+          for (const row of rows.filter((one) => one.level >= level && !one.takenAt)) {
+            Object.assign(row, { takenAt: now, note: note ?? row.note });
+            changed += 1;
+          }
+        }
+        answer[what === "give" ? (changed ? "given" : "already") : changed ? "taken" : "hadNot"].push(name);
       }
       return json(route, answer);
     }
@@ -367,7 +384,7 @@ export const badgesApi = async (page, state = badgesState()) => {
     if (method === "GET" && path === "/api/badges/me") return json(route, mineOf(state));
     if (method === "GET" && path === "/api/badges/me/new") {
       const has = Object.fromEntries(state.fresh.map(({ key, level }) => [key, level]));
-      return json(route, { badges: earnedOf(state.rules, has).map((badge) => ({ ...badge, earnedAt: day(12, 27), nextNeeded: 200 })) });
+      return json(route, { badges: earnedOf(state.rules, has).map((badge) => ({ ...badge, earnedAt: day(12, 27), nextNeeded: 200, nextUnit: "فصل" })) });
     }
     if (method === "POST" && path === "/api/badges/me/seen") {
       state.fresh = [];

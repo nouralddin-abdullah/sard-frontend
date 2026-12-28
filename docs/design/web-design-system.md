@@ -1655,8 +1655,23 @@ third is too narrow. A badge of one level never says a level. «جديدة» (th
 time.
 
 **The sheet of one** (`sm`): the picture starts beside the × (`bodyClassName="-mt-12"`; the sheet's title is the badge's
-name, hidden, as it stands under the picture). Then the level, what was done and when, the chain of levels with a light
-behind hers, the bar to the next (the only accent), and «اعرضها بجانب اسمي» or a quiet line saying that it is there.
+name, hidden, as it stands under the picture). Then the level, what was done and when, the chain of levels with a soft
+light behind hers (`on-surface`, blurred: a glow on dark, a faint shadow on light, never a disc with an edge), the bar to
+the next (the only accent), and «اعرضها بجانب اسمي» or a quiet line saying that it is there.
+
+**The strip on a profile:** five pictures at most, a fifth of the row each, so it is as tall with one as with five; its
+place is kept at that height while it is awaited, and the tabs under it don't move.
+
+**The admins' form** (`/admin/badges`) can undo or give nothing by mistake:
+
+- The server takes a badge whole, so it is read again before it is saved. Whether it is on is always the server's; anything
+  else that has changed since is asked about («خذ الأحدث» or «احفظ ما كتبته»). Switching one on asks again when it has changed.
+- What gives a badge to more members by itself (`givesMore`, the server's own rule) asks first, with what can't be undone.
+- A day alone is enough: a start is its first moment, an end its last, and what was understood is written under the field in
+  words. A date that is only half typed looks empty to a page: it is told by the browser's `badInput` and refused at its field.
+- A session that ends takes nothing off the page: it says so beside «حفظ», keeps what was typed, and leads to signing in and
+  back. What the not-found page would hide from an admin (no session, a server without badges yet) is said to an admin's
+  token alone (`utils/token-role.js`).
 
 ---
 
