@@ -87,7 +87,7 @@ const FrameStage = ({ frame, shop, me, isMember, isStill, isWearing, onBuy, onWe
         </h2>
         <p className="text-body-md text-on-surface-variant">{isEarnedOnly ? badgeWords(t, frame.badge, true) : frame.line}</p>
       </div>
-      <div className="mt-3.5 flex w-full flex-col items-center gap-2">
+      <div className="mt-3.5 flex w-full max-w-form flex-col items-center gap-2">
         {label && (
           <Button fullWidth keepFocus {...button}>
             {label}

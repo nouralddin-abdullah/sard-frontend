@@ -1,5 +1,6 @@
 import { ArrowDownToLine, CreditCard, Hourglass } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { useFramesSwitch } from "../../../hooks/app/useAppConfig";
 import Button from "../../../ui/Button";
 import Card from "../../../ui/Card";
 import ErrorRetryPanel from "../../../ui/ErrorRetryPanel";
@@ -25,12 +26,13 @@ const Fact = ({ label, value, unit }) => (
 /**
  * The wallet's balance (docs/design/page-inventory.md Phase 3C; the app's balance card): «رصيدك» and the balance in
  * large type, written as the app's balancePoints (Western digits; below zero with a true minus sign «−150», left to
- * right, and a line that says why and what it blocks), what points are for, then what can be withdrawn now, what was
+ * right, and a line that says why and what it blocks), what points are for (frames too, while there are any), then what can be withdrawn now, what was
  * spent and what was earned, earnings still on hold with the next release date, and the two actions: «شحن النقاط»
  * and «سحب النقاط». A skeleton while it loads; its failure in the card with a retry.
  */
 const BalanceCard = ({ query, onRecharge, onWithdraw }) => {
   const { t } = useTranslation();
+  const frames = useFramesSwitch();
   const wallet = query.data;
   const unit = (count) => t("wallet.pointsUnit", { count: Math.abs(wholePoints(count)) });
 
@@ -52,7 +54,7 @@ const BalanceCard = ({ query, onRecharge, onWithdraw }) => {
             </bdi>
             <span className="text-title-sm text-on-surface-variant">{unit(balance)}</span>
           </p>
-          <p className="text-body-sm text-on-surface-variant">{t("wallet.explain")}</p>
+          <p className="text-body-sm text-on-surface-variant">{t(frames.on ? "wallet.explainFrames" : "wallet.explain")}</p>
           {balance < 0 && <p className="mt-1 text-body-sm text-on-surface">{t("wallet.negative")}</p>}
         </div>
         <dl className="flex flex-wrap gap-x-8 gap-y-3">

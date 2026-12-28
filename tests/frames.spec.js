@@ -453,7 +453,7 @@ test.describe("On a profile", () => {
 });
 
 test("the wallet calls it what it is, with the frame's name", async ({ page, context, baseURL }) => {
-  await open({ page, context, baseURL }, null);
+  const { state } = await open({ page, context, baseURL }, null);
   const bought = {
     id: "a1b2c3d4-0000-4000-8000-000000000009", amount: -600, type: "FramePurchase", description: "شراء إطار «قطة المكتبة»", createdAt: "2026-12-28T10:00:00Z",
     novelTitle: null, novelSlug: null, giftId: null, giftNameAr: null, giftCount: null,
@@ -464,6 +464,11 @@ test("the wallet calls it what it is, with the frame's name", async ({ page, con
   await expect(row).toContainText("«قطة المكتبة»");
   await expect(row).toContainText("−600");
   expect((await row.innerText()).match(/شراء إطار/g)).toHaveLength(1);
+  // What points are for: frames too, only while there are any.
+  await expect(main(page)).toContainText("تُستخدم النقاط لإرسال الهدايا إلى الكتّاب وللاشتراك في الوصول المبكر ولشراء إطارات الصورة.");
+  state.enabled = false;
+  await page.reload();
+  await expect(main(page).getByText("تُستخدم النقاط لإرسال الهدايا إلى الكتّاب وللاشتراك في الوصول المبكر.", { exact: true })).toBeVisible();
 });
 
 // ─── Round every picture ───
