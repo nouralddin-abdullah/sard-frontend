@@ -360,6 +360,8 @@ export const badgesApi = async (page, state = badgesState()) => {
       if (state.configStatus !== 200) return json(route, {}, state.configStatus);
       return json(route, { gifts: { messageMaxLength: 200 }, ...(state.enabled === null ? {} : { badges: { enabled: state.enabled } }) });
     }
+    // What a level can give (the badges' form asks): no frames, but where framesApi (fixtures/frames.js) answers over this.
+    if (method === "GET" && path === "/api/admin/frames") return json(route, { enabled: false, frames: [] });
     const ofMember = path.match(/^\/api\/User\/([^/]+)\/badges$/);
     const isAdmins = path.startsWith("/api/admin/badges");
     if (!ofMember && !isAdmins && !path.startsWith("/api/badges/")) return route.fallback();
@@ -406,19 +408,20 @@ export const badgesApi = async (page, state = badgesState()) => {
 };
 
 /**
- * Puts badges beside names in every JSON answer the page reads: `byName` is { userName: badge }, "*" for everybody else.
+ * Puts badges beside names in every JSON answer the page reads: `byName` is { userName: badge }, "*" for everybody else;
+ * or, with `field` "frame", the frames they wear.
  * Where a name comes without a user name (a notification's actor), "*" counts unless `actors` has the display name.
  */
-export const wearBadges = (page, byName) =>
-  page.addInitScript((given) => {
+export const wearBadges = (page, byName, field = "badge") =>
+  page.addInitScript(([given, field]) => {
     const badgeOf = (userName) => (userName && userName.toLowerCase() in given ? given[userName.toLowerCase()] : given["*"]) ?? null;
     const dress = (value) => {
       if (Array.isArray(value)) value.forEach(dress);
       else if (value && typeof value === "object") {
         const name = value.userName ?? value.senderUserName ?? value.ownerUserName;
-        if (name && !("badge" in value)) value.badge = badgeOf(name);
-        else if (value.actorDisplayName && !("badge" in value)) value.badge = value.type === "NewChapterInLibrary" ? null : given["*"] ?? null;
-        Object.entries(value).forEach(([key, child]) => key !== "badge" && dress(child));
+        if (name && !(field in value)) value[field] = badgeOf(name);
+        else if (value.actorDisplayName && !(field in value)) value[field] = value.type === "NewChapterInLibrary" ? null : given["*"] ?? null;
+        Object.entries(value).forEach(([key, child]) => key !== field && dress(child));
       }
       return value;
     };
@@ -438,7 +441,7 @@ export const wearBadges = (page, byName) =>
       };
       return response;
     };
-  }, byName);
+  }, [byName, field]);
 
 /** Her own user name in the fixtures. */
 export const MY_NAME = ME.userName;
