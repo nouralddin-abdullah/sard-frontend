@@ -1,3 +1,5 @@
+import { instantOf, partsOf, partsProblem } from "./badge-times.js";
+
 // What the admins' badges page works out without React: which view an address asks for, a badge as its form's fields, what
 // is wrong with them, and what is sent. A badge as the API gives it (GET /api/admin/badges): { key, name, description,
 // group, counter (null: only given by hand), unit, hidden, startsAt, endsAt, order, isOn, members, levels: [{ level,
@@ -70,23 +72,6 @@ export const numberTyped = (text) => {
   return /^\d{1,15}$/.test(digits) ? Number(digits) : null;
 };
 
-const pad = (number) => String(number).padStart(2, "0");
-
-/** An instant as <input type="datetime-local"> takes it, in this computer's time; "" for none. */
-export const localTime = (iso) => {
-  const date = iso ? new Date(iso) : null;
-  if (!date || Number.isNaN(date.getTime())) return "";
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
-};
-
-/** What is in such a field as an instant (UTC). `was` is what it came from: untouched, it stays to the second. */
-const instantOf = (text, was) => {
-  if (!text) return null;
-  if (was && localTime(was) === text) return was;
-  const date = new Date(text);
-  return Number.isNaN(date.getTime()) ? null : date.toISOString();
-};
-
 export const emptyLevel = () => ({ needed: "", all: false, unit: "", did: "", hint: "", image: "", smallImage: "", imageUrl: "", smallImageUrl: "" });
 
 /**
@@ -101,8 +86,8 @@ export const emptyDraft = (badges = []) => ({
   counter: null,
   order: String(Math.max(0, ...badges.map((badge) => badge.order)) + 10),
   hidden: false,
-  starts: "",
-  ends: "",
+  starts: partsOf(null),
+  ends: partsOf(null),
   levels: [emptyLevel()],
 });
 
@@ -115,8 +100,8 @@ export const draftOf = (badge) => ({
   counter: badge.counter,
   order: String(badge.order),
   hidden: badge.hidden,
-  starts: localTime(badge.startsAt),
-  ends: localTime(badge.endsAt),
+  starts: partsOf(badge.startsAt, false),
+  ends: partsOf(badge.endsAt, true),
   levels: badge.levels.map((level) => ({
     needed: level.needed > 0 ? String(level.needed) : "",
     all: canAskForAll(badge.counter) && level.needed === 0,
@@ -138,9 +123,10 @@ const isEmpty = (text) => !text.trim();
 
 /**
  * What is wrong with a draft, by field, as names of strings (admin.badges.problems.*) with what goes into them: the
- * server's own rules, so that nothing is sent that it would refuse. Null when nothing is. `isOn`: the badge is on.
+ * server's own rules, so that nothing is sent that it would refuse. Null when nothing is. `isOn`: the badge is on;
+ * `half`: the parts of its days that are only half typed (badge-times.js, halfTyped).
  */
-export const problemsOf = (draft, { isNew, isOn = false }) => {
+export const problemsOf = (draft, { isNew, isOn = false, half = {} }) => {
   const problems = {};
   const say = (field, name, values) => (problems[field] ??= { name, ...values });
   if (isNew && !(draft.key.length <= LIMITS.key && KEY.test(draft.key))) say("key", "key");
@@ -149,8 +135,15 @@ export const problemsOf = (draft, { isNew, isOn = false }) => {
   if (isEmpty(draft.description)) say("description", "description");
   if (draft.description.trim().length > LIMITS.description) say("description", "descriptionLong");
   if (numberTyped(draft.order) === null) say("order", "order");
-  if (draft.starts && draft.ends && draft.ends <= draft.starts) say("ends", "ends");
-  if (isOn && needsEnd(draft.counter) && !draft.ends) say("ends", "endsMissing");
+  for (const field of ["starts", "ends"]) {
+    const wrong = partsProblem(draft[field], half[field]);
+    if (wrong) say(field, wrong);
+  }
+  if (!problems.starts && !problems.ends) {
+    const [starts, ends] = [instantOf(draft.starts, false), instantOf(draft.ends, true)];
+    if (starts && ends && ends <= starts) say("ends", "ends");
+    if (isOn && needsEnd(draft.counter) && !ends) say("ends", "endsMissing");
+  }
 
   let before = 0;
   const levels = draft.levels.map((level, index) => {
@@ -184,8 +177,8 @@ export const badgeOf = (draft, was = null) => ({
   counter: draft.counter,
   unit: was?.unit ?? null,
   hidden: draft.hidden,
-  startsAt: instantOf(draft.starts, was?.startsAt),
-  endsAt: instantOf(draft.ends, was?.endsAt),
+  startsAt: instantOf(draft.starts, false, was?.startsAt),
+  endsAt: instantOf(draft.ends, true, was?.endsAt),
   order: numberTyped(draft.order),
   isOn: was?.isOn ?? false,
   levels: draft.levels.map((level, index) => ({
@@ -198,16 +191,57 @@ export const badgeOf = (draft, was = null) => ({
   })),
 });
 
+// ─── What a change does by itself ───
+
+const startOf = (badge) => (badge.startsAt ? Date.parse(badge.startsAt) : -Infinity);
+
+/** Until when what is done counts; of the badge of who joined before a day, nothing without that day. */
+const untilOf = (badge) => (badge.endsAt ? Date.parse(badge.endsAt) : needsEnd(badge.counter) ? -Infinity : Infinity);
+
+/** Whether somebody who has nothing by `was` (null: it wasn't counted) may get something by `badge`. */
+const asksForLess = (was, badge) =>
+  untilOf(badge) > -Infinity &&
+  badge.levels.some((level, index) => {
+    const before = was?.levels[index];
+    if (!before) return true;
+    // How many «all there are» is, only the server knows: a number in its place, or it in a number's, may be less.
+    if (!level.needed !== !before.needed) return true;
+    return level.needed < before.needed || untilOf(badge) > untilOf(was);
+  });
+
 /**
- * Whether saving `badge` in place of `was` gives it to more members by itself: it is on and counts something, and it counts
- * something else, asks for less, has a level more, or ends later.
+ * Whether saving `badge` in place of `was` gives it to more members by itself, which nothing takes back: "now", by the
+ * server's next look; "start", once it begins, for more of them or sooner than it was to be; or null. The server's own
+ * rule (Infrastructure/Badges/BadgeRules.cs: a badge is counted while it is on, its start has come and its counter is
+ * kept; everybody is counted when one that is counted gives more than it did). `isKept(counter)`: whether it is counted now.
  */
-export const givesMore = (was, badge) => {
-  if (!badge.isOn || badge.counter === null) return false;
-  if (badge.counter !== was.counter) return true;
-  const asks = (level) => level.needed || Infinity;
-  if (badge.levels.some((level, index) => !was.levels[index] || asks(level) < asks(was.levels[index]))) return true;
-  return Boolean(was.endsAt) && (!badge.endsAt || Date.parse(badge.endsAt) > Date.parse(was.endsAt));
+export const givesMore = (was, badge, { now = Date.now(), isKept = () => true } = {}) => {
+  if (!badge.isOn || badge.counter === null || !isKept(badge.counter)) return null;
+  const isToStart = startOf(badge) > now;
+  const wasCounted = was.isOn && was.counter === badge.counter && (isToStart || startOf(was) <= now);
+  if (asksForLess(wasCounted ? was : null, badge)) return isToStart ? "start" : "now";
+  return isToStart && startOf(badge) < startOf(was) && untilOf(badge) > -Infinity ? "start" : null;
+};
+
+// ─── What somebody else changed ───
+
+const sameTime = (a, b) => (a && b ? Date.parse(a) === Date.parse(b) : !a === !b);
+const LEVEL_PARTS = ["needed", "unit", "did", "hint", "image", "smallImage"];
+
+/**
+ * What differs between a badge as it was read and as it is stored now, of what the form shows: ["name", "ends", …], a
+ * level by its number. Whether it is on isn't among them: that is the list's to change, and always the server's; nor is
+ * how many have it.
+ */
+export const changedParts = (was, now) => {
+  const parts = ["name", "description", "group", "order", "hidden", "counter"].filter((part) => was[part] !== now[part]);
+  if (!sameTime(was.startsAt, now.startsAt)) parts.push("starts");
+  if (!sameTime(was.endsAt, now.endsAt)) parts.push("ends");
+  for (let index = 0; index < Math.max(was.levels.length, now.levels.length); index += 1) {
+    const [a, b] = [was.levels[index], now.levels[index]];
+    if (!a || !b || LEVEL_PARTS.some((part) => (a[part] ?? null) !== (b[part] ?? null))) parts.push(index + 1);
+  }
+  return parts;
 };
 
 /**
@@ -258,5 +292,5 @@ export const namesTyped = (text) => [
 /** Whether a failure leaves open what the server did: it never answered, or broke while it did. */
 export const isUnsure = (error) => (!error?.status && error?.code !== "Offline") || error.status >= 500;
 
-/** Whether the server refuses the visitor: signed out, or no admin. */
-export const isRefused = (error) => error?.status === 401 || error?.status === 403;
+/** The session ended: the token is too old, or it was signed out everywhere. */
+export const isSignedOut = (error) => error?.status === 401;

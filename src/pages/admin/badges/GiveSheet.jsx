@@ -10,20 +10,21 @@ import Sheet from "../../../ui/Sheet";
 import TextArea from "../../../ui/TextArea";
 import TextField from "../../../ui/TextField";
 import { formatNumber } from "../../../ui/format";
-import { LIMITS, isUnsure, namesTyped } from "./badge-rules";
-import { handles, isolated } from "./words";
+import { LIMITS, namesTyped } from "./badge-rules";
+import { failureWords, handles, isolated, whoWords } from "./words";
 
 /**
  * Giving a badge by hand: to whom (user names), up to which level, and a note for the record; then a question that names
  * the badge and the members, since the notice they get can't be taken back. Names nobody has are said under the field,
- * and stay in it to be mended.
+ * and stay in it to be mended. `back`: a member it was taken from ({ userName, displayName, level }), who gets it up to
+ * the level she had.
  */
-const GiveSheet = ({ badge, isShown, to = "", open, onClose }) => {
+const GiveSheet = ({ badge, isShown, back = null, open, onClose }) => {
   const { t } = useTranslation();
   const levelLabel = useId();
   const give = useGiveBadge();
-  const [typed, setTyped] = useState(to);
-  const [level, setLevel] = useState(1);
+  const [typed, setTyped] = useState(back?.userName ?? "");
+  const [level, setLevel] = useState(back?.level ?? 1);
   const [note, setNote] = useState("");
   const [problem, setProblem] = useState(null);
   const [isAsking, setIsAsking] = useState(false);
@@ -32,7 +33,13 @@ const GiveSheet = ({ badge, isShown, to = "", open, onClose }) => {
   const [displayName, setDisplayName] = useState(null);
   const names = namesTyped(typed);
   const isLeveled = badge.levels.length > 1;
-  const who = displayName ? `${isolated(displayName)} (${handles(names)})` : handles(names);
+  // One name, the member's it was taken from: anything else typed since is a gift like any other.
+  const isBack = names.length === 1 && names[0].toLowerCase() === back?.userName.toLowerCase();
+  const whose = isBack ? back.displayName : displayName;
+  const who = whose ? `${isolated(whose)} (${handles(names)})` : handles(names);
+
+  let what = isBack ? "back" : "what";
+  if (isLeveled) what += level > 1 ? "Levels" : "First";
 
   const ask = async (event) => {
     event.preventDefault();
@@ -56,15 +63,19 @@ const GiveSheet = ({ badge, isShown, to = "", open, onClose }) => {
     } catch {
       return; // Said in the question, which stays open.
     }
-    if (result.given.length) toast.success(t("admin.badges.give.done", { who: handles(result.given) }));
-    if (result.already.length) toast.info(t("admin.badges.give.already", { who: handles(result.already) }));
+    if (result.given.length) toast.success(t(isBack ? "admin.badges.give.backDone" : "admin.badges.give.done", { who: whoWords(t, result.given) }));
+    if (result.already.length) toast.info(t("admin.badges.give.already", { who: whoWords(t, result.already) }));
     setIsAsking(false);
     if (result.notFound.length === 0) {
       onClose();
       return;
     }
     setTyped(result.notFound.join(" "));
-    setProblem(t("admin.badges.give.notFound", { who: handles(result.notFound) }));
+    setProblem(
+      result.notFound.length > 3
+        ? t("admin.badges.give.notFoundMany", { count: result.notFound.length, formatted: formatNumber(result.notFound.length) })
+        : t("admin.badges.give.notFound", { who: handles(result.notFound) })
+    );
   };
 
   return (
@@ -72,7 +83,7 @@ const GiveSheet = ({ badge, isShown, to = "", open, onClose }) => {
       <Sheet
         open={open}
         onClose={onClose}
-        title={t("admin.badges.give.title", { name: badge.name })}
+        title={t(back ? "admin.badges.give.backHeading" : "admin.badges.give.title", { name: badge.name })}
         closeOnBackdrop={typed.trim() === "" && note.trim() === ""}
         footer={
           <Button type="submit" form="give-badge" loading={isLooking} keepFocus>
@@ -125,16 +136,20 @@ const GiveSheet = ({ badge, isShown, to = "", open, onClose }) => {
         onClose={() => setIsAsking(false)}
         onConfirm={send}
         loading={give.isPending}
-        title={t("admin.badges.give.confirmTitle", { count: names.length, name: isolated(badge.name), who, formatted: formatNumber(names.length) })}
+        title={
+          isBack
+            ? t("admin.badges.give.backTitle", { name: isolated(badge.name), who })
+            : t("admin.badges.give.confirmTitle", { count: names.length, name: isolated(badge.name), who, formatted: formatNumber(names.length) })
+        }
         message={
           <>
-            <span className="mb-2 block break-words">{t(isLeveled && level > 1 ? "admin.badges.give.whatLevel" : "admin.badges.give.what", { level, who })}</span>
+            <span className="mb-2 block break-words">{t(`admin.badges.give.${what}`, { level, who })}</span>
             <span className="block text-title-sm text-on-surface">{t(isShown ? "admin.badges.give.notice" : "admin.badges.give.noNotice")}</span>
           </>
         }
-        confirmLabel={t("admin.badges.give.confirm")}
+        confirmLabel={t(isBack ? "admin.badges.give.backConfirm" : "admin.badges.give.confirm")}
       >
-        {give.isError && <FormAlert className="mt-4">{isUnsure(give.error) ? t("admin.badges.unsure") : give.error.message}</FormAlert>}
+        {give.isError && <FormAlert className="mt-4">{failureWords(t, give.error)}</FormAlert>}
       </ConfirmDialog>
     </>
   );

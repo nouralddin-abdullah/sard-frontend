@@ -6,11 +6,10 @@ import Button from "../../../ui/Button";
 import Card from "../../../ui/Card";
 import EmptyState from "../../../ui/EmptyState";
 import Pill from "../../../ui/Pill";
-import { formatDayTime } from "../../../ui/format";
 import Notice from "./Notice";
 import SwitchDialog from "./SwitchDialog";
 import { viewHref } from "./badge-rules";
-import { counterName, levelAsks, membersWords } from "./words";
+import { counterName, levelAsks, membersWords, momentWords } from "./words";
 
 /** One badge: what it is, whether it is on, each of its levels with how many have it, and what can be done with it. */
 const BadgeCard = ({ badge, pathname, onSwitch }) => {
@@ -18,8 +17,8 @@ const BadgeCard = ({ badge, pathname, onSwitch }) => {
   const headingId = useId();
   const hasEnded = Boolean(badge.endsAt) && Date.parse(badge.endsAt) <= Date.now();
   const facts = [
-    badge.startsAt && Date.parse(badge.startsAt) > Date.now() && t("admin.badges.state.starts", { date: formatDayTime(badge.startsAt) }),
-    badge.endsAt && t(hasEnded ? "admin.badges.state.ended" : "admin.badges.state.ends", { date: formatDayTime(badge.endsAt) }),
+    badge.startsAt && Date.parse(badge.startsAt) > Date.now() && t("admin.badges.state.starts", { date: momentWords(t, badge.startsAt, false) }),
+    badge.endsAt && t(hasEnded ? "admin.badges.state.ended" : "admin.badges.state.ends", { date: momentWords(t, badge.endsAt, true) }),
   ].filter(Boolean);
 
   return (
@@ -125,6 +124,7 @@ const BadgeList = ({ rules, pathname, onRefresh, isRefreshing }) => {
         <SwitchDialog
           key={asking.opening}
           badge={asking.badge}
+          pathname={pathname}
           allOff={!rules.enabled}
           readingOff={isReadingOff(asking.badge)}
           open={asking.open}

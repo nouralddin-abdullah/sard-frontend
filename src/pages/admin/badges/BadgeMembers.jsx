@@ -86,11 +86,11 @@ const BadgeMembers = ({ rules, badge, view, pathname }) => {
   const { t } = useTranslation();
   const query = useBadgeHolders({ key: badge.key, level: view.level, taken: view.taken, page: view.page });
   // The question on screen keeps its member while it closes; each opening starts afresh.
-  const [giving, setGiving] = useState({ to: "", open: false, opening: 0 });
+  const [giving, setGiving] = useState({ back: null, open: false, opening: 0 });
   const [taking, setTaking] = useState({ holder: null, open: false, opening: 0 });
   const isLeveled = badge.levels.length > 1;
   const href = (other) => viewHref(pathname, { name: "members", key: badge.key, ...other });
-  const give = (to = "") => setGiving((last) => ({ to, open: true, opening: last.opening + 1 }));
+  const give = (back = null) => setGiving((last) => ({ back, open: true, opening: last.opening + 1 }));
 
   const { data } = query;
   const items = data?.items ?? [];
@@ -115,7 +115,7 @@ const BadgeMembers = ({ rules, badge, view, pathname }) => {
               holder={holder}
               leveled={isLeveled}
               onTake={(chosen) => setTaking((last) => ({ holder: chosen, open: true, opening: last.opening + 1 }))}
-              onGiveBack={(chosen) => give(chosen.userName)}
+              onGiveBack={give}
             />
           ))}
         </ul>
@@ -158,7 +158,7 @@ const BadgeMembers = ({ rules, badge, view, pathname }) => {
           key={`give-${giving.opening}`}
           badge={badge}
           isShown={rules.enabled && badge.isOn}
-          to={giving.to}
+          back={giving.back}
           open={giving.open}
           onClose={() => setGiving((last) => ({ ...last, open: false }))}
         />

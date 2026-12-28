@@ -4,12 +4,12 @@ import { readFileSync } from "node:fs";
 import {
   asksForAll,
   badgeOf,
+  changedParts,
   draftOf,
   emptyDraft,
   givesMore,
   isKnownCounter,
   isUnsure,
-  localTime,
   namesTyped,
   numberTyped,
   pictureProblem,
@@ -63,11 +63,11 @@ test("a badge goes back as it came when nothing in its form is touched", () => {
   assert.equal(problemsOf(draftOf(genres), { isNew: false, isOn: true }), null);
 });
 
-test("a time that is changed is this computer's, sent as an instant", () => {
-  const draft = { ...draftOf(stored()), ends: "2027-03-01T18:30" };
-  assert.equal(badgeOf(draft, stored()).endsAt, new Date("2027-03-01T18:30").toISOString());
-  assert.equal(localTime(new Date("2027-03-01T18:30").toISOString()), "2027-03-01T18:30");
-  assert.equal(localTime(null), "");
+test("a day that is changed is this computer's, sent as an instant: a start from its first moment, an end to its last", () => {
+  const draft = { ...draftOf(stored()), starts: { day: "2027-03-01", time: "" }, ends: { day: "2027-03-31", time: "" } };
+  assert.equal(badgeOf(draft, stored()).startsAt, new Date(2027, 2, 1).toISOString());
+  assert.equal(badgeOf(draft, stored()).endsAt, new Date(2027, 3, 1).toISOString());
+  assert.equal(badgeOf({ ...draft, ends: { day: "2027-03-31", time: "18:30" } }, stored()).endsAt, new Date(2027, 2, 31, 18, 30).toISOString());
 });
 
 test("an empty form is one badge that gives nobody anything, after all the others, off", () => {
@@ -94,7 +94,14 @@ test("the server's rules: keys, lengths, times, and numbers that grow", () => {
   assert.equal(wrong({ key: "Not checked" }, { isNew: false }), null);
   assert.equal(wrong({ name: "ا".repeat(61) }).name.name, "nameLong");
   assert.equal(wrong({ order: "أول" }).order.name, "order");
-  assert.equal(wrong({ starts: "2027-01-02T00:00", ends: "2027-01-01T00:00" }).ends.name, "ends");
+  const on = (day, time = "") => ({ day, time });
+  assert.equal(wrong({ starts: on("2027-01-02"), ends: on("2027-01-01") }).ends.name, "ends");
+  assert.equal(wrong({ starts: on("2027-01-02"), ends: on("2027-01-02") }), null);
+  assert.equal(wrong({ starts: on("2027-01-02", "10:00"), ends: on("2027-01-02", "10:00") }).ends.name, "ends");
+  // A day or an hour that isn't whole, at its own field, and nothing else about it.
+  assert.deepEqual(wrong({ starts: on("2027-01-02") }, { isNew: true, half: { ends: { day: true } } }), { ends: { name: "day" } });
+  assert.deepEqual(wrong({ starts: on("", "10:00") }), { starts: { name: "dayMissing" } });
+  assert.equal(wrong({ counter: "joined-before" }, { isNew: false, isOn: true, half: { ends: { day: true } } }).ends.name, "day");
   // Who joined before no day is nobody: only while it is on does the server ask for one.
   assert.equal(wrong({ counter: "joined-before" }, { isNew: false, isOn: true }).ends.name, "endsMissing");
   assert.equal(wrong({ counter: "joined-before" }, { isNew: false, isOn: false }), null);
@@ -113,23 +120,89 @@ test("numbers and names are read as people type them", () => {
   assert.deepEqual(namesTyped(" @ ، "), []);
 });
 
-test("a change that gives a badge to more members by itself is told from one that doesn't", () => {
-  const was = stored({ endsAt: "2027-01-01T00:00:00Z" });
-  const more = (extra) => givesMore(was, { ...untouched(was), ...extra });
-  assert.equal(more({ name: "اسم آخر", order: 5 }), false);
-  assert.equal(more({ levels: [level(20), level(80)] }), false);
-  assert.equal(more({ levels: [level(5), level(50)] }), true);
-  assert.equal(more({ levels: [level(10), level(50), level(100)] }), true);
-  assert.equal(more({ counter: "comments" }), true);
-  assert.equal(more({ endsAt: "2026-06-01T00:00:00Z" }), false);
-  assert.equal(more({ endsAt: "2028-01-01T00:00:00Z" }), true);
-  assert.equal(more({ endsAt: null }), true);
-  // Nothing by itself: one that is off, and one that is only given.
-  assert.equal(more({ isOn: false, levels: [level(1), level(2)] }), false);
-  assert.equal(more({ counter: null }), false);
-  // A number in place of «all there are» asks for less.
+// The server's rule: Infrastructure/Badges/BadgeRules.cs, GivesMoreThan. Each case below is one of its ways to «everybody
+// is counted», or one that isn't.
+const NOW = Date.parse("2026-12-28T12:00:00Z");
+const PAST = "2026-12-01T00:00:00Z";
+const SOON = "2027-02-01T00:00:00Z";
+const LATER = "2027-03-01T00:00:00Z";
+const gives = (was, extra, options) => givesMore(was, { ...untouched(was), ...extra }, { now: NOW, ...options });
+
+test("more by itself: a lower number, a level more, another counter", () => {
+  const was = stored({ endsAt: SOON });
+  assert.equal(gives(was, { levels: [level(5), level(50)] }), "now");
+  assert.equal(gives(was, { levels: [level(10), level(50), level(100)] }), "now");
+  assert.equal(gives(was, { counter: "comments" }), "now");
+  assert.equal(gives(stored({ counter: null, levels: [level(0)] }), { counter: "comments", levels: [level(5)] }), "now");
+  assert.equal(gives(was, { name: "اسم آخر", order: 5, hidden: true }), null);
+  assert.equal(gives(was, { levels: [level(20), level(80)] }), null);
+  assert.equal(gives(was, { levels: [level(10)] }), null);
+  assert.equal(gives(was, {}), null);
+});
+
+test("more by itself: an end that is later, or gone; not one that is sooner", () => {
+  const was = stored({ endsAt: SOON });
+  assert.equal(gives(was, { endsAt: LATER }), "now");
+  assert.equal(gives(was, { endsAt: null }), "now");
+  assert.equal(gives(was, { endsAt: PAST }), null);
+  assert.equal(gives(stored(), { endsAt: LATER }), null);
+  // One that had ended goes on.
+  assert.equal(gives(stored({ endsAt: PAST }), { endsAt: SOON }), "now");
+});
+
+test("more by itself: a start that was still to come and is emptied, past, or sooner", () => {
+  const was = stored({ startsAt: LATER });
+  assert.equal(gives(was, { startsAt: null }), "now");
+  assert.equal(gives(was, { startsAt: PAST }), "now");
+  assert.equal(gives(was, { startsAt: SOON }), "start");
+  assert.equal(gives(stored({ startsAt: SOON }), { startsAt: LATER }), null);
+  // What asks for less gives more on the day it starts.
+  assert.equal(gives(was, { levels: [level(1), level(2)] }), "start");
+  assert.equal(gives(stored(), { startsAt: SOON, counter: "comments" }), "start");
+  assert.equal(gives(was, { name: "اسم آخر" }), null);
+  // A start that has come changes nothing by being moved about before now.
+  assert.equal(gives(stored({ startsAt: PAST }), { startsAt: null }), null);
+  assert.equal(gives(stored(), { startsAt: PAST }), null);
+  // One that is counted now and is to stop until a day.
+  assert.equal(gives(stored(), { startsAt: SOON }), null);
+});
+
+test("more by itself: «all there are» and a number in each other's place, since only the server knows how many there are", () => {
   const all = stored({ counter: "genres-read", levels: [level(3), level(0)] });
-  assert.equal(givesMore(all, { ...untouched(all), levels: [level(3), level(9)] }), true);
+  assert.equal(gives(all, { levels: [level(3), level(9)] }), "now");
+  assert.equal(gives(all, {}), null);
+  const nine = stored({ counter: "genres-read", levels: [level(3), level(9)] });
+  assert.equal(gives(nine, { levels: [level(3), level(0)] }), "now");
+});
+
+test("more by itself: who joined before a day, once there is a day, and a later one", () => {
+  const joined = (extra) => stored({ counter: "joined-before", levels: [level(1)], ...extra });
+  assert.equal(gives(joined(), { endsAt: PAST }), "now");
+  assert.equal(gives(joined({ endsAt: PAST }), { endsAt: SOON }), "now");
+  assert.equal(gives(joined({ endsAt: SOON }), { endsAt: PAST }), null);
+  assert.equal(gives(joined({ endsAt: SOON }), { endsAt: null }), null);
+  // To this counter without a day: nobody.
+  assert.equal(gives(stored(), { counter: "joined-before", levels: [level(1)], endsAt: null }), null);
+});
+
+test("nothing by itself: one that is off, one that is only given, one whose counter isn't kept now", () => {
+  const less = { levels: [level(1), level(2)] };
+  assert.equal(gives(stored({ isOn: false }), less), null);
+  assert.equal(gives(stored(), { counter: null }), null);
+  assert.equal(gives(stored(), less, { isKept: () => false }), null);
+  // Switched on in the same save, it is counted from nothing.
+  assert.equal(gives(stored({ isOn: false }), { isOn: true }), "now");
+});
+
+test("what somebody else changed is named, whether it is on and how many have it aside", () => {
+  const was = stored({ endsAt: "2027-01-01T00:00:00Z" });
+  assert.deepEqual(changedParts(was, { ...was, isOn: false, members: 99, levels: was.levels.map((one) => ({ ...one, members: 9 })) }), []);
+  assert.deepEqual(changedParts(was, { ...was, endsAt: "2027-01-01T00:00:00.000Z" }), []);
+  assert.deepEqual(changedParts(was, { ...was, name: "اسم", hidden: true, counter: null, startsAt: PAST, endsAt: null }), ["name", "hidden", "counter", "starts", "ends"]);
+  assert.deepEqual(changedParts(was, { ...was, description: "و", group: "writing", order: 7 }), ["description", "group", "order"]);
+  assert.deepEqual(changedParts(was, { ...was, levels: [level(10), level(50, { did: "آخر" }), level(90)] }), [2, 3]);
+  assert.deepEqual(changedParts(was, { ...was, levels: [level(10)] }), [2]);
+  assert.deepEqual(changedParts(was, { ...was, levels: [level(10, { smallImage: "b.webp" }), level(50)] }), [1]);
 });
 
 test("the server's refusal is put at its fields, a level's over the level, the rest over the form", () => {
@@ -184,23 +257,21 @@ afterEach(() => {
   delete globalThis.sessionStorage;
 });
 
-test("a form is found as it was left, each badge's its own, until it is saved or the badge changes", () => {
+test("a form is found as it was left, each badge's its own, with the badge it was typed over, until it is saved", () => {
   const badge = stored();
   const draft = { ...draftOf(badge), name: "اسم آخر" };
   keepDraft("reader", badge, draft);
   keepDraft(null, null, emptyDraft());
-  assert.deepEqual(readDraft("reader", badge), draft);
-  assert.equal(readDraft(null, null).key, "");
-  assert.equal(readDraft("pen", badge), null);
-  assert.equal(readDraft("reader", { ...badge, order: 20 }), null);
-  assert.deepEqual(readDraft("reader", { ...badge, members: 99 }), draft);
+  assert.deepEqual(readDraft("reader"), { base: badge, draft });
+  assert.deepEqual([readDraft(null).base, readDraft(null).draft.key], [null, ""]);
+  assert.equal(readDraft("pen"), null);
   dropDraft("reader");
-  assert.equal(readDraft("reader", badge), null);
+  assert.equal(readDraft("reader"), null);
 });
 
 test("without storage nothing is kept, and nothing breaks", () => {
   delete globalThis.sessionStorage;
   keepDraft("reader", null, emptyDraft());
-  assert.equal(readDraft("reader", null), null);
+  assert.equal(readDraft("reader"), null);
   dropDraft("reader");
 });

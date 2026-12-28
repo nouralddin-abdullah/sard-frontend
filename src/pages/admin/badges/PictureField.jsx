@@ -5,7 +5,7 @@ import { useUploadBadgePicture } from "../../../hooks/badges/useAdminBadges";
 import BadgePicture from "../../../ui/BadgePicture";
 import Button from "../../../ui/Button";
 import FieldMessage from "../../../ui/FieldMessage";
-import { PICTURE_ACCEPT, pictureProblem } from "./badge-rules";
+import { PICTURE_ACCEPT, isSignedOut, pictureProblem } from "./badge-rules";
 
 /** The size of a picked picture, or {} for a file the browser can't read (the server then says why). */
 const sizeOf = async (file) => {
@@ -47,7 +47,7 @@ const PictureField = ({ label, helper, level, url, error, disabled, onChange, on
       const stored = await upload.mutateAsync(file);
       onChange(stored.url);
     } catch (failure) {
-      setProblem(failure.message);
+      setProblem(isSignedOut(failure) ? t("admin.badges.signedOut.action") : failure.message);
     } finally {
       onBusy(-1);
     }
@@ -57,9 +57,9 @@ const PictureField = ({ label, helper, level, url, error, disabled, onChange, on
   const message = problem ?? error;
   return (
     <div className="flex min-w-0 flex-col gap-1">
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3">
         <BadgePicture src={url || null} className="w-16" />
-        <div className="flex min-w-0 flex-1 flex-col items-start gap-1.5">
+        <div className="flex min-w-0 flex-1 basis-36 flex-col items-start gap-1.5">
           <p className="text-title-sm text-on-surface">{label}</p>
           <input
             ref={input}

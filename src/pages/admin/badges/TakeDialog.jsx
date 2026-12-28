@@ -6,8 +6,8 @@ import { useTakeBadge } from "../../../hooks/badges/useAdminBadges";
 import ChoiceChips from "../../../ui/ChoiceChips";
 import ConfirmDialog from "../../../ui/ConfirmDialog";
 import TextArea from "../../../ui/TextArea";
-import { LIMITS, isUnsure } from "./badge-rules";
-import { handles, isolated } from "./words";
+import { LIMITS } from "./badge-rules";
+import { failureWords, handles, isolated } from "./words";
 
 /** The question before a badge is taken back from a member: all of it or from a level up, what goes, and what can't be undone. */
 const TakeDialog = ({ badge, holder, open, onClose, returnFocusTo }) => {
@@ -77,7 +77,7 @@ const TakeDialog = ({ badge, holder, open, onClose, returnFocusTo }) => {
           disabled={take.isPending}
           onChange={(event) => setNote(event.target.value)}
         />
-        {take.isError && <FormAlert>{isUnsure(take.error) ? t("admin.badges.unsure") : take.error.message}</FormAlert>}
+        {take.isError && <FormAlert>{failureWords(t, take.error)}</FormAlert>}
       </div>
     </ConfirmDialog>
   );

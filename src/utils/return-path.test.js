@@ -42,6 +42,17 @@ test("the badges' page is remembered for a guest asked to sign in there, another
   assert.equal(takeReturnPath(), null);
 });
 
+test("the admins' badges are remembered with the view that was open, in those exact shapes only", () => {
+  for (const path of ["", "?new=1", "?edit=first-ones", "?members=reader", "?members=reader&level=2&page=3", "?members=reader&taken=1"]) {
+    rememberReturnPath(`/admin/badges${path}`);
+    assert.equal(takeReturnPath(), `/admin/badges${path}`);
+  }
+  for (const path of ["?edit=", "?edit=//evil.example", "?edit=reader#x", "?edit=reader&next=/x", "/../../evil", "?members=reader&level=2&taken=1"]) {
+    rememberReturnPath(`/admin/badges${path}`);
+    assert.equal(takeReturnPath(), null, path);
+  }
+});
+
 test("the competition page and the studio are remembered for a guest asked to sign in there (Phase 6B)", () => {
   rememberReturnPath("/contests/im-special");
   assert.equal(takeReturnPath(), "/contests/im-special");

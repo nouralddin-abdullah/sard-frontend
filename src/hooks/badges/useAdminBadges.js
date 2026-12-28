@@ -47,7 +47,24 @@ const useChange = (mutationFn) => {
   });
 };
 
-/** Saves a badge, whole: a new one, or (`isNew` false) the one with the key as it shall be. */
+/**
+ * Reads the badges again, past what the page has, and resolves to { rules, badge }: the one with this key as it is now, or
+ * null. The server takes a badge whole, so whoever changes one asks first what somebody else did to it since.
+ */
+export const useReadBadge = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (key) => {
+      const rules = await memberRequest("/api/admin/badges", { failed: "تعذّر الوصول إلى الشارة، حاول مرة أخرى." });
+      queryClient.setQueryData(RULES, rules);
+      return { rules, badge: rules.badges.find((one) => one.key === key) ?? null };
+    },
+    networkMode: "always",
+    retry: false,
+  });
+};
+
+/** Saves a badge, whole: a new one, or (`isNew` false) the one with the key as it shall be (read again first: useReadBadge). */
 export const useSaveBadge = () =>
   useChange(({ badge, isNew }) =>
     memberRequest(isNew ? "/api/admin/badges" : pathOf(badge.key), {
@@ -56,18 +73,6 @@ export const useSaveBadge = () =>
       failed: "تعذّر حفظ الشارة، حاول مرة أخرى.",
     })
   );
-
-/**
- * Switches a badge on or off. The server takes a badge whole, so it is read again first: what somebody else changed since
- * this page was loaded stays as they left it.
- */
-export const useSwitchBadge = () =>
-  useChange(async ({ key, isOn }) => {
-    const { badges } = await memberRequest("/api/admin/badges");
-    const badge = badges.find((one) => one.key === key);
-    if (!badge) throw Object.assign(new Error("الشارة غير موجودة"), { status: 404, code: "BadgeNotFound" });
-    return memberRequest(pathOf(key), { method: "PUT", body: { ...badge, isOn }, failed: "تعذّر حفظ الشارة، حاول مرة أخرى." });
-  });
 
 /**
  * Whose a user name is, for naming them in the question: their display name, or null when it can't be told (nobody has it,

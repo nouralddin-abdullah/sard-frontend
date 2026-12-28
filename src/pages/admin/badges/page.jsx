@@ -1,6 +1,6 @@
 import "../../../locale/admin";
 import { lazy, useEffect, useRef, useState } from "react";
-import { ArrowLeft, Award } from "lucide-react";
+import { ArrowLeft, Award, RotateCw } from "lucide-react";
 import Cookies from "js-cookie";
 import { useTranslation } from "react-i18next";
 import { useLocation, useSearchParams } from "react-router-dom";
@@ -12,12 +12,15 @@ import Container from "../../../ui/Container";
 import EmptyState from "../../../ui/EmptyState";
 import ErrorRetryPanel from "../../../ui/ErrorRetryPanel";
 import ErrorState from "../../../ui/ErrorState";
+import GuestEmptyState from "../../../ui/layout/GuestEmptyState";
+import { isAdminToken } from "../../../utils/token-role";
 import AdminNav from "../AdminNav";
 import AdminWait from "../AdminWait";
 import BadgeFormView from "./BadgeForm";
 import BadgeList from "./BadgeList";
 import BadgeMembers from "./BadgeMembers";
-import { isRefused, viewOf } from "./badge-rules";
+import SignedOutAlert from "./SignedOutAlert";
+import { isSignedOut, viewOf } from "./badge-rules";
 
 // The page of an address that isn't there, the very one (utils/routes).
 const NotFound = lazy(() => import("../../not-found/page"));
@@ -28,7 +31,11 @@ const NotFound = lazy(() => import("../../not-found/page"));
  * members (it says so at the top), so that they can be prepared.
  *
  * For whom the server lets: whoever it refuses, and a guest, gets the page of an address that isn't there, as at
- * /admin/reports. Not a search result (robots.txt, and the page's own noindex).
+ * /admin/reports. What that page would say to an admin and isn't so is said to who has an admin's token (utils/token-role):
+ * that the session ended, or that the server doesn't know badges yet. Once the page has been shown, a session that ends
+ * takes nothing off it: what was typed stays, with the way to sign in and back.
+ *
+ * Not a search result (robots.txt, and the page's own noindex).
  */
 const AdminBadgesPage = () => {
   const { t } = useTranslation();
@@ -49,9 +56,43 @@ const AdminBadgesPage = () => {
     heading.current?.focus({ preventScroll: true });
   }, [search]);
 
-  if (!Cookies.get(TOKEN_KEY) || isRefused(query.error)) return <NotFound />;
+  const token = Cookies.get(TOKEN_KEY);
+  const status = query.error?.status;
+  if (status === 403) return <NotFound />;
   if (!isAllowed || !query.data) {
+    if (!token) return <NotFound />;
     if (!query.isError) return <AdminWait />;
+    if (status === 401 || status === 404) {
+      if (!isAdminToken(token)) return <NotFound />;
+      return (
+        <>
+          <PageMeta title="إدارة الشارات | سرد" robots="noindex" />
+          {status === 401 ? (
+            <GuestEmptyState
+              path={`${pathname}${search}`}
+              icon={Award}
+              title={t("admin.badges.title")}
+              message={t("admin.badges.signedOut.whole")}
+              description={t("admin.badges.signedOut.wholeText")}
+            />
+          ) : (
+            <Container width="content" className="pt-6 lg:pt-8">
+              <h1 className="text-headline-sm text-on-surface lg:text-headline-md">{t("admin.badges.title")}</h1>
+              <EmptyState
+                icon={Award}
+                title={t("admin.badges.notYet.title")}
+                description={t("admin.badges.notYet.text")}
+                action={
+                  <Button size="compact" variant="tonal" icon={RotateCw} loading={query.isFetching} onClick={() => query.refetch()}>
+                    {t("admin.badges.refresh")}
+                  </Button>
+                }
+              />
+            </Container>
+          )}
+        </>
+      );
+    }
     return (
       <Container width="content" className="pt-6 lg:pt-8">
         <ErrorState error={query.error} onRetry={() => query.refetch()} retrying={query.isFetching} />
@@ -60,14 +101,15 @@ const AdminBadgesPage = () => {
   }
 
   const rules = query.data;
+  const isOut = !token || isSignedOut(query.error);
   const view = viewOf(searchParams);
   const badge = view.key ? rules.badges.find((one) => one.key === view.key) : null;
   let body;
   if (view.name === "list") {
     body = <BadgeList rules={rules} pathname={pathname} onRefresh={() => query.refetch()} isRefreshing={query.isFetching} />;
-  } else if (view.name === "new") body = <BadgeFormView rules={rules} badge={null} pathname={pathname} />;
+  } else if (view.name === "new") body = <BadgeFormView rules={rules} badge={null} pathname={pathname} isSignedOut={isOut} />;
   else if (!badge) body = <EmptyState icon={Award} titleAs="h1" title={t("admin.badges.missing")} />;
-  else if (view.name === "edit") body = <BadgeFormView rules={rules} badge={badge} pathname={pathname} />;
+  else if (view.name === "edit") body = <BadgeFormView rules={rules} badge={badge} pathname={pathname} isSignedOut={isOut} />;
   else body = <BadgeMembers key={badge.key} rules={rules} badge={badge} view={view} pathname={pathname} />;
 
   return (
@@ -80,7 +122,8 @@ const AdminBadgesPage = () => {
             {t("admin.badges.back")}
           </Button>
         )}
-        {query.isError && <ErrorRetryPanel error={query.error} onRetry={() => query.refetch()} retrying={query.isFetching} />}
+        {isOut && view.name !== "new" && view.name !== "edit" && <SignedOutAlert>{t("admin.badges.signedOut.page")}</SignedOutAlert>}
+        {query.isError && !isOut && <ErrorRetryPanel error={query.error} onRetry={() => query.refetch()} retrying={query.isFetching} />}
         {body}
       </div>
     </Container>
