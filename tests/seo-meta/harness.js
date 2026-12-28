@@ -109,6 +109,8 @@ const same = (a, b) => String(a).toLowerCase() === String(b).toLowerCase();
 // { status, body }. A request that matches nothing is unmocked: the spec fails and lists it.
 const API_ROUTES = [
   ["GET", /^\/api\/genre$/, () => GENRES],
+  // What the app config says of the badges (the profile asks): there are none.
+  ["GET", /^\/api\/app\/config$/, () => ({ badges: { enabled: false } })],
   ["GET", /^\/api\/competition$/, () => COMPETITIONS],
   ["GET", /^\/api\/competition\/([^/]+)$/, ([, slug]) => (slug === COMPETITION.slug ? COMPETITION : { status: 404, body: {} })],
   // The contest's entries (it has none, as on the live site).
