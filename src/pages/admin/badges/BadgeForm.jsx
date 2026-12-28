@@ -80,8 +80,9 @@ const BadgeForm = ({ rules, badge = null, pathname, isSignedOut: isOut }) => {
   const navigate = useNavigate();
   const read = useReadBadge();
   const save = useSaveBadge();
-  // What a level can give; a server without frames has none, and then nothing is said of them.
-  const { data: frameRules } = useFrameRules();
+  // What a level can give. A server without frames (404) has none, and then nothing is said of them.
+  const { data: frameRules, error: framesError } = useFrameRules();
+  const areFramesUnread = Boolean(framesError) && framesError.status !== 404 && !frameRules;
   const isNew = badge === null;
   const ownKey = badge?.key ?? null;
   const groupLabel = useId();
@@ -355,6 +356,7 @@ const BadgeForm = ({ rules, badge = null, pathname, isSignedOut: isOut }) => {
             stored={badge?.levels[index] ?? null}
             unit={badge?.unit}
             frames={frameRules?.frames ?? []}
+            areFramesUnread={areFramesUnread}
             said={(field) => (isTried ? words(problems?.levels?.[index]?.[field]) : undefined)}
             refusal={refusal.levels[index]}
             disabled={isSaving}

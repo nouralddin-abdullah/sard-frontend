@@ -16,16 +16,17 @@ import { membersWords } from "./words";
 const NO_FRAME = "";
 
 /** The avatar frame a level gives, of those there are; one that isn't among them any more is shown by its key. */
-const GiftFrameField = ({ frames, value, disabled, onChange }) => {
+const GiftFrameField = ({ frames, areUnread, value, disabled, onChange }) => {
   const { t } = useTranslation();
-  if (frames.length === 0 && !value) return null;
+  if (frames.length === 0 && !value && !areUnread) return null;
   const isListed = !value || frames.some((frame) => frame.key === value);
   return (
     <Select
       label={t("admin.badges.form.giftFrame")}
-      helper={t("admin.badges.form.giftFrameHint")}
+      helper={areUnread ? undefined : t("admin.badges.form.giftFrameHint")}
+      error={areUnread ? t("admin.badges.form.giftFrameUnread") : undefined}
       value={value ?? NO_FRAME}
-      disabled={disabled}
+      disabled={disabled || areUnread}
       onChange={(event) => onChange(event.target.value || null)}
       options={[
         { value: NO_FRAME, label: t("admin.badges.form.giftFrameNone") },
@@ -38,10 +39,10 @@ const GiftFrameField = ({ frames, value, disabled, onChange }) => {
 
 /**
  * One level of the form: what it asks for, its words, its two pictures with how they look, and the frame it gives (`frames`:
- * all there are). `stored` is the level as it
- * is now, null for a new one; `said(field)` is what is wrong with a field; `refusal`, what the server said of the level.
+ * all there are; `areFramesUnread`: they couldn't be read). `stored` is the level as it is now, null for a new one;
+ * `said(field)` is what is wrong with a field; `refusal`, what the server said of the level.
  */
-const LevelFields = ({ draft, index, stored, unit, frames, said, refusal, disabled, onChange, onRemove, onBusy }) => {
+const LevelFields = ({ draft, index, stored, unit, frames, areFramesUnread, said, refusal, disabled, onChange, onRemove, onBusy }) => {
   const { t } = useTranslation();
   const headingId = useId();
   const level = draft.levels[index];
@@ -125,7 +126,7 @@ const LevelFields = ({ draft, index, stored, unit, frames, said, refusal, disabl
         />
       </div>
       {(level.imageUrl || level.smallImageUrl) && <LevelPreview image={level.imageUrl} smallImage={level.smallImageUrl} />}
-      <GiftFrameField frames={frames} value={level.giftFrame} disabled={disabled} onChange={(giftFrame) => onChange({ giftFrame })} />
+      <GiftFrameField frames={frames} areUnread={areFramesUnread} value={level.giftFrame} disabled={disabled} onChange={(giftFrame) => onChange({ giftFrame })} />
       {/* Only the last: the levels are told apart by their place, so one taken out between two would change what the next are. */}
       {isLast && number > 1 && (
         <div className="flex flex-wrap items-center gap-x-3">
