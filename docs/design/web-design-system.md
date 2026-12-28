@@ -554,6 +554,12 @@ only colours, and added `field` and `panel` (D19). The block below is the file a
   }
 }
 
+/* A badge that isn't earned: its own picture in greys (§11.17). --unearned is contrast(0.566) brightness(0.53) in dark,
+   contrast(0.23) brightness(1.56) in light. */
+@utility unearned {
+  filter: grayscale(1) var(--unearned);
+}
+
 /* The only shadow: floating surfaces without a scrim (menus, popovers,
    search suggestions). */
 @utility shadow-floating {
@@ -1618,6 +1624,39 @@ Today's `ConfirmModal` maps onto it.
 - The same file works in both themes: accent on `#121212` is 5.33:1 and on `#FFFFFF` is 3.52:1, which passes for a
   graphic.
 - How to make the SVG is in §15.1.
+
+### 11.17 Badges
+
+A badge's picture is the one thing besides covers and photos that has colours of its own. The pictures, names and texts
+are the server's; the page's own words are in `src/locale/ar/badges.json`.
+
+**Beside a name** (`MemberName`, `NameBadge` in `src/ui/`):
+
+- Every answer of the API that has a member's name has `badge` beside it (`{ key, level, name, image }`, or null). Every
+  place that names a member shows the name through `MemberName`; a new one does too. A caption with an author's name under
+  a cover is no such place: the novel is what it is about.
+- 20 beside a list's name, 28 on the profile, 6 after the name. The badge stays whole and the name gets the ellipsis.
+  Width and height are set, so nothing moves when the picture comes; one that can't load is left out.
+- A name in a sentence, or one that may take several lines (the profile's h1), has `<NameBadge inline />` after it: a word
+  joiner keeps it with the name's last word.
+- Its alternative text is «شارة القارئ، المستوى 2». The first level isn't said: the badge may have only that one.
+- Null draws the name as if this weren't here. So nothing needs the switch below to keep names plain while badges are off.
+
+**The large picture** (`BadgePicture`): as wide as `className` makes it. One that isn't earned is the same picture in greys
+(the `unearned` utility), dark on a dark page and light on a light one, so that its relief can still be seen. It always
+has words beside it that say so («لم تُكتسب بعد», the hint or «3 من 5 تعليقات»): never by colour alone.
+
+**The switch:** pages and pieces about badges themselves (`/badges`, `/profile/:username/badges`, the profile's strip) show
+nothing and ask for nothing until `GET /api/app/config` says `badges.enabled` (`useBadgesSwitch`). Until then the two
+addresses show the page of an address that isn't there. The admins' page, `/admin/badges`, works either way.
+
+**The grid** (`BadgeGrid`): 3 across on a phone, 4 from `sm`, 5 from `md`, 6 from `lg`, 2 where the text is so large that a
+third is too narrow. A badge of one level never says a level. «جديدة» (the `new` pill) marks what she sees for the first
+time.
+
+**The sheet of one** (`sm`): the picture starts beside the × (`bodyClassName="-mt-12"`; the sheet's title is the badge's
+name, hidden, as it stands under the picture). Then the level, what was done and when, the chain of levels with a light
+behind hers, the bar to the next (the only accent), and «اعرضها بجانب اسمي» or a quiet line saying that it is there.
 
 ---
 
