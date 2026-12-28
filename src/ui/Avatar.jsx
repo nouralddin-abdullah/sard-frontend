@@ -1,18 +1,25 @@
 import { useCallback, useState } from "react";
 import { UserRound } from "lucide-react";
 import { cx } from "../utils/cx";
+import AvatarFrame from "./AvatarFrame";
 import Icon from "./Icon";
 
 // docs/design/web-design-system.md §11.11: 24 author line, 32 header and replies, 40 comments and menus, 48
-// notifications and followers, 96 / 128 profile.
+// notifications and followers, 96 / 128 profile. In the frames' shop (§11.18): 76 the grid, 132 and 192 the sheets, 176
+// and 240 the large one.
 const SIZES = {
   24: "size-6",
   32: "size-8",
   40: "size-10",
   48: "size-12",
   64: "size-16",
+  76: "size-19",
   96: "size-24",
   128: "size-32",
+  132: "size-33",
+  176: "size-44",
+  192: "size-48",
+  240: "size-60",
 };
 
 // Tashkeel and tatweel don't count as the first letter («الشَّبح» shows «ش»).
@@ -32,8 +39,13 @@ const avatarInitial = (name) => {
  * surface-container-highest. Without a picture, or when it fails to load, it shows the name's first letter (800, 40% of
  * the size, on-surface-variant). `decorative` when the name is written next to it (alt=""); otherwise the name is its
  * accessible name.
+ *
+ * `frame` is the one the member wears, as it comes beside `badge` in every answer that has a member (or null): drawn round
+ * the picture and over its edge, wider than it, taking no room (AvatarFrame). So nothing here may clip it: the picture is
+ * round by itself. `moving` lets it move: only where one picture is large.
+ * `isPreview` shows it while there are no frames for the members yet (the admins' page).
  */
-const Avatar = ({ src, name = "", size = 40, decorative = false, className }) => {
+const Avatar = ({ src, name = "", size = 40, decorative = false, frame = null, moving = false, isPreview = false, className }) => {
   const [failedSrc, setFailedSrc] = useState(null);
   const showImage = Boolean(src) && failedSrc !== src;
   const letter = avatarInitial(name);
@@ -51,7 +63,7 @@ const Avatar = ({ src, name = "", size = 40, decorative = false, className }) =>
       role={!showImage && !decorative && name ? "img" : undefined}
       aria-label={!showImage && !decorative && name ? name : undefined}
       className={cx(
-        "relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-surface-container-highest image-frame",
+        "relative isolate inline-flex shrink-0 items-center justify-center rounded-full bg-surface-container-highest image-frame",
         SIZES[size] ?? SIZES[40],
         className
       )}
@@ -67,7 +79,7 @@ const Avatar = ({ src, name = "", size = 40, decorative = false, className }) =>
           decoding="async"
           draggable={false}
           onError={() => setFailedSrc(src)}
-          className="size-full object-cover"
+          className="size-full rounded-full object-cover"
         />
       ) : letter ? (
         <span
@@ -80,6 +92,7 @@ const Avatar = ({ src, name = "", size = 40, decorative = false, className }) =>
       ) : (
         <Icon icon={UserRound} size={Math.round(size * 0.5)} className="text-on-surface-variant" />
       )}
+      {frame?.stillImage && <AvatarFrame frame={frame} moving={moving} isPreview={isPreview} />}
     </span>
   );
 };

@@ -64,6 +64,7 @@ export const useCreatePostComment = () => {
           userName: currentUser?.userName || "",
           profilePhoto: currentUser?.profilePhoto || null,
           badge: currentUser?.badge ?? null,
+          frame: currentUser?.frame ?? null,
         },
         content,
         attachedImageUrl: attachedImage ? URL.createObjectURL(attachedImage) : null,

@@ -42,7 +42,7 @@ const CommentItem = ({
   const profile = user.userName ? `/profile/${encodeURIComponent(user.userName)}` : null;
   const [brokenImage, setBrokenImage] = useState(null);
   const image = comment.attachedImageUrl && comment.attachedImageUrl !== brokenImage ? comment.attachedImageUrl : null;
-  const avatar = <Avatar src={user.profilePhoto} name={name} size={reply ? 32 : 40} decorative />;
+  const avatar = <Avatar src={user.profilePhoto} name={name} size={reply ? 32 : 40} decorative frame={user.frame} />;
   const pending = String(comment.id).startsWith("temp-");
 
   return (

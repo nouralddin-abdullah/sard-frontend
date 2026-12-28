@@ -44,7 +44,7 @@ const ListHeader = ({ list, coverUrl, onEdit, onDelete, onFollow, following, fol
             aria-label={[`${t("readingLists.owner")}: ${ownerName}`, badgeLabel(t, list.badge)].filter(Boolean).join("، ")}
             className="group relative -ms-1 flex w-fit max-w-full items-center gap-3 rounded-full py-1 ps-1 pe-3"
           >
-            <Avatar src={list.ownerProfilePhoto} name={ownerName} size={40} decorative />
+            <Avatar src={list.ownerProfilePhoto} name={ownerName} size={40} decorative frame={list.frame} />
             <span className="flex min-w-0 flex-col items-start">
               <MemberName name={ownerName} badge={list.badge} className="max-w-full text-title-sm text-on-surface group-hover:underline" />
               <span className="max-w-full truncate text-body-sm text-on-surface-variant">

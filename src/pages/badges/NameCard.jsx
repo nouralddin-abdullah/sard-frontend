@@ -7,7 +7,7 @@ const NameCard = ({ me, badge, above, below, action }) => {
   const name = me.displayName?.trim() || me.userName;
   return (
     <Card className="flex flex-wrap items-center gap-x-3 gap-y-1">
-      <Avatar src={me.profilePhoto} name={name} size={48} decorative />
+      <Avatar src={me.profilePhoto} name={name} size={48} decorative frame={me.frame} />
       <div className="flex min-w-0 flex-1 basis-32 flex-col items-start">
         {above && <p className="text-body-sm text-on-surface-variant">{above}</p>}
         <MemberName name={name} badge={badge} className="max-w-full text-title-md text-on-surface" />

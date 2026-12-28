@@ -241,6 +241,8 @@ const PostCommentPanel = ({
         size="lg"
         title={sheetTitle}
         returnFocusTo={returnFocusTo}
+        // Room over the post for a frame round its author's picture, which the scroller would cut.
+        bodyClassName="-mt-1 pt-1"
         footer={
           showComments && (
             <CommentComposer

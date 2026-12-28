@@ -230,7 +230,7 @@ const CreatePostModal = ({ isOpen, onClose }) => {
     <form id={formId} onSubmit={submit} noValidate className="flex flex-col gap-3 pb-2">
       <p className="-mt-1 text-body-sm text-on-surface-variant">{t("profile.composer.subtitle")}</p>
       <div className="flex gap-3">
-        <Avatar src={me?.profilePhoto} name={name} size={40} decorative />
+        <Avatar src={me?.profilePhoto} name={name} size={40} decorative frame={me?.frame} />
         <textarea
           value={content}
           onChange={(event) => {

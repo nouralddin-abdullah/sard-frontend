@@ -210,7 +210,7 @@ const DeleteAccountPage = () => {
         <div className="flex flex-col gap-2">
           <p className="text-body-md text-on-surface-variant">{t("deleteAccount.confirm.account")}</p>
           <p className="flex items-center gap-3">
-            <Avatar src={me.profilePhoto} name={name} size={40} decorative />
+            <Avatar src={me.profilePhoto} name={name} size={40} decorative frame={me.frame} />
             <span className="flex min-w-0 flex-col">
               <span className="truncate text-title-sm text-on-surface">{me.displayName}</span>
               <span className="truncate text-body-sm text-on-surface-variant">

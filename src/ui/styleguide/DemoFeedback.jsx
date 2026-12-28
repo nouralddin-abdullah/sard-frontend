@@ -22,6 +22,8 @@ import { AVATAR_URL, AVATAR_URL_2, BROKEN_IMAGE } from "./fixtures";
 import Specimen from "./Specimen";
 import StyleGuideSection from "./StyleGuideSection";
 
+const FRAME = { key: "cat", name: "قطة المكتبة", stillImage: "/app-files/frames/1/cat-still.webp" };
+
 /** Avatars, badges, loading/empty/error states, paging and rating stars of the /__ui style guide. */
 const DemoFeedback = () => {
   const [items, setItems] = useState(10);
@@ -50,6 +52,11 @@ const DemoFeedback = () => {
           <Avatar name="سارة" size={48} />
           <Avatar src={BROKEN_IMAGE} name="يوسف" size={48} />
           <Avatar size={48} />
+        </Specimen>
+        <Specimen label="بإطار: 1.2 من عرض الصورة، فوقها، ولا يأخذ مكانًا">
+          {[32, 48, 96].map((size) => (
+            <Avatar key={size} name="سارة الكاتبة" size={size} frame={FRAME} isPreview />
+          ))}
         </Specimen>
         <Specimen label="عدّاد (معكوس، 99+)، نقطة غير مقروء، شارات">
           <CountBadge count={3} label="3 إشعارات" />

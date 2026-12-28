@@ -27,7 +27,7 @@ const MemberRow = ({ user, self }) => {
         href={`/profile/${encodeURIComponent(user.userName)}`}
         className="relative flex min-w-0 flex-1 items-center gap-3 rounded-input py-1 state-layer"
       >
-        <Avatar src={user.profilePhoto} name={name} size={48} decorative />
+        <Avatar src={user.profilePhoto} name={name} size={48} decorative frame={user.frame} />
         <span className="flex min-w-0 flex-col items-start">
           <MemberName name={name} badge={user.badge} className="max-w-full text-title-sm text-on-surface" />
           <span className="max-w-full truncate text-body-sm text-on-surface-variant">

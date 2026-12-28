@@ -60,6 +60,7 @@ const SupportersList = ({ novel, query, me }) => {
           displayName={supporter.displayName}
           photo={supporter.profilePhoto}
           badge={supporter.badge}
+          frame={supporter.frame}
           points={supporter.totalPointsGifted}
           gifts={supporter.totalGiftsCount}
           isMe={Boolean(me?.id) && me.id === supporter.userId}

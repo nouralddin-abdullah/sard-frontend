@@ -32,10 +32,10 @@ const ReviewItem = ({ review, reviewer, own = false, liked, canLike, onLike, onD
     <article className="flex gap-3 py-4">
       {reviewer?.userName ? (
         <Anchor href={`/profile/${encodeURIComponent(reviewer.userName)}`} tabIndex={-1} aria-hidden="true" className="shrink-0">
-          <Avatar src={reviewer.profilePhoto} name={name} size={40} decorative />
+          <Avatar src={reviewer.profilePhoto} name={name} size={40} decorative frame={reviewer.frame} />
         </Anchor>
       ) : (
-        <Avatar src={reviewer?.profilePhoto} name={name} size={40} decorative />
+        <Avatar src={reviewer?.profilePhoto} name={name} size={40} decorative frame={reviewer?.frame} />
       )}
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">

@@ -48,11 +48,11 @@ const AccountMenu = () => {
             {...props}
             className="relative inline-flex size-12 shrink-0 items-center justify-center rounded-full state-layer lg:size-10"
           >
-            <Avatar src={photo} name={name} size={32} decorative />
+            <Avatar src={photo} name={name} size={32} decorative frame={user.frame} />
           </button>
         )}
       >
-        <AccountMenuHeader userName={user.userName} name={name} photo={photo} badge={user.badge} />
+        <AccountMenuHeader userName={user.userName} name={name} photo={photo} badge={user.badge} frame={user.frame} />
         <MenuSeparator />
         <MenuItem icon={ListVideo} href={readingListsPath(user.userName)}>
           {t("ui.shell.account.lists")}

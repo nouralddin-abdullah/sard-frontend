@@ -76,7 +76,7 @@ const Supporters = ({ novel, canGift, onGift }) => {
                 <span className="sr-only">{t("novel.support.rank", { rank })}</span>
                 <span aria-hidden="true">{formatNumber(rank)}</span>
               </span>
-              <Avatar src={supporter.profilePhoto} name={supporter.displayName} size={32} decorative />
+              <Avatar src={supporter.profilePhoto} name={supporter.displayName} size={32} decorative frame={supporter.frame} />
               <MemberLink userName={supporter.userName} name={supporter.displayName} badge={supporter.badge} className="flex-1" />
               <span className="shrink-0 text-label-md text-on-surface-variant tabular-nums">
                 {t("novel.support.points", { count: points, formatted: formatCompact(points) })}
@@ -131,7 +131,7 @@ const RecentGifts = ({ novel, member, onReport }) => {
           return (
             <li key={gift.id} className="flex flex-col gap-2">
               <div className="flex items-center gap-3">
-                <Avatar src={gift.senderProfilePhoto} name={gift.senderDisplayName} size={32} decorative />
+                <Avatar src={gift.senderProfilePhoto} name={gift.senderDisplayName} size={32} decorative frame={gift.frame} />
                 <span className="flex min-w-0 flex-1 flex-col items-start">
                   <MemberLink userName={gift.senderUserName} name={gift.senderDisplayName} badge={gift.badge} className="max-w-full" />
                   <span className="text-body-sm text-on-surface-variant">

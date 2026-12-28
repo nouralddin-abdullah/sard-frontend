@@ -71,7 +71,7 @@ const NotificationRow = ({ notification, onOpen, onReport }) => {
         ) : badgePicture ? (
           <BadgePicture src={badgePicture} className="size-12" />
         ) : (
-          <Avatar src={notification.actorProfilePhoto} name={notification.actorDisplayName} size={48} decorative />
+          <Avatar src={notification.actorProfilePhoto} name={notification.actorDisplayName} size={48} decorative frame={notification.frame} />
         )}
         <span
           aria-hidden="true"

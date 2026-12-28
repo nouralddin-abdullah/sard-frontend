@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { memberRequest } from "../../utils/member-request";
+import { showWorn } from "../user/her-look";
 
 // The members' part of the badges (GET and PUT /api/badges/me…, GET /api/User/{userName}/badges). Ask for nothing here
 // before the app config says there are badges (hooks/app/useAppConfig, useBadgesSwitch): off, each answers 404 BadgesOff.
@@ -32,28 +33,6 @@ export const useMarkBadgesSeen = () =>
     retry: false,
   });
 
-// Every kept answer that may have her name in it: each comes with the badge she wore when it was read.
-const WITH_HER_NAME = [
-  "user-data",
-  "novel",
-  "chapterComments",
-  "paragraphComments",
-  "postComments",
-  "commentReplies",
-  "novel-reviews",
-  "userPosts",
-  "post",
-  "top-supporters",
-  "recent-gifts",
-  "global-leaderboard",
-  "searchUsers",
-  "followers-list",
-  "following-list",
-  "readingList",
-  "competition",
-  "competition-novels",
-];
-
 /** Puts a badge she has beside her name (its key), or none (null). Resolves to { worn }, what is there now. */
 export const useWearBadge = () => {
   const queryClient = useQueryClient();
@@ -68,9 +47,7 @@ export const useWearBadge = () => {
     retry: false,
     onSuccess: ({ worn }) => {
       queryClient.setQueryData(MINE, (mine) => (mine ? { ...mine, worn } : mine));
-      queryClient.setQueryData(["me"], (me) => (me ? { ...me, badge: worn } : me));
-      // Read again when she next comes to them, not now.
-      for (const key of WITH_HER_NAME) queryClient.invalidateQueries({ queryKey: [key], refetchType: "none" });
+      showWorn(queryClient, { badge: worn });
     },
   });
 };

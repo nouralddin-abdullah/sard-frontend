@@ -170,7 +170,7 @@ const AboutMePost = ({
     else open("add", setAddOpen);
   };
 
-  const avatar = <Avatar src={author?.profilePhoto} name={name} size={40} decorative />;
+  const avatar = <Avatar src={author?.profilePhoto} name={name} size={40} decorative frame={author?.frame} />;
   const novel = attachedNovel;
   const reviewCount = Number(novel?.reviewCount) || 0;
 

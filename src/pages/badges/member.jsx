@@ -144,7 +144,7 @@ const MemberBadgesPage = () => {
           items={[{ label: "سرد", href: "/" }, { label: <bdi>{name}</bdi>, href: profilePath(user?.userName ?? username) }, { label: t("badges.title") }]}
         />
         <div className="flex items-center gap-4">
-          <Avatar src={freshUrl(user?.profilePhoto, profile.dataUpdatedAt)} name={name} size={64} decorative />
+          <Avatar src={freshUrl(user?.profilePhoto, profile.dataUpdatedAt)} name={name} size={64} decorative frame={user?.frame} />
           <h1 className="min-w-0 flex-1 text-headline-sm break-words text-on-surface lg:text-headline-md">
             {t("badges.member.title", { name: `\u2068${name}\u2069` })}
             <NameBadge badge={user?.badge} size={28} inline />

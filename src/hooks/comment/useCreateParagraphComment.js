@@ -79,6 +79,7 @@ export const useCreateParagraphComment = () => {
             displayName: currentUser.displayName,
             profilePhoto: currentUser.profilePhoto,
             badge: currentUser.badge ?? null,
+            frame: currentUser.frame ?? null,
           },
           likesCount: 0,
           isLikedByCurrentUser: false,

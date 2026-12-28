@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { BASE_URL } from "../../constants/base-url";
 
 // GET /api/app/config: anonymous, and cached by the API for five minutes. The mobile apps read their versions and the
-// maintenance flag from it; the web reads what gifts (#31) and posts (#43) accept, and whether there are badges.
+// maintenance flag from it; the web reads what gifts (#31) and posts (#43) accept, and whether there are badges and frames.
 const fetchAppConfig = async () => {
   const response = await fetch(`${BASE_URL}/api/app/config`);
   if (!response.ok) {
@@ -29,14 +29,20 @@ export const useGiftMessageMaxLength = (enabled = true) => {
 };
 
 /**
- * Whether there are badges, by GET /api/app/config: `on` only when it says so (an older API has no such section, and one
- * that doesn't answer says nothing), `pending` until it has answered or failed, `failed` when it did. Nothing about badges
- * is shown or asked for before `on`.
+ * Whether there is something the server can switch on, by its section of GET /api/app/config: `on` only when that says so
+ * (an older API has no such section, and one that doesn't answer says nothing), `pending` until it has answered or failed,
+ * `failed` when it did. Nothing about it is shown or asked for before `on`.
  */
-export const useBadgesSwitch = () => {
+const useSwitch = (section) => {
   const { data, isPending, isError, error, refetch, isFetching } = useAppConfig();
-  return { on: data?.badges?.enabled === true, pending: isPending, failed: isError && !data, error, refetch, isFetching };
+  return { on: data?.[section]?.enabled === true, pending: isPending, failed: isError && !data, error, refetch, isFetching };
 };
+
+/** Whether there are badges. */
+export const useBadgesSwitch = () => useSwitch("badges");
+
+/** Whether there are avatar frames, and their shop. */
+export const useFramesSwitch = () => useSwitch("frames");
 
 // What a new post accepts (#43): the longest text in user-perceived characters, the largest picture in bytes (5 MB) and
 // the picture types. The API checks the same numbers; these are used until /api/app/config answers, and against an API

@@ -40,7 +40,7 @@ const NewPostPrompt = ({ user, name, onOpen }) => {
   const { t } = useTranslation();
   return (
     <div className="flex items-center gap-3 py-4">
-      <Avatar src={user?.profilePhoto} name={name} size={40} decorative />
+      <Avatar src={user?.profilePhoto} name={name} size={40} decorative frame={user?.frame} />
       <button
         type="button"
         data-new-post=""
@@ -146,6 +146,7 @@ const AboutMe = ({ userData, isOwnProfile = false, name, blocked = false, onUnbl
                   displayName: post.user?.displayName || userData?.displayName,
                   profilePhoto: post.user?.profilePhoto || userData?.profilePhoto,
                   badge: post.user?.badge,
+                  frame: post.user?.frame,
                 }}
                 createdAt={post.createdAt}
                 attachedImage={post.imageUrl}
