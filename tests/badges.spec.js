@@ -259,7 +259,7 @@ test.describe("On a profile, and another member's page", () => {
     state.has = badgesState().has;
     state.onProfile = false;
     await page.reload();
-    await expect(main(page).getByText("مخفية عن الآخرين")).toBeVisible();
+    await expect(main(page).getByText("مخفية عن الآخرين", { exact: true })).toBeVisible();
     await main(page).getByRole("link", { name: /^الشارات، / }).click();
     await expect(page).toHaveURL("/badges");
   });
