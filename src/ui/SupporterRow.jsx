@@ -9,9 +9,10 @@ import Pill from "./Pill";
 /**
  * A ranked member (the site-wide leaderboard, a novel's supporters; the app's SupporterTile): the rank by weight in a
  * 32-wide column (1–3 title-lg 800 on-surface, then title-md 700 on-surface-variant: never medals or colours), a 40
- * avatar, the name with its `badge` and @handle, and at the end the points given and the number of gifts. One <a href> to the profile
- * (plain when there is no user name). `isMe` puts her own row on a surface-container band with «أنت». It is an <li> (put
- * the rows in an <ol>): from the second row on it draws the hairline above itself, inset to the text column (§11.7).
+ * avatar, the name with its `badge` and @handle, and at the end the points given and the number of gifts. One <a href>
+ * to the profile (plain when there is no user name). `isMe` puts her own row on a surface-container band with «أنت». It
+ * is an <li> (put the rows in an <ol>): from the second row on it draws the hairline above itself, inset to the text
+ * column (§11.7).
  */
 const SupporterRow = ({ rank, userName, displayName, photo, badge, points, gifts, isMe = false, className }) => {
   const { t } = useTranslation();

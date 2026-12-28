@@ -18,8 +18,9 @@ import { freshUrl } from "./profile-state";
  * from lg, ringed in the page colour), then at the end the actions: «تعديل الملف» on her
  * own profile; on someone else's the follow button (signed out, it asks to sign in) and, signed in, the «خيارات الحساب»
  * menu with blocking (BlockToggle: while blocked, «إلغاء الحظر» takes the follow button's place). Then the h1 (the
- * display name, as the SEO worker's page, with the badge they wear), @username, what a block hides, the bio (dir="auto", its line breaks kept),
- * the links, «في سرد منذ …», the counts (followers and following open the list sheet) and the member's badges (BadgesStrip).
+ * display name, as the SEO worker's page, with the badge they wear), @username, what a block hides, the bio (dir="auto",
+ * its line breaks kept), the links, «في سرد منذ …», the counts (followers and following open the list sheet) and the
+ * member's badges (BadgesStrip).
  */
 const ProfileHeader = ({ user, own, signedIn, name, imageVersion, onOpenFollows }) => {
   const { t } = useTranslation();

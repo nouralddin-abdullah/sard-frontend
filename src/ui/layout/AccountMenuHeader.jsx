@@ -6,8 +6,8 @@ import { MenuContext } from "../menu-context";
 import { profilePath } from "./nav";
 
 /**
- * The account menu's first row (docs/design/web-design-system.md §11.3): avatar 40, the display name with her badge and the @user name
- * (isolated, so the Latin name keeps its order in RTL), a link to the member's profile.
+ * The account menu's first row (docs/design/web-design-system.md §11.3): avatar 40, the display name with her badge and
+ * the @user name (isolated, so the Latin name keeps its order in RTL), a link to the member's profile.
  */
 const AccountMenuHeader = ({ userName, name, photo, badge }) => {
   const menu = useContext(MenuContext);

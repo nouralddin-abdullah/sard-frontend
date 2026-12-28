@@ -7,8 +7,8 @@ import Pill from "../Pill";
 
 /**
  * The author of a novel (docs/design/web-design-system.md §11.8): a 24 avatar and the name (body-sm, on-surface) as a
- * link to /profile/:username, with the badge they wear beside it (`worn`) and an optional «الكاتب» pill (`badge`). Inside another link (a row, a tile), leave out
- * `username` and it renders as plain text, never a nested link.
+ * link to /profile/:username, with the badge they wear beside it (`worn`) and an optional «الكاتب» pill (`badge`). Inside
+ * another link (a row, a tile), leave out `username` and it renders as plain text, never a nested link.
  */
 const AuthorLine = ({ name, username, avatarUrl, worn, badge = false, className }) => {
   const { t } = useTranslation();
