@@ -10,14 +10,28 @@ import Skeleton from "../../../ui/Skeleton";
 import { formatNumber } from "../../../ui/format";
 import { profilePath } from "./profile-state";
 
-// As tall as the strip with its pictures, near enough that little moves when it comes.
-const RESERVED = "h-34 rounded-card";
+// A fifth of the row each, however many there are: the strip is as tall with one as with five.
+const PICTURES = "grid grid-cols-5 gap-2";
+const PICTURE = "min-w-0 max-w-19";
+
+/** The strip's place while it is awaited, as tall as it will be with its pictures. */
+const StripSkeleton = () => (
+  <div className="relative flex flex-col gap-2 p-4">
+    <Skeleton className="absolute inset-0" />
+    <span aria-hidden="true" className="text-title-md">
+      {"\u00A0"}
+    </span>
+    <span aria-hidden="true" className={PICTURES}>
+      <span className={`aspect-square ${PICTURE}`} />
+    </span>
+  </div>
+);
 
 /**
  * «الشارات» on a profile (docs/design/web-design-system.md §11.17): the first five badges the member has, all of it one
  * link to the page of them. On her own there is a line of how they are earned while she has none, and a lock while she
  * keeps them to herself; on another's there is nothing then. Nothing at all while the app config doesn't say there are
- * badges. Another member who wears one has at least that: only then is the strip's place kept while it loads.
+ * badges. Its place is kept while it loads: most have some, and the tabs under it stay where they are.
  */
 const BadgesStrip = ({ user, own }) => {
   const { t } = useTranslation();
@@ -27,7 +41,7 @@ const BadgesStrip = ({ user, own }) => {
   const query = own ? mine : theirs;
 
   if (!badges.on) return null;
-  if (query.isPending) return own || user.badge ? <Skeleton className={RESERVED} /> : null;
+  if (query.isPending) return <StripSkeleton />;
   // Of hers that couldn't be read there is the way to the page, which can be tried again.
   const isUnknown = !query.data;
   if (isUnknown && (!own || query.error?.code === "BadgesOff")) return null;
@@ -58,9 +72,9 @@ const BadgesStrip = ({ user, own }) => {
       {hidden && <p className="text-body-sm text-on-surface-variant">{t("badges.strip.hidden")}</p>}
       {count === 0 && <p className="text-body-sm text-on-surface-variant">{t("badges.strip.invite")}</p>}
       {pictures.length > 0 && (
-        <div aria-hidden="true" className="flex gap-2">
+        <div aria-hidden="true" className={PICTURES}>
           {pictures.map(({ key, image }) => (
-            <BadgePicture key={key} src={image} earned={count > 0} className="min-w-0 flex-1 max-w-19" />
+            <BadgePicture key={key} src={image} earned={count > 0} className={PICTURE} />
           ))}
         </div>
       )}

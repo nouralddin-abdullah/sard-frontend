@@ -48,6 +48,12 @@ const BadgeSheet = ({ badge, isWorn, open, onClose }) => {
     line.current?.focus();
   }, [isWorn]);
 
+  // Opened again, it says nothing of what failed the last time.
+  const { reset } = wear;
+  useEffect(() => {
+    if (open) reset();
+  }, [open, reset]);
+
   const putOn = () => {
     justWorn.current = true;
     wear.mutate(badge.key, {

@@ -44,7 +44,7 @@ const BadgesSkeleton = () => (
   </SkeletonRegion>
 );
 
-const MyBadges = ({ me, mine }) => {
+const MyBadges = ({ me, mine, onReadAgain }) => {
   const { t } = useTranslation();
   const { worn, badges, onProfile } = mine;
   const showOnProfile = useShowBadgesOnProfile();
@@ -55,16 +55,28 @@ const MyBadges = ({ me, mine }) => {
   const [isChoosing, setIsChoosing] = useState(false);
   const [wasChoosing, setWasChoosing] = useState(false);
 
-  // What is new is marked for as long as the page is open, and the server is told once it has been shown.
+  // What is new is marked for as long as the page is open, and the server is told once it has been shown: only what the
+  // page shows as hers. When there is news of more than that, the page is of before it (it is kept for a while), and is
+  // read again first.
   const { data: fresh } = useNewBadges();
   const { mutate: markSeen } = useMarkBadgesSeen();
+  const [isUpToDate, setIsUpToDate] = useState(false);
+  const news = useMemo(() => {
+    const levels = new Map(badges.map((badge) => [badge.key, badge.level]));
+    return (fresh?.badges ?? []).filter(({ key, level }) => levels.get(key) >= level);
+  }, [fresh, badges]);
+  const isBehind = news.length < (fresh?.badges?.length ?? 0) && !isUpToDate;
   const told = useRef(false);
   useEffect(() => {
-    if (told.current || !fresh?.badges?.length) return;
+    if (isBehind) {
+      onReadAgain().finally(() => setIsUpToDate(true));
+      return;
+    }
+    if (told.current || news.length === 0) return;
     told.current = true;
-    markSeen(fresh.badges.map(({ key, level }) => ({ key, level })));
-  }, [fresh, markSeen]);
-  const newKeys = useMemo(() => new Set(fresh?.badges?.map((badge) => badge.key)), [fresh]);
+    markSeen(news.map(({ key, level }) => ({ key, level })));
+  }, [isBehind, news, markSeen, onReadAgain]);
+  const newKeys = useMemo(() => new Set(news.map((badge) => badge.key)), [news]);
 
   if (badges.length === 0) {
     return <EmptyState icon={Award} title={t("badges.none.title")} description={t("badges.none.message")} />;
@@ -186,7 +198,7 @@ const BadgesPage = () => {
   }
 
   let body = <BadgesSkeleton />;
-  if (mine.data && me.data) body = <MyBadges me={me.data} mine={mine.data} />;
+  if (mine.data && me.data) body = <MyBadges me={me.data} mine={mine.data} onReadAgain={mine.refetch} />;
   else if (mine.isError) body = <ErrorState error={mine.error} onRetry={() => mine.refetch()} retrying={mine.isFetching} />;
 
   return (

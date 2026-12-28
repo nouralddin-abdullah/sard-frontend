@@ -27,7 +27,7 @@ const LevelChain = ({ badge }) => {
       ref={scroller}
       aria-label={t("badges.one.levels")}
       style={fade.style}
-      className={cx("-mx-2 -my-3 flex overflow-x-auto px-2 py-3 scrollbar-none", fade.className)}
+      className={cx("-mx-2 -mt-5 -mb-3 flex overflow-x-auto px-2 pt-5 pb-3 scrollbar-none", fade.className)}
     >
       {badge.levels.map((level, index) => {
         const earned = level.level <= badge.level;
@@ -47,9 +47,7 @@ const LevelChain = ({ badge }) => {
             <span aria-hidden="true" className="flex w-full items-center">
               <span className={cx("h-0.5 min-w-1 flex-1", index > 0 && "bg-surface-container-highest")} />
               <span className="relative w-14 shrink-0 sm:w-16">
-                {hers && (
-                  <span className="absolute -inset-2 rounded-full bg-radial from-on-surface/25 from-55% to-transparent to-70%" />
-                )}
+                {hers && <span className="absolute inset-1 rounded-full bg-on-surface/40 blur-md" />}
                 <BadgePicture src={level.image} earned={earned} loading="eager" />
               </span>
               <span className={cx("h-0.5 min-w-1 flex-1", index < badge.levels.length - 1 && "bg-surface-container-highest")} />

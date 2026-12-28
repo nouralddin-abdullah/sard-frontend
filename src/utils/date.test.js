@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { agoText, getTimeAgo } from "./date.js";
+import { agoText, getTimeAgo, toUtcIso } from "./date.js";
 
 const NOW = Date.UTC(2026, 11, 14, 12, 0, 0);
 const ago = (ms) => new Date(NOW - ms).toISOString();
@@ -52,4 +52,10 @@ test("the API's dates without a Z are UTC; nothing or nonsense is «غير مح�
   assert.equal(getTimeAgo(ago(3 * HOUR).replace("Z", ""), NOW), "منذ 3 ساعات");
   assert.equal(getTimeAgo(null, NOW), "غير محدد");
   assert.equal(getTimeAgo("not a date", NOW), "غير محدد");
+});
+
+test("a day alone is that day in UTC, without the Z that not every browser reads after one", () => {
+  assert.equal(toUtcIso("2026-12-27"), "2026-12-27T00:00:00.000Z");
+  assert.equal(toUtcIso("2026-12-27T19:20:31"), "2026-12-27T19:20:31.000Z");
+  assert.equal(toUtcIso("2026-12-27T19:20:31+02:00"), "2026-12-27T17:20:31.000Z");
 });

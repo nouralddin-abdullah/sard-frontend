@@ -14,12 +14,12 @@ const ensureUTC = (dateString) => {
 /**
  * A date from the API as an ISO string in UTC ("…Z"), or null when there is none. The API's dates are UTC; most come
  * without the "Z" (createdAt) and newer ones with it (a chapter's publishedAt), so both are read as UTC, never as the
- * browser's local time.
+ * browser's local time. A day alone ("2026-12-27") is that day in UTC already, and with a "Z" no date to every browser.
  */
 export const toUtcIso = (value) => {
   if (!value) return null;
   const text = String(value);
-  const date = new Date(/[zZ]|[+-]\d\d:\d\d$/.test(text) ? text : `${text}Z`);
+  const date = new Date(/[zZ]|[+-]\d\d:\d\d$|^\d{4}-\d\d-\d\d$/.test(text) ? text : `${text}Z`);
   return Number.isNaN(date.getTime()) ? null : date.toISOString();
 };
 
