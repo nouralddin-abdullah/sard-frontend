@@ -2,12 +2,18 @@ import { Ban, CalendarDays, Pencil } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import FollowToggle from "../../../components/common/FollowToggle";
 import BlockToggle from "../../../components/profile/BlockToggle";
+import { framePath } from "../../../components/frames/frame-model";
+import { useFramesSwitch } from "../../../hooks/app/useAppConfig";
+import Anchor from "../../../ui/Anchor";
 import Avatar from "../../../ui/Avatar";
 import Button from "../../../ui/Button";
 import Icon from "../../../ui/Icon";
 import NameBadge from "../../../ui/NameBadge";
 import { formatMonth } from "../../../ui/format";
+import { DESKTOP } from "../../../ui/layout/breakpoints";
+import useMediaQuery from "../../../ui/useMediaQuery";
 import BadgesStrip from "./BadgesStrip";
+import FramesRow from "./FramesRow";
 import ProfileStats from "./ProfileStats";
 import SocialLinks from "./SocialLinks";
 import { freshUrl } from "./profile-state";
@@ -15,15 +21,17 @@ import { freshUrl } from "./profile-state";
 /**
  * The top of a profile (docs/design/page-inventory.md Phase 3B; the app's ProfileHeader), under the banner
  * (ProfileBanner; on desktop the start column beside the tabs): the avatar over the banner's edge (96 on phones, 128
- * from lg, ringed in the page colour), then at the end the actions: «تعديل الملف» on her
+ * from lg, ringed in the page colour, or in the frame they wear, which moves and leads to it in the shop), then at the end the actions: «تعديل الملف» on her
  * own profile; on someone else's the follow button (signed out, it asks to sign in) and, signed in, the «خيارات الحساب»
  * menu with blocking (BlockToggle: while blocked, «إلغاء الحظر» takes the follow button's place). Then the h1 (the
  * display name, as the SEO worker's page, with the badge they wear), @username, what a block hides, the bio (dir="auto",
  * its line breaks kept), the links, «في سرد منذ …», the counts (followers and following open the list sheet) and the
- * member's badges (BadgesStrip).
+ * member's badges (BadgesStrip); on her own also the way to the frames' shop (FramesRow).
  */
 const ProfileHeader = ({ user, own, signedIn, name, imageVersion, onOpenFollows }) => {
   const { t } = useTranslation();
+  const frames = useFramesSwitch();
+  const isDesktop = useMediaQuery(DESKTOP);
   const blocked = !own && Boolean(user.isBlockedByMe);
   const photo = freshUrl(user.profilePhoto, imageVersion);
   const joined = formatMonth(user.createdAt);
@@ -48,14 +56,21 @@ const ProfileHeader = ({ user, own, signedIn, name, imageVersion, onOpenFollows 
   return (
     <header className="flex min-w-0 flex-col">
       <div className="flex items-start justify-between gap-3">
-        <span className="-mt-12 shrink-0 rounded-full bg-surface ring-4 ring-surface lg:-mt-16">
+        <span className="relative -mt-12 shrink-0 rounded-full bg-surface ring-4 ring-surface lg:-mt-16">
           {/* 96 on phones, 128 from lg (DS §11.11): the Avatar has one size, so each sits in a box shown at its width. */}
           <span className="flex lg:hidden">
-            <Avatar src={photo} name={name} size={96} decorative />
+            <Avatar src={photo} name={name} size={96} decorative frame={user.frame} moving={!isDesktop} />
           </span>
           <span className="hidden lg:flex">
-            <Avatar src={photo} name={name} size={128} decorative />
+            <Avatar src={photo} name={name} size={128} decorative frame={user.frame} moving={isDesktop} />
           </span>
+          {frames.on && user.frame && (
+            <Anchor
+              href={framePath(user.frame.key)}
+              aria-label={t("frames.open", { name: user.frame.name })}
+              className="absolute inset-0 rounded-full"
+            />
+          )}
         </span>
         <div className="flex min-w-0 flex-wrap items-center justify-end gap-2 pt-3">{actions}</div>
       </div>
@@ -97,6 +112,8 @@ const ProfileHeader = ({ user, own, signedIn, name, imageVersion, onOpenFollows 
         )}
 
         <ProfileStats user={user} own={own} onOpenFollows={onOpenFollows} />
+
+        {own && <FramesRow user={user} name={name} photo={photo} />}
 
         {user.userName && <BadgesStrip user={user} own={own} />}
       </div>

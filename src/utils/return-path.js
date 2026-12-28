@@ -24,10 +24,13 @@ const WORK_PAGE = new RegExp(`^/dashboard/works/${GUID}/edit$`, "i");
 const WIKI_EDITOR = new RegExp(`^/novel/${GUID}/wikipedia/${GUID}/edit$`, "i");
 // And the admins' badges, whose form keeps what was typed when the session ends (pages/admin/badges): the list, a new one,
 // one badge's form or its members.
-const BADGE_KEY = "[a-z0-9]+(?:-[a-z0-9]+)*";
-const ADMIN_BADGES = new RegExp(`^/admin/badges(?:\\?(?:new=1|edit=${BADGE_KEY}|members=${BADGE_KEY}(?:&taken=1|&level=\\d{1,2})?(?:&page=\\d{1,6})?))?$`);
+const ROW_KEY = "[a-z0-9]+(?:-[a-z0-9]+)*";
+const ADMIN_BADGES = new RegExp(`^/admin/badges(?:\\?(?:new=1|edit=${ROW_KEY}|members=${ROW_KEY}(?:&taken=1|&level=\\d{1,2})?(?:&page=\\d{1,6})?))?$`);
+// The frames' shop at the frame a guest was about to buy, and the admins' page of them, as the badges'.
+const FRAMES = new RegExp(`^/frames(?:\\?frame=${ROW_KEY})?$`);
+const ADMIN_FRAMES = new RegExp(`^/admin/frames(?:\\?(?:new=1|edit=${ROW_KEY}))?$`);
 const allowed = (path) =>
-  ALLOWED.has(path) || (typeof path === "string" && [WORK_PAGE, WIKI_EDITOR, ADMIN_BADGES].some((shape) => shape.test(path)));
+  ALLOWED.has(path) || (typeof path === "string" && [WORK_PAGE, WIKI_EDITOR, ADMIN_BADGES, FRAMES, ADMIN_FRAMES].some((shape) => shape.test(path)));
 
 export const rememberReturnPath = (path) => {
   if (!allowed(path)) return;

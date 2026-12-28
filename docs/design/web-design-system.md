@@ -1673,6 +1673,44 @@ place is kept at that height while it is awaited, and the tabs under it don't mo
   back. What the not-found page would hide from an admin (no session, a server without badges yet) is said to an admin's
   token alone (`utils/token-role.js`).
 
+### 11.18 Avatar frames
+
+A frame goes round a member's picture wherever that is seen. Its two files are 288 × 288, with the picture as the circle of
+240 in the middle: a still one, and one that moves (up to 2 MB). The files, names, lines and shelves are the server's; the
+page's own words are in `src/locale/ar/frames.json`.
+
+**Round a picture** (`Avatar`, `AvatarFrame` in `src/ui/`):
+
+- Every answer of the API that has `badge` has `frame` beside it (`{ key, name, image, stillImage }`, or null). Every place
+  that shows a member's picture gives it to the `Avatar`; a new one does too. Characters of a wiki have none.
+- It is drawn 1.2 times as wide as the picture, on its centre, over it, and takes no room: rows neither grow nor move. So
+  the `Avatar` clips nothing (the picture is round by itself), and nothing with `overflow` may stand closer to a picture
+  than a tenth of its width.
+- It is an ornament: `alt=""`, and no press lands on it. Lazy, as the picture is. One that can't load isn't there.
+- Nothing is drawn until `GET /api/app/config` says `frames.enabled` (`useFramesSwitch`); that is asked only where a frame came.
+- What she wears changes at once in her own profile and the header; the other answers with her in them are read again when
+  she comes to them (`hooks/user/her-look.js`, the badges' too).
+
+**The one that moves** (`moving`): only where one picture is large, and one at a time: a profile's head, the shop's large
+picture, the sheets of buying (the page under a sheet stands still). The still one is there first; the moving one is asked for
+once the page has loaded what it shows and is idle, and takes its place when it is decoded, so nothing flashes and neither
+LCP nor CLS changes. Never with `prefers-reduced-motion: reduce`, nor with the browser's data saver.
+
+**The shop** (`/frames`, `?frame={key}` at one; guests too): on a phone the large picture (176), the name, the line and one
+button that says what it does, then the shelves as chips and all frames still, 3 across; from `lg` the large picture (240)
+stays beside the grid while that scrolls. A press on a frame puts it on the large picture and buys nothing. The button through
+all of them is one element, so focus stays: «اشترِه مقابل 600 نقطة», «ارتدِه», «اخلعه», or the price alone, off, with what is
+missing and «أضف نقاطًا». One that only a badge gives has the badge's hint and how far she is instead. Each frame of the grid
+says its name, its price or «ملكي» or the badge, and «ترتديه».
+
+**Buying** asks first: the price, what is left, and that it is for ever, without refund. «صار لك» stands wherever the shop says
+that the frame is hers, so an answer that got lost ends as any other. Another price since is said, and asked about again.
+
+**The admins' page** (`/admin/frames`) is built as the badges' (`AdminPage`, `PictureUpload`, `draft-store`): one frame's moving
+picture at a time in the list; the form with both pictures and how the frame looks on dark and on light, also while members
+have none (`isPreview`). A frame that was changed meanwhile is said by the parts that changed, and only a second «حفظ» goes over
+it. Which level of a badge gives a frame is said in the badge's form.
+
 ---
 
 ## 12. Page templates (layout shells)

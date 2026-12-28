@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { Camera, CircleAlert, ImagePlus, Image as ImageIcon } from "lucide-react";
+import { Camera, CircleAlert, CircleUserRound, ImagePlus, Image as ImageIcon } from "lucide-react";
 import { Trans, useTranslation } from "react-i18next";
+import { useFramesSwitch } from "../../../hooks/app/useAppConfig";
 import Avatar from "../../../ui/Avatar";
 import Button from "../../../ui/Button";
 import Icon from "../../../ui/Icon";
@@ -26,10 +27,12 @@ const usePreview = (file) => {
  * The profile's pictures in the settings: the banner (3:1, 4:1 from 640) with the avatar (96) over its edge, as the
  * profile page shows them, and a button for each that opens the file picker. A new picture shows at once and is sent
  * with «حفظ التعديلات»; one that isn't JPEG, PNG or WebP, is over 5 MB, or can't be opened (damaged) is refused here
- * with the reason under the buttons (`errors`: the server's reason for an upload it refused).
+ * with the reason under the buttons (`errors`: the server's reason for an upload it refused). A third leads to the frames'
+ * shop, while there is one.
  */
 const ProfilePictures = ({ user, name, photo, banner, onPhoto, onBanner, errors = {} }) => {
   const { t } = useTranslation();
+  const frames = useFramesSwitch();
   const photoInput = useRef(null);
   const bannerInput = useRef(null);
   const messageId = useId();
@@ -72,7 +75,7 @@ const ProfilePictures = ({ user, name, photo, banner, onPhoto, onBanner, errors 
       </div>
       <div className="-mt-10 flex items-end gap-4 ps-4">
         <span className="rounded-full bg-surface-container p-1">
-          <Avatar src={photoSrc} name={name} size={96} decorative />
+          <Avatar src={photoSrc} name={name} size={96} decorative frame={user.frame} />
         </span>
       </div>
 
@@ -95,6 +98,11 @@ const ProfilePictures = ({ user, name, photo, banner, onPhoto, onBanner, errors 
         >
           {bannerSrc ? t("account.settings.profile.changeBanner") : t("account.settings.profile.addBanner")}
         </Button>
+        {frames.on && (
+          <Button variant="outlined" size="compact" icon={CircleUserRound} href="/frames">
+            {t(user.frame ? "frames.change" : "frames.pick")}
+          </Button>
+        )}
       </div>
       <input
         ref={photoInput}

@@ -242,7 +242,7 @@ title, description, robots, canonical, og:*, twitter:*, JSON-LD) or their own `<
 | `/leaderboard`, `/help`, `/help/article/:id`, `/contests/*` | PageMeta | yes | no (shell); `noindex` header since the 2026-12 fixes |
 | `/authorsbenefits`, `/earnings` | PageMeta, `FAQPage` and `BreadcrumbList` JSON-LD | yes | yes (since SEO S7) |
 | `/metwekpeida` | Helmet | yes | no (shell); `noindex` header since the 2026-12 fixes |
-| `/search`, `/library`, `/badges`, `/reading-list/:id`, `/profile/:u/list/:id`, `/profile/:u/badges`, `/novel/:slug/supporters`, `*` (not found) | `noindex` | no | no (shell) |
+| `/search`, `/library`, `/badges`, `/frames`, `/reading-list/:id`, `/profile/:u/list/:id`, `/profile/:u/badges`, `/novel/:slug/supporters`, `*` (not found) | `noindex` | no | no (shell) |
 | `/login`, `/register`, `/forgot-password`, `/change-password`, `/auth/*`, `/settings`, `/notifications`, `/dashboard/*`, `/novel/:slug/leaderboard`, `/novel/create` | none (index.html defaults) | no | no (shell; `/novel/create` falls under the worker's novel route and is looked up as a slug); `X-Robots-Tag: noindex` from `public/_headers` since the 2026-12 fixes |
 
 The worker imports the app's modules: `src/utils/seo.js` (which imports `arabic-text.js` and
@@ -314,7 +314,7 @@ The app's own tags (what people, and Google's JavaScript rendering, get)
       client-side navigation).
 - [ ] Not-found pages keep `noindex` (the global one, and add it where missing); unknown paths are 404 from the shell
       since SEO S4b, and a new route needs its `/app-shell 200` rewrite in `public/_redirects` (the worker test fails
-      without it; `/admin/reports` and `/admin/badges` have none on purpose and answer 404). Before that they were 200, and the `noindex` tag was all that kept them out of the index.
+      without it; `/admin/reports`, `/admin/badges` and `/admin/frames` have none on purpose and answer 404). Before that they were 200, and the `noindex` tag was all that kept them out of the index.
 - [ ] `lang="ar" dir="rtl"` on `<html>`.
 
 How to check

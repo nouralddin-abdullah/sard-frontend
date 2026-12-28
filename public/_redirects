@@ -12,7 +12,7 @@
 # scripts/app-shell.mjs in npm run build: any other path answers 404 with the same shell, so people still see the
 # app's own not-found page and crawlers get the status. "/" is index.html itself. A route missing here becomes a 404
 # for everyone: cloudflare-worker/tests/pages-headers-and-redirects.mjs requires a rewrite for each. Those left out on
-# purpose are the admins', /admin/reports and /admin/badges: they answer as any address that isn't there
+# purpose are the admins', /admin/reports, /admin/badges and /admin/frames: they answer as any address that isn't there
 # (scripts/app-shell.mjs).
 # Pages matches a rule's path exactly (case included; a query string is ignored and kept): "/login" doesn't take
 # "/login/", which answered 200 before, so each fixed route has both (/about/ is the 301 above). "*" takes the rest
@@ -37,6 +37,8 @@
 /library/ /app-shell 200
 /badges /app-shell 200
 /badges/ /app-shell 200
+/frames /app-shell 200
+/frames/ /app-shell 200
 /completed /app-shell 200
 /completed/ /app-shell 200
 /leaderboard /app-shell 200

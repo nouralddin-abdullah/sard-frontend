@@ -3,7 +3,9 @@ import { instantOf, partsOf, partsProblem } from "./badge-times.js";
 // What the admins' badges page works out without React: which view an address asks for, a badge as its form's fields, what
 // is wrong with them, and what is sent. A badge as the API gives it (GET /api/admin/badges): { key, name, description,
 // group, counter (null: only given by hand), unit, hidden, startsAt, endsAt, order, isOn, members, levels: [{ level,
-// needed (0: all there are), unit, did, hint, image, smallImage, imageUrl, smallImageUrl, members }] }.
+// needed (0: all there are), unit, did, hint, image, smallImage, imageUrl, smallImageUrl, giftFrame, members }] }.
+// `giftFrame` is the key of the avatar frame a level gives, or null; a server without frames has no such field, and then none
+// is sent.
 
 export const GROUPS = ["reading", "writing", "community"];
 
@@ -72,7 +74,10 @@ export const numberTyped = (text) => {
   return /^\d{1,15}$/.test(digits) ? Number(digits) : null;
 };
 
-export const emptyLevel = () => ({ needed: "", all: false, unit: "", did: "", hint: "", image: "", smallImage: "", imageUrl: "", smallImageUrl: "" });
+/** The frame a level gives, where the server knows of frames: a field that isn't sent changes nothing. */
+const giftOf = ({ giftFrame }) => (giftFrame === undefined ? {} : { giftFrame });
+
+export const emptyLevel = () => ({ needed: "", all: false, unit: "", did: "", hint: "", image: "", smallImage: "", imageUrl: "", smallImageUrl: "", giftFrame: null });
 
 /**
  * A new badge's form: one that is only given by hand, with one level, after all the others on the page. It gives nobody
@@ -112,6 +117,7 @@ export const draftOf = (badge) => ({
     smallImage: level.smallImage,
     imageUrl: level.imageUrl,
     smallImageUrl: level.smallImageUrl,
+    ...giftOf(level),
   })),
 });
 
@@ -188,6 +194,7 @@ export const badgeOf = (draft, was = null) => ({
     hint: level.hint.trim(),
     image: level.image,
     smallImage: level.smallImage,
+    ...giftOf(level),
   })),
 });
 
@@ -226,7 +233,7 @@ export const givesMore = (was, badge, { now = Date.now(), isKept = () => true } 
 // ─── What somebody else changed ───
 
 const sameTime = (a, b) => (a && b ? Date.parse(a) === Date.parse(b) : !a === !b);
-const LEVEL_PARTS = ["needed", "unit", "did", "hint", "image", "smallImage"];
+const LEVEL_PARTS = ["needed", "unit", "did", "hint", "image", "smallImage", "giftFrame"];
 
 /**
  * What differs between a badge as it was read and as it is stored now, of what the form shows: ["name", "ends", …], a

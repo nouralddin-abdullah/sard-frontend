@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import FormAlert from "../../../components/auth/FormAlert";
 import { useFocusFirstInvalid } from "../../../components/auth/useFocusFirstInvalid";
 import { useReadBadge, useSaveBadge } from "../../../hooks/badges/useAdminBadges";
+import { useFrameRules } from "../../../hooks/frames/useAdminFrames";
 import Button from "../../../ui/Button";
 import Card from "../../../ui/Card";
 import ChoiceChips from "../../../ui/ChoiceChips";
@@ -79,6 +80,8 @@ const BadgeForm = ({ rules, badge = null, pathname, isSignedOut: isOut }) => {
   const navigate = useNavigate();
   const read = useReadBadge();
   const save = useSaveBadge();
+  // What a level can give; a server without frames has none, and then nothing is said of them.
+  const { data: frameRules } = useFrameRules();
   const isNew = badge === null;
   const ownKey = badge?.key ?? null;
   const groupLabel = useId();
@@ -351,6 +354,7 @@ const BadgeForm = ({ rules, badge = null, pathname, isSignedOut: isOut }) => {
             index={index}
             stored={badge?.levels[index] ?? null}
             unit={badge?.unit}
+            frames={frameRules?.frames ?? []}
             said={(field) => (isTried ? words(problems?.levels?.[index]?.[field]) : undefined)}
             refusal={refusal.levels[index]}
             disabled={isSaving}

@@ -194,6 +194,13 @@ test("nothing by itself: one that is off, one that is only given, one whose coun
   assert.equal(gives(stored({ isOn: false }), { isOn: true }), "now");
 });
 
+test("the frame a level gives goes back as it was, and isn't spoken of to a server that has none", () => {
+  const gives = stored({ levels: [level(10, { giftFrame: "dragon" }), level(50, { giftFrame: null })] });
+  assert.deepEqual(badgeOf(draftOf(gives), gives).levels.map((one) => one.giftFrame), ["dragon", null]);
+  assert.equal("giftFrame" in badgeOf(draftOf(stored()), stored()).levels[0], false);
+  assert.deepEqual(changedParts(gives, { ...gives, levels: [level(10, { giftFrame: "cat" }), level(50, { giftFrame: null })] }), [1]);
+});
+
 test("what somebody else changed is named, whether it is on and how many have it aside", () => {
   const was = stored({ endsAt: "2027-01-01T00:00:00Z" });
   assert.deepEqual(changedParts(was, { ...was, isOn: false, members: 99, levels: was.levels.map((one) => ({ ...one, members: 9 })) }), []);

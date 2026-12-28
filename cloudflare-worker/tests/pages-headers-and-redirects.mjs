@@ -71,7 +71,7 @@ const PUBLIC = [
 
 const NOINDEX = [
   "/forgot-password", "/change-password", "/auth/success", "/auth/error",
-  "/settings", "/notifications", "/library", "/badges", "/dashboard/works", "/dashboard/works/1/edit", "/dashboard/works/1/chapters/new",
+  "/settings", "/notifications", "/library", "/badges", "/frames", "/dashboard/works", "/dashboard/works/1/edit", "/dashboard/works/1/chapters/new",
   "/novel/create", "/novel/abcde-x/leaderboard", "/novel/11111111-2222-4333-8444-555555555555/wikipedia/aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee/edit",
   "/search", "/search?q=%D8%B3%D8%B1%D8%AF", "/novel/abcde-x/supporters", "/reading-list/1", "/profile/writer/list/1", "/profile/writer/badges",
   "/leaderboard", "/help", "/help/article/setup-profile", "/contests/im-special", "/contests/judging-criteria", "/metwekpeida",
@@ -107,7 +107,7 @@ test("no _headers rule is a prefix that also catches a public page (e.g. /auth* 
 });
 
 // Routes without a rewrite on purpose: Pages answers them 404 with the shell, as any address that isn't there.
-const ANSWERED_404 = ["/admin/reports", "/admin/badges"];
+const ANSWERED_404 = ["/admin/reports", "/admin/badges", "/admin/frames"];
 
 test("every app route has a decision: indexable, redirected, or noindex in public/_headers", () => {
   // The app's routes (src/utils/routes.jsx). A new route fails this test until it is added to one of these lists (and,

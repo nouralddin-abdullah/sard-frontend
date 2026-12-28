@@ -11,6 +11,7 @@ const AdminNav = ({ page }) => {
       items={[
         { value: "reports", label: t("admin.nav.reports"), href: "/admin/reports" },
         { value: "badges", label: t("admin.nav.badges"), href: "/admin/badges" },
+        { value: "frames", label: t("admin.nav.frames"), href: "/admin/frames" },
       ]}
     />
   );

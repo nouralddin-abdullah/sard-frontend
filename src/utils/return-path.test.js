@@ -53,6 +53,17 @@ test("the admins' badges are remembered with the view that was open, in those ex
   }
 });
 
+test("the frames' shop is remembered at the frame that was open, and the admins' page of them with its view", () => {
+  for (const path of ["/frames", "/frames?frame=cat", "/frames?frame=night-moon", "/admin/frames", "/admin/frames?new=1", "/admin/frames?edit=cat"]) {
+    rememberReturnPath(path);
+    assert.equal(takeReturnPath(), path);
+  }
+  for (const path of ["/frames?frame=", "/frames?frame=//evil.example", "/frames?frame=cat&next=/x", "/framesx", "/admin/frames?members=cat"]) {
+    rememberReturnPath(path);
+    assert.equal(takeReturnPath(), null, path);
+  }
+});
+
 test("the competition page and the studio are remembered for a guest asked to sign in there (Phase 6B)", () => {
   rememberReturnPath("/contests/im-special");
   assert.equal(takeReturnPath(), "/contests/im-special");

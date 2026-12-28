@@ -48,6 +48,7 @@ const SettingsPage = lazy(() => import("../pages/profile/settings"));
 const DeleteAccountPage = lazy(() => import("../pages/profile/delete-account"));
 const BadgesPage = lazy(() => import("../pages/badges/page"));
 const MemberBadgesPage = lazy(() => import("../pages/badges/member"));
+const FramesPage = lazy(() => import("../pages/frames/page"));
 const LegalPage = lazy(() => import("../pages/legal/page"));
 const AndroidBetaPage = lazy(() => import("../pages/android/page"));
 const ReadingListPage = lazy(() => import("../pages/profile/ReadingListPage"));
@@ -66,6 +67,7 @@ const EarningsPage = lazy(() => import("../pages/earnings/page"));
 const WekipeidaTutorial = lazy(() => import("../pages/wekipeida/page"));
 const ReportsPage = lazy(() => import("../pages/admin/reports/page"));
 const AdminBadgesPage = lazy(() => import("../pages/admin/badges/page"));
+const AdminFramesPage = lazy(() => import("../pages/admin/frames/page"));
 const GlobalNotFoundPage = lazy(() => import("../pages/not-found/page"));
 const ImSpecialContestPage = lazy(() => import("../pages/contests/im-special"));
 const JudgingCriteriaPage = lazy(() => import("../pages/contests/judging-criteria"));
@@ -212,6 +214,12 @@ const routes = [
     layout: "standard",
     component: <MemberBadgesPage />,
   },
+  // The shop of avatar frames, for guests too: only while GET /api/app/config says there are frames, as the badges.
+  {
+    url: "/frames",
+    layout: "standard",
+    component: <FramesPage />,
+  },
   {
     url: "/profile/:username/list/:listId",
     layout: "standard",
@@ -346,6 +354,11 @@ const routes = [
     url: "/admin/badges",
     layout: "standard",
     component: <AdminBadgesPage />,
+  },
+  {
+    url: "/admin/frames",
+    layout: "standard",
+    component: <AdminFramesPage />,
   },
   // 404 catch-all route - must be last
   {
