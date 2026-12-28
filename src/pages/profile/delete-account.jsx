@@ -9,6 +9,7 @@ import FormAlert from "../../components/auth/FormAlert";
 import GoogleAuthButton from "../../components/auth/GoogleAuthButton";
 import { forgetTermsConsent } from "../../components/auth/terms-consent";
 import { useFocusFirstInvalid } from "../../components/auth/useFocusFirstInvalid";
+import { useFramesSwitch } from "../../hooks/app/useAppConfig";
 import { useGetWalletBalance } from "../../hooks/wallet/useGetWalletBalance";
 import { useAccountToDelete, useDeleteAccount } from "../../hooks/user/useDeleteAccount";
 import useAuthStore from "../../store/authTokenStore";
@@ -64,7 +65,7 @@ const ConfirmSkeleton = ({ label }) => (
 
 /**
  * /delete-account (docs/design/page-inventory.md Phase 4; Google Play lists it): what deleting does, in max-w-text (the
- * same texts as the SEO worker's page, deleteAccount in src/locale/ar), then the form in max-w-form: signed out, why to
+ * same texts as the SEO worker's page, deleteAccount in src/locale/ar; the frames only while there are any), then the form in max-w-form: signed out, why to
  * sign in; signed in, the account being deleted (read fresh for this very token), what happens to her points, the
  * proof (her password, or for an account made with Google a sign-in from the last 10 minutes), the word «حذف», and
  * «حذف حسابي نهائياً», which asks once more in a ConfirmDialog before DELETE /api/User/me. The API's refusals are said
@@ -73,6 +74,7 @@ const ConfirmSkeleton = ({ label }) => (
  */
 const DeleteAccountPage = () => {
   const { t } = useTranslation();
+  const frames = useFramesSwitch();
   const queryClient = useQueryClient();
   const { token, isAuthenticated, deleteToken } = useAuthStore();
   const { data: me, isLoading: loadingMe } = useAccountToDelete(isAuthenticated ? token : null);
@@ -305,7 +307,7 @@ const DeleteAccountPage = () => {
           <InfoCard
             icon={TriangleAlert}
             title={t("deleteAccount.lost.title")}
-            items={t("deleteAccount.lost.items", { returnObjects: true })}
+            items={[...t("deleteAccount.lost.items", { returnObjects: true }), ...(frames.on ? [t("deleteAccount.lost.frames")] : [])]}
           />
         </div>
 
