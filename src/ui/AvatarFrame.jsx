@@ -15,18 +15,33 @@ const isLoading = () =>
     return Boolean(box) && box.bottom > 0 && box.top < window.innerHeight;
   });
 
-/** Calls `start` once the page has loaded what it shows and has nothing to do, after 5 seconds at the latest. Returns its undoing. */
+/**
+ * Calls `start` once the page is seen, has loaded what it shows and has nothing to do, after 5 seconds of being seen at the
+ * latest. Returns its undoing.
+ */
 const whenIdle = (start) => {
-  const latest = Date.now() + 5000;
+  let latest = Date.now() + 5000;
   let timer;
   let idle;
   const look = () => {
+    // In a tab behind another nobody sees it move.
+    if (document.visibilityState === "hidden") {
+      document.addEventListener("visibilitychange", seen);
+      return;
+    }
     if (isLoading() && Date.now() < latest) timer = setTimeout(look, 250);
     else if (window.requestIdleCallback) idle = window.requestIdleCallback(start, { timeout: 1000 });
     else timer = setTimeout(start, 200);
   };
+  const seen = () => {
+    if (document.visibilityState === "hidden") return;
+    document.removeEventListener("visibilitychange", seen);
+    latest = Date.now() + 5000;
+    look();
+  };
   timer = setTimeout(look);
   return () => {
+    document.removeEventListener("visibilitychange", seen);
     clearTimeout(timer);
     if (idle) window.cancelIdleCallback(idle);
   };
@@ -90,7 +105,8 @@ const AvatarFrame = ({ frame, moving = false, isPreview = false }) => {
         ref={checkLoaded}
         src={src}
         alt=""
-        loading="lazy"
+        // The large one is seen at once, and may be the largest thing on the page.
+        loading={moving ? "eager" : "lazy"}
         decoding="async"
         draggable={false}
         onError={() => setFailed(src)}
