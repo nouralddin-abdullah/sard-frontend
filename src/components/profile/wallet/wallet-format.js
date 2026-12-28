@@ -154,12 +154,13 @@ const KINDS = {
   withdrawal: "withdrawal",
   refund: "refund",
   balanceforfeited: "balanceForfeited",
+  framepurchase: "framePurchase",
 };
 
 /**
  * What a movement was (the app's TransactionKind), from the API's type: pointsAdded, playPurchase, playRefund,
- * giftSent, giftReceived, earlyAccess, earlyAccessRevenue, withdrawal, refund, balanceForfeited, earningReversed (an
- * earning taken back, negative) or earningReturned (points given back to the buyer, positive), or other.
+ * giftSent, giftReceived, earlyAccess, earlyAccessRevenue, withdrawal, refund, balanceForfeited, framePurchase,
+ * earningReversed (an earning taken back, negative) or earningReturned (points given back to the buyer, positive), or other.
  */
 export const transactionKind = (type, amount) => {
   const name = String(type ?? "").trim().toLowerCase();

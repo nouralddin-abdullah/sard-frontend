@@ -148,6 +148,7 @@ test("what a movement was, from the API's type (the app's TransactionKind), old 
   assert.equal(transactionKind("PrivilegeSubscription", -300), "earlyAccess");
   assert.equal(transactionKind("PrivilegeRevenue", 300), "earlyAccessRevenue");
   assert.equal(transactionKind("WithdrawalApproved", -1000), "withdrawal");
+  assert.equal(transactionKind("FramePurchase", -600), "framePurchase");
   assert.equal(transactionKind("Withdrawal", -1000), "withdrawal");
   assert.equal(transactionKind("Refund", 100), "refund");
   assert.equal(transactionKind("BalanceForfeited", -40), "balanceForfeited");

@@ -1,4 +1,4 @@
-import { CalendarClock, Coins, Gift, RotateCw, Sparkles, Wallet } from "lucide-react";
+import { CalendarClock, CircleUserRound, Coins, Gift, RotateCw, Sparkles, Wallet } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import Anchor from "../../../ui/Anchor";
 import EmptyState from "../../../ui/EmptyState";
@@ -23,6 +23,7 @@ const ICONS = {
   playRefund: RotateCw,
   earningReversed: RotateCw,
   earningReturned: RotateCw,
+  framePurchase: CircleUserRound,
 };
 
 /** Rows shaped like the list while it loads: a round icon, two lines, the amount at the end. */
@@ -53,7 +54,9 @@ const TransactionRow = ({ item, divider }) => {
   const kind = transactionKind(item.type, amount);
   const hasGift = Boolean(item.giftId || item.giftNameAr);
   const structured = hasGift || Boolean(item.novelTitle);
-  const description = structured ? null : arabicMessage(item.description);
+  // Of a frame's «شراء إطار «قطة المكتبة»», which says its kind again, the name alone.
+  const said = structured ? null : arabicMessage(item.description);
+  const description = kind === "framePurchase" ? (said?.match(/«.+»/)?.[0] ?? said) : said;
   const date = formatDateTimeInline(item.createdAt);
   const reference = shortId(item.id);
   const facts = [

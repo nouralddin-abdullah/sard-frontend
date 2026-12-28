@@ -51,6 +51,7 @@
       "balanceForfeited": "تصفير الرصيد عند حذف الحساب",
       "earningReversed": "إلغاء نقاط مكتسَبة بعد استرداد",
       "earningReturned": "إعادة نقاط إليك بعد استرداد",
+      "framePurchase": "شراء إطار",
       "other": "حركة على الرصيد"
     },
     "gift_zero": "{{name}} ×{{formatted}}",
