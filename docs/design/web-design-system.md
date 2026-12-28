@@ -1693,7 +1693,7 @@ page's own words are in `src/locale/ar/frames.json`.
 
 **The one that moves** (`moving`): only where one picture is large, and one at a time: a profile's head, the shop's large
 picture, the sheets of buying (the page under a sheet stands still). The still one is there first; the moving one is asked for
-once the page has loaded what it shows and is idle, and takes its place when it is decoded, so nothing flashes and neither
+once the page is seen, has loaded what it shows and is idle, and takes its place when it is decoded, so nothing flashes and neither
 LCP nor CLS changes. Never with `prefers-reduced-motion: reduce`, nor with the browser's data saver.
 
 **The shop** (`/frames`, `?frame={key}` at one; guests too): on a phone the large picture (176), the name, the line and one
@@ -1705,6 +1705,14 @@ says its name, its price or «ملكي» or the badge, and «ترتديه».
 
 **Buying** asks first: the price, what is left, and that it is for ever, without refund. «صار لك» stands wherever the shop says
 that the frame is hers, so an answer that got lost ends as any other. Another price since is said, and asked about again.
+
+- **Only a press that was meant for it pays:** focus starts on the question, and the button takes no press in its first 600
+  ms, no second one of a double press and none of a key held down. On a short screen, or a page made twice as large, the
+  picture is small, so that what is left and «لا تُستردّ» are seen with the button.
+- **A shop is one member's:** it is kept by the token it was read with. When another tab has signed somebody else in, nothing
+  is sent; the page says so and is read anew. A session that ends leaves the sheet and says that, with the way to sign in.
+- **A sheet closes even while it is busy** (Android's back gesture, a second Escape): the purchase goes on, and what came of it
+  is said by a toast.
 
 **The admins' page** (`/admin/frames`) is built as the badges' (`AdminPage`, `PictureUpload`, `draft-store`): one frame's moving
 picture at a time in the list; the form with both pictures and how the frame looks on dark and on light, also while members

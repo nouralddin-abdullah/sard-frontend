@@ -1,16 +1,16 @@
 import "../../locale/frames";
-import { lazy, useRef, useState } from "react";
+import { lazy, useEffect, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { CircleUserRound, Coins } from "lucide-react";
-import Cookies from "js-cookie";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
+import FormAlert from "../../components/auth/FormAlert";
 import PageMeta from "../../components/common/PageMeta";
 import { ALL, MINE, chosenFrame, framesIn, partsOf, shelfOf } from "../../components/frames/frame-model";
 import { balancePoints } from "../../components/profile/wallet/wallet-format";
-import { TOKEN_KEY } from "../../constants/token-key";
 import { useFramesSwitch } from "../../hooks/app/useAppConfig";
-import { useFrameShop, useWearFrame } from "../../hooks/frames/useFrames";
+import { signedInToken, useFrameShop, useWearFrame } from "../../hooks/frames/useFrames";
 import { useGetLoggedInUser } from "../../hooks/user/useGetLoggedInUser";
 import Anchor from "../../ui/Anchor";
 import ChoiceChips from "../../ui/ChoiceChips";
@@ -23,9 +23,11 @@ import SkeletonRegion from "../../ui/SkeletonRegion";
 import { formatNumber } from "../../ui/format";
 import { walletPath } from "../../ui/layout/nav";
 import { scrollBehavior } from "../../ui/useMediaQuery";
+import { userIdOf } from "../../utils/token-role";
 import BuySheet from "./BuySheet";
 import FrameGrid, { FrameGridSkeleton } from "./FrameGrid";
 import FrameStage from "./FrameStage";
+import { failureWords } from "./failure-words";
 
 // What an address that isn't there shows, for as long as there are no frames.
 const NotFound = lazy(() => import("../not-found/page"));
@@ -53,10 +55,12 @@ const ShopSkeleton = () => (
   </SkeletonRegion>
 );
 
-const Shop = ({ shop, me, isMember }) => {
+const Shop = ({ shop, me, token, isMember, onAct, onAccountChanged }) => {
   const { t } = useTranslation();
   const [params, setParams] = useSearchParams();
-  const wear = useWearFrame();
+  const wear = useWearFrame(token, {
+    onError: (error) => (error.code === "AccountChanged" ? onAccountChanged() : toast.error(failureWords(t, error))),
+  });
   const stage = useRef(null);
   const [chosenPart, setPart] = useState(ALL);
   const [isBuying, setIsBuying] = useState(false);
@@ -78,17 +82,17 @@ const Shop = ({ shop, me, isMember }) => {
   const inSheet = asked && frames.find((one) => one.key === asked.key);
 
   const choose = (key) => {
+    onAct();
     setSaid("");
     setParams({ frame: key }, { replace: true });
     // Further down the grid of a phone the large picture is out of sight.
     if (stage.current?.getBoundingClientRect().top < 0) window.scrollTo({ top: 0, behavior: scrollBehavior() });
   };
   const sayWorn = (one) => setSaid(one ? t("frames.putOnDone", { name: one.name }) : t("frames.takenOff"));
-  const putOn = (key) =>
-    wear.mutate(key, {
-      onSuccess: () => sayWorn(key ? frame : null),
-      onError: (error) => toast.error(error.message),
-    });
+  const putOn = (key) => {
+    onAct();
+    wear.mutate(key, { onSuccess: () => sayWorn(key ? frame : null) });
+  };
 
   return (
     <div className={LAYOUT}>
@@ -102,6 +106,7 @@ const Shop = ({ shop, me, isMember }) => {
         isWearing={wear.isPending}
         onWear={putOn}
         onBuy={() => {
+          onAct();
           setAsked(frame);
           setIsBuying(true);
         }}
@@ -131,16 +136,19 @@ const Shop = ({ shop, me, isMember }) => {
           part === MINE && <EmptyState icon={CircleUserRound} title={t("frames.noneMine.title")} description={t("frames.noneMine.message")} />
         )}
       </div>
-      {asked && isMember && (
+      {asked && (
         <BuySheet
           key={asked.key}
           frame={inSheet ?? asked}
           isGone={!inSheet}
           balance={shop.balance}
           me={me}
+          token={token}
+          isMember={isMember}
           open={isBuying}
           onClose={() => setIsBuying(false)}
           onWorn={sayWorn}
+          onAccountChanged={onAccountChanged}
         />
       )}
     </div>
@@ -170,12 +178,34 @@ const Balance = ({ balance, me }) => {
  * A guest sees the same with a plain picture, and signs in to buy. While the app config doesn't say there are frames, this is
  * the page of an address that isn't there, and nothing of them is asked for. Not a search result, as /badges: public/_headers
  * sends noindex, and the page says the same.
+ *
+ * The shop on the page is one member's, whoever another tab signs in meanwhile: at the next press she would do something as
+ * (`onAccountChanged`) nothing is sent, and the page is read anew as whoever is signed in now, and says so.
  */
 const FramesPage = () => {
   const { t } = useTranslation();
   const frames = useFramesSwitch();
+  const queryClient = useQueryClient();
   const user = useGetLoggedInUser();
-  const shop = useFrameShop({ enabled: frames.on });
+  const [token, setToken] = useState(signedInToken);
+  const [hasChanged, setHasChanged] = useState(false);
+  const shop = useFrameShop({ enabled: frames.on, token });
+
+  // Her profile may be another's than the shop: another tab has signed somebody in since one of the two was read. The shop
+  // follows, or the profile that was kept is read once more.
+  const isAnothers = Boolean(user.data?.id) && userIdOf(token) !== null && userIdOf(token).toLowerCase() !== user.data.id.toLowerCase();
+  const readFor = useRef(null);
+  useEffect(() => {
+    if (!isAnothers) return;
+    if (signedInToken() !== token) {
+      setToken(signedInToken());
+      setHasChanged(true);
+      return;
+    }
+    if (readFor.current === token) return;
+    readFor.current = token;
+    queryClient.resetQueries({ queryKey: ["me"] });
+  }, [isAnothers, token, queryClient]);
 
   if (frames.failed) {
     return (
@@ -187,17 +217,31 @@ const FramesPage = () => {
   if (!frames.on && !frames.pending) return <NotFound />;
 
   // The server says whose shop it answered: a session that ended is a guest's.
-  const isKnown = Boolean(shop.data) && !(Cookies.get(TOKEN_KEY) && user.isLoading);
+  const isKnown = Boolean(shop.data) && !(token && user.isLoading) && !(isAnothers && readFor.current !== token);
   const isMember = isKnown && Boolean(user.data?.userName) && shop.data.balance !== null;
   const me = {
     userName: user.data?.userName,
-    name: isMember ? user.data.displayName?.trim() || user.data.userName : "",
-    photo: isMember ? user.data.profilePhoto : null,
+    name: user.data?.displayName?.trim() || user.data?.userName || "",
+    photo: user.data?.profilePhoto ?? null,
   };
 
   let body = <ShopSkeleton />;
-  if (isKnown) body = <Shop shop={shop.data} me={me} isMember={isMember} />;
-  else if (shop.isError) body = <ErrorState error={shop.error} onRetry={() => shop.refetch()} retrying={shop.isFetching} />;
+  if (isKnown) {
+    body = (
+      <Shop
+        shop={shop.data}
+        me={me}
+        token={token}
+        isMember={isMember}
+        onAct={() => setHasChanged(false)}
+        onAccountChanged={() => {
+          setHasChanged(true);
+          setToken(signedInToken());
+          queryClient.resetQueries({ queryKey: ["me"] });
+        }}
+      />
+    );
+  } else if (shop.isError) body = <ErrorState error={shop.error} onRetry={() => shop.refetch()} retrying={shop.isFetching} />;
 
   return (
     <Container className="flex flex-col gap-2 pt-6 lg:gap-6 lg:pt-8">
@@ -213,6 +257,7 @@ const FramesPage = () => {
       ) : (
         <Skeleton variant="text" className="w-28 text-headline-sm lg:text-headline-md" />
       )}
+      {hasChanged && <FormAlert className="my-2">{t("frames.accountChanged")}</FormAlert>}
       {body}
     </Container>
   );
