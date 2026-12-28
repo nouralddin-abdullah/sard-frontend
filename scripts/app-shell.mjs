@@ -43,7 +43,7 @@ const ROUTE_CONSTANTS = { HOME_PATH: "/", ABOUT_PATH: "/about" };
 const LEGACY_301 = new Set(["/home", "/home/", "/about/"]);
 // Routes without a rewrite on purpose: Pages answers them 404 with the same shell, as any address that isn't there, and
 // the app opens there all the same.
-const ANSWERED_404 = new Set(["/admin/reports"]);
+const ANSWERED_404 = new Set(["/admin/reports", "/admin/badges"]);
 const routesSource = withoutDevOnlyBlocks(readFileSync(new URL("../src/utils/routes.jsx", import.meta.url), "utf8"));
 const routes = [...routesSource.matchAll(/url:\s*(?:"([^"]+)"|([A-Z_]+))/g)].map((m) => m[1] ?? ROUTE_CONSTANTS[m[2]] ?? m[2]);
 const rules = redirects

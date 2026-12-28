@@ -107,7 +107,7 @@ test("no _headers rule is a prefix that also catches a public page (e.g. /auth* 
 });
 
 // Routes without a rewrite on purpose: Pages answers them 404 with the shell, as any address that isn't there.
-const ANSWERED_404 = ["/admin/reports"];
+const ANSWERED_404 = ["/admin/reports", "/admin/badges"];
 
 test("every app route has a decision: indexable, redirected, or noindex in public/_headers", () => {
   // The app's routes (src/utils/routes.jsx). A new route fails this test until it is added to one of these lists (and,

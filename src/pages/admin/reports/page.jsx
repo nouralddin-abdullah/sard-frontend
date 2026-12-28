@@ -1,6 +1,7 @@
+import "../../../locale/admin";
 import "../../../locale/reports";
 import { lazy, useEffect, useId, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, Flag, RotateCw } from "lucide-react";
+import { Flag, RotateCw } from "lucide-react";
 import Cookies from "js-cookie";
 import { useTranslation } from "react-i18next";
 import { Navigate, useLocation, useSearchParams } from "react-router-dom";
@@ -19,30 +20,16 @@ import ErrorRetryPanel from "../../../ui/ErrorRetryPanel";
 import ErrorState from "../../../ui/ErrorState";
 import Skeleton from "../../../ui/Skeleton";
 import SkeletonRegion from "../../../ui/SkeletonRegion";
-import Spinner from "../../../ui/Spinner";
-import { formatNumber } from "../../../ui/format";
 import { scrollBehavior } from "../../../ui/useMediaQuery";
+import AdminNav from "../AdminNav";
+import AdminPager from "../AdminPager";
+import AdminWait from "../AdminWait";
 import ActionDialog from "./ActionDialog";
 import ReportCard from "./ReportCard";
 import { FILTERS, LIST_ID, afterAction, apiStatus, isOpen, viewHref, viewOf } from "./report-model";
 
 // The page of an address that isn't there, the very one (utils/routes).
 const NotFound = lazy(() => import("../../not-found/page"));
-
-/** Until the server has answered for the first time: nothing that says what the page is. */
-const Waiting = () => {
-  const { t } = useTranslation();
-  const [isLong, setIsLong] = useState(false);
-  useEffect(() => {
-    const timer = setTimeout(() => setIsLong(true), 800);
-    return () => clearTimeout(timer);
-  }, []);
-  return (
-    <div className="flex min-h-dvh justify-center pt-24" aria-busy="true">
-      {isLong ? <Spinner label={t("ui.loading")} className="h-fit text-on-surface-variant" /> : <span className="sr-only">{t("ui.loading")}</span>}
-    </div>
-  );
-};
 
 const ReportsSkeleton = () => (
   <SkeletonRegion className="flex flex-col gap-4">
@@ -56,40 +43,6 @@ const ReportsSkeleton = () => (
     ))}
   </SkeletonRegion>
 );
-
-/**
- * Back and on through the pages: the reports are worked through in order, so it needs no numbers. (With them, the
- * genre page's Pagination would leave its file for one of its own, a request more for its readers.)
- */
-const Pages = ({ pathname, status, page, total }) => {
-  const { t } = useTranslation();
-  if (total <= 1) return null;
-  return (
-    <nav aria-label={t("ui.pagination.label")} className="flex items-center justify-between gap-3">
-      <Button
-        href={viewHref(pathname, { status, page: page - 1 })}
-        disabled={page <= 1}
-        variant="tonal"
-        size="compact"
-        icon={ChevronLeft}
-        mirror
-      >
-        {t("ui.previous")}
-      </Button>
-      <p className="text-body-md text-on-surface-variant">{t("ui.pagination.pageOf", { page: formatNumber(page), total: formatNumber(total) })}</p>
-      <Button
-        href={viewHref(pathname, { status, page: page + 1 })}
-        disabled={page >= total}
-        variant="tonal"
-        size="compact"
-        trailingIcon={ChevronRight}
-        mirror
-      >
-        {t("ui.next")}
-      </Button>
-    </nav>
-  );
-};
 
 const ReportsPage = () => {
   const { t } = useTranslation();
@@ -126,7 +79,7 @@ const ReportsPage = () => {
   const isRefused = isRefusal(query.error);
   if (!Cookies.get(TOKEN_KEY) || isRefused) return <NotFound />;
   if (!isAllowed) {
-    if (!query.isError) return <Waiting />;
+    if (!query.isError) return <AdminWait />;
     return (
       <Container width="text" className="pt-6 lg:pt-8">
         <ErrorState error={query.error} onRetry={() => query.refetch()} retrying={query.isFetching} />
@@ -203,7 +156,7 @@ const ReportsPage = () => {
             </Button>
           </div>
         ) : (
-          <Pages pathname={pathname} status={filter} page={page} total={data.totalPages} />
+          <AdminPager page={page} total={data.totalPages} hrefOf={(number) => viewHref(pathname, { status: filter, page: number })} />
         )}
       </>
     );
@@ -212,6 +165,7 @@ const ReportsPage = () => {
   return (
     <Container width="text" className="flex flex-col gap-6 pt-6 lg:pt-8">
       <PageMeta title="البلاغات | سرد" robots="noindex" />
+      <AdminNav page="reports" />
       <div className="flex flex-col gap-4">
         <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
           <h1 id={titleId} className="text-headline-sm text-on-surface lg:text-headline-md">{t("reports.title")}</h1>

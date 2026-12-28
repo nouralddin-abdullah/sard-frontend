@@ -65,6 +65,7 @@ const HelpArticlePage = lazy(() => import("../pages/help/article"));
 const EarningsPage = lazy(() => import("../pages/earnings/page"));
 const WekipeidaTutorial = lazy(() => import("../pages/wekipeida/page"));
 const ReportsPage = lazy(() => import("../pages/admin/reports/page"));
+const AdminBadgesPage = lazy(() => import("../pages/admin/badges/page"));
 const GlobalNotFoundPage = lazy(() => import("../pages/not-found/page"));
 const ImSpecialContestPage = lazy(() => import("../pages/contests/im-special"));
 const JudgingCriteriaPage = lazy(() => import("../pages/contests/judging-criteria"));
@@ -340,6 +341,11 @@ const routes = [
     url: "/admin/reports",
     layout: "standard",
     component: <ReportsPage />,
+  },
+  {
+    url: "/admin/badges",
+    layout: "standard",
+    component: <AdminBadgesPage />,
   },
   // 404 catch-all route - must be last
   {
