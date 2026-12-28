@@ -5,8 +5,9 @@
 //
 //   npm run check:legal -- <folder with the source files>      (e.g. ../sard-app/docs/store)
 //
-// Published from sard-app commit 298ea60 (branch claude/beautiful-goodall-m3r4zp). A new version of a text: copy the
-// source file over the published one, delete everything from that heading to the end, and run this check.
+// Published from sard-app commit 298ea60 (branch claude/beautiful-goodall-m3r4zp); the privacy policy from 8c0167d. A new
+// version of a text: copy the source file over the published one, delete everything from that heading to the end, and run
+// this check.
 
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
