@@ -35,6 +35,13 @@ test("only the listed pages are remembered", () => {
   assert.equal(takeReturnPath(), "/delete-account");
 });
 
+test("the badges' page is remembered for a guest asked to sign in there, another member's isn't one", () => {
+  rememberReturnPath("/badges");
+  assert.equal(takeReturnPath(), "/badges");
+  rememberReturnPath("/profile/someone/badges");
+  assert.equal(takeReturnPath(), null);
+});
+
 test("the competition page and the studio are remembered for a guest asked to sign in there (Phase 6B)", () => {
   rememberReturnPath("/contests/im-special");
   assert.equal(takeReturnPath(), "/contests/im-special");

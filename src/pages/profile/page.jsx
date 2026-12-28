@@ -1,3 +1,4 @@
+import "../../locale/badges";
 import "../../locale/profile";
 import "../../locale/comments";
 import "../../locale/readingLists";

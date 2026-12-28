@@ -46,6 +46,8 @@ const EntityEditPage = lazy(() => import("../pages/novel/entity-edit"));
 const ProfilePage = lazy(() => import("../pages/profile/page"));
 const SettingsPage = lazy(() => import("../pages/profile/settings"));
 const DeleteAccountPage = lazy(() => import("../pages/profile/delete-account"));
+const BadgesPage = lazy(() => import("../pages/badges/page"));
+const MemberBadgesPage = lazy(() => import("../pages/badges/member"));
 const LegalPage = lazy(() => import("../pages/legal/page"));
 const AndroidBetaPage = lazy(() => import("../pages/android/page"));
 const ReadingListPage = lazy(() => import("../pages/profile/ReadingListPage"));
@@ -196,6 +198,18 @@ const routes = [
     url: "/android",
     layout: "standard",
     component: <AndroidBetaPage />,
+  },
+  // The member's badges, and what another member has earned: only while GET /api/app/config says there are badges; before
+  // that, both show the page of an address that isn't there.
+  {
+    url: "/badges",
+    layout: "standard",
+    component: <BadgesPage />,
+  },
+  {
+    url: "/profile/:username/badges",
+    layout: "standard",
+    component: <MemberBadgesPage />,
   },
   {
     url: "/profile/:username/list/:listId",

@@ -25,7 +25,7 @@ const Winners = ({ competition }) => {
       <StatsLegend items={["prize", "points", "views"]} className="mt-1 mb-3" />
       <ol aria-label={t("contest.winners.list")} className="grid gap-x-8 md:grid-cols-3">
         {winners.map((winner, index) => (
-          <li key={winner.novelId ?? index}>
+          <li key={winner.novelId ?? index} className="min-w-0">
             <EntryRow
               rank={Number(winner.rank) || index + 1}
               href={`/novel/${encodeURIComponent(winner.novelSlug)}`}

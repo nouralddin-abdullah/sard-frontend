@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { BASE_URL } from "../../constants/base-url";
 
 // GET /api/app/config: anonymous, and cached by the API for five minutes. The mobile apps read their versions and the
-// maintenance flag from it; the web reads what gifts (#31) and posts (#43) accept.
+// maintenance flag from it; the web reads what gifts (#31) and posts (#43) accept, and whether there are badges.
 const fetchAppConfig = async () => {
   const response = await fetch(`${BASE_URL}/api/app/config`);
   if (!response.ok) {
@@ -26,6 +26,16 @@ export const useGiftMessageMaxLength = (enabled = true) => {
   const { data } = useAppConfig(enabled);
   const maxLength = data?.gifts?.messageMaxLength;
   return Number.isInteger(maxLength) && maxLength > 0 ? maxLength : null;
+};
+
+/**
+ * Whether there are badges, by GET /api/app/config: `on` only when it says so (an older API has no such section, and one
+ * that doesn't answer says nothing), `pending` until it has answered or failed, `failed` when it did. Nothing about badges
+ * is shown or asked for before `on`.
+ */
+export const useBadgesSwitch = () => {
+  const { data, isPending, isError, error, refetch, isFetching } = useAppConfig();
+  return { on: data?.badges?.enabled === true, pending: isPending, failed: isError && !data, error, refetch, isFetching };
 };
 
 // What a new post accepts (#43): the longest text in user-perceived characters, the largest picture in bytes (5 MB) and

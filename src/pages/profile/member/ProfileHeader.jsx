@@ -5,7 +5,9 @@ import BlockToggle from "../../../components/profile/BlockToggle";
 import Avatar from "../../../ui/Avatar";
 import Button from "../../../ui/Button";
 import Icon from "../../../ui/Icon";
+import NameBadge from "../../../ui/NameBadge";
 import { formatMonth } from "../../../ui/format";
+import BadgesStrip from "./BadgesStrip";
 import ProfileStats from "./ProfileStats";
 import SocialLinks from "./SocialLinks";
 import { freshUrl } from "./profile-state";
@@ -16,8 +18,8 @@ import { freshUrl } from "./profile-state";
  * from lg, ringed in the page colour), then at the end the actions: «تعديل الملف» on her
  * own profile; on someone else's the follow button (signed out, it asks to sign in) and, signed in, the «خيارات الحساب»
  * menu with blocking (BlockToggle: while blocked, «إلغاء الحظر» takes the follow button's place). Then the h1 (the
- * display name, as the SEO worker's page), @username, what a block hides, the bio (dir="auto", its line breaks kept),
- * the links, «في سرد منذ …» and the counts (followers and following open the list sheet).
+ * display name, as the SEO worker's page, with the badge they wear), @username, what a block hides, the bio (dir="auto", its line breaks kept),
+ * the links, «في سرد منذ …», the counts (followers and following open the list sheet) and the member's badges (BadgesStrip).
  */
 const ProfileHeader = ({ user, own, signedIn, name, imageVersion, onOpenFollows }) => {
   const { t } = useTranslation();
@@ -62,6 +64,7 @@ const ProfileHeader = ({ user, own, signedIn, name, imageVersion, onOpenFollows 
           {/* tabIndex -1: focus comes here when a sheet closes on something that is gone (a post she deleted). */}
           <h1 tabIndex={-1} className="text-headline-sm break-words text-on-surface lg:text-headline-md">
             <bdi>{name}</bdi>
+            <NameBadge badge={user.badge} size={28} inline />
           </h1>
           {user.userName && (
             <p className="truncate text-body-md text-on-surface-variant">
@@ -93,6 +96,8 @@ const ProfileHeader = ({ user, own, signedIn, name, imageVersion, onOpenFollows 
         )}
 
         <ProfileStats user={user} own={own} onOpenFollows={onOpenFollows} />
+
+        {user.userName && <BadgesStrip user={user} own={own} />}
       </div>
     </header>
   );

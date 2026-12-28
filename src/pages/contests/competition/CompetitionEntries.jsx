@@ -98,7 +98,7 @@ const CompetitionEntries = ({ competition, canJoin, onJoin }) => {
     body = (
       <ol aria-label={t("contest.entries.listTop")} className="grid gap-x-8 lg:grid-cols-2">
         {entries.map((entry, index) => (
-          <li key={entry.novelId ?? entry.id}>
+          <li key={entry.novelId ?? entry.id} className="min-w-0">
             <EntryRow
               rank={entryRank(entry, index)}
               href={novelPath(entry)}

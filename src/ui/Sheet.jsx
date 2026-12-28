@@ -177,7 +177,8 @@ const Sheet = ({
         )}
         <div
           className={cx(
-            "flex shrink-0 items-center gap-2",
+            // Over the body, for one whose picture starts beside the × (bodyClassName with a negative margin).
+            "relative z-10 flex shrink-0 items-center gap-2",
             centered ? "px-6 pt-6 pb-2" : "min-h-14 ps-4 pe-1 md:min-h-0 md:ps-6 md:pe-3 md:pt-4 md:pb-1"
           )}
         >

@@ -12,6 +12,7 @@ const ALLOWED = new Set([
   "/notifications",
   "/settings",
   "/library",
+  "/badges",
   "/dashboard/works",
   "/novel/create",
   "/contests/im-special",

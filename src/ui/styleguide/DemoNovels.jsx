@@ -1,8 +1,11 @@
 import { BookOpen, EllipsisVertical, Eye, Flag, Star, Trash2 } from "lucide-react";
 import { formatCompact, formatNumber, formatScore } from "../format";
+import BadgePicture from "../BadgePicture";
 import IconButton from "../IconButton";
+import MemberName from "../MemberName";
 import Menu from "../Menu";
 import MenuItem from "../MenuItem";
+import NameBadge from "../NameBadge";
 import AuthorLine from "../novel/AuthorLine";
 import ChapterRow from "../novel/ChapterRow";
 import { COVER_SIZES } from "../novel/cover-sizes";
@@ -29,6 +32,10 @@ const stats = (novel) => [
     label={`الفصول: ${formatNumber(novel.chapters)}`}
   />,
 ];
+
+// From the site's own files (public/app-files), where the server's addresses lead too.
+const BADGE_PICTURE = "/app-files/badges/1/reader-2.webp";
+const BADGE = { key: "reader", level: 2, name: "القارئ", image: "/app-files/badges/1/reader-2-small.webp" };
 
 const CHAPTERS = [
   { id: 1, title: "الفصل الأول: البداية", date: "منذ 3 أشهر", read: true, views: 1250 },
@@ -159,6 +166,21 @@ const DemoNovels = () => (
           <Specimen label="الكاتب: رابط مع شارة، ونص داخل رابط آخر">
             <AuthorLine name="سارة الكاتبة" username="author1" avatarUrl={AVATAR_URL} badge />
             <AuthorLine name="Mona K." />
+          </Specimen>
+          <Specimen label="الاسم وشارته: 20 في القوائم، و28 داخل عنوان، والاسم الطويل يُقصّ والشارة تبقى كاملة">
+            <MemberName name="سارة الكاتبة" badge={BADGE} className="text-title-sm text-on-surface" />
+            <span className="flex w-40">
+              <MemberName name="Alexander Constantine Wellington" badge={BADGE} className="text-title-sm text-on-surface" />
+            </span>
+            <span className="text-headline-sm text-on-surface">
+              ليلى نور
+              <NameBadge badge={BADGE} size={28} inline />
+            </span>
+          </Specimen>
+          <Specimen label="صورة الشارة: مكتسبة، وغير مكتسبة، وتعذّر تحميلها">
+            <BadgePicture src={BADGE_PICTURE} className="w-24" />
+            <BadgePicture src={BADGE_PICTURE} earned={false} className="w-24" />
+            <BadgePicture src={null} className="w-24" />
           </Specimen>
           <Specimen label="حالة الرواية">
             <StatusPill status="Ongoing" />
